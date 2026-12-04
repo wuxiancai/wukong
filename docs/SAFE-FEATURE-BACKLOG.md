@@ -1,0 +1,91 @@
+# 安全自动化功能范围
+
+最后更新：2026-12-05 02:25:52（Asia/Shanghai）
+
+## 判定规则
+
+| 状态 | 含义 |
+|---|---|
+| `DONE` | 已实现并有验证证据 |
+| `SAFE_TODO` | 不依赖私有 API、Accessibility/TCC 或高风险操作，本轮连续开发 |
+| `WAITING_USER` | 需要真实听感、GUI 观察、权限、设备、产品决策或人工确认，明天统一处理 |
+| `EXCLUDED_TECH` | 明确依赖私有 API、Accessibility/TCC、屏幕录制或第三方特权依赖，不进入本轮 |
+| `EXCLUDED_RISK` | R2/R3、不可逆、网络中断、系统电源或高安全风险，不进入本轮 |
+
+本轮只自动完成 `SAFE_TODO`。其他状态不得被实现或写成 `PASSED`。
+
+## Top 50 分类
+
+| ID | 意图 | 状态 | 原因 / 下一步 |
+|---:|---|---|---|
+| 01 | `sys.volume.set` | DONE | 真实系统验证完成 |
+| 02 | `sys.volume.relative` | DONE | 真实系统验证完成 |
+| 03 | `sys.volume.mute` | DONE | 真实系统验证完成 |
+| 04 | `sys.brightness.set` | EXCLUDED_TECH | 依赖私有 DisplayServices 或 CGEvent |
+| 05 | `sys.appearance.toggle` | EXCLUDED_TECH | System Events / Automation 权限 |
+| 06 | `sys.network.wifi` | EXCLUDED_RISK | 可能中断网络并需要管理员权限 |
+| 07 | `sys.network.bluetooth` | EXCLUDED_TECH | 私有 API 或第三方 `blueutil` |
+| 08 | `sys.focus.set` | EXCLUDED_TECH | Shortcuts / 自动化权限，SP-12 |
+| 09 | `sys.screenshot` | EXCLUDED_TECH | 屏幕录制 TCC |
+| 10 | `sys.power` | EXCLUDED_RISK | 锁屏/睡眠中断会话，SP-11 未完成 |
+| 11 | `sys.media.control` | EXCLUDED_TECH | MediaRemote 私有框架 |
+| 12 | `sys.status.query` | SAFE_TODO | 只读系统状态；本轮先做时间、日期、电量、磁盘、IP、音量、CPU |
+| 13 | `text.dictate` | EXCLUDED_TECH | Accessibility / CGEvent / 剪贴板 |
+| 14 | `text.edit.delete` | EXCLUDED_TECH | Accessibility / CGEvent |
+| 15 | `text.edit.undo` | EXCLUDED_TECH | CGEvent / 当前 App 状态 |
+| 16 | `text.rewrite.tone` | EXCLUDED_TECH | 依赖选区或剪贴板 |
+| 17 | `text.rewrite.length` | EXCLUDED_TECH | 依赖选区或剪贴板 |
+| 18 | `text.translate` | EXCLUDED_TECH | 依赖选区或剪贴板 |
+| 19 | `text.format` | EXCLUDED_TECH | 依赖选区或剪贴板 |
+| 20 | `text.read_aloud` | WAITING_USER | 需要真实听感、连续会话和 barge-in |
+| 21 | `app.open` | WAITING_USER | 产品运行期的 GUI 自动操作需路线决策和人工验收 |
+| 22 | `app.quit` | EXCLUDED_RISK | R2、未保存文档、Apple Events |
+| 23 | `app.switch` | WAITING_USER | 应用聚焦属于 GUI 自动操作，需人工验收 |
+| 24 | `window.tile` | EXCLUDED_TECH | Accessibility |
+| 25 | `window.size` | EXCLUDED_TECH | Accessibility |
+| 26 | `window.move_display` | EXCLUDED_TECH | Accessibility |
+| 27 | `window.layout_multi` | EXCLUDED_TECH | Accessibility |
+| 28 | `tab.manage` | EXCLUDED_TECH | Accessibility |
+| 29 | `tab.navigate` | EXCLUDED_TECH | Accessibility |
+| 30 | `app.menu_invoke` | EXCLUDED_TECH | Accessibility |
+| 31 | `browser.search` | WAITING_USER | 默认浏览器 GUI 打开需人工验收 |
+| 32 | `window.hide_others` | EXCLUDED_TECH | Accessibility / System Events |
+| 33 | `shortcut.run` | WAITING_USER | SP-12、用户快捷指令和自动化权限 |
+| 34 | `shortcut.list` | WAITING_USER | SP-12、需要人工配置环境 |
+| 35 | `custom.alias.create` | WAITING_USER | 配置持久化和产品交互决策 |
+| 36 | `shell.run` | EXCLUDED_RISK | Shell 白名单仍为安全敏感操作 |
+| 37 | `screen.explain` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 38 | `screen.summarize` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 39 | `screen.extract` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 40 | `screen.qa` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 41 | `screen.translate` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 42 | `agent.multi_action` | WAITING_USER | SP-14/18，多步风险和确认模型 |
+| 43 | `agent.cross_app_transfer` | EXCLUDED_TECH | Accessibility + 写入其他 App |
+| 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
+| 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
+| 46 | `session.control` | WAITING_USER | 当前单轮程序需先设计连续会话 |
+| 47 | `file.find` | SAFE_TODO | 只读 Spotlight 查询，不修改文件 |
+| 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |
+| 49 | `file.organize` | EXCLUDED_RISK | 批量文件写入和高风险 |
+| 50 | `file.trash` | EXCLUDED_RISK | 删除到废纸篓，R3 |
+
+## 80 条规则映射
+
+- 本轮直接开发：R025、R026、R079。
+- 已完成：R001–R009 的音量子集及 T19 的路由/漏命中护栏。
+- 其余规则按 Top 50 对应能力状态处理，不因规则已写成文档就获得实现授权。
+
+## M0 Spike 依赖
+
+| Spike | 受影响能力 | 本轮处理 |
+|---|---|---|
+| SP-02 | barge-in、停止朗读 | `WAITING_USER`，需真实音频和人工听感 |
+| SP-08/09/10 | AX、文本、窗口 | `EXCLUDED_TECH` |
+| SP-11 | 系统控制 | 音量已完成；时间/日期/电量等只读状态本轮可验证 |
+| SP-12 | Shortcuts / Automation | `WAITING_USER` |
+| SP-13 | 屏幕上下文 | `EXCLUDED_TECH` |
+| SP-14/18 | 多步与安全确认 | `WAITING_USER` / `EXCLUDED_RISK` |
+
+## 完成定义
+
+当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。

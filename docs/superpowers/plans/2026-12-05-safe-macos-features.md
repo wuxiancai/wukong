@@ -1,0 +1,111 @@
+# 安全 macOS 语音功能 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 在不使用私有 API、Accessibility/TCC、屏幕权限或高风险操作的前提下，完成 PRD/Top 50 中可安全自动化的系统状态查询与只读文件查找。
+
+**Architecture:** 将 `fastpath.py` 从音量专用入口扩展为通用本地结果路由；`main.py` 只处理三类结果：通用快路径命中、音量漏命中澄清、LLM。状态查询使用 Python 标准库和只读 macOS CLI；文件查找使用只读 `mdfind`。
+
+**Tech Stack:** Python 3.12、`pytest`、macOS `pmset`、`route`、`ipconfig`、`top`、Spotlight `mdfind`。
+
+**Spec:** `docs/SAFE-FEATURE-BACKLOG.md`、`docs/macOS 语音智能体 PRD.md`、`docs/Top 50 意图清单.md`、`docs/快路径 80 条规则.md`、`docs/M0 技术验证 spike 清单.md`
+
+## Global Constraints
+
+- 不实现私有 API、Accessibility/TCC、屏幕录制、Automation、Shortcuts 或高风险 R2/R3 能力。
+- 每个任务先写失败测试、观察 RED、最小实现、观察 GREEN，再更新文档、commit 和 annotated tag。
+- 状态查询必须来自真实系统 API/命令，不得由 LLM 编造。
+- 文件查找必须只读，不移动、重命名、删除或覆盖文件。
+- 所有需要人工确认或真实听感/GUI 观察的项目保持 `WAITING_USER`。
+
+## Review Focus
+
+- 普通聊天不能被状态/文件规则误拦截。
+- 过去陈述、询问说法和否定句不得触发只读命令。
+- 系统命令失败必须给用户中文错误，而不是回退到 LLM 编造答案。
+- 文件查找必须限制返回数量，避免长列表和路径泄露到语音输出。
+- 路由提示必须与真实执行结果一致，不能只依据 LLM 文本。
+
+---
+
+### Task 1: 固化安全范围矩阵
+
+**Files:**
+- Create: `docs/SAFE-FEATURE-BACKLOG.md`
+- Create: `docs/superpowers/plans/2026-12-05-safe-macos-features.md`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+
+**Interfaces:**
+- Consumes: PRD、Top 50、80 条规则、M0 Spike。
+- Produces: 后续任务唯一的安全范围与 `WAITING_USER` 分类。
+
+- [ ] **Step 1: 保存 50 项分类和 Spike 依赖**
+- [ ] **Step 2: 运行 `python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`**
+- [ ] **Step 3: 运行 `git diff --check`**
+- [ ] **Step 4: 提交并创建 `task-t20-safe-scope` annotated tag**
+
+### Task 2: 通用快路径路由与系统状态查询
+
+**Files:**
+- Modify: `fastpath.py`
+- Modify: `main.py`
+- Modify: `tests/test_fastpath.py`
+- Modify: `tests/test_pipeline.py`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+
+**Interfaces:**
+- Consumes: `handle_volume_command(text: str) -> str | None`、`is_probable_volume_command(text: str) -> bool`
+- Produces:
+  - `FastPathResult(route: str, reply: str)`
+  - `handle_fastpath(text: str) -> FastPathResult | None`
+  - `handle_status_query(text: str) -> str | None`
+
+- [ ] **Step 1: 写状态查询与路由失败测试**
+- [ ] **Step 2: 运行 `python -m pytest tests/test_fastpath.py tests/test_pipeline.py -q`，确认按预期失败**
+- [ ] **Step 3: 实现时间、日期、电量、磁盘、IP、音量、CPU 查询和通用路由**
+- [ ] **Step 4: 运行聚焦测试与完整 `python -m pytest -q`**
+- [ ] **Step 5: 真实运行只读查询命令并记录结果**
+- [ ] **Step 6: 更新文档、commit、创建 `task-t21-status-query` tag**
+
+### Task 3: 只读文件查找
+
+**Files:**
+- Modify: `fastpath.py`
+- Modify: `tests/test_fastpath.py`
+- Modify: `tests/test_pipeline.py`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+
+**Interfaces:**
+- Consumes: `FastPathResult` 和 `handle_fastpath`
+- Produces: `handle_file_find(text: str) -> str | None`
+
+- [ ] **Step 1: 写文件查找正例、无结果、错误、普通搜索不误触发的失败测试**
+- [ ] **Step 2: 运行聚焦测试，确认 RED**
+- [ ] **Step 3: 用只读 `mdfind` 实现文件和桌面/下载/文稿提示识别**
+- [ ] **Step 4: 运行聚焦测试与完整回归**
+- [ ] **Step 5: 用真实无害查询验证并记录**
+- [ ] **Step 6: 更新文档、commit、创建 `task-t22-file-find` tag**
+
+### Task 4: 安全范围最终审计
+
+**Files:**
+- Modify: `docs/SAFE-FEATURE-BACKLOG.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+
+**Interfaces:**
+- Consumes: T20–T22 的实现和测试证据。
+- Produces: 安全功能完成清单与 `WAITING_USER` 汇总。
+
+- [ ] **Step 1: 逐项核对 R025、R026、R079 状态**
+- [ ] **Step 2: 运行完整回归、`check-state.py`、`git diff --check`**
+- [ ] **Step 3: 更新 GOAL/HANDOFF 和 WAITING_USER 汇总**
+- [ ] **Step 4: 提交并创建 `task-t23-safe-scope-audit` tag**

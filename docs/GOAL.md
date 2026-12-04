@@ -38,7 +38,7 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 
 ## 03 当前状态
 
-- 阶段与当前任务：MVP-1 与 T15–T19 均已 `PASSED`，当前无进行中任务。
+- 阶段与当前任务：MVP-1 与 T15–T20 均已 `PASSED`；下一步按安全范围连续实现 R025、R026、R079。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
 - 已完成：真实录音 5.69 秒；本地转写为“您好 请用一句话介绍你自己”；Qwen 返回非空回复；产品负责人听到 `say` 中文朗读并确认一切正常。
 - SP-11 结果：`0`、`50`、`100`、`150` 四档全部成功；`150` 在执行前钳制为 `100`；最大设置耗时 192.0 ms；未观察到额外授权提示；输入音量未变，原输出音量和静音状态已恢复。
@@ -46,15 +46,16 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 - T17 结果：曾将“应量”ASR 误识归一为“音量”；该自动猜测执行已在 T19 被更安全的澄清流程取代。
 - T18 结果：文档一致性、完成即记录、任务级 annotated tag 和回退规则已固化；现有 GOAL 漂移已修复。
 - T19 结果：终端会明确显示音量快路径或 LLM 路由；疑似音量指令未命中时直接要求重说，不再交给 LLM 假装执行；真实 ASR 文本回归已建立，完整回归 26 项通过。
-- 下一步：本轮授权目标已完成。后续能力需另立任务，不自动扩展到其他系统控制、App、窗口、GUI 或打包。
+- 下一步：实现状态查询和只读文件查找；其余能力保持等待或排除。
 - WAITING_USER：无。
 - BLOCKED：无。
-- 修改时间：2026-12-05 02:11:23（Asia/Shanghai）
+- 修改时间：2026-12-05 02:26:28（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 最近完成任务：[docs/TASKS.md#t19](TASKS.md#t19)
-- 上一项完成任务：[docs/TASKS.md#t18](TASKS.md#t18)
+- 最近完成任务：[docs/TASKS.md#t20](TASKS.md#t20)
+- 上一项完成任务：[docs/TASKS.md#t19](TASKS.md#t19)
+- 安全范围：[docs/SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)
 - 文档与 tag 规则：[docs/DOCUMENTATION.md](DOCUMENTATION.md)
 - 音量 spike 报告：[reports/volume_spike.md](../reports/volume_spike.md)
 - 验收报告：[docs/TEST-REPORT.md](TEST-REPORT.md)

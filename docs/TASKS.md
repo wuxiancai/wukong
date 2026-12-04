@@ -2,6 +2,20 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t20"></a>
+### T20 建立安全自动化功能范围矩阵 · 修改时间 2026-12-05 02:26:28（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：依据 PRD、Top 50、80 条规则和 M0 Spike 对全部 50 项能力分类，锁定本轮可安全实现项为 R025、R026、R079；其余标记 `WAITING_USER`、`EXCLUDED_TECH` 或 `EXCLUDED_RISK`。
+- 明确不做：不实现在分类矩阵中标为排除或等待人工项的能力。
+- 直接前置：T19
+- 写入路径：`docs/SAFE-FEATURE-BACKLOG.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`docs/TASKS.md`、`docs/GOAL.md`
+- 人工依赖：无。
+- 验证：分类表覆盖全部 50 个意图；USS `check-state.py` 和 `git diff --check` 通过；计划已明确本轮仅实现 R025、R026、R079。
+- Tag：`task-t20-safe-scope`（提交后创建）
+- 完成时间：2026-12-05 02:26:28（Asia/Shanghai）
+- 证据：`docs/SAFE-FEATURE-BACKLOG.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`
+
 <a id="t19"></a>
 ### T19 增加音量快路径路由提示与漏命中护栏 · 修改时间 2026-12-05 02:11:23（Asia/Shanghai）
 
