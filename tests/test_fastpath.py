@@ -255,6 +255,11 @@ class FastpathTest(unittest.TestCase):
     def test_status_query_ignores_chat(self) -> None:
         self.assertIsNone(fastpath.handle_status_query("你好"))
 
+    def test_volume_like_search_is_not_volume_clarification(self) -> None:
+        self.assertFalse(
+            fastpath.is_probable_volume_command("搜索调节音量的教程")
+        )
+
     def test_file_find_returns_limited_summary(self) -> None:
         paths = [
             "/Users/test/Desktop/README.md",
@@ -281,6 +286,16 @@ class FastpathTest(unittest.TestCase):
             reply = fastpath.handle_file_find("找一下 README 文件")
 
         self.assertEqual(reply, "没有找到相关文件")
+
+    def test_file_find_removes_download_folder_phrase(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_file_find("搜索下载文件夹里的 PDF")
+
+        self.assertEqual(reply, "没有找到相关文件")
+        self.assertEqual(run.call_args.args[0][-1], "pdf")
 
     def test_file_find_limits_long_result_summary(self) -> None:
         paths = [f"/Users/test/README-{index}.md" for index in range(12)]
@@ -311,6 +326,59 @@ class FastpathTest(unittest.TestCase):
         with patch("fastpath.subprocess.run") as run:
             self.assertIsNone(fastpath.handle_file_find("搜索 Swift 教程"))
         run.assert_not_called()
+
+    def test_file_find_guards_search_like_questions_and_urls(self) -> None:
+        utterances = [
+            "搜索 Docker 教程",
+            "搜索 invoice 模板",
+            "找一下 PDF 怎么编辑",
+            "搜索 https://example.com/file.pdf",
+        ]
+
+        with patch("fastpath.subprocess.run") as run:
+            for utterance in utterances:
+                with self.subTest(utterance=utterance):
+                    self.assertIsNone(fastpath.handle_file_find(utterance))
+        run.assert_not_called()
+
+    def test_file_find_preserves_english_word_boundaries(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_file_find("find my resume")
+
+        self.assertEqual(reply, "没有找到相关文件")
+        self.assertEqual(run.call_args.args[0][-1], "my resume")
+
+    def test_file_find_preserves_chinese_character_li(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_file_find("搜索阿里文件")
+
+        self.assertEqual(reply, "没有找到相关文件")
+        self.assertEqual(run.call_args.args[0][-1], "阿里")
+
+    def test_status_volume_error_has_status_context(self) -> None:
+        with patch(
+            "fastpath.read_current_volume",
+            side_effect=RuntimeError("音量操作失败：读取失败"),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "状态查询失败：音量操作失败：读取失败",
+            ):
+                fastpath.handle_status_query("当前音量多少")
+
+    def test_file_find_missing_command_has_file_context(self) -> None:
+        with patch("fastpath.subprocess.run", side_effect=FileNotFoundError):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "文件查找失败：找不到系统命令",
+            ):
+                fastpath.handle_file_find("找一下 README 文件")
 
 
 if __name__ == "__main__":

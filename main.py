@@ -402,14 +402,6 @@ def main() -> None:
             speak_text(volume_reply)
             return
 
-        if is_probable_volume_command(transcript):
-            prompt = "我没听清这条音量指令，请再说一次"
-            print("未命中音量快路径：疑似音量指令")
-            print(f"助手回复：{prompt}")
-            print("正在朗读提示...")
-            speak_text(prompt)
-            return
-
         status_reply = handle_status_query(transcript)
         if status_reply is not None:
             print("命中系统状态快路径")
@@ -424,6 +416,14 @@ def main() -> None:
             print(f"助手回复：{file_reply}")
             print("正在朗读结果...")
             speak_text(file_reply)
+            return
+
+        if is_probable_volume_command(transcript):
+            prompt = "我没听清这条音量指令，请再说一次"
+            print("未命中音量快路径：疑似音量指令")
+            print(f"助手回复：{prompt}")
+            print("正在朗读提示...")
+            speak_text(prompt)
             return
 
         print("进入 LLM 聊天")

@@ -102,7 +102,7 @@
 - Consumes: T20–T22 的实现和测试证据。
 - Produces: 安全功能完成清单与 `WAITING_USER` 汇总。
 
-- [ ] **Step 1: 逐项核对 R025、R026、R079 状态**
-- [ ] **Step 2: 运行完整回归、`check-state.py`、`git diff --check`**
-- [ ] **Step 3: 更新 GOAL/HANDOFF 和 WAITING_USER 汇总**
-- [ ] **Step 4: 提交并创建 `task-t23-safe-scope-audit` tag**
+- [x] **Step 1: 逐项核对 R025、R026、R079 状态**
+- [x] **Step 2: 运行完整回归、`check-state.py`、`git diff --check`**
+- [x] **Step 3: 更新 GOAL/HANDOFF 和 WAITING_USER 汇总**
+- [x] **Step 4: 提交并创建 `task-t23-safe-scope-audit` tag**

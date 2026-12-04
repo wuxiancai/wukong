@@ -1,6 +1,6 @@
 # 安全自动化功能范围
 
-最后更新：2026-12-05 02:25:52（Asia/Shanghai）
+最后更新：2026-12-05 02:38:45（Asia/Shanghai）
 
 ## 判定规则
 
@@ -8,6 +8,7 @@
 |---|---|
 | `DONE` | 已实现并有验证证据 |
 | `SAFE_TODO` | 不依赖私有 API、Accessibility/TCC 或高风险操作，本轮连续开发 |
+| `PARTIAL_SAFE` | 安全子集已实现；剩余槽位需要设备、参数验证或 GUI 验收 |
 | `WAITING_USER` | 需要真实听感、GUI 观察、权限、设备、产品决策或人工确认，明天统一处理 |
 | `EXCLUDED_TECH` | 明确依赖私有 API、Accessibility/TCC、屏幕录制或第三方特权依赖，不进入本轮 |
 | `EXCLUDED_RISK` | R2/R3、不可逆、网络中断、系统电源或高安全风险，不进入本轮 |
@@ -29,7 +30,7 @@
 | 09 | `sys.screenshot` | EXCLUDED_TECH | 屏幕录制 TCC |
 | 10 | `sys.power` | EXCLUDED_RISK | 锁屏/睡眠中断会话，SP-11 未完成 |
 | 11 | `sys.media.control` | EXCLUDED_TECH | MediaRemote 私有框架 |
-| 12 | `sys.status.query` | DONE | 已实现并真实验证时间、日期、电量、磁盘、IP、音量和 CPU；Wi-Fi SSID 仍需 Location 验证 |
+| 12 | `sys.status.query` | PARTIAL_SAFE | 已完成时间、日期、电量、磁盘、IP、音量和 CPU；Wi-Fi SSID 需 Location 验证，亮度状态属于排除项 |
 | 13 | `text.dictate` | EXCLUDED_TECH | Accessibility / CGEvent / 剪贴板 |
 | 14 | `text.edit.delete` | EXCLUDED_TECH | Accessibility / CGEvent |
 | 15 | `text.edit.undo` | EXCLUDED_TECH | CGEvent / 当前 App 状态 |
@@ -64,7 +65,7 @@
 | 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
 | 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
 | 46 | `session.control` | WAITING_USER | 当前单轮程序需先设计连续会话 |
-| 47 | `file.find` | DONE | 已实现只读 Spotlight 查询，限制长结果，不修改文件 |
+| 47 | `file.find` | PARTIAL_SAFE | 已完成只读名称/位置查询和前三项摘要；时间范围、kind 过滤及 HUD 列表需要额外验证 |
 | 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |
 | 49 | `file.organize` | EXCLUDED_RISK | 批量文件写入和高风险 |
 | 50 | `file.trash` | EXCLUDED_RISK | 删除到废纸篓，R3 |
@@ -90,4 +91,4 @@
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
 
-当前状态：R025、R026、R079 已完成；等待最终一致性审计。
+当前状态：R025 已完成；R026、R079 的安全子集已完成并通过独立审查；剩余子槽位进入等待清单。

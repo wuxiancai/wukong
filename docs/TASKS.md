@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t23"></a>
+### T23 审计安全自动化完成范围 · 修改时间 2026-12-05 02:38:45（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：审计 R025、R026、R079 和全部 50 项分类；汇总 12 个 `WAITING_USER` 能力；确认没有遗漏不需要私有 API/TCC 的可自动开发项。
+- 明确不做：不实现等待清单或排除项。
+- 直接前置：T22
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/REVIEW.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/TASKS.md`
+- 人工依赖：等待清单中的项目需要产品负责人明天统一处理。
+- 验证入口：`python -m pytest`、USS `check-state.py`、`git diff --check`。
+- 验证：50 项分类审计为 3 项完成、2 项安全子集部分完成、12 项 `WAITING_USER`、33 项排除；无剩余 `SAFE_TODO`；独立审查发现的 3 个 Important 已通过 RED→GREEN 修复；完整回归 48 项通过、13 个子用例通过。
+- Tag：`task-t23-safe-scope-audit`（提交后创建）
+- 完成时间：2026-12-05 02:38:45（Asia/Shanghai）
+- 证据：`docs/SAFE-FEATURE-BACKLOG.md`、`docs/WAITING_USER.md`、`docs/REVIEW.md`、`docs/TEST-REPORT.md`
+
 <a id="t22"></a>
 ### T22 实现只读文件查找 · 修改时间 2026-12-05 02:30:11（Asia/Shanghai）
 
@@ -21,7 +36,7 @@
 ### T21 实现通用快路径路由与系统状态查询 · 修改时间 2026-12-05 02:28:11（Asia/Shanghai）
 
 - 状态：PASSED
-- 范围：实现 R025/R026 的安全子集：时间、日期、电量、磁盘、本机 IP、当前音量、CPU；建立通用 `FastPathResult` 路由，保留音量命中与漏命中提示。
+- 范围：实现 R025/R026 的安全子集：时间、日期、电量、磁盘、本机 IP、当前音量、CPU；建立顺序快路径路由，保留音量命中与漏命中提示。
 - 明确不做：不实现 Wi-Fi SSID、亮度状态或其他需要 Location/TCC/私有 API 的查询。
 - 直接前置：T20
 - 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`

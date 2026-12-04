@@ -161,6 +161,8 @@ def is_probable_volume_command(text: str) -> bool:
     normalized = normalize_text(text)
     if not normalized or is_guarded(normalized):
         return False
+    if re.search(r"搜索|搜|查找|教程|怎么|如何|什么|模板|https?://|www\.", normalized):
+        return False
     if match_volume_command(text) is not None:
         return False
     has_volume_marker = any(marker in normalized for marker in VOLUME_MARKERS)
@@ -207,6 +209,8 @@ def run_readonly_command(command: list[str], *, failure_prefix: str) -> str:
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"{failure_prefix}：系统命令超时") from exc
+    except (FileNotFoundError, OSError) as exc:
+        raise RuntimeError(f"{failure_prefix}：找不到系统命令") from exc
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout).strip() or "系统命令执行失败"
         raise RuntimeError(f"{failure_prefix}：{detail}")
@@ -265,12 +269,19 @@ def handle_status_query(
     if normalized in {"还剩多少电", "电量多少", "电量还有多少", "电池还剩多少"}:
         return query_battery()
     if normalized in {"磁盘还剩多少空间", "磁盘还剩多少"}:
-        free_gb = shutil.disk_usage(Path.home()).free / 1024**3
+        try:
+            free_gb = shutil.disk_usage(Path.home()).free / 1024**3
+        except OSError as exc:
+            raise RuntimeError("状态查询失败：读取不到磁盘空间") from exc
         return f"磁盘剩余 {free_gb:.0f} GB"
     if normalized in {"本机ip", "ip地址"}:
         return query_local_ip()
     if normalized == "当前音量多少":
-        return f"当前音量 {read_current_volume()}%"
+        try:
+            volume = read_current_volume()
+        except RuntimeError as exc:
+            raise RuntimeError(f"状态查询失败：{exc}") from exc
+        return f"当前音量 {volume}%"
     if normalized == "cpu占用多少":
         return query_cpu_usage()
     return None
@@ -279,8 +290,16 @@ def handle_status_query(
 def parse_file_find(
     text: str,
 ) -> tuple[Path, str] | None:
-    normalized = normalize_text(text)
-    match = re.fullmatch(r"(?:找|找找|搜索|搜|find)(?P<query>.+)", normalized)
+    normalized = unicodedata.normalize("NFKC", text).strip().lower()
+    normalized = re.sub(r"[。.!！?？~～,，]+$", "", normalized)
+    normalized = re.sub(r"\s+", " ", normalized)
+    if re.search(r"https?://|www\.|怎么|如何|教程|模板", normalized):
+        return None
+
+    match = re.fullmatch(
+        r"(?:找一下|找找|找|搜索|搜一下|搜|find)\s*(?P<query>.+)",
+        normalized,
+    )
     if not match:
         return None
 
@@ -288,7 +307,7 @@ def parse_file_find(
         "文件",
         "文件夹",
         "pdf",
-        "doc",
+        "docx",
         "文档",
         "表格",
         "图片",
@@ -300,13 +319,13 @@ def parse_file_find(
         "发票",
         "简历",
         "readme",
-        "invoice",
         "resume",
     )
     if not any(hint in normalized for hint in hints):
         return None
 
     query = match.group("query")
+    query = re.sub(r"(?:文件夹里(?:的)?|里的)", "", query)
     location = Path.home()
     if "桌面" in query or "desktop" in query:
         location = Path.home() / "Desktop"

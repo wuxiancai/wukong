@@ -138,6 +138,37 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("助手回复：找到 1 个，第一个是 README.md", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
 
+    def test_file_find_runs_before_volume_clarification(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "ensure_transcription_ready"),
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="找一下调整音量的文件",
+            ),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(
+                main,
+                "handle_file_find",
+                return_value="找到 1 个，第一个是 音量说明.txt",
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+            patch.object(main.sys, "argv", ["main.py"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.main()
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("找到 1 个，第一个是 音量说明.txt")
+        self.assertIn("命中文件查找快路径", output.getvalue())
+        self.assertNotIn("我没听清这条音量指令", output.getvalue())
+
     def test_volume_execution_failure_is_reported_to_user(self) -> None:
         audio_path = Path("reports/recording.wav")
 

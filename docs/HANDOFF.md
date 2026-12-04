@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 02:30:11（Asia/Shanghai）
+最后更新：2026-12-05 02:38:45（Asia/Shanghai）
 
 ## 当前状态
 
@@ -19,6 +19,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T21](TASKS.md#t21) 完成只读系统状态查询：时间、日期、电量、磁盘、IP、当前音量和 CPU。命中时显示“命中系统状态快路径”，不调用 LLM。
 
 [T22](TASKS.md#t22) 完成只读文件查找：使用 Spotlight `mdfind`，命中时显示“命中文件查找快路径”，不会打开或修改文件；超过 10 条只朗读前三项。
+
+[T23](TASKS.md#t23) 完成安全范围最终审计和独立审查。无剩余的完整安全自动化项；14 个需要权限、GUI、真实设备或产品决策的条目记录在 [WAITING_USER.md](WAITING_USER.md)。
 
 ## 如何运行
 
@@ -52,8 +54,8 @@ python -m pytest
 
 ## 当前等待
 
-无。3 条音量规则已完成；其他系统控制、App、窗口、GUI 和唤醒词仍需另立任务。
+14 项等待产品负责人统一处理，见 [WAITING_USER.md](WAITING_USER.md)。私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T22](TASKS.md#t22)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)、[DOCUMENTATION.md](DOCUMENTATION.md)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。安全功能已全部实现，下一步为最终审计和 `WAITING_USER` 汇总。
+先读 [GOAL.md](GOAL.md)，再查看 [T23](TASKS.md#t23)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。自动安全开发阶段结束，等待产品负责人明天处理人工项。
