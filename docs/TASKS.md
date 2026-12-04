@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t27"></a>
+### T27 复审新增快捷指令与扩展安全项 · 修改时间 2026-12-05 06:32:18（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：复审 T24–T26，修复原始 Top 50 说法“列一下能跑的流程”的归一化遗漏；核对最终安全计数、等待清单和独立审查结论。
+- 明确不做：不实现任何 `WAITING_USER` 或排除项。
+- 直接前置：T26
+- 写入路径：`fastpath.py`、`tests/test_fastpath.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/REVIEW.md`
+- 人工依赖：无。
+- 验证入口：`python -m pytest`、USS `check-state.py`、`git diff --check`。
+- 验证：第二轮独立审查发现 4 个 Important 和 4 个 Minor；已修复“今天修改”文件名污染、Wi-Fi 关闭判断、正式短语“列一下能跑的流程”、上周自然周范围、知识问题误吞、IP 问法漏路由、音量知识问题误吞和文档计数漂移；完整回归 62 项通过、16 个子用例通过。
+- Tag：`task-t27-safe-extension-audit`（提交后创建）
+- 完成时间：2026-12-05 06:32:18（Asia/Shanghai）
+- 证据：`docs/REVIEW.md`、`tests/test_fastpath.py`、`docs/TEST-REPORT.md`
+
 <a id="t26"></a>
 ### T26 增加快捷指令只读列表 · 修改时间 2026-12-05 06:24:45（Asia/Shanghai）
 

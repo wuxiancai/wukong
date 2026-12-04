@@ -174,3 +174,26 @@
 - [x] **Step 3: 用 `shortcuts list` 实现只读查询和最多五项摘要**
 - [x] **Step 4: 运行完整回归并真实执行**
 - [x] **Step 5: 更新文档、commit、创建 `task-t26-shortcut-list` tag**
+
+### Task 8: 第二轮安全扩展复审
+
+**Files:**
+- Modify: `fastpath.py`
+- Modify: `tests/test_fastpath.py`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+- Modify: `docs/REVIEW.md`
+- Modify: `docs/SAFE-FEATURE-BACKLOG.md`
+- Modify: `docs/WAITING_USER.md`
+
+**Interfaces:**
+- Consumes: T24–T26 的实现与测试证据。
+- Produces: 修复后的 Wi-Fi、日期、自然周和正式短语回归。
+
+- [x] **Step 1: 运行第二轮独立审查**
+- [x] **Step 2: 修复全部 Important findings 并补 RED→GREEN 测试**
+- [x] **Step 3: 修复关键 Minor 路由和文档漂移**
+- [x] **Step 4: 运行完整回归并核对 50 项计数**
+- [x] **Step 5: 更新文档、commit、创建 `task-t27-safe-extension-audit` tag**

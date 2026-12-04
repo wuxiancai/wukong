@@ -172,7 +172,11 @@ def is_probable_volume_command(text: str) -> bool:
     normalized = normalize_text(text)
     if not normalized or is_guarded(normalized):
         return False
-    if re.search(r"搜索|搜|查找|教程|怎么|如何|什么|模板|https?://|www\.", normalized):
+    if re.search(
+        r"搜索|搜|查找|教程|怎么|如何|什么|模板|讲|介绍|技巧|方法|原理|区别|知识|"
+        r"最佳实践|https?://|www\.",
+        normalized,
+    ):
         return False
     if match_volume_command(text) is not None:
         return False
@@ -273,6 +277,12 @@ def query_wifi_ssid() -> str:
         raise RuntimeError("状态查询失败：找不到 Wi-Fi 设备")
 
     interface = match.group(1)
+    power = run_status_command(
+        [str(NETWORKSETUP), "-getairportpower", interface]
+    )
+    if re.search(r":\s*Off\b", power, re.IGNORECASE):
+        return "Wi-Fi 已关闭"
+
     output = run_status_command(
         [str(NETWORKSETUP), "-getairportnetwork", interface]
     )
@@ -314,7 +324,7 @@ def handle_status_query(
         except OSError as exc:
             raise RuntimeError("状态查询失败：读取不到磁盘空间") from exc
         return f"磁盘剩余 {free_gb:.0f} GB"
-    if normalized in {"本机ip", "ip地址"}:
+    if normalized in {"本机ip", "ip地址", "本机ip是多少", "ip地址是多少"}:
         return query_local_ip()
     if normalized in {"我连的哪个wifi", "我连的什么wifi"}:
         return query_wifi_ssid()
@@ -329,11 +339,18 @@ def handle_status_query(
     return None
 
 
-def parse_file_find(text: str) -> FileSearch | None:
+def parse_file_find(
+    text: str,
+    *,
+    now: datetime | None = None,
+) -> FileSearch | None:
     normalized = unicodedata.normalize("NFKC", text).strip().lower()
     normalized = re.sub(r"[。.!！?？~～,，]+$", "", normalized)
     normalized = re.sub(r"\s+", " ", normalized)
-    if re.search(r"https?://|www\.|怎么|如何|教程|模板", normalized):
+    if re.search(
+        r"https?://|www\.|怎么|如何|教程|模板|最佳实践|技巧",
+        normalized,
+    ):
         return None
 
     match = re.fullmatch(
@@ -397,8 +414,13 @@ def parse_file_find(text: str) -> FileSearch | None:
         time_range = "yesterday"
         query = query.replace("昨天", "")
     elif "上周" in query:
-        time_range = "days:7"
+        current = now or datetime.now().astimezone()
+        weekday = current.weekday()
+        time_range = f"prev_week:{weekday + 7}:{weekday}"
         query = query.replace("上周", "")
+
+    if time_range is not None:
+        query = re.sub(r"(?:修改|更新|新建)(?:的)?", "", query)
 
     kind = "any"
     kind_patterns = (
@@ -414,6 +436,7 @@ def parse_file_find(text: str) -> FileSearch | None:
             break
 
     query = re.sub(r"的", "", query)
+    query = re.sub(r"\s+", " ", query).strip()
     query = re.sub(r"(?:文件|文件夹)$", "", query).strip()
     if not query and kind == "any" and time_range is None:
         return None
@@ -445,6 +468,10 @@ def build_spotlight_query(search: FileSearch) -> str:
     elif search.time_range == "yesterday":
         conditions.append("kMDItemFSContentChangeDate >= $time.today(-1)")
         conditions.append("kMDItemFSContentChangeDate < $time.today(0)")
+    elif search.time_range and search.time_range.startswith("prev_week:"):
+        _, start, end = search.time_range.split(":", 2)
+        conditions.append(f"kMDItemFSContentChangeDate >= $time.today(-{start})")
+        conditions.append(f"kMDItemFSContentChangeDate < $time.today(-{end})")
     elif search.time_range and search.time_range.startswith("days:"):
         days = search.time_range.split(":", 1)[1]
         conditions.append(f"kMDItemFSContentChangeDate >= $time.today(-{days})")
@@ -454,8 +481,12 @@ def build_spotlight_query(search: FileSearch) -> str:
     return " && ".join(conditions)
 
 
-def handle_file_find(text: str) -> str | None:
-    parsed = parse_file_find(text)
+def handle_file_find(
+    text: str,
+    *,
+    now: datetime | None = None,
+) -> str | None:
+    parsed = parse_file_find(text, now=now)
     if parsed is None:
         return None
     if parsed.kind == "any" and parsed.time_range is None:
@@ -493,6 +524,7 @@ def handle_shortcut_list(text: str) -> str | None:
         "我有哪些快捷指令",
         "列出能跑的流程",
         "列一下能跑的流程",
+        "列能跑的流程",
         "listmyshortcuts",
         "看看我的自动化",
         "列出快捷指令",

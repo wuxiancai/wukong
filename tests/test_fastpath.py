@@ -219,6 +219,16 @@ class FastpathTest(unittest.TestCase):
 
         self.assertEqual(reply, "本机 IP 192.168.1.23")
 
+    def test_status_query_accepts_ip_question_phrase(self) -> None:
+        with patch(
+            "fastpath.query_local_ip",
+            return_value="本机 IP 192.168.1.23",
+        ):
+            self.assertEqual(
+                fastpath.handle_status_query("本机 IP 是多少"),
+                "本机 IP 192.168.1.23",
+            )
+
     def test_status_query_returns_volume_and_cpu(self) -> None:
         def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
             return subprocess.CompletedProcess(
@@ -247,6 +257,9 @@ class FastpathTest(unittest.TestCase):
                 "Hardware Port: Wi-Fi\nDevice: en0\n\n"
                 "Hardware Port: Ethernet\nDevice: en1\n"
             ),
+            ("networksetup", "-getairportpower", "en0"): (
+                "Wi-Fi Power (en0): On\n"
+            ),
             ("networksetup", "-getairportnetwork", "en0"): (
                 "Current Wi-Fi Network: HomeWiFi\n"
             ),
@@ -267,10 +280,16 @@ class FastpathTest(unittest.TestCase):
         def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
             if command[-1] == "-listallhardwareports":
                 output = "Hardware Port: Wi-Fi\nDevice: en0\n"
+            elif "-getairportpower" in command:
+                output = (
+                    "Wi-Fi Power (en0): Off\n"
+                    if mode["value"] == "off"
+                    else "Wi-Fi Power (en0): On\n"
+                )
             elif mode["value"] == "disconnected":
                 output = "You are not associated with an AirPort network.\n"
             else:
-                output = "Wi-Fi is off.\n"
+                output = "Current Wi-Fi Network: HomeWiFi\n"
             return subprocess.CompletedProcess(command, 0, output, "")
 
         with patch("fastpath.subprocess.run", side_effect=fake_run):
@@ -299,9 +318,14 @@ class FastpathTest(unittest.TestCase):
         self.assertIsNone(fastpath.handle_status_query("你好"))
 
     def test_volume_like_search_is_not_volume_clarification(self) -> None:
-        self.assertFalse(
-            fastpath.is_probable_volume_command("搜索调节音量的教程")
-        )
+        for utterance in (
+            "搜索调节音量的教程",
+            "讲一下音量调节技巧",
+        ):
+            with self.subTest(utterance=utterance):
+                self.assertFalse(
+                    fastpath.is_probable_volume_command(utterance)
+                )
 
     def test_file_find_returns_limited_summary(self) -> None:
         paths = [
@@ -369,6 +393,18 @@ class FastpathTest(unittest.TestCase):
         self.assertIn('kMDItemContentTypeTree == "public.pdf"', query)
         self.assertIn("kMDItemFSContentChangeDate >= $time.today(-7)", query)
 
+    def test_file_find_strips_recent_change_words(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.handle_file_find("找一下今天修改的 README 文件")
+
+        query = run.call_args.args[0][-1]
+        self.assertIn('kMDItemFSName == "*readme*"c', query)
+        self.assertIn("kMDItemFSContentChangeDate >= $time.today(0)", query)
+        self.assertNotIn("修改", query)
+
     def test_file_find_image_today_uses_desktop_and_date_filter(self) -> None:
         with patch(
             "fastpath.subprocess.run",
@@ -395,15 +431,18 @@ class FastpathTest(unittest.TestCase):
         self.assertIn("kMDItemFSContentChangeDate < $time.today(0)", query)
 
     def test_file_find_document_last_week_uses_extension_filter(self) -> None:
+        now = datetime(2026, 12, 5, 9, 8, tzinfo=ZoneInfo("Asia/Shanghai"))
+
         with patch(
             "fastpath.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, "", ""),
         ) as run:
-            fastpath.handle_file_find("找一下上周的文档")
+            fastpath.handle_file_find("找一下上周的文档", now=now)
 
         query = run.call_args.args[0][-1]
         self.assertIn("*.docx", query)
-        self.assertIn("kMDItemFSContentChangeDate >= $time.today(-7)", query)
+        self.assertIn("kMDItemFSContentChangeDate >= $time.today(-12)", query)
+        self.assertIn("kMDItemFSContentChangeDate < $time.today(-5)", query)
 
     def test_shortcut_list_summarizes_first_five(self) -> None:
         output = "\n".join(["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"])
@@ -429,6 +468,15 @@ class FastpathTest(unittest.TestCase):
             reply = fastpath.handle_shortcut_list("有没有跟备份相关的")
 
         self.assertEqual(reply, "找到 2 个：备份笔记、备份照片")
+
+    def test_shortcut_list_accepts_top50_phrase_with_filler(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "早安流程\n", ""),
+        ):
+            reply = fastpath.handle_shortcut_list("列一下能跑的流程")
+
+        self.assertEqual(reply, "共有 1 个，前五个是 早安流程")
 
     def test_shortcut_list_empty_and_failure(self) -> None:
         with patch(
@@ -475,6 +523,7 @@ class FastpathTest(unittest.TestCase):
             "搜索 invoice 模板",
             "找一下 PDF 怎么编辑",
             "搜索 https://example.com/file.pdf",
+            "找一下代码优化的最佳实践",
         ]
 
         with patch("fastpath.subprocess.run") as run:
