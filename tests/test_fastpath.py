@@ -338,7 +338,10 @@ class FastpathTest(unittest.TestCase):
             reply = fastpath.handle_file_find("搜索下载文件夹里的 PDF")
 
         self.assertEqual(reply, "没有找到相关文件")
-        self.assertEqual(run.call_args.args[0][-1], "pdf")
+        self.assertIn(
+            'kMDItemContentTypeTree == "public.pdf"',
+            run.call_args.args[0][-1],
+        )
 
     def test_file_find_limits_long_result_summary(self) -> None:
         paths = [f"/Users/test/README-{index}.md" for index in range(12)]
@@ -353,6 +356,54 @@ class FastpathTest(unittest.TestCase):
             reply,
             "找到 10 个以上，前三个是 README-0.md、README-1.md、README-2.md",
         )
+
+    def test_file_find_pdf_with_recent_days_uses_spotlight_filters(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_file_find("找一下最近7天的 PDF 文件")
+
+        self.assertEqual(reply, "没有找到相关文件")
+        query = run.call_args.args[0][-1]
+        self.assertIn('kMDItemContentTypeTree == "public.pdf"', query)
+        self.assertIn("kMDItemFSContentChangeDate >= $time.today(-7)", query)
+
+    def test_file_find_image_today_uses_desktop_and_date_filter(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.handle_file_find("找一下今天桌面上的图片")
+
+        command = run.call_args.args[0]
+        self.assertIn(str(fastpath.Path.home() / "Desktop"), command)
+        query = command[-1]
+        self.assertIn('kMDItemContentTypeTree == "public.image"', query)
+        self.assertIn("kMDItemFSContentChangeDate >= $time.today(0)", query)
+
+    def test_file_find_code_yesterday_uses_date_range(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.handle_file_find("找一下昨天的代码")
+
+        query = run.call_args.args[0][-1]
+        self.assertIn('kMDItemContentTypeTree == "public.source-code"', query)
+        self.assertIn("kMDItemFSContentChangeDate >= $time.today(-1)", query)
+        self.assertIn("kMDItemFSContentChangeDate < $time.today(0)", query)
+
+    def test_file_find_document_last_week_uses_extension_filter(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.handle_file_find("找一下上周的文档")
+
+        query = run.call_args.args[0][-1]
+        self.assertIn("*.docx", query)
+        self.assertIn("kMDItemFSContentChangeDate >= $time.today(-7)", query)
 
     def test_file_find_failure_is_explicit(self) -> None:
         with patch(

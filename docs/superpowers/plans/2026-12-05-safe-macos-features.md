@@ -128,3 +128,25 @@
 - [x] **Step 3: 实现 Wi-Fi 设备发现与 SSID 只读查询**
 - [x] **Step 4: 运行完整回归并真实执行查询**
 - [x] **Step 5: 更新文档、commit、创建 `task-t24-wifi-ssid` tag**
+
+### Task 6: 文件查找 kind 与时间过滤
+
+**Files:**
+- Modify: `fastpath.py`
+- Modify: `tests/test_fastpath.py`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+- Modify: `docs/SAFE-FEATURE-BACKLOG.md`
+- Modify: `docs/WAITING_USER.md`
+
+**Interfaces:**
+- Consumes: `handle_file_find(text: str) -> str | None`
+- Produces: `FileSearch` 参数对象和带 kind/时间过滤的 Spotlight 查询
+
+- [x] **Step 1: 写 PDF/图片/文档/代码以及今天/昨天/最近 N 天/上周测试**
+- [x] **Step 2: 运行聚焦测试并确认 RED**
+- [x] **Step 3: 构造 Spotlight 查询表达式并保持只读**
+- [x] **Step 4: 运行完整回归与真实查询**
+- [x] **Step 5: 更新文档、commit、创建 `task-t25-file-filters` tag**

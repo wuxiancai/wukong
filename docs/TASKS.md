@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t25"></a>
+### T25 增加文件查找 kind 与时间过滤 · 修改时间 2026-12-05 06:23:10（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：为只读文件查找增加 PDF、图片、文档、代码类型过滤，以及今天、昨天、最近 N 天、上周时间过滤；使用 Spotlight 查询表达式，不修改文件。
+- 明确不做：不实现 HUD 列表，不打开或修改文件。
+- 直接前置：T24
+- 写入路径：`fastpath.py`、`tests/test_fastpath.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/WAITING_USER.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`README.md`
+- 人工依赖：无；Spotlight 表达式已做只读探针。
+- 验证入口：`python -m pytest`。
+- 验证：先写 PDF、图片、文档、代码、今天、昨天、最近 N 天和上周测试并确认 RED；完整回归 54 项通过、13 个子用例通过；真实查询“今天修改的 README 文件”返回 9 条结果摘要；查询始终只读。
+- Tag：`task-t25-file-filters`（提交后创建）
+- 完成时间：2026-12-05 06:23:10（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`docs/TEST-REPORT.md`
+
 <a id="t24"></a>
 ### T24 增加 Wi-Fi SSID 只读查询 · 修改时间 2026-12-05 06:21:03（Asia/Shanghai）
 

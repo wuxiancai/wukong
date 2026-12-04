@@ -66,6 +66,14 @@ class VolumeCommand:
     requested_value: int | None = None
 
 
+@dataclass(frozen=True)
+class FileSearch:
+    location: Path
+    query: str
+    kind: str = "any"
+    time_range: str | None = None
+
+
 def chinese_number_to_int(value: str) -> int | None:
     if value.isdigit():
         return int(value)
@@ -320,9 +328,7 @@ def handle_status_query(
     return None
 
 
-def parse_file_find(
-    text: str,
-) -> tuple[Path, str] | None:
+def parse_file_find(text: str) -> FileSearch | None:
     normalized = unicodedata.normalize("NFKC", text).strip().lower()
     normalized = re.sub(r"[。.!！?？~～,，]+$", "", normalized)
     normalized = re.sub(r"\s+", " ", normalized)
@@ -341,10 +347,14 @@ def parse_file_find(
         "文件夹",
         "pdf",
         "docx",
+        "xlsx",
+        "pptx",
         "文档",
         "表格",
         "图片",
         "截图",
+        "照片",
+        "代码",
         "桌面",
         "下载",
         "文稿",
@@ -353,6 +363,9 @@ def parse_file_find(
         "简历",
         "readme",
         "resume",
+        "word",
+        "excel",
+        "code",
     )
     if not any(hint in normalized for hint in hints):
         return None
@@ -366,29 +379,101 @@ def parse_file_find(
     elif "下载" in query or "downloads" in query:
         location = Path.home() / "Downloads"
         query = re.sub(r"下载|downloads|上的|里的|中的|的", "", query)
-    elif "文稿" in query or "文档" in query:
+    elif "文稿" in query or "文档文件夹" in query:
         location = Path.home() / "Documents"
-        query = re.sub(r"文稿|文档|上的|里的|中的|的", "", query)
+        query = re.sub(r"文稿|文档文件夹|上的|里的|中的|的", "", query)
 
+    time_range = None
+    recent_days = re.search(r"最近(\d{1,3})天", query)
+    if recent_days:
+        days = max(1, min(365, int(recent_days.group(1))))
+        time_range = f"days:{days}"
+        query = query.replace(recent_days.group(0), "")
+    elif "今天" in query:
+        time_range = "today"
+        query = query.replace("今天", "")
+    elif "昨天" in query:
+        time_range = "yesterday"
+        query = query.replace("昨天", "")
+    elif "上周" in query:
+        time_range = "days:7"
+        query = query.replace("上周", "")
+
+    kind = "any"
+    kind_patterns = (
+        ("pdf", r"pdf"),
+        ("image", r"图片|截图|照片|image"),
+        ("code", r"代码|源码|code"),
+        ("doc", r"文档|表格|word|excel|docx|xlsx|pptx"),
+    )
+    for kind_name, pattern in kind_patterns:
+        if re.search(pattern, query):
+            kind = kind_name
+            query = re.sub(pattern, "", query)
+            break
+
+    query = re.sub(r"的", "", query)
     query = re.sub(r"(?:文件|文件夹)$", "", query).strip()
-    if not query:
+    if not query and kind == "any" and time_range is None:
         return None
-    return location, query
+    return FileSearch(location, query, kind, time_range)
+
+
+def build_spotlight_query(search: FileSearch) -> str:
+    conditions = []
+    if search.query:
+        escaped = search.query.replace("\\", "\\\\").replace('"', '\\"')
+        conditions.append(f'kMDItemFSName == "*{escaped}*"c')
+
+    kind_conditions = {
+        "pdf": 'kMDItemContentTypeTree == "public.pdf"',
+        "image": 'kMDItemContentTypeTree == "public.image"',
+        "code": 'kMDItemContentTypeTree == "public.source-code"',
+        "doc": (
+            '(kMDItemFSName == "*.doc"c || kMDItemFSName == "*.docx"c '
+            '|| kMDItemFSName == "*.xls"c || kMDItemFSName == "*.xlsx"c '
+            '|| kMDItemFSName == "*.ppt"c || kMDItemFSName == "*.pptx"c '
+            '|| kMDItemFSName == "*.rtf"c || kMDItemFSName == "*.txt"c)'
+        ),
+    }
+    if search.kind in kind_conditions:
+        conditions.append(kind_conditions[search.kind])
+
+    if search.time_range == "today":
+        conditions.append("kMDItemFSContentChangeDate >= $time.today(0)")
+    elif search.time_range == "yesterday":
+        conditions.append("kMDItemFSContentChangeDate >= $time.today(-1)")
+        conditions.append("kMDItemFSContentChangeDate < $time.today(0)")
+    elif search.time_range and search.time_range.startswith("days:"):
+        days = search.time_range.split(":", 1)[1]
+        conditions.append(f"kMDItemFSContentChangeDate >= $time.today(-{days})")
+
+    if not conditions:
+        raise RuntimeError("文件查找失败：缺少搜索条件")
+    return " && ".join(conditions)
 
 
 def handle_file_find(text: str) -> str | None:
     parsed = parse_file_find(text)
     if parsed is None:
         return None
-    location, query = parsed
-    output = run_readonly_command(
-        [
+    if parsed.kind == "any" and parsed.time_range is None:
+        command = [
             str(MDFIND),
             "-onlyin",
-            str(location),
+            str(parsed.location),
             "-name",
-            query,
-        ],
+            parsed.query,
+        ]
+    else:
+        command = [
+            str(MDFIND),
+            "-onlyin",
+            str(parsed.location),
+            build_spotlight_query(parsed),
+        ]
+    output = run_readonly_command(
+        command,
         failure_prefix="文件查找失败",
     )
     paths = [line.strip() for line in output.splitlines() if line.strip()]

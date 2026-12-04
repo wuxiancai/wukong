@@ -65,7 +65,7 @@
 | 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
 | 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
 | 46 | `session.control` | WAITING_USER | 当前单轮程序需先设计连续会话 |
-| 47 | `file.find` | PARTIAL_SAFE | 已完成只读名称/位置查询和前三项摘要；时间范围、kind 过滤及 HUD 列表需要额外验证 |
+| 47 | `file.find` | PARTIAL_SAFE | 已完成名称、位置、kind 和时间过滤及前三项摘要；HUD 列表属于排除的 GUI 能力 |
 | 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |
 | 49 | `file.organize` | EXCLUDED_RISK | 批量文件写入和高风险 |
 | 50 | `file.trash` | EXCLUDED_RISK | 删除到废纸篓，R3 |

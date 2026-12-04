@@ -38,7 +38,7 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 
 ## 03 当前状态
 
-- 阶段与当前任务：MVP-1 与 T15–T24 均已 `PASSED`；下一步继续文件查找的 kind/时间参数。
+- 阶段与当前任务：MVP-1 与 T15–T25 均已 `PASSED`；继续审计是否还有无需人工的安全项。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
 - 已完成：真实录音 5.69 秒；本地转写为“您好 请用一句话介绍你自己”；Qwen 返回非空回复；产品负责人听到 `say` 中文朗读并确认一切正常。
 - SP-11 结果：`0`、`50`、`100`、`150` 四档全部成功；`150` 在执行前钳制为 `100`；最大设置耗时 192.0 ms；未观察到额外授权提示；输入音量未变，原输出音量和静音状态已恢复。
@@ -50,15 +50,16 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 - T22 结果：只读 Spotlight 文件查找已实现；普通搜索不会误触发，超过 10 条只朗读前三项，不修改或打开文件。
 - T23 结果：50 项审计为 3 项完成、2 项安全子集部分完成、12 项 `WAITING_USER`、33 项排除；独立审查无 Critical，3 个 Important 全部修复。
 - T24 结果：Wi-Fi SSID 只读查询已实现；已连接、未连接和关闭状态均有明确回答，当前环境验证未触发额外权限。
-- 下一步：继续实现 R079 的 kind 和时间范围过滤；其他人工项保持等待。
-- WAITING_USER：13 项，见 [docs/WAITING_USER.md](WAITING_USER.md)。
+- T25 结果：文件查找已支持 PDF、图片、文档、代码类型及今天、昨天、最近 N 天、上周过滤；真实只读查询和 54 项回归通过。
+- 下一步：重新审计安全范围，确认没有剩余无需人工的完整功能。
+- WAITING_USER：12 项，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：无。
-- 修改时间：2026-12-05 06:21:03（Asia/Shanghai）
+- 修改时间：2026-12-05 06:23:10（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 最近完成任务：[docs/TASKS.md#t24](TASKS.md#t24)
-- 上一项完成任务：[docs/TASKS.md#t23](TASKS.md#t23)
+- 最近完成任务：[docs/TASKS.md#t25](TASKS.md#t25)
+- 上一项完成任务：[docs/TASKS.md#t24](TASKS.md#t24)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)
 - 安全范围：[docs/SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)
