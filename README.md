@@ -1,12 +1,12 @@
 # DaSheng 语音智能体
 
-DaSheng 的最终目标是 macOS 语音智能体。当前开发 **MVP-1 纯语音聊天与 3 条音量快路径**。
+DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯语音聊天与 3 条音量快路径**。
 
 当前版本可以完成麦克风录音、本地 `whisper.cpp` 转写和 LLM 对话，也支持 3 条音量语音指令。
 
 ## 当前范围
 
-MVP-1 只验证这一条链路：
+当前语音链路：
 
 ```text
 终端启动 -> 麦克风录音 -> 本地 whisper.cpp 转写
@@ -24,7 +24,7 @@ MVP-1 只验证这一条链路：
 - GUI
 - 打包成 `.app`
 
-详细范围见 [docs/MVP-1语音链路.md](docs/MVP-1语音链路.md)。
+当前范围的唯一入口见 [docs/GOAL.md](docs/GOAL.md)。[docs/MVP-1语音链路.md](docs/MVP-1语音链路.md) 是后续音量增量之前的历史基线。
 
 ## 运行环境
 
@@ -162,10 +162,12 @@ DaSheng 语音智能体 0.1.0
 
 - 每次改动都提供「如何验证」的命令和预期结果。
 - 一次只改一处。
-- 每完成一个任务提交一次本地 Git commit。
+- 任务完成时立即同步任务、GOAL 和其他当前状态文档。
+- 通过验证后提交一次本地 Git commit，并在最终 commit 上创建任务级 annotated tag。
+- tag 不得移动或删除；回退优先使用 `git revert`。
 - 安装依赖、更换方案或配置 API Key 前先询问产品负责人。
 
-完整规则见 [AGENTS.md](AGENTS.md)，项目当前状态见 [docs/GOAL.md](docs/GOAL.md)。
+完整规则见 [AGENTS.md](AGENTS.md) 和 [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)，项目当前状态见 [docs/GOAL.md](docs/GOAL.md)。
 
 固定回归验证：
 

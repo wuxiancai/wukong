@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t18"></a>
+### T18 固化文档一致性与任务级 tag 规则 · 修改时间 2026-12-05 02:01:46（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：修复 GOAL 当前范围漂移；固化“完成即更新文档、完成后 commit、最终 commit 打 annotated tag、tag 不得移动、优先 revert 回退”的项目规则；明确当前状态文档和历史基线文档的边界。
+- 明确不做：不修改产品代码，不改变语音或音量功能行为。
+- 直接前置：T17
+- 写入路径：`AGENTS.md`、`README.md`、`docs/DOCUMENTATION.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/LESSONS.md`、`docs/MVP-1语音链路.md`、`docs/TASKS.md`
+- 人工依赖：无；产品负责人已明确要求在任务完成时打 tag，并确保文档不再漂移。
+- 路由说明：轻量路径；仅文档和工程流程变更，无技术方案或产品能力增量。
+- 验证：运行 USS `check-state.py`、`git diff --check` 和文档一致性关键词检查；核对 GOAL、README、AGENTS、HANDOFF 与 TASKS 的当前范围一致；提交后创建并验证 `task-t18-doc-consistency` annotated tag。
+- Tag：`task-t18-doc-consistency`（提交后创建）
+- 完成时间：2026-12-05 02:01:46（Asia/Shanghai）
+- 证据：`docs/DOCUMENTATION.md`、本任务记录、tag 验证输出
+
 <a id="t17"></a>
 ### T17 修复 ASR 同音误识导致音量快路径漏命中 · 修改时间 2026-12-05 01:42:11（Asia/Shanghai）
 
@@ -13,6 +28,7 @@
 - 写入路径：`fastpath.py`、`tests/test_fastpath.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`
 - 验证：回归测试先因返回 `None` 失败，修复后通过；真实执行“请把应量调到30%”返回“音量 30%”，系统从 `output volume:0, output muted:true` 变为 `output volume:30, output muted:false`，随后恢复原状态；完整回归 23 项通过。
 - 完成时间：2026-12-05 01:42:11（Asia/Shanghai）
+- Tag：`task-t17-asr-volume-alias`（2026-12-05 回溯创建）
 - 证据：`reports/recording.txt`、`tests/test_fastpath.py`、`docs/LESSONS.md`
 
 <a id="t16"></a>
@@ -29,6 +45,7 @@
 - 验证：激活 `.venv` 后运行 `python -m pytest`，22 项全部通过；真实调用 `osascript` 将音量从 38 调到 30，再执行“大声一点”到 40、“小声一点”到 30，“静音”和“取消静音”均成功；“我昨天把音量调到30%了”保持 30 不变；“你好”不命中快路径；测试后恢复原音量 38 和未静音状态。
 - 失败路径：模拟 `osascript` 返回非零退出码，用户会看到“音量操作失败：请检查当前终端是否有控制系统音量的权限。系统信息：……”，不会静默或转入 LLM。
 - 完成时间：2026-12-05 01:31:35（Asia/Shanghai）
+- Tag：`task-t16-volume-fastpath`（2026-12-05 回溯创建）
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t15"></a>
@@ -42,6 +59,7 @@
 - 验证：运行 `python spikes/volume_probe.py`，四档均设置成功并与回读一致；`150` 实际写入并回读 `100`，未报错；设置耗时 159.6–192.0 ms；未观察到 Automation、辅助功能或屏幕录制授权提示；输入音量始终为 69；测试后输出音量和静音状态恢复为运行前的 38、未静音。
 - 额外发现：当前 macOS 将 `0` 音量回读为 `output muted:true`，随后设置非零音量会恢复未静音。
 - 完成时间：2026-12-05 01:25:45（Asia/Shanghai）
+- Tag：`task-t15-volume-spike`（2026-12-05 回溯创建）
 - 证据：`reports/volume_spike.md`
 
 <a id="t14"></a>
