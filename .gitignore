@@ -5,6 +5,11 @@
 *.wav
 reports/
 
+# 本地语音识别资源
+models/*.bin
+third_party/*.zip
+third_party/whisper.cpp/
+
 # Python 缓存和虚拟环境
 __pycache__/
 *.py[cod]

@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t06"></a>
+### T06 准备本地 whisper.cpp 与模型目录 · 修改时间 2026-12-04 22:53:46（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：创建 `models/README.md` 和 `third_party/README.md`，记录官方下载地址、推荐文件名、SHA-256、放置位置和安装方式；忽略模型二进制、源码压缩包与本地编译目录。
+- 直接前置：T05
+- 写入路径：`.gitignore`、`models/README.md`、`third_party/README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人自行下载 `ggml-small.bin`；是否通过 Homebrew 安装 `whisper.cpp` 仍需确认。
+- 验证：官方 model 下载地址返回文件大小 487,601,967 字节；GitHub v1.9.6 源码地址可访问；`git check-ignore` 确认 `models/*.bin`、源码 ZIP 和本地编译目录均被忽略；USS 状态检查通过。
+- 完成时间：2026-12-04 22:53:46（Asia/Shanghai）
+- 证据：`models/README.md`、`third_party/README.md`、`.gitignore`
+
 <a id="t05"></a>
 ### T05 修复系统 Python 缺少项目依赖的启动错误 · 修改时间 2026-12-04 22:53:17（Asia/Shanghai）
 
