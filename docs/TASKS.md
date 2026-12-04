@@ -1,0 +1,39 @@
+# DaSheng 语音智能体任务
+
+状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
+
+<a id="t01"></a>
+### T01 建立 MVP-1 范围与项目规则 · 修改时间 2026-12-04 22:31:58（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：读取 PRD 中的语音链路，建立 `AGENTS.md`、MVP-1 范围记录、`GOAL.md` 和任务列表。
+- 直接前置：无
+- 写入路径：`AGENTS.md`、`docs/MVP-1语音链路.md`、`docs/GOAL.md`、`docs/TASKS.md`
+- 人工依赖：无
+- 验证：运行 USS `check-state.py`，通过；运行 `git diff --check`，通过；检查全部引用文件存在，通过；用关键词核对项目规则和 MVP-1 边界，通过。
+- 完成时间：2026-12-04 22:31:58（Asia/Shanghai）
+- 证据：本文件 T01 记录、`AGENTS.md`、`docs/MVP-1语音链路.md`、`docs/GOAL.md`
+
+<a id="t03"></a>
+### T03 创建可运行入口 · 修改时间 2026-12-04 22:31:32（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：创建 `main.py`，当前只打印版本号 `0.1.0`。
+- 直接前置：T02
+- 写入路径：`main.py`
+- 人工依赖：无
+- 验证：运行 `python main.py`，终端只输出 `0.1.0`。
+- 完成时间：未完成
+- 证据：待验证
+
+<a id="t02"></a>
+### T02 创建项目骨架 · 修改时间 2026-12-04 22:31:32（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：创建 `requirements.txt`、`.gitignore`、`README.md`，说明当前运行方式、后续依赖和验证方法。
+- 直接前置：T01
+- 写入路径：`requirements.txt`、`.gitignore`、`README.md`
+- 人工依赖：无；本任务不安装依赖。
+- 验证：检查 `.gitignore` 包含 `.env`、`*.wav`、`__pycache__/`、`reports/`；README 的运行命令与当前无第三方依赖的入口一致。
+- 完成时间：未完成
+- 证据：待验证
