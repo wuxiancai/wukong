@@ -3,17 +3,17 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t14"></a>
-### T14 手动验收完整语音对话 · 修改时间 2026-12-05 00:44:44（Asia/Shanghai）
+### T14 手动验收完整语音对话 · 修改时间 2026-12-05 00:47:19（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - 范围：产品负责人从终端运行完整程序，用真实麦克风说一句中文，确认录音、本地转写、Qwen 回复和 `say` 朗读全部成功。
 - 直接前置：T09、T10、T12、T13
 - 写入路径：`reports/recording.wav`、`reports/recording.txt`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`
 - 人工依赖：产品负责人现场说话并听取朗读。
 - 恢复条件：运行环境、模型和 API Key 均已就绪。
 - 验证：运行 `python main.py`；第一次回车后说一句中文，第二次回车结束；终端依次显示非空“识别结果”“助手回复”，并听到中文朗读。
-- 完成时间：未完成
-- 证据：待现场验收
+- 完成时间：2026-12-05 00:47:19（Asia/Shanghai）
+- 证据：`reports/recording.wav` 为 2026-12-05 00:46:27 生成的 5.69 秒、1 声道、16 kHz、Int16 录音；`reports/recording.txt` 内容为“您好 请用一句话介绍你自己”；产品负责人确认终端识别、助手回复和中文朗读均正常。
 
 <a id="t09"></a>
 ### T09 使用真实模型验收中文转写 · 修改时间 2026-12-05 00:44:44（Asia/Shanghai）
