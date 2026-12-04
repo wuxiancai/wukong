@@ -4,7 +4,7 @@
 
 项目代号为 DaSheng。最终目标是 macOS 语音智能体，但当前只开发 MVP-1：从终端运行、使用麦克风录音、本地转写、调用 LLM API 并朗读回复的纯语音聊天。
 
-本轮授权范围是利用模型下载等待时间接入 macOS `say` 朗读。固定 `Tingting`（zh_CN）音色和 `--say-text` 独立测试已完成，5 项回归测试通过；不依赖模型，不接入 LLM API。
+本轮授权范围是接入 OpenAI 兼容 LLM API，并以 Qwen 为默认服务商。产品负责人提供 `https://maas.qianwenaiapi.com/compatible-mode/v1`，代码已支持通过 `.env` 更换服务商和模型；当前不接触真实 Key，不发起付费 API 调用。
 
 ## 02 最终交付
 
@@ -17,24 +17,26 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 
 本任务可核验的交付是：
 
-- `speak_text` 使用 `/usr/bin/say -v Tingting`。
-- `python main.py --say-text "文字"` 可直接听到中文。
-- 空文本或 `say` 失败时给出清楚错误。
-- 固定回归测试覆盖朗读命令。
+- `qwen`、`openai`、`deepseek`、`custom` OpenAI 兼容预设。
+- `.env` 配置 API Key、模型和可选 base URL。
+- `--list-models` 查询可用模型。
+- `--ask-text` 不录音地验证 LLM。
+- 完整语音路径在本地转写后请求 LLM，再用 `say` 朗读。
 
 ## 03 当前状态
 
-- 阶段与当前任务：录音、本地转写代码、`whisper.cpp` 安装和 `say` 朗读均已完成；[T10](TASKS.md#t10) 状态 `PASSED`；[T09](TASKS.md#t09) 真实模型验收仍为 `WAITING_USER`。
-- 前置任务：T10 的直接前置 T04 已 `PASSED`；T09 继续等待模型。
-- 已完成：T01–T07 已提交；T08 已提交为 `85ec10f`；T10 已验证 `say` 和 5 项回归，待提交。
-- 下一步：等待模型下载完成；收到通知后恢复 T09。LLM 供应商和 API Key 仍待产品负责人决定。
-- WAITING_USER：模型文件仍在下载；LLM 供应商、模型和 API Key 仍未确认。
+- 阶段与当前任务：T11 OpenAI 兼容层已 `PASSED`，10 项回归测试通过；[T12](TASKS.md#t12) 真实 Qwen 调用为 `WAITING_USER`；[T09](TASKS.md#t09) 真实模型转写同为 `WAITING_USER`。
+- 前置任务：T11 已完成；T12 等待 API Key；T09 等待模型文件。
+- 已完成：T01–T08 已提交；T10 为 `f7f0ab0`；T11 已完成实现和模拟测试，待提交。
+- 下一步：产品负责人在 `.env` 填入 Qwen Key 和可用模型名；随后执行 T12。模型下载完成后再执行 T09。
+- WAITING_USER：模型文件仍在下载；Qwen API Key 尚未写入 `.env`。
 - BLOCKED：无。
-- 修改时间：2026-12-04 23:28:07（Asia/Shanghai）
+- 修改时间：2026-12-04 23:42:06（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 最近完成任务：[docs/TASKS.md#t10](TASKS.md#t10)
+- 最近完成任务：[docs/TASKS.md#t11](TASKS.md#t11)
+- 等待验收：[docs/TASKS.md#t12](TASKS.md#t12)
 - 等待验收：[docs/TASKS.md#t09](TASKS.md#t09)
 - 交接记录：[docs/HANDOFF.md](HANDOFF.md)
 - 产品需求草案：[docs/macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)

@@ -2,6 +2,31 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t12"></a>
+### T12 使用真实 Qwen Key 验收 LLM · 修改时间 2026-12-04 23:42:06（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：产品负责人在本地 `.env` 填写 Qwen API Key；使用 `/models` 查询可用模型，并用 `--ask-text` 验证真实回复。
+- 直接前置：T11
+- 写入路径：`.env`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人提供自己的 Qwen API Key，只能写入本机 `.env`，不得发到聊天或提交 Git。
+- 恢复条件：项目根目录存在 `.env`，其中 `LLM_PROVIDER=qwen`、`LLM_API_KEY` 非空、`LLM_MODEL` 为可用模型名。
+- 验证：`python main.py --list-models` 能列出模型；`python main.py --ask-text "请用一句话介绍你自己。"` 输出非空助手回复；错误响应不得泄露 Key。
+- 完成时间：未完成
+- 证据：待产品负责人配置 Key
+
+<a id="t11"></a>
+### T11 接入 OpenAI 兼容 LLM 配置 · 修改时间 2026-12-04 23:42:06（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：实现 OpenAI 兼容 `/chat/completions` 和 `/models`；内置 `qwen`、`openai`、`deepseek`、`custom` 预设；从 `.env` 读取 Key、模型和可覆盖地址；把转写结果发给 LLM 并朗读回复。
+- 直接前置：T08、T10
+- 写入路径：`main.py`、`.env.example`、`README.md`、`tests/test_llm.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人需要填写自己的 Qwen API Key；不得在聊天、日志或 Git 中提交 Key。
+- 验证：无 Key 时实际运行输出清楚配置步骤；模拟测试确认发送标准 `Authorization: Bearer`、`model` 和 `messages`；`/models` 解析测试通过；固定回归共 10 项测试通过；`py_compile` 通过；真实 API 调用等待 API Key。
+- 完成时间：2026-12-04 23:42:06（Asia/Shanghai）
+- 证据：`main.py`、`.env.example`、`tests/test_llm.py`、本任务记录
+
 <a id="t10"></a>
 ### T10 接入 macOS say 中文朗读 · 修改时间 2026-12-04 23:28:07（Asia/Shanghai）
 

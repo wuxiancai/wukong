@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-04 23:28:07（Asia/Shanghai）
+最后更新：2026-12-04 23:42:06（Asia/Shanghai）
 
 ## 当前状态
 
@@ -33,8 +33,10 @@ python main.py
 
 [T10](TASKS.md#t10) 已完成 `say` 中文朗读，固定使用 `Tingting`（zh_CN），提供 `--say-text` 独立测试。固定回归 5 项通过。
 
-LLM 供应商、模型和 API Key 仍未确定。模型下载完成后先恢复 T09，再进入 LLM 接入决策。
+[T11](TASKS.md#t11) 已完成 OpenAI 兼容配置，内置 `qwen`、`openai`、`deepseek`、`custom`；固定回归 10 项通过。
+
+[T12](TASKS.md#t12) 等待产品负责人在 `.env` 填写 Qwen API Key。可用 `--list-models` 查询模型，再用 `--ask-text` 做真实回复验收。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [TASKS.md#t09](TASKS.md#t09) 的恢复条件。模型下载完成后先校验 SHA-256，再执行本地转写验收。
+先读 [GOAL.md](GOAL.md)，再查看 [T12](TASKS.md#t12) 和 [T09](TASKS.md#t09)。模型与 API Key 到位后分别执行真实转写和 LLM 验收。

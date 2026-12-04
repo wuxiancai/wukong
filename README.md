@@ -44,6 +44,52 @@ python3 -m venv .venv
 
 在项目根目录执行：
 
+先创建本地配置：
+
+```bash
+cp .env.example .env
+open -e .env
+```
+
+在 `.env` 中填写：
+
+```text
+LLM_PROVIDER=qwen
+LLM_API_KEY=你的 API Key
+LLM_MODEL=qwen-plus
+```
+
+`.env` 已被 Git 忽略，不会提交 API Key。
+
+查看当前服务商和 Key 可用的模型：
+
+```bash
+python main.py --list-models
+```
+
+不录音，单独验证 LLM：
+
+```bash
+python main.py --ask-text "请用一句话介绍你自己。"
+```
+
+程序应输出：
+
+```text
+助手回复：……
+```
+
+内置服务商预设：
+
+- `qwen`：`https://maas.qianwenaiapi.com/compatible-mode/v1`
+- `openai`：`https://api.openai.com/v1`
+- `deepseek`：`https://api.deepseek.com/v1`
+- `custom`：使用 `.env` 中的 `LLM_BASE_URL`
+
+切换模型时修改 `LLM_MODEL`；切换服务商时同时修改 `LLM_PROVIDER`、`LLM_API_KEY` 和 `LLM_MODEL`。不同服务商的模型名不同，可先用 `--list-models` 查询。
+
+完整语音聊天运行：
+
 ```bash
 python main.py
 ```
@@ -72,6 +118,7 @@ DaSheng 语音智能体 0.1.0
 ```
 
 转写文本同时保存为 `reports/recording.txt`。音频和文本都不会上传到网络。
+随后程序只把转写文字发送给 LLM，并在收到回复后使用 `say` 朗读。
 
 播放刚才的录音：
 
@@ -125,4 +172,4 @@ DaSheng 语音智能体 0.1.0
 
 ## 下一步
 
-下一步是等模型下载完成后验收真实中文转写，再确定 LLM API 供应商和 Key。
+下一步是在模型和 API Key 到位后，分别验收真实中文转写和 Qwen LLM 回复。

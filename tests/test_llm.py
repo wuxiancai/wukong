@@ -1,0 +1,116 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import main
+
+
+class FakeResponse:
+    def __init__(self, payload: dict[str, object]) -> None:
+        self.payload = json.dumps(payload).encode("utf-8")
+
+    def __enter__(self) -> "FakeResponse":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self.payload
+
+
+class LLMTest(unittest.TestCase):
+    def test_env_file_loads_without_overriding_existing_values(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            env_path = Path(temp_dir) / ".env"
+            env_path.write_text(
+                "LLM_PROVIDER=qwen\nLLM_API_KEY='secret'\n",
+                encoding="utf-8",
+            )
+            with patch.dict(
+                os.environ,
+                {"LLM_API_KEY": "existing"},
+                clear=True,
+            ):
+                main.load_env_file(env_path)
+                self.assertEqual(os.environ["LLM_PROVIDER"], "qwen")
+                self.assertEqual(os.environ["LLM_API_KEY"], "existing")
+
+    def test_qwen_default_config(self) -> None:
+        with patch("main.load_env_file"), patch.dict(
+            os.environ,
+            {"LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            config = main.get_llm_config()
+
+        self.assertEqual(config.provider, "qwen")
+        self.assertEqual(
+            config.base_url,
+            "https://maas.qianwenaiapi.com/compatible-mode/v1",
+        )
+        self.assertEqual(config.model, "qwen-plus")
+        self.assertEqual(config.api_key, "test-key")
+
+    def test_missing_api_key_has_clear_error(self) -> None:
+        with patch("main.load_env_file"), patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "缺少 LLM_API_KEY"):
+                main.get_llm_config()
+
+    def test_chat_completion_uses_openai_compatible_payload(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        captured_request = None
+
+        def fake_urlopen(request: object, timeout: int) -> FakeResponse:
+            nonlocal captured_request
+            captured_request = request
+            self.assertEqual(timeout, 60)
+            return FakeResponse(
+                {"choices": [{"message": {"content": "你好，我是大圣。"}}]}
+            )
+
+        with patch.dict(
+            os.environ,
+            {"LLM_SYSTEM_PROMPT": "请简洁回答。"},
+            clear=True,
+        ), patch("main.urlopen", side_effect=fake_urlopen):
+            reply = main.chat_completion("你好", config)
+
+        self.assertEqual(reply, "你好，我是大圣。")
+        self.assertIsNotNone(captured_request)
+        request = captured_request
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["model"], "qwen-plus")
+        self.assertEqual(payload["messages"][0]["content"], "请简洁回答。")
+        self.assertEqual(payload["messages"][1]["content"], "你好")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
+
+    def test_list_models_returns_sorted_ids(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+
+        with patch(
+            "main.urlopen",
+            return_value=FakeResponse(
+                {"data": [{"id": "qwen-plus"}, {"id": "qwen-max"}]}
+            ),
+        ):
+            models = main.list_llm_models(config)
+
+        self.assertEqual(models, ["qwen-max", "qwen-plus"])
+
+
+if __name__ == "__main__":
+    unittest.main()

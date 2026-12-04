@@ -1,9 +1,13 @@
+import json
 import os
 import queue
 import subprocess
 import sys
 import wave
+from dataclasses import dataclass
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
@@ -43,6 +47,34 @@ MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
 WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
 SAY_COMMAND = Path("/usr/bin/say")
 SAY_VOICE = "Tingting"
+ENV_PATH = PROJECT_ROOT / ".env"
+LLM_PROVIDER_PRESETS = {
+    "qwen": (
+        "https://maas.qianwenaiapi.com/compatible-mode/v1",
+        "qwen-plus",
+    ),
+    "openai": (
+        "https://api.openai.com/v1",
+        "gpt-5.5",
+    ),
+    "deepseek": (
+        "https://api.deepseek.com/v1",
+        "deepseek-flash",
+    ),
+    "custom": ("", ""),
+}
+DEFAULT_SYSTEM_PROMPT = (
+    "你是一个运行在 macOS 终端中的中文语音助手。"
+    "请用简洁、自然、适合直接朗读的中文回答，默认不超过 60 个字。"
+)
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    provider: str
+    base_url: str
+    model: str
+    api_key: str
 
 
 def record_audio(output_path: Path) -> Path:
@@ -181,6 +213,153 @@ def speak_text(
         raise RuntimeError(f"say 朗读失败：{detail}")
 
 
+def load_env_file(path: Path) -> None:
+    """读取简单的 KEY=VALUE 配置，不覆盖已有环境变量。"""
+    if not path.is_file():
+        return
+
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line.removeprefix("export ").strip()
+        key, separator, value = line.partition("=")
+        if not separator or not key.strip():
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), value)
+
+
+def get_llm_config() -> LLMConfig:
+    """从 .env 和内置预设解析 OpenAI 兼容接口配置。"""
+    load_env_file(ENV_PATH)
+    provider = os.getenv("LLM_PROVIDER", "qwen").strip().lower()
+    preset = LLM_PROVIDER_PRESETS.get(provider)
+    if preset is None:
+        supported = "、".join(LLM_PROVIDER_PRESETS)
+        raise RuntimeError(
+            f"不支持的 LLM_PROVIDER：{provider}\n可选值：{supported}"
+        )
+
+    preset_base_url, preset_model = preset
+    base_url = os.getenv("LLM_BASE_URL", "").strip() or preset_base_url
+    model = os.getenv("LLM_MODEL", "").strip() or preset_model
+    api_key = os.getenv("LLM_API_KEY", "").strip()
+    if not base_url:
+        raise RuntimeError("缺少 LLM_BASE_URL；custom 服务商必须配置该地址")
+    if not model:
+        raise RuntimeError("缺少 LLM_MODEL；请填写服务商支持的模型名称")
+    if not api_key:
+        raise RuntimeError(
+            "缺少 LLM_API_KEY\n"
+            "请先执行：cp .env.example .env\n"
+            "然后在 .env 中填写 API Key。"
+        )
+    return LLMConfig(
+        provider=provider,
+        base_url=base_url.rstrip("/"),
+        model=model,
+        api_key=api_key,
+    )
+
+
+def request_json(
+    method: str,
+    url: str,
+    *,
+    api_key: str,
+    payload: dict[str, object] | None = None,
+) -> dict[str, object]:
+    """调用 OpenAI 兼容 HTTP 接口并返回 JSON 对象。"""
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    data = None
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = Request(url, data=data, headers=headers, method=method)
+
+    try:
+        with urlopen(request, timeout=60) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"LLM API 返回 HTTP {exc.code}：{detail}") from exc
+    except URLError as exc:
+        raise RuntimeError(f"无法连接 LLM API：{exc.reason}") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("LLM API 返回了无法解析的 JSON") from exc
+
+    if not isinstance(result, dict):
+        raise RuntimeError("LLM API 返回格式不是 JSON 对象")
+    return result
+
+
+def chat_completion(text: str, config: LLMConfig | None = None) -> str:
+    """向 OpenAI 兼容接口发送一轮对话并返回助手文字。"""
+    text = text.strip()
+    if not text:
+        raise RuntimeError("对话文本不能为空")
+    config = config or get_llm_config()
+    system_prompt = os.getenv("LLM_SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT).strip()
+    result = request_json(
+        "POST",
+        f"{config.base_url}/chat/completions",
+        api_key=config.api_key,
+        payload={
+            "model": config.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": text},
+            ],
+            "stream": False,
+        },
+    )
+    try:
+        content = result["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("LLM API 返回了空回复")
+    return content.strip()
+
+
+def list_llm_models(config: LLMConfig | None = None) -> list[str]:
+    """列出 OpenAI 兼容接口当前 Key 可用的模型。"""
+    config = config or get_llm_config()
+    result = request_json(
+        "GET",
+        f"{config.base_url}/models",
+        api_key=config.api_key,
+    )
+    models = result.get("data")
+    if not isinstance(models, list):
+        raise RuntimeError("LLM API 的 /models 返回中缺少 data 列表")
+
+    model_ids = [
+        item["id"]
+        for item in models
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    ]
+    if not model_ids:
+        raise RuntimeError("LLM API 没有返回可用模型")
+    return sorted(model_ids)
+
+
+def get_cli_option(name: str) -> str | None:
+    """读取带一个值的命令行参数。"""
+    if name not in sys.argv[1:]:
+        return None
+    value_index = sys.argv.index(name) + 1
+    if value_index >= len(sys.argv):
+        raise RuntimeError(f'用法：python main.py {name} "文字"')
+    return sys.argv[value_index]
+
+
 def main() -> None:
     """打印版本，并完成一次回车控制的录音。"""
     print(f"DaSheng 语音智能体 {VERSION}")
@@ -188,13 +367,19 @@ def main() -> None:
         return
 
     try:
-        if "--say-text" in sys.argv[1:]:
-            text_index = sys.argv.index("--say-text") + 1
-            if text_index >= len(sys.argv):
-                raise RuntimeError(
-                    '用法：python main.py --say-text "要朗读的文字"'
-                )
-            speak_text(sys.argv[text_index])
+        if "--list-models" in sys.argv[1:]:
+            for model_id in list_llm_models():
+                print(model_id)
+            return
+
+        ask_text = get_cli_option("--ask-text")
+        if ask_text is not None:
+            print(f"助手回复：{chat_completion(ask_text)}")
+            return
+
+        say_text = get_cli_option("--say-text")
+        if say_text is not None:
+            speak_text(say_text)
             return
 
         ensure_transcription_ready()
@@ -202,6 +387,11 @@ def main() -> None:
         print("正在使用本地 whisper.cpp 转写...")
         transcript = transcribe_audio(audio_path)
         print(f"识别结果：{transcript}")
+        print("正在请求 LLM 回复...")
+        reply = chat_completion(transcript)
+        print(f"助手回复：{reply}")
+        print("正在朗读回复...")
+        speak_text(reply)
     except KeyboardInterrupt:
         print("\n已取消操作。")
     except FileNotFoundError as exc:
