@@ -37,6 +37,8 @@ python main.py
 
 [T12](TASKS.md#t12) 已完成：真实 Qwen `/models` 和 `/chat/completions` 调用成功，`qwen-plus` 返回“测试成功。”。
 
+[T13](TASKS.md#t13) 已完成端到端模拟回归，确认主链路顺序和输出正确，固定回归 11 项通过。
+
 ## 恢复入口
 
 先读 [GOAL.md](GOAL.md)，再查看 [T09](TASKS.md#t09)。模型到位后只差真实转写和完整语音试听。

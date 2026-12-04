@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t13"></a>
+### T13 增加完整语音链路回归 · 修改时间 2026-12-04 23:55:31（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：增加不访问真实麦克风、模型和网络的端到端测试，验证主流程严格按“检查依赖 → 录音 → 转写 → LLM → say”执行。
+- 直接前置：T08、T10、T11
+- 写入路径：`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：无。
+- 验证：模拟各环节后调用 `main.main()`，确认调用顺序为 ensure → record → transcribe → chat → speak；终端包含识别结果、助手回复和朗读提示；固定回归共 11 项测试通过；`py_compile` 通过。
+- 完成时间：2026-12-04 23:55:31（Asia/Shanghai）
+- 证据：`tests/test_pipeline.py`、本任务记录
+
 <a id="t12"></a>
 ### T12 使用真实 Qwen Key 验收 LLM · 修改时间 2026-12-04 23:54:32（Asia/Shanghai）
 
