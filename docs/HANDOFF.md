@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-04 23:10:37（Asia/Shanghai）
+最后更新：2026-12-04 23:11:41（Asia/Shanghai）
 
 ## 当前状态
 
@@ -27,8 +27,12 @@ python main.py
 
 `whisper.cpp 1.9.6` 已通过 Homebrew 安装，`whisper-cli` 位于 `/opt/homebrew/bin/whisper-cli` 且帮助命令正常。模型仍在由产品负责人下载。
 
+[T08](TASKS.md#t08) 已接入：录音完成后会调用本地 `whisper-cli`，语言固定为中文，转写文本写入 `reports/recording.txt`。固定回归 3 项测试通过。
+
+[T09](TASKS.md#t09) 正在等待模型下载，收到产品负责人通知后校验 SHA-256 并执行真实中文转写。
+
 LLM 供应商、模型和 API Key 仍未确定，不影响下一步本地转写。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [TASKS.md#t07](TASKS.md#t07) 的验证记录。模型下载完成后先校验 SHA-256，再执行本地转写验收。
+先读 [GOAL.md](GOAL.md)，再查看 [TASKS.md#t09](TASKS.md#t09) 的恢复条件。模型下载完成后先校验 SHA-256，再执行本地转写验收。

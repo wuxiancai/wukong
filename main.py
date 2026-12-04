@@ -1,5 +1,6 @@
 import os
 import queue
+import subprocess
 import sys
 import wave
 from pathlib import Path
@@ -38,6 +39,8 @@ VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
 CHANNELS = 1
 OUTPUT_PATH = Path("reports/recording.wav")
+MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
+WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
 
 
 def record_audio(output_path: Path) -> Path:
@@ -92,6 +95,66 @@ def record_audio(output_path: Path) -> Path:
     return output_path
 
 
+def ensure_transcription_ready(
+    *,
+    whisper_cli: Path = WHISPER_CLI,
+    model_path: Path = MODEL_PATH,
+) -> None:
+    """检查本地转写所需的可执行文件和模型。"""
+    if not whisper_cli.is_file() or not os.access(whisper_cli, os.X_OK):
+        raise RuntimeError(
+            f"找不到可执行的 whisper-cli：{whisper_cli}\n"
+            "请先执行：brew install whisper.cpp"
+        )
+    if not model_path.is_file():
+        raise RuntimeError(
+            f"找不到模型文件：{model_path}\n"
+            "请按 models/README.md 的地址完成下载。"
+        )
+
+
+def transcribe_audio(
+    audio_path: Path,
+    *,
+    whisper_cli: Path = WHISPER_CLI,
+    model_path: Path = MODEL_PATH,
+) -> str:
+    """使用本地 whisper.cpp 把 WAV 转成中文文字。"""
+    ensure_transcription_ready(whisper_cli=whisper_cli, model_path=model_path)
+
+    output_base = audio_path.with_suffix("")
+    transcript_path = output_base.with_suffix(".txt")
+    transcript_path.unlink(missing_ok=True)
+    completed = subprocess.run(
+        [
+            str(whisper_cli),
+            "-m",
+            str(model_path),
+            "-f",
+            str(audio_path),
+            "-l",
+            "zh",
+            "-otxt",
+            "-of",
+            str(output_base),
+            "-np",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout).strip()
+        raise RuntimeError(f"whisper.cpp 转写失败：{detail}")
+    if not transcript_path.is_file():
+        raise RuntimeError(f"whisper.cpp 没有生成转写文件：{transcript_path}")
+
+    transcript = transcript_path.read_text(encoding="utf-8").strip()
+    if not transcript:
+        raise RuntimeError("本地转写结果为空，可能没有识别到语音")
+    return transcript
+
+
 def main() -> None:
     """打印版本，并完成一次回车控制的录音。"""
     print(f"DaSheng 语音智能体 {VERSION}")
@@ -99,11 +162,17 @@ def main() -> None:
         return
 
     try:
-        record_audio(OUTPUT_PATH)
+        ensure_transcription_ready()
+        audio_path = record_audio(OUTPUT_PATH)
+        print("正在使用本地 whisper.cpp 转写...")
+        transcript = transcribe_audio(audio_path)
+        print(f"识别结果：{transcript}")
     except KeyboardInterrupt:
         print("\n已取消录音。")
+    except FileNotFoundError as exc:
+        raise SystemExit(f"找不到本地转写工具：{exc}") from exc
     except (RuntimeError, sd.PortAudioError) as exc:
-        raise SystemExit(f"录音失败：{exc}") from exc
+        raise SystemExit(f"错误：{exc}") from exc
 
 
 if __name__ == "__main__":

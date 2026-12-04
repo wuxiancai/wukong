@@ -2,6 +2,31 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t09"></a>
+### T09 使用真实模型验收中文转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：模型下载完成后校验 SHA-256；使用 `reports/recording.wav` 实际调用 `whisper-cli`，确认 `reports/recording.txt` 包含中文识别结果。
+- 直接前置：T08
+- 写入路径：`reports/recording.wav`、`reports/recording.txt`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人完成 `models/ggml-small.bin` 下载并告知。
+- 恢复条件：`models/ggml-small.bin` 存在；运行 `shasum -a 256` 得到 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
+- 验证：执行 `python main.py`，录入一句中文后应输出非空中文识别结果，并生成 `reports/recording.txt`。
+- 完成时间：未完成
+- 证据：待模型下载
+
+<a id="t08"></a>
+### T08 接入本地 whisper.cpp 转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：录音前后检查 `whisper-cli` 与模型；调用本地 `whisper-cli`，使用中文识别并生成 `reports/recording.txt`；补充可离线执行的回归测试。
+- 直接前置：T07
+- 写入路径：`main.py`、`README.md`、`tests/test_transcription.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人正在下载 `models/ggml-small.bin`；真实模型转写需等下载完成。
+- 验证：模型缺失时实际运行给出中文错误并指出模型路径；模拟命令测试确认传入 `-l zh` 和 `-otxt` 并读取文本；固定回归共 3 项测试通过；`py_compile` 通过。
+- 完成时间：2026-12-04 23:11:41（Asia/Shanghai）
+- 证据：`main.py`、`tests/test_transcription.py`、本任务记录
+
 <a id="t07"></a>
 ### T07 安装官方 whisper.cpp · 修改时间 2026-12-04 23:10:37（Asia/Shanghai）
 
