@@ -1,9 +1,38 @@
+import os
 import queue
+import sys
 import wave
 from pathlib import Path
 
-import numpy as np
-import sounddevice as sd
+PROJECT_ROOT = Path(__file__).resolve().parent
+VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
+
+
+def restart_in_project_venv() -> None:
+    """系统 Python 启动时，切换到项目自己的虚拟环境。"""
+    if sys.prefix != sys.base_prefix or not VENV_PYTHON.exists():
+        return
+
+    os.execv(
+        str(VENV_PYTHON),
+        [str(VENV_PYTHON), str(PROJECT_ROOT / "main.py"), *sys.argv[1:]],
+    )
+
+
+if __name__ == "__main__":
+    restart_in_project_venv()
+
+try:
+    import numpy as np
+    import sounddevice as sd
+except ModuleNotFoundError as exc:
+    missing_package = exc.name or "第三方依赖"
+    raise SystemExit(
+        f"缺少依赖：{missing_package}\n"
+        "请在项目目录执行：\n"
+        "  python3 -m venv .venv\n"
+        f"  {VENV_PYTHON} -m pip install -r {PROJECT_ROOT / 'requirements.txt'}"
+    ) from None
 
 VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
@@ -66,6 +95,9 @@ def record_audio(output_path: Path) -> Path:
 def main() -> None:
     """打印版本，并完成一次回车控制的录音。"""
     print(f"DaSheng 语音智能体 {VERSION}")
+    if "--version" in sys.argv[1:]:
+        return
+
     try:
         record_audio(OUTPUT_PATH)
     except KeyboardInterrupt:

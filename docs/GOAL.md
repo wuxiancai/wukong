@@ -4,7 +4,7 @@
 
 项目代号为 DaSheng。最终目标是 macOS 语音智能体，但当前只开发 MVP-1：从终端运行、使用麦克风录音、本地转写、调用 LLM API 并朗读回复的纯语音聊天。
 
-本轮授权范围是 T04 最小麦克风录音。产品负责人已同意在项目 `.venv` 安装 `sounddevice` 和 `numpy`，并确认采用“第一次回车开始、第二次回车结束”。本任务已完成，当前停止边界是不接入 whisper.cpp、LLM 或 `say`；下一步安装或引入 whisper.cpp 前需要新的产品负责人确认。
+本轮授权范围是修复系统 Python 启动错误。真实失败现象为 `python main.py` 找不到项目 `.venv` 内的 `numpy`。修复已完成：同一命令会自动使用项目 `.venv`，并提供 `--version` 无麦克风检查；未修改录音方案，未接入 whisper.cpp、LLM 或 `say`。
 
 ## 02 最终交付
 
@@ -17,24 +17,24 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 
 本任务可核验的交付是：
 
-- 项目 `.venv` 能从 `requirements.txt` 安装录音依赖。
-- 运行 `python main.py` 后按第一次回车开始录音，按第二次回车结束。
-- 生成 `reports/recording.wav`，格式为单声道 16 kHz、16-bit PCM。
-- `README.md` 提供非程序员可执行的安装、录音和播放验证步骤。
+- 运行 `python main.py --version` 不再出现 `ModuleNotFoundError`。
+- 系统 Python 启动后自动切换到项目 `.venv`。
+- 固定回归测试覆盖本次真实失败。
+- `README.md` 明确无需手动激活虚拟环境。
 
 ## 03 当前状态
 
-- 阶段与当前任务：基础骨架和最小麦克风录音已完成。[T04](TASKS.md#t04) 状态为 `PASSED`，当前停在 whisper.cpp 安装决策前。
-- 前置任务：T01、T02、T03 均已 `PASSED`，T04 的直接前置 T03 已满足。
-- 已完成：T01 已提交为 `e6b290d`，T02 已提交为 `645dddb`，T03 已提交为 `9f3a268`。T04 已完成依赖安装、回车录音和 WAV 技术验证；产品负责人仍可试听 `reports/recording.wav` 做最终听感验收。
-- 下一步：向产品负责人说明 whisper.cpp 和本地模型的安装方式、下载大小及验证办法，获得同意后创建 T05。
-- WAITING_USER：是否允许安装或编译 `whisper.cpp`、下载哪个中文模型；LLM 供应商、模型和 API Key 仍未确认。
+- 阶段与当前任务：录音功能和启动环境修复均已完成。[T05](TASKS.md#t05) 状态为 `PASSED`，当前停在 whisper.cpp 安装与模型下载决策前。
+- 前置任务：T01–T04 均已 `PASSED`，T05 的直接前置 T04 已满足。
+- 已完成：T01 已提交为 `e6b290d`，T02 已提交为 `645dddb`，T03 已提交为 `9f3a268`，T04 已提交为 `78eecff`。T05 已通过真实失败回归和固定测试，待提交。
+- 下一步：产品负责人下载 `ggml-small.bin` 后，确认是否允许通过 Homebrew 安装 `whisper.cpp==1.9.6`，然后创建转写任务。
+- WAITING_USER：模型文件尚未下载；Homebrew 安装 `whisper.cpp` 尚未获得授权；LLM 供应商、模型和 API Key 仍未确认。
 - BLOCKED：无。
-- 修改时间：2026-12-04 22:44:50（Asia/Shanghai）
+- 修改时间：2026-12-04 22:53:17（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 最近完成任务：[docs/TASKS.md#t04](TASKS.md#t04)
+- 最近完成任务：[docs/TASKS.md#t05](TASKS.md#t05)
 - 交接记录：[docs/HANDOFF.md](HANDOFF.md)
 - 产品需求草案：[docs/macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)
 - MVP-1 语音链路：[docs/MVP-1语音链路.md](MVP-1语音链路.md)

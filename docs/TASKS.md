@@ -2,6 +2,19 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t05"></a>
+### T05 修复系统 Python 缺少项目依赖的启动错误 · 修改时间 2026-12-04 22:53:17（Asia/Shanghai）
+
+- 状态：PASSED
+- 现象：在项目目录运行 `python main.py` 时，系统 Python 在导入 `numpy` 阶段抛出 `ModuleNotFoundError`。
+- 根因：系统 Python 与项目 `.venv` 使用不同的依赖目录；用户没有激活 `.venv` 时，`python` 不会自动使用已安装的 `numpy` 和 `sounddevice`。
+- 范围：让 `main.py` 从系统 Python 启动时自动切换到项目 `.venv`；依赖缺失时给出可执行的中文安装步骤；增加 `--version` 无麦克风检查；更新 README 和固定回归入口。
+- 直接前置：T04
+- 写入路径：`main.py`、`README.md`、`tests/test_launcher.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/LESSONS.md`、`docs/HANDOFF.md`
+- 验证：修复前使用系统 Python 复现 `ModuleNotFoundError: No module named 'numpy'`；修复后运行 `python main.py --version` 输出 `DaSheng 语音智能体 0.1.0`；执行 `.venv/bin/python -m unittest discover -s tests -v`，1 项测试通过；`py_compile` 通过。
+- 完成时间：2026-12-04 22:53:17（Asia/Shanghai）
+- 证据：`tests/test_launcher.py`、`main.py`、本任务记录
+
 <a id="t04"></a>
 ### T04 实现回车控制的最小麦克风录音 · 修改时间 2026-12-04 22:44:50（Asia/Shanghai）
 

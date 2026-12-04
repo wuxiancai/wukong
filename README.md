@@ -31,20 +31,20 @@ MVP-1 只验证这一条链路：
 - `sounddevice 0.5.6`
 - `numpy 2.5.5`
 
-第一次使用时，在项目根目录创建虚拟环境并安装依赖：
+第一次使用时，在项目根目录依次执行：
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 ```
+
+程序启动时会自动使用项目里的 `.venv`，不需要每次手动激活。
 
 ## 运行
 
 在项目根目录执行：
 
 ```bash
-source .venv/bin/activate
 python main.py
 ```
 
@@ -77,6 +77,18 @@ afplay reports/recording.wav
 
 如果 macOS 第一次弹出麦克风权限请求，需要允许终端或 Python 使用麦克风。若没有声音或提示没有输入设备，打开“系统设置 → 隐私与安全性 → 麦克风”，允许当前终端应用访问麦克风后重新运行。
 
+如果不启动麦克风，只检查 Python 环境和版本，执行：
+
+```bash
+python main.py --version
+```
+
+应只看到：
+
+```text
+DaSheng 语音智能体 0.1.0
+```
+
 ## 开发和验证规则
 
 - 每次改动都提供「如何验证」的命令和预期结果。
@@ -85,6 +97,12 @@ afplay reports/recording.wav
 - 安装依赖、更换方案或配置 API Key 前先询问产品负责人。
 
 完整规则见 [AGENTS.md](AGENTS.md)，项目当前状态见 [docs/GOAL.md](docs/GOAL.md)。
+
+固定回归验证：
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
 
 ## 数据与隐私
 
