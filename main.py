@@ -39,6 +39,8 @@ except ModuleNotFoundError as exc:
         f"  {VENV_PYTHON} -m pip install -r {PROJECT_ROOT / 'requirements.txt'}"
     ) from None
 
+from fastpath import handle_volume_command
+
 VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
 CHANNELS = 1
@@ -387,6 +389,13 @@ def main() -> None:
         print("正在使用本地 whisper.cpp 转写...")
         transcript = transcribe_audio(audio_path)
         print(f"识别结果：{transcript}")
+        volume_reply = handle_volume_command(transcript)
+        if volume_reply is not None:
+            print(f"助手回复：{volume_reply}")
+            print("正在朗读确认...")
+            speak_text(volume_reply)
+            return
+
         print("正在请求 LLM 回复...")
         reply = chat_completion(transcript)
         print(f"助手回复：{reply}")

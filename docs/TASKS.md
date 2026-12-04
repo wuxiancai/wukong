@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t16"></a>
+### T16 接入 3 条音量快路径 · 修改时间 2026-12-05 01:31:35（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：实现音量数值设置、相对调大/调小、静音/取消静音三条快路径；转写后先匹配，命中时执行并朗读简短确认，未命中继续走原 LLM；执行失败用中文明确提示。
+- 明确不做：App 控制、窗口控制、唤醒词、GUI、其余 77 条快路径规则。
+- 直接前置：T15
+- 写入路径：`AGENTS.md`、`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`requirements.txt`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`
+- 人工依赖：无；产品负责人已明确授权本增量接入 3 条音量指令。
+- 验证入口：`python -m pytest`。
+- 路由说明：轻量路径；需求、技术方案和边界明确，复用已通过的 `osascript` 音量验证，无需新增架构或产品决策。
+- 验证：激活 `.venv` 后运行 `python -m pytest`，22 项全部通过；真实调用 `osascript` 将音量从 38 调到 30，再执行“大声一点”到 40、“小声一点”到 30，“静音”和“取消静音”均成功；“我昨天把音量调到30%了”保持 30 不变；“你好”不命中快路径；测试后恢复原音量 38 和未静音状态。
+- 失败路径：模拟 `osascript` 返回非零退出码，用户会看到“音量操作失败：请检查当前终端是否有控制系统音量的权限。系统信息：……”，不会静默或转入 LLM。
+- 完成时间：2026-12-05 01:31:35（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t15"></a>
 ### T15 验证 osascript 系统音量控制 spike · 修改时间 2026-12-05 01:25:45（Asia/Shanghai）
 

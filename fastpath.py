@@ -1,0 +1,206 @@
+"""只处理音量控制的三条快路径。"""
+
+from dataclasses import dataclass
+from pathlib import Path
+import re
+import subprocess
+import unicodedata
+
+
+OSASCRIPT = Path("/usr/bin/osascript")
+CN_DIGITS = {
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
+VOLUME_NUMBER_PATTERN = r"[零一二两三四五六七八九十百]+|\d+"
+SET_VOLUME_PATTERN = re.compile(
+    r"^(?:把|将)?(?:系统|电脑)?(?:音量|声音|volume)"
+    r"(?:调|设|定|改|变|开|降|升)?(?:到|成|至|为|=)?"
+    r"(?P<value>\d{1,3})%?$"
+)
+RAISE_VOLUME_PATTERN = re.compile(
+    r"^(?:把|将)?(?:音量|声音)?(?:再)?(?:调|开|放)?"
+    r"(?:大|高|响)声?(?:一?点|一?些|一?声|一?格)$"
+)
+LOWER_VOLUME_PATTERN = re.compile(
+    r"^(?:把|将)?(?:音量|声音)?(?:再)?(?:调|开|放)?"
+    r"(?:小|低|轻)声?(?:一?点|一?些|一?声|一?格)$"
+)
+UNMUTE_PATTERN = re.compile(
+    r"^(?:取消静音|解除静音|关闭静音|关掉静音|恢复声音|打开声音|unmute)$"
+)
+MUTE_PATTERN = re.compile(
+    r"^(?:(?:把|将)?(?:系统|电脑)?(?:声音|音量)"
+    r"(?:关掉|关闭|静音|设为静音)|静音|mute)$"
+)
+
+
+@dataclass(frozen=True)
+class VolumeCommand:
+    action: str
+    value: int | None = None
+    direction: str | None = None
+    muted: bool | None = None
+    requested_value: int | None = None
+
+
+def chinese_number_to_int(value: str) -> int | None:
+    if value.isdigit():
+        return int(value)
+
+    if value == "十":
+        return 10
+    if value == "一百":
+        return 100
+
+    match = re.fullmatch(
+        r"(?P<tens>[一二两三四五六七八九])?十(?P<ones>[一二三四五六七八九])?",
+        value,
+    )
+    if match:
+        tens = CN_DIGITS.get(match.group("tens"), 1)
+        ones = CN_DIGITS.get(match.group("ones"), 0)
+        return tens * 10 + ones
+
+    if len(value) == 1:
+        return CN_DIGITS.get(value)
+    return None
+
+
+def normalize_text(text: str) -> str:
+    normalized = unicodedata.normalize("NFKC", text).strip().lower()
+
+    def replace_percent(match: re.Match[str]) -> str:
+        number = chinese_number_to_int(match.group("number"))
+        return f"{number}%" if number is not None else match.group(0)
+
+    normalized = re.sub(
+        rf"百分之(?P<number>{VOLUME_NUMBER_PATTERN})",
+        replace_percent,
+        normalized,
+    )
+
+    def replace_volume_number(match: re.Match[str]) -> str:
+        number = chinese_number_to_int(match.group("number"))
+        if number is None:
+            return match.group(0)
+        return f"{match.group('prefix')}{number}{match.group('percent')}"
+
+    normalized = re.sub(
+        rf"(?P<prefix>(?:音量|声音|volume).*?)"
+        rf"(?P<number>{VOLUME_NUMBER_PATTERN})(?P<percent>%?)$",
+        replace_volume_number,
+        normalized,
+    )
+
+    for filler in ("给我", "帮我", "麻烦", "请", "一下", "吧", "呗", "呀", "啊", "哦", "嘛"):
+        normalized = normalized.replace(filler, "")
+
+    normalized = re.sub(r"\s+", "", normalized)
+    return re.sub(r"[。.!！?？~～,，]+$", "", normalized)
+
+
+def is_guarded(text: str) -> bool:
+    if re.fullmatch(r"^(?:我)?(?:昨天|刚才|之前|上次|前天|已经).*?(?:了|过)$", text):
+        return True
+    if re.search(r"(?:怎么做|怎么弄|怎么设置|怎么说|如何|怎样|什么意思|用英语|用英文)", text):
+        return True
+    if re.match(r"^(?:别|不要|不用|不想|不必|先不|千万别)", text):
+        return True
+    return False
+
+
+def match_volume_command(text: str) -> VolumeCommand | None:
+    normalized = normalize_text(text)
+    if not normalized or is_guarded(normalized):
+        return None
+
+    match = SET_VOLUME_PATTERN.fullmatch(normalized)
+    if match:
+        requested = int(match.group("value"))
+        return VolumeCommand(
+            action="set",
+            value=max(0, min(100, requested)),
+            requested_value=requested,
+        )
+
+    if RAISE_VOLUME_PATTERN.fullmatch(normalized):
+        return VolumeCommand(action="relative", direction="up")
+    if LOWER_VOLUME_PATTERN.fullmatch(normalized):
+        return VolumeCommand(action="relative", direction="down")
+    if UNMUTE_PATTERN.fullmatch(normalized):
+        return VolumeCommand(action="mute", muted=False)
+    if MUTE_PATTERN.fullmatch(normalized):
+        return VolumeCommand(action="mute", muted=True)
+    return None
+
+
+def run_osascript(expression: str) -> str:
+    try:
+        completed = subprocess.run(
+            [str(OSASCRIPT), "-e", expression],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("音量操作失败：系统命令超时，请重试") from exc
+
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout).strip() or "系统命令执行失败"
+        raise RuntimeError(
+            "音量操作失败：请检查当前终端是否有控制系统音量的权限。"
+            f"系统信息：{detail}"
+        )
+    return completed.stdout.strip()
+
+
+def read_current_volume() -> int:
+    output = run_osascript("get volume settings")
+    match = re.search(r"output volume:\s*(-?\d+)", output)
+    if not match:
+        raise RuntimeError("音量操作失败：读取不到当前音量，请重试")
+    return max(0, min(100, int(match.group(1))))
+
+
+def execute_volume_command(command: VolumeCommand) -> str:
+    if command.action == "set":
+        assert command.value is not None
+        run_osascript(f"set volume output volume {command.value}")
+        if command.requested_value is not None and command.requested_value > 100:
+            return f"音量 {command.value}%（已到上限）"
+        return f"音量 {command.value}%"
+
+    if command.action == "relative":
+        current = read_current_volume()
+        step = 10 if command.direction == "up" else -10
+        target = max(0, min(100, current + step))
+        if target == current:
+            return f"音量已经是 {current}%"
+        run_osascript(f"set volume output volume {target}")
+        return f"音量 {target}%"
+
+    if command.action == "mute":
+        muted = "true" if command.muted else "false"
+        run_osascript(f"set volume output muted {muted}")
+        return "已静音" if command.muted else "已取消静音"
+
+    raise RuntimeError("音量操作失败：不支持的音量指令")
+
+
+def handle_volume_command(text: str) -> str | None:
+    """命中音量快路径时执行并返回确认，否则返回 None。"""
+    command = match_volume_command(text)
+    if command is None:
+        return None
+    return execute_volume_command(command)
