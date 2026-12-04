@@ -64,7 +64,7 @@
 | 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
 | 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
 | 46 | `session.control` | WAITING_USER | 当前单轮程序需先设计连续会话 |
-| 47 | `file.find` | SAFE_TODO | 只读 Spotlight 查询，不修改文件 |
+| 47 | `file.find` | DONE | 已实现只读 Spotlight 查询，限制长结果，不修改文件 |
 | 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |
 | 49 | `file.organize` | EXCLUDED_RISK | 批量文件写入和高风险 |
 | 50 | `file.trash` | EXCLUDED_RISK | 删除到废纸篓，R3 |
@@ -89,3 +89,5 @@
 ## 完成定义
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
+
+当前状态：R025、R026、R079 已完成；等待最终一致性审计。

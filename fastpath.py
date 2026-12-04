@@ -14,6 +14,7 @@ PMSET = Path("/usr/bin/pmset")
 ROUTE = Path("/sbin/route")
 IPCONFIG = Path("/usr/sbin/ipconfig")
 TOP = Path("/usr/bin/top")
+MDFIND = Path("/usr/bin/mdfind")
 CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -195,7 +196,7 @@ def read_current_volume() -> int:
     return max(0, min(100, int(match.group(1))))
 
 
-def run_status_command(command: list[str]) -> str:
+def run_readonly_command(command: list[str], *, failure_prefix: str) -> str:
     try:
         completed = subprocess.run(
             command,
@@ -205,11 +206,15 @@ def run_status_command(command: list[str]) -> str:
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("状态查询失败：系统命令超时") from exc
+        raise RuntimeError(f"{failure_prefix}：系统命令超时") from exc
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout).strip() or "系统命令执行失败"
-        raise RuntimeError(f"状态查询失败：{detail}")
+        raise RuntimeError(f"{failure_prefix}：{detail}")
     return completed.stdout.strip()
+
+
+def run_status_command(command: list[str]) -> str:
+    return run_readonly_command(command, failure_prefix="状态查询失败")
 
 
 def query_battery() -> str:
@@ -269,6 +274,79 @@ def handle_status_query(
     if normalized == "cpu占用多少":
         return query_cpu_usage()
     return None
+
+
+def parse_file_find(
+    text: str,
+) -> tuple[Path, str] | None:
+    normalized = normalize_text(text)
+    match = re.fullmatch(r"(?:找|找找|搜索|搜|find)(?P<query>.+)", normalized)
+    if not match:
+        return None
+
+    hints = (
+        "文件",
+        "文件夹",
+        "pdf",
+        "doc",
+        "文档",
+        "表格",
+        "图片",
+        "截图",
+        "桌面",
+        "下载",
+        "文稿",
+        "报价单",
+        "发票",
+        "简历",
+        "readme",
+        "invoice",
+        "resume",
+    )
+    if not any(hint in normalized for hint in hints):
+        return None
+
+    query = match.group("query")
+    location = Path.home()
+    if "桌面" in query or "desktop" in query:
+        location = Path.home() / "Desktop"
+        query = re.sub(r"桌面|desktop|上的|里的|中的|的", "", query)
+    elif "下载" in query or "downloads" in query:
+        location = Path.home() / "Downloads"
+        query = re.sub(r"下载|downloads|上的|里的|中的|的", "", query)
+    elif "文稿" in query or "文档" in query:
+        location = Path.home() / "Documents"
+        query = re.sub(r"文稿|文档|上的|里的|中的|的", "", query)
+
+    query = re.sub(r"(?:文件|文件夹)$", "", query).strip()
+    if not query:
+        return None
+    return location, query
+
+
+def handle_file_find(text: str) -> str | None:
+    parsed = parse_file_find(text)
+    if parsed is None:
+        return None
+    location, query = parsed
+    output = run_readonly_command(
+        [
+            str(MDFIND),
+            "-onlyin",
+            str(location),
+            "-name",
+            query,
+        ],
+        failure_prefix="文件查找失败",
+    )
+    paths = [line.strip() for line in output.splitlines() if line.strip()]
+    if not paths:
+        return "没有找到相关文件"
+    if len(paths) > 10:
+        names = "、".join(Path(path).name for path in paths[:3])
+        return f"找到 10 个以上，前三个是 {names}"
+    first_name = Path(paths[0]).name
+    return f"找到 {len(paths)} 个，第一个是 {first_name}"
 
 
 def execute_volume_command(command: VolumeCommand) -> str:

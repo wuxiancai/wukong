@@ -83,12 +83,12 @@
 - Consumes: 现有顺序处理器和 `handle_status_query`
 - Produces: `handle_file_find(text: str) -> str | None`
 
-- [ ] **Step 1: 写文件查找正例、无结果、错误、普通搜索不误触发的失败测试**
-- [ ] **Step 2: 运行聚焦测试，确认 RED**
-- [ ] **Step 3: 用只读 `mdfind` 实现文件和桌面/下载/文稿提示识别**
-- [ ] **Step 4: 运行聚焦测试与完整回归**
-- [ ] **Step 5: 用真实无害查询验证并记录**
-- [ ] **Step 6: 更新文档、commit、创建 `task-t22-file-find` tag**
+- [x] **Step 1: 写文件查找正例、无结果、错误、普通搜索不误触发的失败测试**
+- [x] **Step 2: 运行聚焦测试，确认 RED**
+- [x] **Step 3: 用只读 `mdfind` 实现文件和桌面/下载/文稿提示识别**
+- [x] **Step 4: 运行聚焦测试与完整回归**
+- [x] **Step 5: 用真实无害查询验证并记录**
+- [x] **Step 6: 更新文档、commit、创建 `task-t22-file-find` tag**
 
 ### Task 4: 安全范围最终审计
 

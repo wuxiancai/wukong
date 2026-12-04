@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t22"></a>
+### T22 实现只读文件查找 · 修改时间 2026-12-05 02:30:11（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：实现 R079 的只读安全子集，用 Spotlight `mdfind` 查找文件；只返回少量结果，不移动、重命名、删除或打开文件；普通网页搜索不得误触发。
+- 明确不做：不实现文件打开、整理、重命名或删除。
+- 直接前置：T21
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`README.md`
+- 人工依赖：无。
+- 验证入口：`python -m pytest`。
+- 验证：文件查找测试先失败后通过；完整回归 40 项通过、9 个子用例通过；真实 `mdfind` 查询“找一下 README 文件”成功返回只读摘要；超过 10 条时只朗读前三项，普通网页搜索不触发文件查找；不执行任何文件写入。
+- Tag：`task-t22-file-find`（提交后创建）
+- 完成时间：2026-12-05 02:30:11（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t21"></a>
 ### T21 实现通用快路径路由与系统状态查询 · 修改时间 2026-12-05 02:28:11（Asia/Shanghai）
 

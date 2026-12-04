@@ -255,6 +255,63 @@ class FastpathTest(unittest.TestCase):
     def test_status_query_ignores_chat(self) -> None:
         self.assertIsNone(fastpath.handle_status_query("你好"))
 
+    def test_file_find_returns_limited_summary(self) -> None:
+        paths = [
+            "/Users/test/Desktop/README.md",
+            "/Users/test/Documents/README.txt",
+            "/Users/test/Downloads/README.pdf",
+            "/Users/test/README",
+        ]
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "\n".join(paths), ""),
+        ) as run:
+            reply = fastpath.handle_file_find("找一下 README 文件")
+
+        self.assertEqual(reply, "找到 4 个，第一个是 README.md")
+        self.assertIn("-name", run.call_args.args[0])
+        self.assertIn("readme", run.call_args.args[0])
+
+    def test_file_find_returns_no_result_message(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ):
+            reply = fastpath.handle_file_find("找一下 README 文件")
+
+        self.assertEqual(reply, "没有找到相关文件")
+
+    def test_file_find_limits_long_result_summary(self) -> None:
+        paths = [f"/Users/test/README-{index}.md" for index in range(12)]
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "\n".join(paths), ""),
+        ):
+            reply = fastpath.handle_file_find("找一下 README 文件")
+
+        self.assertEqual(
+            reply,
+            "找到 10 个以上，前三个是 README-0.md、README-1.md、README-2.md",
+        )
+
+    def test_file_find_failure_is_explicit(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 1, "", "mdfind failed"),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "文件查找失败：mdfind failed",
+            ):
+                fastpath.handle_file_find("找一下 README 文件")
+
+    def test_web_search_is_not_treated_as_file_find(self) -> None:
+        with patch("fastpath.subprocess.run") as run:
+            self.assertIsNone(fastpath.handle_file_find("搜索 Swift 教程"))
+        run.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

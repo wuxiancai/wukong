@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 02:28:11（Asia/Shanghai）
+最后更新：2026-12-05 02:30:11（Asia/Shanghai）
 
 ## 当前状态
 
@@ -17,6 +17,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T19](TASKS.md#t19) 完成路由提示与漏命中护栏：命中时显示“命中音量快路径”，普通文本显示“进入 LLM 聊天”；“应量调到30%”这类疑似音量指令未命中时显示“未命中音量快路径：疑似音量指令”，朗读“我没听清这条音量指令，请再说一次”，不会调用 LLM。
 
 [T21](TASKS.md#t21) 完成只读系统状态查询：时间、日期、电量、磁盘、IP、当前音量和 CPU。命中时显示“命中系统状态快路径”，不调用 LLM。
+
+[T22](TASKS.md#t22) 完成只读文件查找：使用 Spotlight `mdfind`，命中时显示“命中文件查找快路径”，不会打开或修改文件；超过 10 条只朗读前三项。
 
 ## 如何运行
 
@@ -39,6 +41,8 @@ python main.py
 
 也可以问“现在几点”“今天几号”“还剩多少电”“磁盘还剩多少空间”“本机 IP”“当前音量多少”或“CPU 占用多少”。
 
+还可以说“找一下 README 文件”或“搜索下载文件夹里的 PDF”，结果只读且限制长度。
+
 固定回归：
 
 ```bash
@@ -52,4 +56,4 @@ python -m pytest
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T21](TASKS.md#t21)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)、[DOCUMENTATION.md](DOCUMENTATION.md)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。下一条安全任务是只读文件查找。
+先读 [GOAL.md](GOAL.md)，再查看 [T22](TASKS.md#t22)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)、[DOCUMENTATION.md](DOCUMENTATION.md)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。安全功能已全部实现，下一步为最终审计和 `WAITING_USER` 汇总。
