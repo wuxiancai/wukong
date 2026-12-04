@@ -2,7 +2,7 @@
 
 DaSheng 的最终目标是 macOS 语音智能体。当前只开发 **MVP-1：纯语音聊天**。
 
-当前版本是项目骨架，只会打印版本号。它还不能录音、转写、调用 LLM 或朗读。
+当前版本可以完成一次麦克风录音。它还不能转写、调用 LLM 或朗读。
 
 ## 当前范围
 
@@ -28,36 +28,54 @@ MVP-1 只验证这一条链路：
 
 - macOS
 - Python 3.12
-- 当前版本不需要第三方 Python 包
+- `sounddevice 0.5.6`
+- `numpy 2.5.5`
 
-可以使用已经安装的 Python 3.12，也可以在项目目录创建独立环境：
+第一次使用时，在项目根目录创建虚拟环境并安装依赖：
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
-
-虚拟环境是可选步骤；当前版本不安装依赖。
 
 ## 运行
 
 在项目根目录执行：
 
 ```bash
-python3 main.py
+source .venv/bin/activate
+python main.py
 ```
 
-当前预期输出：
+程序会显示版本号和当前麦克风，例如：
 
 ```text
-0.1.0
+DaSheng 语音智能体 0.1.0
+输入设备：MacBook Air麦克风
+准备好了吗？按 Enter 开始录音...
 ```
 
-## requirements.txt
+录音步骤：
 
-`requirements.txt` 目前只记录后续计划依赖，没有启用安装项。
+1. 第一次按 Enter，开始录音。
+2. 对着麦克风说一句话。
+3. 第二次按 Enter，结束录音。
 
-安装 Python 第三方依赖前，必须先与产品负责人确认。`whisper.cpp` 和本地模型也不在当前骨架中。
+结束后应看到类似输出：
+
+```text
+录音已保存：reports/recording.wav
+录音时长：3.25 秒
+```
+
+播放刚才的录音：
+
+```bash
+afplay reports/recording.wav
+```
+
+如果 macOS 第一次弹出麦克风权限请求，需要允许终端或 Python 使用麦克风。若没有声音或提示没有输入设备，打开“系统设置 → 隐私与安全性 → 麦克风”，允许当前终端应用访问麦克风后重新运行。
 
 ## 开发和验证规则
 
@@ -73,12 +91,8 @@ python3 main.py
 - API Key 只能放在本地 `.env`，不得提交到 Git。
 - 临时录音为 `*.wav`，不会提交到 Git。
 - `reports/`、缓存和本地虚拟环境不会提交到 Git。
+- 每次录音会覆盖 `reports/recording.wav`；不再需要时可删除该文件。
 
 ## 下一步
 
-当前只确认 Python 入口能运行。下一步需要产品负责人确认两件事：
-
-1. 是否允许安装 `sounddevice` 等录音依赖。
-2. 终端里采用什么方式开始和结束录音。
-
-确认后再实现麦克风录音；不会提前接入系统控制、GUI 或 API Key。
+下一步是把 `reports/recording.wav` 交给本地 `whisper.cpp` 转写。安装或引入 `whisper.cpp` 与本地模型前，会先向产品负责人说明下载大小、安装位置和验证方法。

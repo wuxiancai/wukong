@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t04"></a>
+### T04 实现回车控制的最小麦克风录音 · 修改时间 2026-12-04 22:44:50（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：在项目 `.venv` 安装 `sounddevice` 和 `numpy`；实现第一次回车开始录音、第二次回车结束；把单声道 16 kHz、16-bit PCM WAV 保存到 `reports/recording.wav`；更新 README。
+- 直接前置：T03
+- 写入路径：`requirements.txt`、`main.py`、`README.md`、`docs/GOAL.md`、`docs/TASKS.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人已同意安装 `sounddevice`/`numpy`，并选择回车开始/结束；实际麦克风操作由执行者和产品负责人现场验证。
+- 验证：`.venv` 中 Python 3.12.14、`sounddevice 0.5.6`、`numpy 2.5.5` 导入成功；默认输入设备查询为“MacBook Air麦克风”；两次 `input()` 之间等待 2 秒后生成 `reports/recording.wav`，格式为 1 声道、16000 Hz、Int16，采样数 32055、时长 2.00 秒、峰值 218；`afinfo` 识别为 WAVE；`py_compile` 通过；USS `check-state.py` 与 `git diff --check` 通过。
+- 完成时间：2026-12-04 22:44:50（Asia/Shanghai）
+- 证据：`reports/recording.wav`、`.venv` 安装记录、`main.py`、`README.md`、本任务记录
+
 <a id="t03"></a>
 ### T03 创建可运行入口 · 修改时间 2026-12-04 22:34:06（Asia/Shanghai）
 
