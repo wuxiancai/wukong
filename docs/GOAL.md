@@ -4,7 +4,7 @@
 
 项目代号为 DaSheng。最终目标是 macOS 语音智能体，但当前只开发 MVP-1：从终端运行、使用麦克风录音、本地转写、调用 LLM API 并朗读回复的纯语音聊天。
 
-本轮授权范围是接入本地 `whisper.cpp` 转写。产品负责人正在自行下载模型，`whisper.cpp 1.9.6` 已安装，代码已接入本地转写和模型缺失提示；不下载模型，不接入 LLM 或 `say`。
+本轮授权范围是利用模型下载等待时间接入 macOS `say` 朗读。固定 `Tingting`（zh_CN）音色和 `--say-text` 独立测试已完成，5 项回归测试通过；不依赖模型，不接入 LLM API。
 
 ## 02 最终交付
 
@@ -17,24 +17,24 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 
 本任务可核验的交付是：
 
-- Homebrew 安装官方 `whisper.cpp 1.9.6`。
-- `whisper-cli` 可执行并记录版本与路径。
-- 实现录音 WAV 到本地转写的代码路径。
-- 模型未就绪时给出清楚提示，不发起网络请求。
+- `speak_text` 使用 `/usr/bin/say -v Tingting`。
+- `python main.py --say-text "文字"` 可直接听到中文。
+- 空文本或 `say` 失败时给出清楚错误。
+- 固定回归测试覆盖朗读命令。
 
 ## 03 当前状态
 
-- 阶段与当前任务：录音、启动环境修复、本地资源目录、`whisper.cpp` 安装和转写代码已完成。[T08](TASKS.md#t08) 状态为 `PASSED`；[T09](TASKS.md#t09) 真实模型验收为 `WAITING_USER`。
-- 前置任务：T01–T06 均已 `PASSED`，T07 的直接前置 T06 已满足。
-- 已完成：T01 为 `e6b290d`，T02 为 `645dddb`，T03 为 `9f3a268`，T04 为 `78eecff`，T05 为 `274608e`，T06 为 `a19732d`，T07 为 `0486c9e`；T08 的 3 项测试通过，待提交。
-- 下一步：等待模型下载完成；收到通知后校验 SHA-256 并执行真实中文转写。
+- 阶段与当前任务：录音、本地转写代码、`whisper.cpp` 安装和 `say` 朗读均已完成；[T10](TASKS.md#t10) 状态 `PASSED`；[T09](TASKS.md#t09) 真实模型验收仍为 `WAITING_USER`。
+- 前置任务：T10 的直接前置 T04 已 `PASSED`；T09 继续等待模型。
+- 已完成：T01–T07 已提交；T08 已提交为 `85ec10f`；T10 已验证 `say` 和 5 项回归，待提交。
+- 下一步：等待模型下载完成；收到通知后恢复 T09。LLM 供应商和 API Key 仍待产品负责人决定。
 - WAITING_USER：模型文件仍在下载；LLM 供应商、模型和 API Key 仍未确认。
 - BLOCKED：无。
-- 修改时间：2026-12-04 23:11:41（Asia/Shanghai）
+- 修改时间：2026-12-04 23:28:07（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 最近完成任务：[docs/TASKS.md#t08](TASKS.md#t08)
+- 最近完成任务：[docs/TASKS.md#t10](TASKS.md#t10)
 - 等待验收：[docs/TASKS.md#t09](TASKS.md#t09)
 - 交接记录：[docs/HANDOFF.md](HANDOFF.md)
 - 产品需求草案：[docs/macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)

@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t10"></a>
+### T10 接入 macOS say 中文朗读 · 修改时间 2026-12-04 23:28:07（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：使用系统 `say` 和固定 `Tingting`（zh_CN）音色朗读文字；增加 `--say-text` 独立测试入口；补充回归测试。
+- 直接前置：T04
+- 写入路径：`main.py`、`README.md`、`tests/test_speech.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：无；不依赖模型下载和 LLM API。
+- 验证：`say -v Tingting -o reports/say-test.aiff` 生成 AIFC、22050 Hz、16-bit、1.76 秒音频；`python main.py --say-text '你好，我是大圣。'` 退出码为 0；模拟测试确认命令包含 `-v Tingting` 和原文；固定回归 5 项通过；`py_compile` 通过。
+- 完成时间：2026-12-04 23:28:07（Asia/Shanghai）
+- 证据：`main.py`、`tests/test_speech.py`、`reports/say-test.aiff`、本任务记录
+
 <a id="t09"></a>
 ### T09 使用真实模型验收中文转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
 

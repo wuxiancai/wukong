@@ -41,6 +41,8 @@ CHANNELS = 1
 OUTPUT_PATH = Path("reports/recording.wav")
 MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
 WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
+SAY_COMMAND = Path("/usr/bin/say")
+SAY_VOICE = "Tingting"
 
 
 def record_audio(output_path: Path) -> Path:
@@ -155,6 +157,30 @@ def transcribe_audio(
     return transcript
 
 
+def speak_text(
+    text: str,
+    *,
+    say_command: Path = SAY_COMMAND,
+    voice: str = SAY_VOICE,
+) -> None:
+    """使用 macOS say 和固定中文音色朗读文字。"""
+    text = text.strip()
+    if not text:
+        raise RuntimeError("朗读文本不能为空")
+    if not say_command.is_file() or not os.access(say_command, os.X_OK):
+        raise RuntimeError(f"找不到可执行的 say 命令：{say_command}")
+
+    completed = subprocess.run(
+        [str(say_command), "-v", voice, text],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout).strip()
+        raise RuntimeError(f"say 朗读失败：{detail}")
+
+
 def main() -> None:
     """打印版本，并完成一次回车控制的录音。"""
     print(f"DaSheng 语音智能体 {VERSION}")
@@ -162,13 +188,22 @@ def main() -> None:
         return
 
     try:
+        if "--say-text" in sys.argv[1:]:
+            text_index = sys.argv.index("--say-text") + 1
+            if text_index >= len(sys.argv):
+                raise RuntimeError(
+                    '用法：python main.py --say-text "要朗读的文字"'
+                )
+            speak_text(sys.argv[text_index])
+            return
+
         ensure_transcription_ready()
         audio_path = record_audio(OUTPUT_PATH)
         print("正在使用本地 whisper.cpp 转写...")
         transcript = transcribe_audio(audio_path)
         print(f"识别结果：{transcript}")
     except KeyboardInterrupt:
-        print("\n已取消录音。")
+        print("\n已取消操作。")
     except FileNotFoundError as exc:
         raise SystemExit(f"找不到本地转写工具：{exc}") from exc
     except (RuntimeError, sd.PortAudioError) as exc:
