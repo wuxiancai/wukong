@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 01:31:35（Asia/Shanghai）
+最后更新：2026-12-05 01:42:11（Asia/Shanghai）
 
 ## 当前状态
 
@@ -9,6 +9,8 @@ MVP-1 已由 [T14](TASKS.md#t14) 完成真实麦克风端到端验收：录音�
 独立技术验证 [T15](TASKS.md#t15) 和音量快路径增量 [T16](TASKS.md#t16) 均已完成。程序转写后会先匹配 3 条音量规则；命中时执行并朗读确认，未命中时继续走原 LLM。
 
 T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；“静音”和“取消静音”成功；过去陈述不改变音量；“你好”不命中快路径。测试后恢复原音量 38 和未静音状态。
+
+[T17](TASKS.md#t17) 修复了一次真实语音问题：Whisper 把“音量”识别成“应量”，旧规则因此未命中并由 LLM 回复，系统音量没有变化。现在快路径会把“应量”归一为“音量”，真实转录“请把应量调到30%”已验证能执行。
 
 ## 如何运行
 
@@ -42,4 +44,4 @@ python -m pytest
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T16](TASKS.md#t16)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。本轮授权已完成，后续变更从新的增量任务开始。
+先读 [GOAL.md](GOAL.md)，再查看 [T17](TASKS.md#t17)、[T16](TASKS.md#t16)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。本轮授权已完成，后续变更从新的增量任务开始。

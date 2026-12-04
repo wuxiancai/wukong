@@ -2,6 +2,19 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t17"></a>
+### T17 修复 ASR 同音误识导致音量快路径漏命中 · 修改时间 2026-12-05 01:42:11（Asia/Shanghai）
+
+- 状态：PASSED
+- 现象：用户说“音量调到30%”后听到助手回复，但 Mac 音量没有变化。
+- 直接前置：T16
+- 根因：真实转写结果是“请把应量调到30%”；`fastpath.py` 只识别“音量/声音/volume”，因此返回未命中并进入 LLM。LLM 的文字回复不代表系统音量操作已经执行。
+- 范围：在音量快路径归一化中把真实误识别名“应量”归一为“音量”，并用同一条真实转录建立回归测试。
+- 写入路径：`fastpath.py`、`tests/test_fastpath.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`
+- 验证：回归测试先因返回 `None` 失败，修复后通过；真实执行“请把应量调到30%”返回“音量 30%”，系统从 `output volume:0, output muted:true` 变为 `output volume:30, output muted:false`，随后恢复原状态；完整回归 23 项通过。
+- 完成时间：2026-12-05 01:42:11（Asia/Shanghai）
+- 证据：`reports/recording.txt`、`tests/test_fastpath.py`、`docs/LESSONS.md`
+
 <a id="t16"></a>
 ### T16 接入 3 条音量快路径 · 修改时间 2026-12-05 01:31:35（Asia/Shanghai）
 

@@ -78,6 +78,8 @@ def chinese_number_to_int(value: str) -> int | None:
 
 def normalize_text(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text).strip().lower()
+    # 真实语音回归中出现过 whisper 将“音量”识别为“应量”。
+    normalized = normalized.replace("应量", "音量")
 
     def replace_percent(match: re.Match[str]) -> str:
         number = chinese_number_to_int(match.group("number"))

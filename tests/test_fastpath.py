@@ -45,6 +45,16 @@ class FastpathTest(unittest.TestCase):
         self.assertEqual(reply, "音量 30%")
         self.assertEqual(run.call_args.args[0][-1], "set volume output volume 30")
 
+    def test_normalizes_asr_alias_yingliang(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_volume_command("请把应量调到30%")
+
+        self.assertEqual(reply, "音量 30%")
+        self.assertEqual(run.call_args.args[0][-1], "set volume output volume 30")
+
     def test_raises_volume_by_ten(self) -> None:
         calls: list[list[str]] = []
 
