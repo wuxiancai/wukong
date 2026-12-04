@@ -48,8 +48,36 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         rendered = output.getvalue()
         self.assertIn("识别结果：音量调到30%", rendered)
+        self.assertIn("命中音量快路径", rendered)
         self.assertIn("助手回复：音量 30%", rendered)
         self.assertIn("正在朗读确认...", rendered)
+
+    def test_probable_volume_miss_requests_repeat_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "ensure_transcription_ready"),
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="请把应量调到30%",
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+            patch.object(main.sys, "argv", ["main.py"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.main()
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("我没听清这条音量指令，请再说一次")
+        rendered = output.getvalue()
+        self.assertIn("识别结果：请把应量调到30%", rendered)
+        self.assertIn("未命中音量快路径：疑似音量指令", rendered)
+        self.assertIn("助手回复：我没听清这条音量指令，请再说一次", rendered)
+        self.assertNotIn("进入 LLM 聊天", rendered)
 
     def test_volume_execution_failure_is_reported_to_user(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -113,6 +141,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "record_audio", side_effect=fake_record),
             patch.object(main, "transcribe_audio", side_effect=fake_transcribe),
             patch.object(main, "handle_volume_command", side_effect=fake_fastpath),
+            patch.object(main, "is_probable_volume_command", return_value=False),
             patch.object(main, "chat_completion", side_effect=fake_chat),
             patch.object(main, "speak_text", side_effect=fake_speak),
             patch.object(main.sys, "argv", ["main.py"]),
@@ -133,6 +162,7 @@ class PipelineTest(unittest.TestCase):
         )
         rendered = output.getvalue()
         self.assertIn("识别结果：你好，我是测试语音。", rendered)
+        self.assertIn("进入 LLM 聊天", rendered)
         self.assertIn("助手回复：你好，我是大圣。", rendered)
         self.assertIn("正在朗读回复...", rendered)
 

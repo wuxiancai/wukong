@@ -39,7 +39,7 @@ except ModuleNotFoundError as exc:
         f"  {VENV_PYTHON} -m pip install -r {PROJECT_ROOT / 'requirements.txt'}"
     ) from None
 
-from fastpath import handle_volume_command
+from fastpath import handle_volume_command, is_probable_volume_command
 
 VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
@@ -391,11 +391,21 @@ def main() -> None:
         print(f"识别结果：{transcript}")
         volume_reply = handle_volume_command(transcript)
         if volume_reply is not None:
+            print("命中音量快路径")
             print(f"助手回复：{volume_reply}")
             print("正在朗读确认...")
             speak_text(volume_reply)
             return
 
+        if is_probable_volume_command(transcript):
+            prompt = "我没听清这条音量指令，请再说一次"
+            print("未命中音量快路径：疑似音量指令")
+            print(f"助手回复：{prompt}")
+            print("正在朗读提示...")
+            speak_text(prompt)
+            return
+
+        print("进入 LLM 聊天")
         print("正在请求 LLM 回复...")
         reply = chat_completion(transcript)
         print(f"助手回复：{reply}")

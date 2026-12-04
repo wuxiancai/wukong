@@ -22,6 +22,11 @@ CN_DIGITS = {
     "九": 9,
 }
 VOLUME_NUMBER_PATTERN = r"[零一二两三四五六七八九十百]+|\d+"
+VOLUME_MARKERS = ("音量", "声音", "应量", "volume")
+VOLUME_ACTION_PATTERN = re.compile(
+    r"\d|[零一二两三四五六七八九十百]|调|设|定|改|变|开|关|降|升|"
+    r"静音|大|小|高|低"
+)
 SET_VOLUME_PATTERN = re.compile(
     r"^(?:把|将)?(?:系统|电脑)?(?:音量|声音|volume)"
     r"(?:调|设|定|改|变|开|降|升)?(?:到|成|至|为|=)?"
@@ -78,8 +83,6 @@ def chinese_number_to_int(value: str) -> int | None:
 
 def normalize_text(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text).strip().lower()
-    # 真实语音回归中出现过 whisper 将“音量”识别为“应量”。
-    normalized = normalized.replace("应量", "音量")
 
     def replace_percent(match: re.Match[str]) -> str:
         number = chinese_number_to_int(match.group("number"))
@@ -144,6 +147,17 @@ def match_volume_command(text: str) -> VolumeCommand | None:
     if MUTE_PATTERN.fullmatch(normalized):
         return VolumeCommand(action="mute", muted=True)
     return None
+
+
+def is_probable_volume_command(text: str) -> bool:
+    """未命中规则时，判断是否明显在说音量指令。"""
+    normalized = normalize_text(text)
+    if not normalized or is_guarded(normalized):
+        return False
+    if match_volume_command(text) is not None:
+        return False
+    has_volume_marker = any(marker in normalized for marker in VOLUME_MARKERS)
+    return has_volume_marker and VOLUME_ACTION_PATTERN.search(normalized) is not None
 
 
 def run_osascript(expression: str) -> str:

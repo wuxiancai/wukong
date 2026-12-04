@@ -45,15 +45,18 @@ class FastpathTest(unittest.TestCase):
         self.assertEqual(reply, "音量 30%")
         self.assertEqual(run.call_args.args[0][-1], "set volume output volume 30")
 
-    def test_normalizes_asr_alias_yingliang(self) -> None:
+    def test_real_asr_typo_is_not_executed(self) -> None:
         with patch(
             "fastpath.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, "", ""),
         ) as run:
             reply = fastpath.handle_volume_command("请把应量调到30%")
 
-        self.assertEqual(reply, "音量 30%")
-        self.assertEqual(run.call_args.args[0][-1], "set volume output volume 30")
+        self.assertIsNone(reply)
+        run.assert_not_called()
+
+    def test_real_asr_typo_is_probable_volume_command(self) -> None:
+        self.assertTrue(fastpath.is_probable_volume_command("请把应量调到30%"))
 
     def test_raises_volume_by_ten(self) -> None:
         calls: list[list[str]] = []
@@ -129,6 +132,18 @@ class FastpathTest(unittest.TestCase):
                 with self.subTest(utterance=utterance):
                     self.assertIsNone(fastpath.handle_volume_command(utterance))
         run.assert_not_called()
+
+    def test_guarded_text_and_chat_are_not_probable_volume_commands(self) -> None:
+        utterances = [
+            "我昨天把音量调到30%了",
+            "音量调到30%怎么说",
+            "别把音量关掉",
+            "你好",
+        ]
+
+        for utterance in utterances:
+            with self.subTest(utterance=utterance):
+                self.assertFalse(fastpath.is_probable_volume_command(utterance))
 
     def test_execution_failure_is_explicit(self) -> None:
         with patch(

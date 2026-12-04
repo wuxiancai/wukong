@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t19"></a>
+### T19 增加音量快路径路由提示与漏命中护栏 · 修改时间 2026-12-05 02:11:23（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：终端明确显示“命中音量快路径”或“进入 LLM 聊天”；疑似音量指令未命中时提示“我没听清这条音量指令，请再说一次”，不调用 LLM；使用真实 ASR 误识别“请把应量调到30%”建立回归。
+- 明确不做：不增加新的系统控制能力，不放宽为通用模糊匹配，不扩展到 App、窗口、GUI 或唤醒词。
+- 直接前置：T18
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`
+- 人工依赖：无。
+- 验证入口：`python -m pytest`。
+- 验证：先写测试并确认 9 项相关失败，再完成最小实现；完整回归 26 项通过、9 个子用例通过；真实 ASR 文本“请把应量调到30%”不执行音量且被判定为疑似音量指令，系统音量前后不变；管线测试确认命中时显示“命中音量快路径”，普通文本显示“进入 LLM 聊天”，疑似漏命中时朗读“我没听清这条音量指令，请再说一次”且不调用 LLM。
+- Tag：`task-t19-volume-route-guard`（提交后创建）
+- 完成时间：2026-12-05 02:11:23（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t18"></a>
 ### T18 固化文档一致性与任务级 tag 规则 · 修改时间 2026-12-05 02:01:46（Asia/Shanghai）
 
@@ -29,6 +44,7 @@
 - 验证：回归测试先因返回 `None` 失败，修复后通过；真实执行“请把应量调到30%”返回“音量 30%”，系统从 `output volume:0, output muted:true` 变为 `output volume:30, output muted:false`，随后恢复原状态；完整回归 23 项通过。
 - 完成时间：2026-12-05 01:42:11（Asia/Shanghai）
 - Tag：`task-t17-asr-volume-alias`（2026-12-05 回溯创建）
+- 后续变更：T19 已把“应量”的自动归一执行改为疑似音量指令澄清，避免自动猜测执行。
 - 证据：`reports/recording.txt`、`tests/test_fastpath.py`、`docs/LESSONS.md`
 
 <a id="t16"></a>
@@ -46,6 +62,7 @@
 - 失败路径：模拟 `osascript` 返回非零退出码，用户会看到“音量操作失败：请检查当前终端是否有控制系统音量的权限。系统信息：……”，不会静默或转入 LLM。
 - 完成时间：2026-12-05 01:31:35（Asia/Shanghai）
 - Tag：`task-t16-volume-fastpath`（2026-12-05 回溯创建）
+- 后续变更：T19 增加明确路由提示；疑似音量指令未命中时不再进入 LLM，而是提示重说。
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t15"></a>
