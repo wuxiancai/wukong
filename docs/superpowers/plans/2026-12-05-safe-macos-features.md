@@ -150,3 +150,27 @@
 - [x] **Step 3: 构造 Spotlight 查询表达式并保持只读**
 - [x] **Step 4: 运行完整回归与真实查询**
 - [x] **Step 5: 更新文档、commit、创建 `task-t25-file-filters` tag**
+
+### Task 7: 快捷指令只读列表
+
+**Files:**
+- Modify: `fastpath.py`
+- Modify: `main.py`
+- Modify: `tests/test_fastpath.py`
+- Modify: `tests/test_pipeline.py`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+- Modify: `docs/SAFE-FEATURE-BACKLOG.md`
+- Modify: `docs/WAITING_USER.md`
+
+**Interfaces:**
+- Consumes: 现有顺序路由
+- Produces: `handle_shortcut_list(text: str) -> str | None`
+
+- [x] **Step 1: 写列表、过滤、空列表和失败测试**
+- [x] **Step 2: 运行聚焦测试并确认 RED**
+- [x] **Step 3: 用 `shortcuts list` 实现只读查询和最多五项摘要**
+- [x] **Step 4: 运行完整回归并真实执行**
+- [x] **Step 5: 更新文档、commit、创建 `task-t26-shortcut-list` tag**

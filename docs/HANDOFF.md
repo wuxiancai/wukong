@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 06:23:10（Asia/Shanghai）
+最后更新：2026-12-05 06:24:45（Asia/Shanghai）
 
 ## 当前状态
 
@@ -26,6 +26,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T25](TASKS.md#t25) 完成文件查找 kind/时间过滤：支持 PDF、图片、文档、代码，以及今天、昨天、最近 N 天、上周。
 
+[T26](TASKS.md#t26) 完成快捷指令只读列表：支持列出和按名称过滤，最多朗读前五项，不执行 Shortcut。
+
 ## 如何运行
 
 完整语音聊天：
@@ -49,6 +51,8 @@ python main.py
 
 还可以说“找一下 README 文件”“搜索下载文件夹里的 PDF”“找一下上周的报价单”或“找一下昨天的代码”，结果只读且限制长度。
 
+也可以说“我有哪些快捷指令”“列出能跑的流程”或“有没有跟备份相关的”。
+
 固定回归：
 
 ```bash
@@ -58,8 +62,8 @@ python -m pytest
 
 ## 当前等待
 
-12 项等待产品负责人统一处理，见 [WAITING_USER.md](WAITING_USER.md)。私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
+11 项等待产品负责人统一处理，见 [WAITING_USER.md](WAITING_USER.md)。私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T25](TASKS.md#t25)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。Wi-Fi 和文件参数已完成，下一步重新审计安全范围。
+先读 [GOAL.md](GOAL.md)，再查看 [T26](TASKS.md#t26)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。快捷指令只读列表已完成，下一步重新审计安全范围。

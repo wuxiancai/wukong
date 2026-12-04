@@ -405,6 +405,54 @@ class FastpathTest(unittest.TestCase):
         self.assertIn("*.docx", query)
         self.assertIn("kMDItemFSContentChangeDate >= $time.today(-7)", query)
 
+    def test_shortcut_list_summarizes_first_five(self) -> None:
+        output = "\n".join(["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"])
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, output, ""),
+        ):
+            reply = fastpath.handle_shortcut_list("我有哪些快捷指令")
+
+        self.assertEqual(
+            reply,
+            "共有 6 个，前五个是 Alpha、Beta、Gamma、Delta、Epsilon",
+        )
+
+    def test_shortcut_list_filters_by_name(self) -> None:
+        output = "\n".join(["备份笔记", "早安流程", "备份照片"])
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, output, ""),
+        ):
+            reply = fastpath.handle_shortcut_list("有没有跟备份相关的")
+
+        self.assertEqual(reply, "找到 2 个：备份笔记、备份照片")
+
+    def test_shortcut_list_empty_and_failure(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ):
+            self.assertEqual(
+                fastpath.handle_shortcut_list("列出能跑的流程"),
+                "没有可用的快捷指令",
+            )
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 1, "", "shortcuts failed"),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "快捷指令查询失败：shortcuts failed",
+            ):
+                fastpath.handle_shortcut_list("我有哪些快捷指令")
+
+    def test_shortcut_list_ignores_chat(self) -> None:
+        self.assertIsNone(fastpath.handle_shortcut_list("你好"))
+
     def test_file_find_failure_is_explicit(self) -> None:
         with patch(
             "fastpath.subprocess.run",

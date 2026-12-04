@@ -16,6 +16,7 @@ IPCONFIG = Path("/usr/sbin/ipconfig")
 TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
 NETWORKSETUP = Path("/usr/sbin/networksetup")
+SHORTCUTS = Path("/usr/bin/shortcuts")
 CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -484,6 +485,39 @@ def handle_file_find(text: str) -> str | None:
         return f"找到 10 个以上，前三个是 {names}"
     first_name = Path(paths[0]).name
     return f"找到 {len(paths)} 个，第一个是 {first_name}"
+
+
+def handle_shortcut_list(text: str) -> str | None:
+    normalized = normalize_text(text)
+    list_phrases = {
+        "我有哪些快捷指令",
+        "列出能跑的流程",
+        "列一下能跑的流程",
+        "listmyshortcuts",
+        "看看我的自动化",
+        "列出快捷指令",
+    }
+    filter_match = re.fullmatch(r"有没有跟(.+)相关(?:的)?", normalized)
+    if normalized not in list_phrases and filter_match is None:
+        return None
+
+    output = run_readonly_command(
+        [str(SHORTCUTS), "list"],
+        failure_prefix="快捷指令查询失败",
+    )
+    names = [line.strip() for line in output.splitlines() if line.strip()]
+    if filter_match:
+        keyword = filter_match.group(1).casefold()
+        names = [name for name in names if keyword in name.casefold()]
+        if not names:
+            return "没有找到相关快捷指令"
+        shown = [name[:40] for name in names[:5]]
+        return f"找到 {len(names)} 个：{'、'.join(shown)}"
+
+    if not names:
+        return "没有可用的快捷指令"
+    shown = [name[:40] for name in names[:5]]
+    return f"共有 {len(names)} 个，前五个是 {'、'.join(shown)}"
 
 
 def execute_volume_command(command: VolumeCommand) -> str:

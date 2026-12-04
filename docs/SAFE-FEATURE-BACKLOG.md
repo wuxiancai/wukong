@@ -52,7 +52,7 @@
 | 31 | `browser.search` | WAITING_USER | 默认浏览器 GUI 打开需人工验收 |
 | 32 | `window.hide_others` | EXCLUDED_TECH | Accessibility / System Events |
 | 33 | `shortcut.run` | WAITING_USER | SP-12、用户快捷指令和自动化权限 |
-| 34 | `shortcut.list` | WAITING_USER | SP-12、需要人工配置环境 |
+| 34 | `shortcut.list` | DONE | 已实现只读列表和前五项摘要；不执行 Shortcut |
 | 35 | `custom.alias.create` | WAITING_USER | 配置持久化和产品交互决策 |
 | 36 | `shell.run` | EXCLUDED_RISK | Shell 白名单仍为安全敏感操作 |
 | 37 | `screen.explain` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |

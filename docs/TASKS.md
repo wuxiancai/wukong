@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t26"></a>
+### T26 增加快捷指令只读列表 · 修改时间 2026-12-05 06:24:45（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：实现“我有哪些快捷指令 / 列出能跑的流程 / 有没有跟 X 相关的”只读查询；使用 `shortcuts list`，最多朗读前五个名称；不执行任何 Shortcut。
+- 明确不做：不运行 Shortcut，不创建或修改 Shortcut。
+- 直接前置：T25
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/WAITING_USER.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`README.md`
+- 人工依赖：无；已只读探针确认 `shortcuts list` 不弹权限提示。
+- 验证入口：`python -m pytest`。
+- 验证：列表、过滤、空列表、失败和主链路测试均先 RED 后 GREEN；完整回归 59 项通过、13 个子用例通过；真实 `shortcuts list` 返回 36 个名称，只朗读前五个，未执行任何 Shortcut。
+- Tag：`task-t26-shortcut-list`（提交后创建）
+- 完成时间：2026-12-05 06:24:45（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t25"></a>
 ### T25 增加文件查找 kind 与时间过滤 · 修改时间 2026-12-05 06:23:10（Asia/Shanghai）
 

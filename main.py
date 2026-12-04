@@ -41,6 +41,7 @@ except ModuleNotFoundError as exc:
 
 from fastpath import (
     handle_file_find,
+    handle_shortcut_list,
     handle_status_query,
     handle_volume_command,
     is_probable_volume_command,
@@ -416,6 +417,14 @@ def main() -> None:
             print(f"助手回复：{file_reply}")
             print("正在朗读结果...")
             speak_text(file_reply)
+            return
+
+        shortcut_reply = handle_shortcut_list(transcript)
+        if shortcut_reply is not None:
+            print("命中快捷指令列表快路径")
+            print(f"助手回复：{shortcut_reply}")
+            print("正在朗读结果...")
+            speak_text(shortcut_reply)
             return
 
         if is_probable_volume_command(transcript):
