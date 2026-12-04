@@ -2,6 +2,19 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t15"></a>
+### T15 验证 osascript 系统音量控制 spike · 修改时间 2026-12-05 01:25:45（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：按 SP-11 验证 `osascript` 设置并回读系统输出音量，测试 `0`、`50`、`100`、`150`；确认 `150` 在执行前钳制为 `100`，记录耗时、权限观察和副作用；不修改 `main.py`，不增加意图解析。
+- 直接前置：无
+- 写入路径：`.gitignore`、`spikes/volume_probe.py`、`reports/volume_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：无
+- 验证：运行 `python spikes/volume_probe.py`，四档均设置成功并与回读一致；`150` 实际写入并回读 `100`，未报错；设置耗时 159.6–192.0 ms；未观察到 Automation、辅助功能或屏幕录制授权提示；输入音量始终为 69；测试后输出音量和静音状态恢复为运行前的 38、未静音。
+- 额外发现：当前 macOS 将 `0` 音量回读为 `output muted:true`，随后设置非零音量会恢复未静音。
+- 完成时间：2026-12-05 01:25:45（Asia/Shanghai）
+- 证据：`reports/volume_spike.md`
+
 <a id="t14"></a>
 ### T14 手动验收完整语音对话 · 修改时间 2026-12-05 00:47:19（Asia/Shanghai）
 
