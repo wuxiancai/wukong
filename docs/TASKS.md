@@ -3,17 +3,16 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t12"></a>
-### T12 使用真实 Qwen Key 验收 LLM · 修改时间 2026-12-04 23:42:06（Asia/Shanghai）
+### T12 使用真实 Qwen Key 验收 LLM · 修改时间 2026-12-04 23:54:32（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - 范围：产品负责人在本地 `.env` 填写 Qwen API Key；使用 `/models` 查询可用模型，并用 `--ask-text` 验证真实回复。
 - 直接前置：T11
 - 写入路径：`.env`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
-- 人工依赖：产品负责人提供自己的 Qwen API Key，只能写入本机 `.env`，不得发到聊天或提交 Git。
-- 恢复条件：项目根目录存在 `.env`，其中 `LLM_PROVIDER=qwen`、`LLM_API_KEY` 非空、`LLM_MODEL` 为可用模型名。
-- 验证：`python main.py --list-models` 能列出模型；`python main.py --ask-text "请用一句话介绍你自己。"` 输出非空助手回复；错误响应不得泄露 Key。
-- 完成时间：未完成
-- 证据：待产品负责人配置 Key
+- 人工依赖：产品负责人已在本地 `.env` 配置 Qwen API Key。
+- 验证：`python main.py --list-models` 成功列出大量模型，包括 `qwen-plus`、`qwen3.8-max`、DeepSeek、GLM、Kimi 和 MiniMax 系列；`python main.py --ask-text '请只回复：测试成功。'` 返回 `测试成功。`；命令输出未包含 Key。
+- 完成时间：2026-12-04 23:54:32（Asia/Shanghai）
+- 证据：真实 `/models` 与 `/chat/completions` 调用结果、本任务记录
 
 <a id="t11"></a>
 ### T11 接入 OpenAI 兼容 LLM 配置 · 修改时间 2026-12-04 23:42:06（Asia/Shanghai）

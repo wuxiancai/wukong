@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-04 23:42:06（Asia/Shanghai）
+最后更新：2026-12-04 23:54:32（Asia/Shanghai）
 
 ## 当前状态
 
@@ -35,8 +35,8 @@ python main.py
 
 [T11](TASKS.md#t11) 已完成 OpenAI 兼容配置，内置 `qwen`、`openai`、`deepseek`、`custom`；固定回归 10 项通过。
 
-[T12](TASKS.md#t12) 等待产品负责人在 `.env` 填写 Qwen API Key。可用 `--list-models` 查询模型，再用 `--ask-text` 做真实回复验收。
+[T12](TASKS.md#t12) 已完成：真实 Qwen `/models` 和 `/chat/completions` 调用成功，`qwen-plus` 返回“测试成功。”。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T12](TASKS.md#t12) 和 [T09](TASKS.md#t09)。模型与 API Key 到位后分别执行真实转写和 LLM 验收。
+先读 [GOAL.md](GOAL.md)，再查看 [T09](TASKS.md#t09)。模型到位后只差真实转写和完整语音试听。

@@ -4,7 +4,7 @@
 
 项目代号为 DaSheng。最终目标是 macOS 语音智能体，但当前只开发 MVP-1：从终端运行、使用麦克风录音、本地转写、调用 LLM API 并朗读回复的纯语音聊天。
 
-本轮授权范围是接入 OpenAI 兼容 LLM API，并以 Qwen 为默认服务商。产品负责人提供 `https://maas.qianwenaiapi.com/compatible-mode/v1`，代码已支持通过 `.env` 更换服务商和模型；当前不接触真实 Key，不发起付费 API 调用。
+本轮授权范围是完成真实 Qwen 验收。Qwen Key 已由产品负责人配置，`/models` 和真实对话均成功；不下载模型。
 
 ## 02 最终交付
 
@@ -25,18 +25,17 @@ MVP-1 的最终交付是一个可在 macOS 终端启动的纯语音聊天程序�
 
 ## 03 当前状态
 
-- 阶段与当前任务：T11 OpenAI 兼容层已 `PASSED`，10 项回归测试通过；[T12](TASKS.md#t12) 真实 Qwen 调用为 `WAITING_USER`；[T09](TASKS.md#t09) 真实模型转写同为 `WAITING_USER`。
-- 前置任务：T11 已完成；T12 等待 API Key；T09 等待模型文件。
-- 已完成：T01–T08 已提交；T10 为 `f7f0ab0`；T11 已完成实现和模拟测试，待提交。
-- 下一步：产品负责人在 `.env` 填入 Qwen Key 和可用模型名；随后执行 T12。模型下载完成后再执行 T09。
-- WAITING_USER：模型文件仍在下载；Qwen API Key 尚未写入 `.env`。
+- 阶段与当前任务：T11、T12 已完成；真实 Qwen `/models` 和对话调用成功。[T09](TASKS.md#t09) 仍等待模型文件。
+- 前置任务：T12 的直接前置 T11 已完成；T09 等待模型。
+- 已完成：T01–T08 已提交；T10 为 `f7f0ab0`，T11 为 `81b2d8e`；T12 真实调用已验证，待提交。
+- 下一步：提交 T12；模型完成后执行 T09 和完整语音试听。
+- WAITING_USER：模型文件仍在下载；这是当前唯一阻塞真实语音链路的项目。
 - BLOCKED：无。
-- 修改时间：2026-12-04 23:42:06（Asia/Shanghai）
+- 修改时间：2026-12-04 23:54:32（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 最近完成任务：[docs/TASKS.md#t11](TASKS.md#t11)
-- 等待验收：[docs/TASKS.md#t12](TASKS.md#t12)
+- 最近完成任务：[docs/TASKS.md#t12](TASKS.md#t12)
 - 等待验收：[docs/TASKS.md#t09](TASKS.md#t09)
 - 交接记录：[docs/HANDOFF.md](HANDOFF.md)
 - 产品需求草案：[docs/macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)
