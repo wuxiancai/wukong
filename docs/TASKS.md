@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t24"></a>
+### T24 增加 Wi-Fi SSID 只读查询 · 修改时间 2026-12-05 06:21:03（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：验证并实现“我连的哪个 Wi-Fi / 什么 Wi-Fi”的只读查询；通过 `networksetup` 查找 Wi-Fi 硬件端口并读取当前 SSID；未连接或 Wi-Fi 关闭时明确说明。
+- 明确不做：不开关 Wi-Fi、不修改网络配置、不读取密码。
+- 直接前置：T23
+- 写入路径：`fastpath.py`、`tests/test_fastpath.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/WAITING_USER.md`
+- 人工依赖：无；已只读探针确认当前 macOS 不弹权限提示。
+- 验证入口：`python -m pytest`。
+- 验证：先写已连接、未连接、关闭和错误状态测试并确认 RED；完整回归 50 项通过、13 个子用例通过；真实命令未触发权限提示，当前环境返回“当前没有连接 Wi-Fi”。
+- Tag：`task-t24-wifi-ssid`（提交后创建）
+- 完成时间：2026-12-05 06:21:03（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`docs/TEST-REPORT.md`
+
 <a id="t23"></a>
 ### T23 审计安全自动化完成范围 · 修改时间 2026-12-05 02:38:45（Asia/Shanghai）
 

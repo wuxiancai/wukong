@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 02:38:45（Asia/Shanghai）
+最后更新：2026-12-05 06:21:03（Asia/Shanghai）
 
 ## 当前状态
 
@@ -22,6 +22,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T23](TASKS.md#t23) 完成安全范围最终审计和独立审查。无剩余的完整安全自动化项；14 个需要权限、GUI、真实设备或产品决策的条目记录在 [WAITING_USER.md](WAITING_USER.md)。
 
+[T24](TASKS.md#t24) 完成 Wi-Fi SSID 只读查询：已连接、未连接和 Wi-Fi 关闭都有明确状态；当前真实环境返回“当前没有连接 Wi-Fi”，未触发额外权限。
+
 ## 如何运行
 
 完整语音聊天：
@@ -41,7 +43,7 @@ python main.py
 
 录音结束后可以说“音量调到30%”“大声一点”“小声一点”“静音”或“取消静音”。命中时终端显示“命中音量快路径”和“正在朗读确认...”，不会再请求 LLM。普通文本显示“进入 LLM 聊天”。
 
-也可以问“现在几点”“今天几号”“还剩多少电”“磁盘还剩多少空间”“本机 IP”“当前音量多少”或“CPU 占用多少”。
+也可以问“现在几点”“今天几号”“还剩多少电”“磁盘还剩多少空间”“本机 IP”“我连的哪个 Wi-Fi”“当前音量多少”或“CPU 占用多少”。
 
 还可以说“找一下 README 文件”或“搜索下载文件夹里的 PDF”，结果只读且限制长度。
 
@@ -54,8 +56,8 @@ python -m pytest
 
 ## 当前等待
 
-14 项等待产品负责人统一处理，见 [WAITING_USER.md](WAITING_USER.md)。私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
+13 项等待产品负责人统一处理，见 [WAITING_USER.md](WAITING_USER.md)。私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T23](TASKS.md#t23)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。自动安全开发阶段结束，等待产品负责人明天处理人工项。
+先读 [GOAL.md](GOAL.md)，再查看 [T24](TASKS.md#t24)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。Wi-Fi 查询已完成，下一步继续文件查找参数。

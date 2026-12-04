@@ -15,6 +15,7 @@ ROUTE = Path("/sbin/route")
 IPCONFIG = Path("/usr/sbin/ipconfig")
 TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
+NETWORKSETUP = Path("/usr/sbin/networksetup")
 CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -90,6 +91,7 @@ def chinese_number_to_int(value: str) -> int | None:
 
 def normalize_text(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text).strip().lower()
+    normalized = normalized.replace("wi-fi", "wifi")
 
     def replace_percent(match: re.Match[str]) -> str:
         number = chinese_number_to_int(match.group("number"))
@@ -251,6 +253,35 @@ def query_cpu_usage() -> str:
     return f"CPU 占用 {usage}%"
 
 
+def query_wifi_ssid() -> str:
+    ports = run_status_command([str(NETWORKSETUP), "-listallhardwareports"])
+    match = re.search(
+        r"Hardware Port:\s*Wi-Fi\s*\nDevice:\s*(\S+)",
+        ports,
+        re.IGNORECASE,
+    )
+    if not match:
+        raise RuntimeError("状态查询失败：找不到 Wi-Fi 设备")
+
+    interface = match.group(1)
+    output = run_status_command(
+        [str(NETWORKSETUP), "-getairportnetwork", interface]
+    )
+    if "not associated" in output.lower():
+        return "当前没有连接 Wi-Fi"
+    if "wi-fi is off" in output.lower() or "airport is off" in output.lower():
+        return "Wi-Fi 已关闭"
+
+    network = re.search(
+        r"Current (?:Wi-Fi|AirPort) Network:\s*(.+)",
+        output,
+        re.IGNORECASE,
+    )
+    if network:
+        return f"当前 Wi-Fi：{network.group(1).strip()}"
+    raise RuntimeError(f"状态查询失败：无法识别 Wi-Fi 状态：{output}")
+
+
 def handle_status_query(
     text: str,
     *,
@@ -276,6 +307,8 @@ def handle_status_query(
         return f"磁盘剩余 {free_gb:.0f} GB"
     if normalized in {"本机ip", "ip地址"}:
         return query_local_ip()
+    if normalized in {"我连的哪个wifi", "我连的什么wifi"}:
+        return query_wifi_ssid()
     if normalized == "当前音量多少":
         try:
             volume = read_current_volume()

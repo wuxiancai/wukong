@@ -106,3 +106,25 @@
 - [x] **Step 2: 运行完整回归、`check-state.py`、`git diff --check`**
 - [x] **Step 3: 更新 GOAL/HANDOFF 和 WAITING_USER 汇总**
 - [x] **Step 4: 提交并创建 `task-t23-safe-scope-audit` tag**
+
+### Task 5: Wi-Fi SSID 只读查询
+
+**Files:**
+- Modify: `fastpath.py`
+- Modify: `tests/test_fastpath.py`
+- Modify: `docs/TASKS.md`
+- Modify: `docs/GOAL.md`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/TEST-REPORT.md`
+- Modify: `docs/SAFE-FEATURE-BACKLOG.md`
+- Modify: `docs/WAITING_USER.md`
+
+**Interfaces:**
+- Consumes: `handle_status_query(text: str) -> str | None`
+- Produces: `query_wifi_ssid() -> str`
+
+- [x] **Step 1: 写已连接、未连接、Wi-Fi 关闭和命令失败测试**
+- [x] **Step 2: 运行聚焦测试并确认 RED**
+- [x] **Step 3: 实现 Wi-Fi 设备发现与 SSID 只读查询**
+- [x] **Step 4: 运行完整回归并真实执行查询**
+- [x] **Step 5: 更新文档、commit、创建 `task-t24-wifi-ssid` tag**

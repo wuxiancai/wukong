@@ -30,7 +30,7 @@
 | 09 | `sys.screenshot` | EXCLUDED_TECH | 屏幕录制 TCC |
 | 10 | `sys.power` | EXCLUDED_RISK | 锁屏/睡眠中断会话，SP-11 未完成 |
 | 11 | `sys.media.control` | EXCLUDED_TECH | MediaRemote 私有框架 |
-| 12 | `sys.status.query` | PARTIAL_SAFE | 已完成时间、日期、电量、磁盘、IP、音量和 CPU；Wi-Fi SSID 需 Location 验证，亮度状态属于排除项 |
+| 12 | `sys.status.query` | PARTIAL_SAFE | 所有安全只读状态查询已完成，包括 Wi-Fi SSID；亮度状态属于排除项 |
 | 13 | `text.dictate` | EXCLUDED_TECH | Accessibility / CGEvent / 剪贴板 |
 | 14 | `text.edit.delete` | EXCLUDED_TECH | Accessibility / CGEvent |
 | 15 | `text.edit.undo` | EXCLUDED_TECH | CGEvent / 当前 App 状态 |

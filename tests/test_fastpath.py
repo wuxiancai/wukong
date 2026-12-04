@@ -241,6 +241,49 @@ class FastpathTest(unittest.TestCase):
                 "CPU 占用 6%",
             )
 
+    def test_wifi_status_query_returns_current_network(self) -> None:
+        outputs = {
+            ("networksetup", "-listallhardwareports"): (
+                "Hardware Port: Wi-Fi\nDevice: en0\n\n"
+                "Hardware Port: Ethernet\nDevice: en1\n"
+            ),
+            ("networksetup", "-getairportnetwork", "en0"): (
+                "Current Wi-Fi Network: HomeWiFi\n"
+            ),
+        }
+
+        def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            command_key = (command[0].rsplit("/", 1)[-1], *command[1:])
+            return subprocess.CompletedProcess(command, 0, outputs[command_key], "")
+
+        with patch("fastpath.subprocess.run", side_effect=fake_run):
+            reply = fastpath.handle_status_query("我连的哪个 Wi-Fi")
+
+        self.assertEqual(reply, "当前 Wi-Fi：HomeWiFi")
+
+    def test_wifi_status_query_reports_disconnected_or_off(self) -> None:
+        mode = {"value": "disconnected"}
+
+        def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if command[-1] == "-listallhardwareports":
+                output = "Hardware Port: Wi-Fi\nDevice: en0\n"
+            elif mode["value"] == "disconnected":
+                output = "You are not associated with an AirPort network.\n"
+            else:
+                output = "Wi-Fi is off.\n"
+            return subprocess.CompletedProcess(command, 0, output, "")
+
+        with patch("fastpath.subprocess.run", side_effect=fake_run):
+            self.assertEqual(
+                fastpath.handle_status_query("我连的什么 Wi-Fi"),
+                "当前没有连接 Wi-Fi",
+            )
+            mode["value"] = "off"
+            self.assertEqual(
+                fastpath.handle_status_query("我连的什么 Wi-Fi"),
+                "Wi-Fi 已关闭",
+            )
+
     def test_status_query_failure_is_explicit(self) -> None:
         with patch(
             "fastpath.subprocess.run",
