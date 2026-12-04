@@ -29,7 +29,7 @@ python main.py
 
 [T08](TASKS.md#t08) 已接入：录音完成后会调用本地 `whisper-cli`，语言固定为中文，转写文本写入 `reports/recording.txt`。固定回归 3 项测试通过。
 
-[T09](TASKS.md#t09) 正在等待模型下载，收到产品负责人通知后校验 SHA-256 并执行真实中文转写。
+[T09](TASKS.md#t09) 已完成：模型 SHA-256 正确，真实 `whisper.cpp 1.9.6` 成功转写已知中文测试 WAV，并完成真实 Qwen 回复与 `say` 朗读。
 
 [T10](TASKS.md#t10) 已完成 `say` 中文朗读，固定使用 `Tingting`（zh_CN），提供 `--say-text` 独立测试。固定回归 5 项通过。
 
@@ -41,4 +41,4 @@ python main.py
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T09](TASKS.md#t09)。模型到位后只差真实转写和完整语音试听。
+先读 [GOAL.md](GOAL.md)，再查看 [T14](TASKS.md#t14)。当前只差产品负责人用真实麦克风完成一次现场对话。

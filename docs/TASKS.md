@@ -2,6 +2,32 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t14"></a>
+### T14 手动验收完整语音对话 · 修改时间 2026-12-05 00:44:44（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：产品负责人从终端运行完整程序，用真实麦克风说一句中文，确认录音、本地转写、Qwen 回复和 `say` 朗读全部成功。
+- 直接前置：T09、T10、T12、T13
+- 写入路径：`reports/recording.wav`、`reports/recording.txt`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`
+- 人工依赖：产品负责人现场说话并听取朗读。
+- 恢复条件：运行环境、模型和 API Key 均已就绪。
+- 验证：运行 `python main.py`；第一次回车后说一句中文，第二次回车结束；终端依次显示非空“识别结果”“助手回复”，并听到中文朗读。
+- 完成时间：未完成
+- 证据：待现场验收
+
+<a id="t09"></a>
+### T09 使用真实模型验收中文转写 · 修改时间 2026-12-05 00:44:44（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：模型下载完成后校验 SHA-256；使用已知中文 WAV 实际调用 `whisper-cli`，确认生成非空中文识别结果。
+- 直接前置：T08
+- 写入路径：`reports/asr-test.wav`、`reports/asr-test.txt`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`
+- 人工依赖：模型已由产品负责人下载完成并告知。
+- 恢复条件：`models/ggml-small.bin` 存在；运行 `shasum -a 256` 得到 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
+- 验证：模型大小 487,601,967 字节，SHA-256 与官方值一致；用 `Tingting` 生成 4.30 秒已知中文 WAV；真实 `whisper.cpp 1.9.6` 输出“你好,我是大圣,现在测试中文语音转写。”；随后真实 Qwen 返回自然回复并成功执行 `say`。
+- 完成时间：2026-12-05 00:44:44（Asia/Shanghai）
+- 证据：`models/ggml-small.bin`、`reports/asr-test.wav`、`reports/asr-test.txt`、本任务记录
+
 <a id="t13"></a>
 ### T13 增加完整语音链路回归 · 修改时间 2026-12-04 23:55:31（Asia/Shanghai）
 
@@ -49,19 +75,6 @@
 - 验证：`say -v Tingting -o reports/say-test.aiff` 生成 AIFC、22050 Hz、16-bit、1.76 秒音频；`python main.py --say-text '你好，我是大圣。'` 退出码为 0；模拟测试确认命令包含 `-v Tingting` 和原文；固定回归 5 项通过；`py_compile` 通过。
 - 完成时间：2026-12-04 23:28:07（Asia/Shanghai）
 - 证据：`main.py`、`tests/test_speech.py`、`reports/say-test.aiff`、本任务记录
-
-<a id="t09"></a>
-### T09 使用真实模型验收中文转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- 范围：模型下载完成后校验 SHA-256；使用 `reports/recording.wav` 实际调用 `whisper-cli`，确认 `reports/recording.txt` 包含中文识别结果。
-- 直接前置：T08
-- 写入路径：`reports/recording.wav`、`reports/recording.txt`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
-- 人工依赖：产品负责人完成 `models/ggml-small.bin` 下载并告知。
-- 恢复条件：`models/ggml-small.bin` 存在；运行 `shasum -a 256` 得到 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
-- 验证：执行 `python main.py`，录入一句中文后应输出非空中文识别结果，并生成 `reports/recording.txt`。
-- 完成时间：未完成
-- 证据：待模型下载
 
 <a id="t08"></a>
 ### T08 接入本地 whisper.cpp 转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
