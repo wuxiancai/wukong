@@ -4,7 +4,7 @@
 
 **Goal:** 在不使用私有 API、Accessibility/TCC、屏幕权限或高风险操作的前提下，完成 PRD/Top 50 中可安全自动化的系统状态查询与只读文件查找。
 
-**Architecture:** 将 `fastpath.py` 从音量专用入口扩展为通用本地结果路由；`main.py` 只处理三类结果：通用快路径命中、音量漏命中澄清、LLM。状态查询使用 Python 标准库和只读 macOS CLI；文件查找使用只读 `mdfind`。
+**Architecture:** 在 `fastpath.py` 中按能力族提供顺序处理器：音量、音量漏命中澄清、系统状态、只读文件查找；`main.py` 按固定顺序短路，首次命中后返回，全部未命中才进入 LLM。状态查询使用 Python 标准库和只读 macOS CLI；文件查找使用只读 `mdfind`。
 
 **Tech Stack:** Python 3.12、`pytest`、macOS `pmset`、`route`、`ipconfig`、`top`、Spotlight `mdfind`。
 
@@ -40,10 +40,10 @@
 - Consumes: PRD、Top 50、80 条规则、M0 Spike。
 - Produces: 后续任务唯一的安全范围与 `WAITING_USER` 分类。
 
-- [ ] **Step 1: 保存 50 项分类和 Spike 依赖**
-- [ ] **Step 2: 运行 `python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`**
-- [ ] **Step 3: 运行 `git diff --check`**
-- [ ] **Step 4: 提交并创建 `task-t20-safe-scope` annotated tag**
+- [x] **Step 1: 保存 50 项分类和 Spike 依赖**
+- [x] **Step 2: 运行 `python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`**
+- [x] **Step 3: 运行 `git diff --check`**
+- [x] **Step 4: 提交并创建 `task-t20-safe-scope` annotated tag**
 
 ### Task 2: 通用快路径路由与系统状态查询
 
@@ -59,17 +59,14 @@
 
 **Interfaces:**
 - Consumes: `handle_volume_command(text: str) -> str | None`、`is_probable_volume_command(text: str) -> bool`
-- Produces:
-  - `FastPathResult(route: str, reply: str)`
-  - `handle_fastpath(text: str) -> FastPathResult | None`
-  - `handle_status_query(text: str) -> str | None`
+- Produces: `handle_status_query(text: str) -> str | None`
 
-- [ ] **Step 1: 写状态查询与路由失败测试**
-- [ ] **Step 2: 运行 `python -m pytest tests/test_fastpath.py tests/test_pipeline.py -q`，确认按预期失败**
-- [ ] **Step 3: 实现时间、日期、电量、磁盘、IP、音量、CPU 查询和通用路由**
-- [ ] **Step 4: 运行聚焦测试与完整 `python -m pytest -q`**
-- [ ] **Step 5: 真实运行只读查询命令并记录结果**
-- [ ] **Step 6: 更新文档、commit、创建 `task-t21-status-query` tag**
+- [x] **Step 1: 写状态查询与路由失败测试**
+- [x] **Step 2: 运行 `python -m pytest tests/test_fastpath.py tests/test_pipeline.py -q`，确认按预期失败**
+- [x] **Step 3: 实现时间、日期、电量、磁盘、IP、音量、CPU 查询和顺序路由**
+- [x] **Step 4: 运行聚焦测试与完整 `python -m pytest -q`**
+- [x] **Step 5: 真实运行只读查询命令并记录结果**
+- [x] **Step 6: 更新文档、commit、创建 `task-t21-status-query` tag**
 
 ### Task 3: 只读文件查找
 
@@ -83,7 +80,7 @@
 - Modify: `docs/TEST-REPORT.md`
 
 **Interfaces:**
-- Consumes: `FastPathResult` 和 `handle_fastpath`
+- Consumes: 现有顺序处理器和 `handle_status_query`
 - Produces: `handle_file_find(text: str) -> str | None`
 
 - [ ] **Step 1: 写文件查找正例、无结果、错误、普通搜索不误触发的失败测试**

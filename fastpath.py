@@ -1,13 +1,19 @@
 """只处理音量控制的三条快路径。"""
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import unicodedata
 
 
 OSASCRIPT = Path("/usr/bin/osascript")
+PMSET = Path("/usr/bin/pmset")
+ROUTE = Path("/sbin/route")
+IPCONFIG = Path("/usr/sbin/ipconfig")
+TOP = Path("/usr/bin/top")
 CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -187,6 +193,82 @@ def read_current_volume() -> int:
     if not match:
         raise RuntimeError("音量操作失败：读取不到当前音量，请重试")
     return max(0, min(100, int(match.group(1))))
+
+
+def run_status_command(command: list[str]) -> str:
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("状态查询失败：系统命令超时") from exc
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout).strip() or "系统命令执行失败"
+        raise RuntimeError(f"状态查询失败：{detail}")
+    return completed.stdout.strip()
+
+
+def query_battery() -> str:
+    output = run_status_command([str(PMSET), "-g", "batt"])
+    match = re.search(r"(\d+)%", output)
+    if not match:
+        raise RuntimeError("状态查询失败：读取不到电池电量")
+    state = "使用电池" if "discharging" in output else "已接通电源"
+    return f"电量 {match.group(1)}%，{state}"
+
+
+def query_local_ip() -> str:
+    route_output = run_status_command([str(ROUTE), "-n", "get", "default"])
+    match = re.search(r"interface:\s*(\S+)", route_output)
+    if not match:
+        raise RuntimeError("状态查询失败：找不到默认网络接口")
+    interface = match.group(1)
+    address = run_status_command([str(IPCONFIG), "getifaddr", interface])
+    if not address:
+        raise RuntimeError("状态查询失败：读取不到本机 IP")
+    return f"本机 IP {address}"
+
+
+def query_cpu_usage() -> str:
+    output = run_status_command([str(TOP), "-l", "1", "-n", "0"])
+    match = re.search(r"([\d.]+)% idle", output)
+    if not match:
+        raise RuntimeError("状态查询失败：读取不到 CPU 使用率")
+    usage = round(100 - float(match.group(1)))
+    return f"CPU 占用 {usage}%"
+
+
+def handle_status_query(
+    text: str,
+    *,
+    now: datetime | None = None,
+) -> str | None:
+    normalized = normalize_text(text)
+    now = now or datetime.now().astimezone()
+    weekdays = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+
+    if normalized in {"现在几点", "几点了", "现在什么时间", "whattimeisit"}:
+        return f"现在是 {now:%H:%M}"
+    if normalized in {"今天几号"}:
+        return f"今天是 {now.month}月{now.day}日"
+    if normalized in {"今天星期几", "今天周几"}:
+        return f"今天是 {now.month}月{now.day}日，{weekdays[now.weekday()]}"
+    if normalized in {"还剩多少电", "电量多少", "电量还有多少", "电池还剩多少"}:
+        return query_battery()
+    if normalized in {"磁盘还剩多少空间", "磁盘还剩多少"}:
+        free_gb = shutil.disk_usage(Path.home()).free / 1024**3
+        return f"磁盘剩余 {free_gb:.0f} GB"
+    if normalized in {"本机ip", "ip地址"}:
+        return query_local_ip()
+    if normalized == "当前音量多少":
+        return f"当前音量 {read_current_volume()}%"
+    if normalized == "cpu占用多少":
+        return query_cpu_usage()
+    return None
 
 
 def execute_volume_command(command: VolumeCommand) -> str:

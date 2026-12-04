@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t21"></a>
+### T21 实现通用快路径路由与系统状态查询 · 修改时间 2026-12-05 02:28:11（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：实现 R025/R026 的安全子集：时间、日期、电量、磁盘、本机 IP、当前音量、CPU；建立通用 `FastPathResult` 路由，保留音量命中与漏命中提示。
+- 明确不做：不实现 Wi-Fi SSID、亮度状态或其他需要 Location/TCC/私有 API 的查询。
+- 直接前置：T20
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`
+- 人工依赖：无。
+- 验证入口：`python -m pytest`。
+- 验证：状态查询测试先失败后通过；完整回归 34 项通过、9 个子用例通过；真实 macOS 查询返回时间、日期、星期、电量、磁盘、IP、当前音量和 CPU；状态失败会抛出中文错误；主链路命中状态查询时不调用 LLM。
+- Tag：`task-t21-status-query`（提交后创建）
+- 完成时间：2026-12-05 02:28:11（Asia/Shanghai）
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t20"></a>
 ### T20 建立安全自动化功能范围矩阵 · 修改时间 2026-12-05 02:26:28（Asia/Shanghai）
 

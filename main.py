@@ -39,7 +39,7 @@ except ModuleNotFoundError as exc:
         f"  {VENV_PYTHON} -m pip install -r {PROJECT_ROOT / 'requirements.txt'}"
     ) from None
 
-from fastpath import handle_volume_command, is_probable_volume_command
+from fastpath import handle_status_query, handle_volume_command, is_probable_volume_command
 
 VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
@@ -403,6 +403,14 @@ def main() -> None:
             print(f"助手回复：{prompt}")
             print("正在朗读提示...")
             speak_text(prompt)
+            return
+
+        status_reply = handle_status_query(transcript)
+        if status_reply is not None:
+            print("命中系统状态快路径")
+            print(f"助手回复：{status_reply}")
+            print("正在朗读结果...")
+            speak_text(status_reply)
             return
 
         print("进入 LLM 聊天")

@@ -1,6 +1,9 @@
 import subprocess
 import unittest
+from datetime import datetime
+from types import SimpleNamespace
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import fastpath
 
@@ -160,6 +163,97 @@ class FastpathTest(unittest.TestCase):
                 r"音量操作失败：请检查当前终端是否有控制系统音量的权限。系统信息：Not authorized",
             ):
                 fastpath.handle_volume_command("音量调到30%")
+
+    def test_status_query_returns_time_and_weekday(self) -> None:
+        now = datetime(2026, 12, 5, 9, 8, tzinfo=ZoneInfo("Asia/Shanghai"))
+
+        self.assertEqual(
+            fastpath.handle_status_query("现在几点", now=now),
+            "现在是 09:08",
+        )
+        self.assertEqual(
+            fastpath.handle_status_query("今天几号", now=now),
+            "今天是 12月5日",
+        )
+        self.assertEqual(
+            fastpath.handle_status_query("今天星期几", now=now),
+            "今天是 12月5日，星期六",
+        )
+
+    def test_status_query_returns_battery(self) -> None:
+        def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                command,
+                0,
+                "Now drawing from 'Battery Power'\n"
+                " -InternalBattery-0 (id=1) 87%; discharging; 2:15 remaining present: true",
+                "",
+            )
+
+        with patch("fastpath.subprocess.run", side_effect=fake_run):
+            reply = fastpath.handle_status_query("还剩多少电")
+
+        self.assertEqual(reply, "电量 87%，使用电池")
+
+    def test_status_query_returns_disk_space(self) -> None:
+        with patch(
+            "fastpath.shutil.disk_usage",
+            return_value=SimpleNamespace(free=120 * 1024**3),
+        ):
+            reply = fastpath.handle_status_query("磁盘还剩多少空间")
+
+        self.assertEqual(reply, "磁盘剩余 120 GB")
+
+    def test_status_query_returns_local_ip(self) -> None:
+        outputs = {
+            ("route", "-n", "get", "default"): "interface: en0\n",
+            ("ipconfig", "getifaddr", "en0"): "192.168.1.23\n",
+        }
+
+        def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            command_key = (command[0].rsplit("/", 1)[-1], *command[1:])
+            return subprocess.CompletedProcess(command, 0, outputs[command_key], "")
+
+        with patch("fastpath.subprocess.run", side_effect=fake_run):
+            reply = fastpath.handle_status_query("本机 IP")
+
+        self.assertEqual(reply, "本机 IP 192.168.1.23")
+
+    def test_status_query_returns_volume_and_cpu(self) -> None:
+        def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                command,
+                0,
+                "CPU usage: 2.50% user, 3.50% sys, 94.00% idle",
+                "",
+            )
+
+        with patch("fastpath.read_current_volume", return_value=50), patch(
+            "fastpath.subprocess.run",
+            side_effect=fake_run,
+        ):
+            self.assertEqual(
+                fastpath.handle_status_query("当前音量多少"),
+                "当前音量 50%",
+            )
+            self.assertEqual(
+                fastpath.handle_status_query("CPU占用多少"),
+                "CPU 占用 6%",
+            )
+
+    def test_status_query_failure_is_explicit(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 1, "", "pmset failed"),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "状态查询失败：pmset failed",
+            ):
+                fastpath.handle_status_query("还剩多少电")
+
+    def test_status_query_ignores_chat(self) -> None:
+        self.assertIsNone(fastpath.handle_status_query("你好"))
 
 
 if __name__ == "__main__":

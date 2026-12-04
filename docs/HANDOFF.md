@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 02:11:23（Asia/Shanghai）
+最后更新：2026-12-05 02:28:11（Asia/Shanghai）
 
 ## 当前状态
 
@@ -15,6 +15,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T18](TASKS.md#t18) 固化了文档一致性规则：任务完成时立即更新 TASKS、GOAL 和受影响的当前状态文档；验证通过并 commit 后，必须在最终 commit 上创建任务级 annotated tag。回退优先使用 `git revert`，不得移动或删除已有 tag。
 
 [T19](TASKS.md#t19) 完成路由提示与漏命中护栏：命中时显示“命中音量快路径”，普通文本显示“进入 LLM 聊天”；“应量调到30%”这类疑似音量指令未命中时显示“未命中音量快路径：疑似音量指令”，朗读“我没听清这条音量指令，请再说一次”，不会调用 LLM。
+
+[T21](TASKS.md#t21) 完成只读系统状态查询：时间、日期、电量、磁盘、IP、当前音量和 CPU。命中时显示“命中系统状态快路径”，不调用 LLM。
 
 ## 如何运行
 
@@ -35,6 +37,8 @@ python main.py
 
 录音结束后可以说“音量调到30%”“大声一点”“小声一点”“静音”或“取消静音”。命中时终端显示“命中音量快路径”和“正在朗读确认...”，不会再请求 LLM。普通文本显示“进入 LLM 聊天”。
 
+也可以问“现在几点”“今天几号”“还剩多少电”“磁盘还剩多少空间”“本机 IP”“当前音量多少”或“CPU 占用多少”。
+
 固定回归：
 
 ```bash
@@ -48,4 +52,4 @@ python -m pytest
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T19](TASKS.md#t19)、[DOCUMENTATION.md](DOCUMENTATION.md)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。本轮授权已完成，后续变更从新的增量任务开始。
+先读 [GOAL.md](GOAL.md)，再查看 [T21](TASKS.md#t21)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)、[DOCUMENTATION.md](DOCUMENTATION.md)、[TEST-REPORT.md](TEST-REPORT.md) 和 [fastpath.py](../fastpath.py)。下一条安全任务是只读文件查找。
