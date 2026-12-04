@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t02"></a>
+### T02 创建项目骨架 · 修改时间 2026-12-04 22:32:57（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：创建 `requirements.txt`、`.gitignore`、`README.md`，说明当前运行方式、后续依赖和验证方法。
+- 直接前置：T01
+- 写入路径：`requirements.txt`、`.gitignore`、`README.md`
+- 人工依赖：无；本任务不安装依赖。
+- 验证：`git check-ignore -v --no-index` 确认 `.env`、`sample.wav`、`reports/result.json`、Python 缓存、虚拟环境和 `.DS_Store` 均命中规则；README 已写明 `python3 main.py`、预期输出 `0.1.0` 和暂不安装依赖；USS `check-state.py` 通过；`git diff --check` 通过。
+- 完成时间：2026-12-04 22:32:57（Asia/Shanghai）
+- 证据：`.gitignore`、`requirements.txt`、`README.md`、本任务记录
+
 <a id="t01"></a>
 ### T01 建立 MVP-1 范围与项目规则 · 修改时间 2026-12-04 22:31:58（Asia/Shanghai）
 
@@ -23,17 +35,5 @@
 - 写入路径：`main.py`
 - 人工依赖：无
 - 验证：运行 `python main.py`，终端只输出 `0.1.0`。
-- 完成时间：未完成
-- 证据：待验证
-
-<a id="t02"></a>
-### T02 创建项目骨架 · 修改时间 2026-12-04 22:31:32（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：创建 `requirements.txt`、`.gitignore`、`README.md`，说明当前运行方式、后续依赖和验证方法。
-- 直接前置：T01
-- 写入路径：`requirements.txt`、`.gitignore`、`README.md`
-- 人工依赖：无；本任务不安装依赖。
-- 验证：检查 `.gitignore` 包含 `.env`、`*.wav`、`__pycache__/`、`reports/`；README 的运行命令与当前无第三方依赖的入口一致。
 - 完成时间：未完成
 - 证据：待验证
