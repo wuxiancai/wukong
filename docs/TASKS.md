@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t07"></a>
+### T07 安装官方 whisper.cpp · 修改时间 2026-12-04 23:10:37（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：通过本机 Homebrew 安装官方 `whisper.cpp 1.9.6`，确认 `whisper-cli` 可执行并记录路径和版本。
+- 直接前置：T06
+- 写入路径：`third_party/README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
+- 人工依赖：产品负责人已同意同步安装；模型仍由产品负责人自行下载。
+- 验证：`brew list --versions whisper.cpp` 输出 `whisper.cpp 1.9.6`；可执行路径为 `/opt/homebrew/bin/whisper-cli`；`whisper-cli --help` 正常退出并显示 CLI 参数。
+- 完成时间：2026-12-04 23:10:37（Asia/Shanghai）
+- 证据：Homebrew 安装记录、`/opt/homebrew/bin/whisper-cli`、`third_party/README.md`
+
 <a id="t06"></a>
 ### T06 准备本地 whisper.cpp 与模型目录 · 修改时间 2026-12-04 22:53:46（Asia/Shanghai）
 
