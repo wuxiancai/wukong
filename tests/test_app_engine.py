@@ -77,3 +77,47 @@ def test_configure_resource_paths_uses_app_root(monkeypatch, tmp_path) -> None:
         app_engine.barge_in.BARGE_IN_HELPER
         == tmp_path / "helpers" / "DaShengBargeIn.app"
     )
+
+
+def test_eventing_executor_emits_started_and_finished(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+
+    class Step:
+        index = 1
+        description = "打开终端"
+        risk = "R1"
+
+    class Outcome:
+        ok = True
+        validated = True
+        message = "已打开"
+
+    executor = app_engine.EventingExecutor(lambda step, shared: Outcome())
+    result = executor(Step(), {})
+
+    assert result.message == "已打开"
+    assert events == [
+        (
+            "action_started",
+            {
+                "index": 1,
+                "description": "打开终端",
+                "risk": "R1",
+                "status": "running",
+            },
+        ),
+        (
+            "action_finished",
+            {
+                "index": 1,
+                "description": "打开终端",
+                "status": "success",
+                "message": "已打开",
+            },
+        ),
+    ]

@@ -21,6 +21,49 @@ struct SettingsView: View {
                         set: { _ in engine.toggleAutoHideDuringScreenShare() }
                     )
                 )
+                LabeledContent("系统音量") {
+                    HStack {
+                        Slider(
+                            value: Binding(
+                                get: { engine.volume },
+                                set: { engine.volume = $0 }
+                            ),
+                            in: 0...100,
+                            step: 1,
+                            onEditingChanged: { editing in
+                                if !editing {
+                                    engine.setVolume(engine.volume)
+                                }
+                            }
+                        )
+                        Text("\(Int(engine.volume))%")
+                            .monospacedDigit()
+                            .frame(width: 42, alignment: .trailing)
+                    }
+                }
+                LabeledContent("语速") {
+                    HStack {
+                        Slider(
+                            value: Binding(
+                                get: { engine.speechRate },
+                                set: { engine.speechRate = $0 }
+                            ),
+                            in: 0.8...1.6,
+                            step: 0.1,
+                            onEditingChanged: { editing in
+                                if !editing {
+                                    engine.setSpeechRate(engine.speechRate)
+                                }
+                            }
+                        )
+                        Text(String(format: "%.1fx", engine.speechRate))
+                            .monospacedDigit()
+                            .frame(width: 42, alignment: .trailing)
+                    }
+                }
+                Text("语速偏好已保存；当前 say 核心接口在 T57 完成前仍使用默认语速。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 HStack {
                     Text("语音引擎")
                     Spacer()

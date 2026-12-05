@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 final class HUDWindow: NSPanel {
@@ -15,15 +16,18 @@ final class HUDWindow: NSPanel {
 final class HUDController {
     private(set) var panel: HUDWindow
     private let engine: EngineClient
+    private let hostingView: NSHostingView<HUDView>
     private var isVisible = false
     private var wantsVisible = false
     private var visibilityTimer: Timer?
     private var moveObserver: NSObjectProtocol?
+    private var contentCancellable: AnyCancellable?
 
     init(engine: EngineClient) {
         self.engine = engine
         let content = HUDView(engine: engine)
         let hostingView = NSHostingView(rootView: content)
+        self.hostingView = hostingView
         hostingView.frame = NSRect(x: 0, y: 0, width: 360, height: 190)
 
         panel = HUDWindow(
@@ -67,6 +71,13 @@ final class HUDController {
                 self?.refreshVisibility()
             }
         }
+        contentCancellable = engine.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.resizeToFit()
+                }
+            }
     }
 
     func toggle() {
@@ -116,6 +127,22 @@ final class HUDController {
         }
         panel.orderFrontRegardless()
         isVisible = true
+    }
+
+    private func resizeToFit() {
+        hostingView.layoutSubtreeIfNeeded()
+        let fitting = hostingView.fittingSize
+        guard fitting.width > 0, fitting.height > 0 else {
+            return
+        }
+        let oldTop = panel.frame.maxY
+        let size = NSSize(width: 360, height: max(120, fitting.height))
+        panel.setContentSize(size)
+        if isVisible {
+            panel.setFrameOrigin(
+                NSPoint(x: panel.frame.origin.x, y: oldTop - size.height)
+            )
+        }
     }
 
     private func positionAtTopCenter() {

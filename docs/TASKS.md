@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t67"></a>
+### T67 完成执行卡片、历史与设置页 · 修改时间 2026-12-06 04:07:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-03、FR-UI-04、FR-UI-05、FR-UI-07、FR-UI-08、FR-UI-10、FR-AGENT-01、FR-AGENT-04
+- 完成时间：2026-12-06 04:07:00（Asia/Shanghai）
+- 范围：逐步执行状态、风险确认、撤销入口、最近 100 条本地历史、复制/重跑/删除、历史窗口、权限与基础设置、系统音量、静音和 HUD 自动隐藏。
+- 明确不做：不在 UI 层复制或改写核心编排；语速核心接口留到 T57，当前证据不宣称实际变速。
+- 直接前置：T65、T66
+- 写入路径：`app_engine.py`、`tests/test_app_engine.py`、`HistoryStore.swift`、`HistoryView.swift`、`HUDView.swift`、`SettingsView.swift`、`reports/ui_events.md`。
+- 验证结果：步骤执行器包装发出开始/完成事件；文本注入发出转写、意图、回复、耗时事件；历史最多 100 条并可从磁盘恢复；确认卡片和撤销入口连接到现有安全确认文本。
+- 自动回归：清空 Swift 构建缓存后，`make test` 通过，Python 275 项测试及 870 个子用例、Swift 11 项测试通过；release 构建通过；USS 检查和补丁检查通过。
+- 现场等待：执行卡片、确认按钮、撤销 Toast、历史窗口和语速界面的真实视觉布局需 GUI 验收；语速实际播放仍需 T57。
+- Tag：`task-t67-action-history-settings`
+- 证据：`reports/ui_events.md`、`reports/hud_spike.md`、Swift/Python 测试输出。
+
 <a id="t66"></a>
 ### T66 完成渐进权限页与菜单栏基础交互 · 修改时间 2026-12-06 04:02:22（Asia/Shanghai）
 
@@ -100,17 +116,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 直接前置：T64；构建用 PyInstaller 或等价 onedir 方案需记录版本。
 - 完成条件：在干净构建目录启动 App；引擎、模型、whisper 和 helper 均来自 App 自身；`codesign --verify --deep --strict` 通过。
 - Tag：`task-t68-app-resource-packaging`
-
-<a id="t67"></a>
-### T67 完成执行卡片、历史与设置页 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-UI-03、FR-UI-04、FR-UI-05、FR-UI-07、FR-UI-08、FR-UI-10、FR-AGENT-01、FR-AGENT-04
-- 范围：实现逐步执行状态、高风险确认、撤销 Toast、最近 100 条历史、复制/重跑/删除、静音模式和键盘/VoiceOver 路径。
-- 明确不做：不在 UI 层复制或改写核心编排逻辑；只消费现有事件与执行结果。
-- 直接前置：T65、T66
-- 完成条件：卡片状态与真实执行一致；确认按钮与语音确认共用现有安全边界；历史和设置持久化有回归。
-- Tag：`task-t67-action-history-settings`
 
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）

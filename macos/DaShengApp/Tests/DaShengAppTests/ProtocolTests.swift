@@ -17,6 +17,16 @@ final class ProtocolTests: XCTestCase {
         XCTAssertNil(object["value"])
     }
 
+    func testCommandEncodingIncludesVolume() throws {
+        let command = EngineCommand(type: "set_volume", volume: 35)
+        let data = try JSONEncoder().encode(command)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+
+        XCTAssertEqual(object["volume"] as? Int, 35)
+    }
+
     func testEngineEventDecodesTranscript() throws {
         let data = #"{"type":"transcript","text":"开个终端","final":true}"#
             .data(using: .utf8)!
@@ -103,5 +113,66 @@ final class ProtocolTests: XCTestCase {
             Set(center.states.keys),
             Set(PermissionKind.allCases)
         )
+    }
+
+    @MainActor
+    func testHistoryStoreTrimsPersistsAndRestores() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let store = HistoryStore(fileURL: file)
+
+        for index in 0..<105 {
+            store.add(
+                HistoryEntry(
+                    transcript: "命令 \(index)",
+                    intent: "test.intent",
+                    result: "成功",
+                    duration: 0.1
+                )
+            )
+        }
+
+        XCTAssertEqual(store.entries.count, 100)
+        XCTAssertEqual(store.entries.first?.transcript, "命令 104")
+        let restored = HistoryStore(fileURL: file)
+        XCTAssertEqual(
+            restored.entries.map(\.id),
+            store.entries.map(\.id)
+        )
+        XCTAssertEqual(
+            restored.entries.map(\.transcript),
+            store.entries.map(\.transcript)
+        )
+
+        restored.clear()
+        XCTAssertTrue(restored.entries.isEmpty)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testEngineClientTracksPlanAndConfirmation() throws {
+        let client = EngineClient()
+        let plan = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"plan","steps":[{"index":1,"description":"打开终端","risk":"R1"}]}"#
+                    .utf8
+            )
+        )
+        let confirmation = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_required","index":1,"message":"确认执行？"}"#
+                    .utf8
+            )
+        )
+
+        client.handle(plan)
+        client.handle(confirmation)
+
+        XCTAssertEqual(client.actions.count, 1)
+        XCTAssertEqual(client.actions.first?.status, "waiting_confirmation")
+        XCTAssertEqual(client.confirmation?.message, "确认执行？")
     }
 }

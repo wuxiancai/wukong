@@ -24,6 +24,14 @@ struct DaShengApp: App {
         Settings {
             SettingsView(engine: appDelegate.engine)
         }
+
+        Window("会话历史", id: "history") {
+            HistoryView(
+                store: appDelegate.engine.historyStore,
+                rerun: appDelegate.engine.rerun
+            )
+        }
+        .defaultSize(width: 720, height: 520)
     }
 }
 

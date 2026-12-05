@@ -11,6 +11,12 @@ final class EngineClient: ObservableObject {
     @Published var microphoneActive = false
     @Published var isMuted = false
     @Published var autoHideDuringScreenShare = true
+    @Published var actions: [HUDAction] = []
+    @Published var confirmation: ConfirmationState?
+    @Published var undoAvailable = false
+    @Published var volume: Double = 50
+    @Published var speechRate: Double = 1.0
+    let historyStore = HistoryStore()
 
     private var process: Process?
     private var inputPipe: Pipe?
@@ -19,6 +25,9 @@ final class EngineClient: ObservableObject {
     private var outputBuffer = Data()
     private var errorBuffer = Data()
     private var shouldStop = false
+    private var currentIntent = "未识别"
+    private var currentTranscript = ""
+    private var undoHideTask: Task<Void, Never>?
 
     func start() {
         guard process == nil else {
@@ -101,6 +110,7 @@ final class EngineClient: ObservableObject {
         engineReady = false
         microphoneActive = false
         status = .idle
+        undoHideTask?.cancel()
     }
 
     func restart() {
@@ -155,11 +165,48 @@ final class EngineClient: ObservableObject {
         send(type: "request_permission_status")
     }
 
+    func requestAudioState() {
+        send(type: "get_audio_state")
+    }
+
+    func setVolume(_ value: Double) {
+        let clamped = min(100, max(0, Int(value.rounded())))
+        volume = Double(clamped)
+        send(type: "set_volume", volume: clamped)
+    }
+
+    func setSpeechRate(_ value: Double) {
+        let clamped = min(1.6, max(0.8, value))
+        speechRate = clamped
+        send(type: "set_speech_rate", rate: clamped)
+    }
+
+    func confirmExecution() {
+        submit("确认执行")
+        confirmation = nil
+    }
+
+    func cancelExecution() {
+        submit("取消任务")
+        confirmation = nil
+    }
+
+    func undoLast() {
+        submit("撤销刚才的操作")
+        undoAvailable = false
+    }
+
+    func rerun(_ transcript: String) {
+        submit(transcript)
+    }
+
     private func send(
         type: String,
         text: String? = nil,
         value: Bool? = nil,
-        seconds: Int? = nil
+        seconds: Int? = nil,
+        volume: Int? = nil,
+        rate: Double? = nil
     ) {
         guard let inputPipe else {
             return
@@ -168,7 +215,9 @@ final class EngineClient: ObservableObject {
             type: type,
             text: text,
             value: value,
-            seconds: seconds
+            seconds: seconds,
+            volume: volume,
+            rate: rate
         )
         guard let data = try? JSONEncoder().encode(command) else {
             return
@@ -207,12 +256,13 @@ final class EngineClient: ObservableObject {
         }
     }
 
-    private func handle(_ event: EngineEvent) {
+    func handle(_ event: EngineEvent) {
         switch event.type {
         case "engine_ready":
             engineReady = true
             status = .idle
             errorMessage = nil
+            requestAudioState()
         case "state":
             if let raw = event.value, let next = AgentStatus(rawValue: raw) {
                 status = next
@@ -222,6 +272,8 @@ final class EngineClient: ObservableObject {
             if event.active == true {
                 transcript = ""
                 reply = ""
+                actions = []
+                confirmation = nil
                 status = .listening
             }
         case "transcribing":
@@ -230,8 +282,82 @@ final class EngineClient: ObservableObject {
             }
         case "transcript":
             transcript = event.text ?? ""
+            currentTranscript = transcript
         case "assistant_reply":
             reply = event.text ?? ""
+        case "intent":
+            currentIntent = event.intent?.intent ?? "未识别"
+        case "plan":
+            actions = (event.steps ?? []).map {
+                HUDAction(
+                    id: $0.index,
+                    description: $0.description,
+                    risk: $0.risk,
+                    status: "pending",
+                    message: nil
+                )
+            }
+        case "action_started":
+            updateAction(
+                index: event.index,
+                description: event.description,
+                risk: event.risk,
+                status: "running",
+                message: nil
+            )
+        case "action_finished":
+            updateAction(
+                index: event.index,
+                description: event.description,
+                risk: event.risk,
+                status: event.status ?? "failure",
+                message: event.message
+            )
+        case "confirmation_required":
+            if let index = event.index {
+                if let position = actions.firstIndex(where: { $0.id == index }) {
+                    actions[position].status = "waiting_confirmation"
+                }
+                confirmation = ConfirmationState(
+                    index: index,
+                    message: event.message ?? "高风险操作等待确认"
+                )
+            }
+        case "undo_available":
+            undoAvailable = true
+            undoHideTask?.cancel()
+            undoHideTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else {
+                    return
+                }
+                self?.undoAvailable = false
+            }
+        case "turn_completed":
+            let finalTranscript = event.transcript ?? currentTranscript
+            if !finalTranscript.isEmpty {
+                historyStore.add(
+                    HistoryEntry(
+                        transcript: finalTranscript,
+                        intent: event.intent?.intent ?? currentIntent,
+                        result: event.reply ?? reply,
+                        duration: event.duration ?? 0
+                    )
+                )
+            }
+            confirmation = nil
+            currentIntent = "未识别"
+        case "audio_state":
+            if let eventVolume = event.volume {
+                volume = Double(eventVolume)
+            }
+            if let muted = event.muted {
+                isMuted = muted
+            }
+        case "speech_rate":
+            if let rate = event.rate {
+                speechRate = rate
+            }
         case "muted":
             isMuted = event.active ?? isMuted
         case "microphone_paused":
@@ -252,6 +378,32 @@ final class EngineClient: ObservableObject {
         default:
             break
         }
+    }
+
+    private func updateAction(
+        index: Int?,
+        description: String?,
+        risk: String?,
+        status: String,
+        message: String?
+    ) {
+        guard let index else {
+            return
+        }
+        if let position = actions.firstIndex(where: { $0.id == index }) {
+            actions[position].status = status
+            actions[position].message = message
+            return
+        }
+        actions.append(
+            HUDAction(
+                id: index,
+                description: description ?? "任务步骤",
+                risk: risk ?? "R1",
+                status: status,
+                message: message
+            )
+        )
     }
 
     private func handleTermination(_ terminated: Process) {

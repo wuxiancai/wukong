@@ -74,19 +74,25 @@ struct EngineCommand: Codable, Equatable {
     var text: String?
     var value: Bool?
     var seconds: Int?
+    var volume: Int?
+    var rate: Double?
 
     init(
         id: String = UUID().uuidString,
         type: String,
         text: String? = nil,
         value: Bool? = nil,
-        seconds: Int? = nil
+        seconds: Int? = nil,
+        volume: Int? = nil,
+        rate: Double? = nil
     ) {
         self.id = id
         self.type = type
         self.text = text
         self.value = value
         self.seconds = seconds
+        self.volume = volume
+        self.rate = rate
     }
 }
 
@@ -102,6 +108,59 @@ struct EngineEvent: Decodable, Equatable {
     let duration: Double?
     let index: Int?
     let status: String?
+    let description: String?
+    let risk: String?
+    let label: String?
+    let waiting: Bool?
+    let pendingKind: String?
+    let pendingStepIndex: Int?
+    let steps: [EngineStepPayload]?
+    let reply: String?
+    let transcript: String?
+    let intent: IntentPayload?
+    let volume: Int?
+    let rate: Double?
+    let muted: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case type
+        case id
+        case value
+        case text
+        case active
+        case final
+        case code
+        case message
+        case duration
+        case index
+        case status
+        case description
+        case risk
+        case label
+        case waiting
+        case pendingKind = "pending_kind"
+        case pendingStepIndex = "pending_step_index"
+        case steps
+        case reply
+        case transcript
+        case intent
+        case volume
+        case rate
+        case muted
+    }
+}
+
+struct EngineStepPayload: Decodable, Equatable {
+    let index: Int
+    let description: String
+    let risk: String
+}
+
+struct IntentPayload: Decodable, Equatable {
+    let intent: String
+    let rid: String
+    let risk: String
+    let path: String
 }
 
 struct HUDAction: Identifiable, Equatable {
@@ -109,4 +168,35 @@ struct HUDAction: Identifiable, Equatable {
     let description: String
     let risk: String
     var status: String
+    var message: String?
+}
+
+struct ConfirmationState: Equatable {
+    let index: Int
+    let message: String
+}
+
+struct HistoryEntry: Identifiable, Codable, Equatable {
+    let id: UUID
+    let timestamp: Date
+    let transcript: String
+    let intent: String
+    let result: String
+    let duration: Double
+
+    init(
+        id: UUID = UUID(),
+        timestamp: Date = Date(),
+        transcript: String,
+        intent: String,
+        result: String,
+        duration: Double
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.transcript = transcript
+        self.intent = intent
+        self.result = result
+        self.duration = duration
+    }
 }

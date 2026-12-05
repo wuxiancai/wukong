@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuBarView: View {
     @ObservedObject var engine: EngineClient
     let showHUD: () -> Void
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
@@ -54,6 +55,12 @@ struct MenuBarView: View {
 
             Button(action: showHUD) {
                 Label("显示 HUD", systemImage: "rectangle.topthird.inset.filled")
+            }
+
+            Button {
+                openWindow(id: "history")
+            } label: {
+                Label("打开历史", systemImage: "clock.arrow.circlepath")
             }
 
             Button {

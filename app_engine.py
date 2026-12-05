@@ -20,6 +20,7 @@ from typing import Any, TextIO
 
 import main
 import barge_in
+import fastpath
 import permissions
 
 
@@ -32,6 +33,9 @@ _original_transcribe_audio = main.transcribe_audio
 _original_respond = main.respond
 _original_present_orchestration = main.present_orchestration
 _original_speak_text = main.speak_text
+_original_match_intent = main.match_intent
+_original_orchestration_executor = main.orchestration_executor
+_original_existing_action_executor = main.ExistingActionExecutor
 
 
 @dataclass(frozen=True)
@@ -96,6 +100,11 @@ class HeadlessEngine:
         self._paused_until = 0.0
         self._worker: threading.Thread | None = None
         self._session_state = main.SessionState()
+        self._turn_started = 0.0
+        self._current_transcript = ""
+        self._current_intent: dict[str, Any] | None = None
+        self._current_reply = ""
+        self._speech_rate = 1.0
 
     def run(self) -> int:
         configure_resource_paths()
@@ -137,6 +146,9 @@ class HeadlessEngine:
         main.respond = self._respond
         main.present_orchestration = self._present_orchestration
         main.speak_text = self._speak_text
+        main.match_intent = self._match_intent
+        main.orchestration_executor = self._orchestration_executor
+        main.ExistingActionExecutor = self._existing_action_executor
         builtins.print = self._silent_print
 
     def _dispatch(self, command: EngineCommand) -> bool:
@@ -173,7 +185,7 @@ class HeadlessEngine:
                 )
                 return True
             self._session_state.silent_mode = value
-            emit_event("muted", value=value)
+            emit_event("muted", active=value)
             return True
 
         if command_type == "pause_microphone":
@@ -202,6 +214,52 @@ class HeadlessEngine:
 
         if command_type == "request_permission_status":
             self._emit_permission_status()
+            return True
+
+        if command_type == "get_audio_state":
+            try:
+                volume, muted = fastpath.read_output_audio_state()
+                emit_event("audio_state", volume=volume, muted=muted)
+            except Exception as exc:
+                emit_event(
+                    "error",
+                    code="AUDIO_STATE_FAILED",
+                    message=str(exc),
+                )
+            return True
+
+        if command_type == "set_volume":
+            volume = command.payload.get("volume")
+            if not isinstance(volume, int) or not 0 <= volume <= 100:
+                emit_event(
+                    "error",
+                    code="INVALID_VOLUME",
+                    message="set_volume 需要 0–100 的整数 volume",
+                )
+                return True
+            try:
+                _, muted = fastpath.read_output_audio_state()
+                fastpath.restore_output_audio_state(volume, muted)
+                emit_event("audio_state", volume=volume, muted=muted)
+            except Exception as exc:
+                emit_event(
+                    "error",
+                    code="SET_VOLUME_FAILED",
+                    message=str(exc),
+                )
+            return True
+
+        if command_type == "set_speech_rate":
+            rate = command.payload.get("rate")
+            if not isinstance(rate, (int, float)) or not 0.8 <= float(rate) <= 1.6:
+                emit_event(
+                    "error",
+                    code="INVALID_RATE",
+                    message="set_speech_rate 需要 0.8–1.6",
+                )
+                return True
+            self._speech_rate = float(rate)
+            emit_event("speech_rate", rate=self._speech_rate)
             return True
 
         if command_type == "shutdown":
@@ -233,6 +291,7 @@ class HeadlessEngine:
                 emit_event("state", value="idle")
                 try:
                     keep_running = main.run_voice_turn(self._session_state)
+                    self._emit_turn_completed()
                 except EngineAbort:
                     emit_event("aborted")
                     emit_event("state", value="idle")
@@ -252,6 +311,10 @@ class HeadlessEngine:
         emit_event("engine_stopped")
 
     def _record_audio(self, output_path: Path) -> Path:
+        self._turn_started = time.monotonic()
+        self._current_transcript = ""
+        self._current_intent = None
+        self._current_reply = ""
         while self.running:
             if time.monotonic() < self._paused_until:
                 time.sleep(0.1)
@@ -348,6 +411,7 @@ class HeadlessEngine:
         finally:
             emit_event("transcribing", active=False)
         emit_event("transcript", text=transcript, final=True)
+        self._current_transcript = transcript
         return transcript
 
     def _respond(
@@ -358,6 +422,7 @@ class HeadlessEngine:
         speaking_label: str,
         remember: bool = True,
     ) -> None:
+        self._current_reply = text
         emit_event("assistant_reply", text=text)
         _original_respond(
             text,
@@ -373,6 +438,7 @@ class HeadlessEngine:
         *,
         label: str,
     ) -> None:
+        self._current_reply = progress.message
         emit_event("assistant_reply", text=progress.message)
         session = progress.session
         if session is not None:
@@ -398,6 +464,11 @@ class HeadlessEngine:
                     index=session.pending_step_index,
                     message=progress.message,
                 )
+        if progress.undo_snapshots:
+            emit_event(
+                "undo_available",
+                label="最近编排",
+            )
         _original_present_orchestration(progress, state, label=label)
 
     def _speak_text(self, text: str, **kwargs: Any) -> None:
@@ -412,10 +483,64 @@ class HeadlessEngine:
         finally:
             emit_event("state", value="idle")
 
+    def _match_intent(self, text: str) -> Any:
+        match = _original_match_intent(text)
+        if match is not None:
+            self._current_intent = {
+                "intent": match.intent,
+                "rid": match.rid,
+                "risk": match.risk,
+                "path": match.path,
+            }
+            emit_event("intent", **self._current_intent)
+        return match
+
+    def _existing_action_executor(self) -> Any:
+        return EventingExecutor(_original_existing_action_executor())
+
+    def _orchestration_executor(self, session: Any) -> Any:
+        return EventingExecutor(_original_orchestration_executor(session))
+
+    def _emit_turn_completed(self) -> None:
+        if not self._current_transcript and not self._current_reply:
+            return
+        emit_event(
+            "turn_completed",
+            transcript=self._current_transcript,
+            reply=self._current_reply,
+            intent=self._current_intent,
+            duration=max(0.0, time.monotonic() - self._turn_started),
+        )
+
     @staticmethod
     def _silent_print(*args: Any, **kwargs: Any) -> None:
         if os.getenv("DASHENG_ENGINE_DEBUG", "").strip() == "1":
             _real_print(*args, file=ERROR_STREAM, **kwargs)
+
+
+class EventingExecutor:
+    """包装现有执行器，仅发送步骤事件。"""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+
+    def __call__(self, step: Any, shared: Any) -> Any:
+        emit_event(
+            "action_started",
+            index=step.index,
+            description=step.description,
+            risk=step.risk,
+            status="running",
+        )
+        outcome = self.inner(step, shared)
+        emit_event(
+            "action_finished",
+            index=step.index,
+            description=step.description,
+            status="success" if outcome.ok and outcome.validated else "failure",
+            message=outcome.message,
+        )
+        return outcome
 
 
 def main_entry() -> int:
