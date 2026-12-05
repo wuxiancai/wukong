@@ -101,6 +101,39 @@ class TranscriptionTest(unittest.TestCase):
 
             self.assertEqual(transcript, "朗读简帖板上的内容")
 
+    def test_transcription_preserves_english_spaces(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            audio_path = root / "recording.wav"
+            audio_path.write_bytes(b"test audio")
+            model_path = root / "ggml-small.bin"
+            model_path.write_bytes(b"test model")
+            whisper_cli = root / "whisper-cli"
+            whisper_cli.touch(mode=0o755)
+
+            def fake_run(
+                command: list[str],
+                *,
+                capture_output: bool,
+                text: bool,
+                check: bool,
+            ) -> subprocess.CompletedProcess[str]:
+                output_base = Path(command[command.index("-of") + 1])
+                output_base.with_suffix(".txt").write_text(
+                    "hello  world\n",
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch("main.subprocess.run", side_effect=fake_run):
+                transcript = main.transcribe_audio(
+                    audio_path,
+                    whisper_cli=whisper_cli,
+                    model_path=model_path,
+                )
+
+            self.assertEqual(transcript, "hello world")
+
 
 if __name__ == "__main__":
     unittest.main()

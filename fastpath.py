@@ -198,7 +198,9 @@ def normalize_text(text: str) -> str:
     for filler in ("给我", "帮我", "麻烦", "请", "一下", "吧", "呗", "呀", "啊", "哦", "嘛"):
         normalized = normalized.replace(filler, "")
 
-    return normalized
+    # 命令匹配需要无空格形式；全局归一化只折叠空白，这里按旧规则删除。
+    normalized = re.sub(r"\s+", "", normalized)
+    return re.sub(r"[。.!！?？~～,，]+$", "", normalized)
 
 
 def parse_app_open_target(text: str) -> str | None:

@@ -12,9 +12,19 @@ class AsrNormalizeTest(unittest.TestCase):
     def test_normalizes_nfkc_traditional_text_and_whitespace(self) -> None:
         self.assertEqual(
             asr_normalize.normalize_asr_text("  朗 讀 簡帖板上的內容。"),
-            "朗读简帖板上的内容",
+            "朗 读 简帖板上的内容",
         )
         self.assertEqual(asr_normalize.normalize_asr_text("音量调到３０％"), "音量调到30%")
+
+    def test_collapses_whitespace_instead_of_deleting(self) -> None:
+        self.assertEqual(
+            asr_normalize.normalize_asr_text("hello  world"),
+            "hello world",
+        )
+        self.assertEqual(
+            asr_normalize.normalize_asr_text("  hello   world  "),
+            "hello world",
+        )
 
     def test_phonetic_key_joins_pinyin_without_separators(self) -> None:
         self.assertEqual(asr_normalize.phonetic_key("终端"), "zhongduan")

@@ -1,4 +1,5 @@
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -153,6 +154,48 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(result.handled)
         self.assertEqual(result.message, "我没听清这条电脑指令，请再说一次完整名称")
         read_clipboard.assert_not_called()
+
+    def test_low_confidence_read_aloud_clears_pending_text(self) -> None:
+        state = main.SessionState(pending_read_text="长" * 501)
+        with patch.object(main, "read_clipboard_text") as read_clipboard:
+            result = main.handle_read_aloud_command("朗读一下简贴版商的内容", state)
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.message, "我没听清这条电脑指令，请再说一次完整名称")
+        read_clipboard.assert_not_called()
+        self.assertIsNone(state.pending_read_text)
+
+    def test_english_dictation_keeps_spaces_for_llm(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            audio_path = Path(temp_dir) / "recording.wav"
+
+            def fake_run(
+                command: list[str],
+                *,
+                capture_output: bool,
+                text: bool,
+                check: bool,
+            ) -> CompletedProcess[str]:
+                output_base = Path(command[command.index("-of") + 1])
+                output_base.with_suffix(".txt").write_text(
+                    "hello  world\n",
+                    encoding="utf-8",
+                )
+                return CompletedProcess(command, 0, "", "")
+
+            with (
+                patch.object(main, "record_audio", return_value=audio_path),
+                patch.object(main, "ensure_transcription_ready"),
+                patch.object(main.subprocess, "run", side_effect=fake_run),
+                patch.object(
+                    main, "chat_completion", return_value="Hi there"
+                ) as chat,
+                patch.object(main, "speak_text"),
+            ):
+                with redirect_stdout(io.StringIO()):
+                    main.run_voice_turn(main.SessionState())
+
+        chat.assert_called_once_with("hello world")
 
     def test_command_family_fallback_clarifies_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

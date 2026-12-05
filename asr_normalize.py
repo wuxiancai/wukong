@@ -31,11 +31,12 @@ class CanonicalMatch:
 
 
 def normalize_asr_text(text: str) -> str:
-    """统一 NFKC、繁简、空白和末尾标点。"""
+    """统一 NFKC、繁简、空白折叠和末尾标点；保留词间单个空格。"""
     normalized = unicodedata.normalize("NFKC", text)
     normalized = convert(normalized, "zh-cn")
-    normalized = re.sub(r"\s+", "", normalized)
-    return re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    normalized = re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized)
+    return normalized.strip()
 
 
 def phonetic_key(text: str) -> str:

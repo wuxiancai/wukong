@@ -454,6 +454,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
         # 结构未命中时走共享拼音候选；近似候选只澄清，不读取剪贴板。
         match = canonicalize_unique(normalized, READ_ALOUD_CANDIDATES)
         if match.confidence == "low":
+            state.pending_read_text = None
             return ReadAloudResult(
                 handled=True,
                 message=COMMON_COMMAND_CLARIFICATION,
