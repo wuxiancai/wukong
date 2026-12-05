@@ -26,16 +26,16 @@
 
 ## 03 当前状态
 
-- 当前任务：T55 文档收尾；完成后建立详细 App 外壳任务。
+- 当前任务：T64 建立最小 SwiftUI 外壳与 Python headless 事件桥。
 - 最近完成任务：见 [TASKS.md](TASKS.md)。
 - 最近完整回归：`make test` 通过，266 项测试及 870 个子用例通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - WAITING_USER：T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - BLOCKED：T35 的流式识别改码门槛未通过。
-- 前置：T55 已把 PRD 编号映射到现有任务和覆盖任务；T57–T62 承载尚未实现的 PRD 能力。
-- 下一步：建立 SwiftUI/AppKit 外壳、Python 事件桥和分发生命周期验证任务。
+- 前置：T55 已完成 PRD 覆盖；T63 已完成架构与 UX 基线；T64 依赖已满足。
+- 下一步：实现 Swift Package、NDJSON 协议、Python engine 生命周期和最小可运行菜单栏外壳。
 - 外部账号、真实麦克风和最终干净 Mac 验收在对应任务中保持 `WAITING_USER`，不阻塞本地外壳与构建脚本。
-- 修改时间：2026-12-06 03:46:34（Asia/Shanghai）
+- 修改时间：2026-12-06 03:49:37（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 
@@ -59,6 +59,8 @@
 - 当前测试基线：[docs/TEST-REPORT.md](TEST-REPORT.md)
 - 恢复交接：[docs/HANDOFF.md](HANDOFF.md)
 - 文档规则：[docs/DOCUMENTATION.md](DOCUMENTATION.md)
+- App 架构：[docs/ARCHITECTURE.md](ARCHITECTURE.md)
+- App 交互基线：[docs/UX.md](UX.md)
 - Top 50 意图基线：[docs/Top 50 意图清单.md](<Top 50 意图清单.md>)
 - Top 50 原始覆盖证据：[reports/coverage.md](../reports/coverage.md)
 - Accessibility 证据：[reports/accessibility_spike.md](../reports/accessibility_spike.md)

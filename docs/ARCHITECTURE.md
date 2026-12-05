@@ -1,0 +1,167 @@
+# DaSheng macOS App 架构
+
+最后更新：2026-12-06 03:48:23（Asia/Shanghai）
+
+## 目标与边界
+
+采用已批准方案 A：SwiftUI/AppKit 负责 macOS 应用生命周期、菜单栏、HUD、权限页、确认卡片、历史和设置；现有 Python 代码继续负责语音、意图、编排和受控执行。
+
+应用不是 App Store 版本，不启用 App Sandbox。主程序和所有嵌套可执行组件启用 Hardened Runtime。现有意图、路由、权限判定、风险分级和工具执行逻辑保持原行为；本次只增加进程、事件、资源路径和界面适配层。
+
+保留终端入口，便于故障隔离和回归。GUI 故障不能阻止开发者直接运行现有 `main.py`。
+
+## 进程模型
+
+```text
+DaSheng.app
+├── SwiftUI/AppKit 主进程
+│   ├── AppDelegate / MenuBarExtra
+│   ├── NSPanel HUD
+│   ├── 设置与历史窗口
+│   └── EngineClient
+└── Python headless engine 子进程
+    ├── app_engine.py
+    ├── main.py 及其现有模块
+    ├── whisper-cli 与动态库
+    ├── ggml-small.bin
+    └── 权限、语音和 AX helpers
+```
+
+Swift 主进程是唯一应用入口和 TCC 权限归属主体。Python engine 使用标准输入和标准输出上的换行分隔 JSON（NDJSON）通信。协议不开放 TCP/UDP 端口，不使用本地 HTTP 服务。
+
+engine 崩溃或管道断开时，主进程停止音频、关闭确认状态并显示可恢复错误；用户可以重新启动 engine。退出主进程时必须终止 engine、朗读子进程和全部 helper，避免孤儿进程。
+
+## NDJSON 协议
+
+客户端命令：
+
+```json
+{"id":"c1","type":"start_recording"}
+{"id":"c2","type":"stop_recording"}
+{"id":"c3","type":"submit_text","text":"确认执行"}
+{"id":"c4","type":"set_muted","value":true}
+{"id":"c5","type":"set_speech_rate","value":1.0}
+{"id":"c6","type":"pause_microphone","seconds":900}
+{"id":"c7","type":"shutdown"}
+```
+
+engine 事件：
+
+```json
+{"type":"engine_ready","version":"0.1.0"}
+{"type":"state","value":"idle"}
+{"type":"recording","active":true}
+{"type":"transcribing","active":true}
+{"type":"transcript","text":"打开终端","final":true}
+{"type":"assistant_reply","text":"已打开 Terminal"}
+{"type":"action_started","index":1,"description":"打开 Terminal","status":"running"}
+{"type":"action_finished","index":1,"status":"success","message":"已打开"}
+{"type":"confirmation_required","index":2,"description":"运行快捷指令","risk":"R2"}
+{"type":"undo_available","label":"最近编排"}
+{"type":"error","code":"ENGINE_ERROR","message":"..."}
+```
+
+协议规则：
+
+- 每行必须是完整 UTF-8 JSON 对象。
+- `id` 只用于请求关联；事件允许没有 `id`。
+- 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
+- 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
+- 日志不能包含录音、剪贴板正文、API Key 或未脱敏屏幕内容。
+
+## 状态模型
+
+界面状态统一为：
+
+- `idle`：可用但未录音。
+- `listening`：正在采集麦克风。
+- `thinking`：转写、理解、执行或等待 LLM。
+- `speaking`：正在朗读。
+- `error`：本轮失败，可恢复。
+- `paused`：麦克风暂停，其他受控功能仍可用。
+- `permission_needed`：当前动作缺少权限，等待用户处理。
+
+状态以 engine 事件为准，SwiftUI 不根据动画或超时猜测执行结果。Esc 和停止按钮发送中止命令，并立即把界面切回可恢复状态；已完成动作保持原结果。
+
+## 资源与路径
+
+最终 App 使用固定相对路径，不依赖项目目录、Homebrew 或开发虚拟环境：
+
+```text
+Contents/Resources/engine/...
+Contents/Resources/models/whisper/ggml-small.bin
+Contents/Resources/whisper/bin/whisper-cli
+Contents/Resources/whisper/lib/*.dylib
+Contents/Resources/helpers/dasheng-permissions
+Contents/Resources/helpers/DaSihengBargeIn.app
+```
+
+Python engine 在启动时通过 App 环境变量或自身位置解析资源根目录，并将现有模块的模型、CLI 和 helper 常量指向 App 内路径。路径适配只能改变资源来源，不改变命令参数、安全校验或业务逻辑。
+
+开发模式允许从仓库运行；打包模式不得回退到 `/opt/homebrew` 或当前 `.venv`。
+
+## 权限与签名
+
+不启用 `com.apple.security.app-sandbox`。首轮 entitlements：
+
+- 主 App：`com.apple.security.device.audio-input`、`com.apple.security.automation.apple-events`
+- Python engine：音输入和 AppleEvents；仅在必要时考虑 `com.apple.security.cs.disable-library-validation`
+- barge-in helper：麦克风与语音识别用途
+- whisper-cli、动态库和其他 helper：Hardened Runtime；动态库按嵌套代码规则签名
+
+默认不加入 `get-task-allow`、JIT、unsigned executable memory 或全局 DYLD 环境变量权限。若真实签名验证证明必须放宽，必须在 `reports/distribution.md` 记录失败证据、最小权限和验证结果。
+
+`Info.plist` 包含：
+
+- `NSMicrophoneUsageDescription`
+- `NSAppleEventsUsageDescription`
+- `NSScreenCaptureUsageDescription`
+- `NSSpeechRecognitionUsageDescription`
+- `LSUIElement=true`
+
+权限只在动作首次使用时申请。Accessibility 与 Screen Recording 使用系统预检和深链；Automation 针对具体目标 App 触发；麦克风和 Speech Recognition 通过实际采集动作触发。权限撤销后下一次调用必须重新检查并显示恢复入口。
+
+## 构建与签名顺序
+
+1. 在独立构建虚拟环境安装固定版本构建工具和运行依赖。
+2. 构建 Swift 主程序、权限 helper、barge-in helper 和 Python onedir engine。
+3. 复制模型、whisper-cli 及其动态库，修正 `@rpath` 和安装名。
+4. 签名最深层动态库和 helper，再签名 Python engine 内部可执行文件，最后签名主 App。
+5. 使用 `codesign --verify --deep --strict` 验证签名结构。
+6. 构建 DMG，Developer ID 签名并提交公证。
+7. `stapler staple`、`stapler validate`、`spctl` 和干净环境验收。
+
+构建脚本不得接收明文密码。公证凭据通过 `notarytool` 的本机 Keychain profile 提供；缺少证书或凭据时任务标记 `WAITING_USER`，仍可完成 ad-hoc 构建和脚本测试。
+
+## 失败与恢复
+
+- engine 启动失败：显示资源缺失或签名错误，提供重试和查看本地日志入口。
+- ASR 失败：保留错误状态，不删除用户历史中的上一轮结果。
+- 权限缺失：停止当前动作，不自动重复申请；提供对应系统设置入口。
+- 确认超时或界面关闭：取消未执行步骤，已完成步骤保留并显示。
+- HUD 全屏或屏幕共享异常：按 SP-17 降级，允许菜单栏显示状态和手动隐藏。
+- 应用崩溃：下次启动读取本地历史，不恢复未确认的高风险动作。
+
+## 不变量
+
+- UI 不能绕过现有执行器直接调用系统命令。
+- 高风险步骤必须经现有确认状态；点击确认卡片等价于向 engine 提交明确确认文本。
+- 原始音频只用于一次本地转写，完成后删除。
+- 未脱敏屏幕文本不进入 UI 历史或 LLM。
+- App Sandbox 始终关闭；Hardened Runtime 始终开启。
+- 终端入口保持可运行。
+
+## 验证
+
+- Swift：`swift test` 覆盖事件解码、状态机、历史持久化和权限映射。
+- Python：新增 engine 协议单元测试；现有 `make test` 全部通过。
+- 构建：ad-hoc 包、`codesign --verify --deep --strict`、启动和退出清理。
+- UI：SP-17 焦点、全屏、多屏、屏幕共享、VoiceOver、Esc 和 CPU 检查。
+- 分发：Developer ID、notarytool、stapler、spctl、DMG 安装和新用户账户验收。
+
+## 未决技术风险
+
+- Python 子进程、`osascript` 和 Swift helper 在最终 App 代码身份下是否被 TCC 归到 DaSheng，需要实机验证。
+- PyInstaller onedir 运行时能否在最小 entitlements 下通过公证。
+- whisper-cli Homebrew 动态库必须重新布局并重签名。
+

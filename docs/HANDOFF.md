@@ -1,12 +1,12 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 03:46:34（Asia/Shanghai）
+最后更新：2026-12-06 03:49:37（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和签名公证分发。
-- T55 已建立完整 PRD 编号映射；T57–T62 为尚未实现的覆盖任务。
-- 下一步先建立详细 App 外壳任务，再做架构、UX 和最小可运行外壳。
+- T55 已建立完整 PRD 编号映射；T63 已确认 App 架构和 UX 基线。
+- 当前下一任务为 T64：SwiftUI 外壳与 Python headless 事件桥。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - 最近完整回归：`make test` 通过，266 项测试及 870 个子用例通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
@@ -59,4 +59,5 @@ make test
 2. 读 [TASKS.md](TASKS.md) 查任务状态、证据和 tag；不要从 `GOAL/HANDOFF/TEST-REPORT` 推断任务是否完成。
 3. 读 [WAITING_USER.md](WAITING_USER.md) 查仍需产品负责人处理的条目。
 4. 需要复测时查 [TEST-REPORT.md](TEST-REPORT.md)；需要技术边界时查对应 `reports/` 证据。
-5. PRD 需求编号见 [macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)。
+5. App 架构与交互边界见 [ARCHITECTURE.md](ARCHITECTURE.md)、[UX.md](UX.md)。
+6. PRD 需求编号见 [macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)。

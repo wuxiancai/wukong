@@ -6,6 +6,98 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t63"></a>
+### T63 定义 macOS App 架构与 UX 基线 · 修改时间 2026-12-06 03:49:37（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（App 架构与 UX 基线）
+- 完成时间：2026-12-06 03:49:37（Asia/Shanghai）
+- 范围：确定 SwiftUI/AppKit、Python headless 桥、NDJSON、资源布局、TCC 权限归属、Hardened Runtime、签名顺序和完整界面导航；建立并核对 PRD 覆盖。
+- 明确不做：不写业务界面代码，不改变核心执行逻辑。
+- 直接前置：T55、T62；产品负责人已批准方案 A 与分阶段实施策略。
+- 写入路径：`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证结果：架构定义单 App 进程、Python 子进程、NDJSON、App 内资源根、TCC 主体、无 App Sandbox、Hardened Runtime、签名顺序、失败恢复和不变量；UX 覆盖菜单栏、HUD、执行卡片、确认卡片、权限、历史、设置、键盘和 VoiceOver。
+- 自动回归：`make test` 通过，266 项测试及 870 个子用例通过；USS `check-state.py docs` 与 `git diff --check` 通过。
+- Tag：`task-t63-app-architecture-ux`
+- 证据：`docs/ARCHITECTURE.md`、`docs/UX.md`、`make test` 输出。
+
+<a id="t70"></a>
+### T70 完成干净用户环境与最终分发验收 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03、FR-PERM-04、FR-PERM-05、FR-PERM-06
+- 范围：在新用户账户或外部干净 Mac 验证 DMG 安装、Gatekeeper、渐进授权、真实麦克风、AX、Automation、屏幕录制、权限撤销、重启和卸载。
+- 明确不做：不以当前开发账户的临时授权冒充干净机验收。
+- 直接前置：T68、T69；外部干净 Mac 不可用时保持 `WAITING_USER`，本地脚本和其他验收继续。
+- 完成条件：干净环境证据、Checksum、安装与卸载记录写入 `reports/distribution.md`。
+- Tag：`task-t70-clean-install-acceptance`
+
+<a id="t69"></a>
+### T69 完成 Developer ID 签名、公证与 DMG · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-PERM-04、FR-PERM-05、FR-PERM-06
+- 范围：建立可复现签名脚本、entitlements 校验、DMG 生成、`notarytool submit --wait`、staple、Gatekeeper 验证和卸载说明。
+- 明确不做：不保存 Apple ID 密码、App-specific password 或 Team 凭据到项目；不修改已发布 tag。
+- 直接前置：T68；Developer ID Application 证书和 notarytool 凭据属于 `WAITING_USER`。
+- 完成条件：公证通过；`stapler validate` 和 `spctl` 通过；`reports/distribution.md` 完整。
+- Tag：`task-t69-developer-id-notarization`
+
+<a id="t68"></a>
+### T68 完成 App 资源打包与 ad-hoc 可运行包 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-PERM-05、NFR-13
+- 范围：把 Python 引擎、固定版本依赖、whisper-cli 动态库、ggml-small.bin、权限 helper 和语音 helper 放入 App；修复绝对路径；完成 ad-hoc Hardened Runtime 包。
+- 明确不做：不直接打包当前 1.5GB 开发 `.venv`；不提交模型、构建目录或运行时数据。
+- 直接前置：T64；构建用 PyInstaller 或等价 onedir 方案需记录版本。
+- 完成条件：在干净构建目录启动 App；引擎、模型、whisper 和 helper 均来自 App 自身；`codesign --verify --deep --strict` 通过。
+- Tag：`task-t68-app-resource-packaging`
+
+<a id="t67"></a>
+### T67 完成执行卡片、历史与设置页 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-UI-03、FR-UI-04、FR-UI-05、FR-UI-07、FR-UI-08、FR-UI-10、FR-AGENT-01、FR-AGENT-04
+- 范围：实现逐步执行状态、高风险确认、撤销 Toast、最近 100 条历史、复制/重跑/删除、静音模式和键盘/VoiceOver 路径。
+- 明确不做：不在 UI 层复制或改写核心编排逻辑；只消费现有事件与执行结果。
+- 直接前置：T65、T66
+- 完成条件：卡片状态与真实执行一致；确认按钮与语音确认共用现有安全边界；历史和设置持久化有回归。
+- Tag：`task-t67-action-history-settings`
+
+<a id="t66"></a>
+### T66 完成渐进权限页与菜单栏基础交互 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03、FR-UI-06、FR-UI-08
+- 范围：权限自检、逐项申请、系统设置深链、撤销感知；菜单栏提供开始/停止、暂停麦克风、静音、最近状态和设置入口。
+- 明确不做：不在启动时请求全部权限；不缓存权限状态冒充实时结果。
+- 直接前置：T64
+- 完成条件：每个权限只在对应动作首次使用时申请；拒绝和撤销有界面提示；菜单栏操作有自动化或现场证据。
+- Tag：`task-t66-progressive-permissions-menu-bar`
+
+<a id="t65"></a>
+### T65 完成无焦点 HUD 与 SP-17 验证 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-UI-01、FR-UI-02、FR-UI-06、FR-UI-09、FR-UI-10、FR-PRIV-05
+- 范围：使用 `NSPanel`、`.nonactivatingPanel` 和 borderless 样式实现顶部 HUD；显示状态、录音/转写状态、回复摘要和麦克风指示；验证焦点、全屏、多屏、屏幕共享、VoiceOver 和 Esc。
+- 明确不做：不伪造逐字转写；屏幕共享自动隐藏失败时允许手动开关并记录降级。
+- 直接前置：T64
+- 完成条件：HUD 显示后焦点保持 100%；Esc 回到 Idle；全屏与多屏行为报告写入 `reports/hud_spike.md`。
+- Tag：`task-t65-nonactivating-hud`
+
+<a id="t64"></a>
+### T64 建立最小 SwiftUI 外壳与 Python headless 事件桥 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-TRG-03、FR-PERM-01、FR-PERM-03、FR-UI-01、FR-UI-02、FR-UI-06、NFR-12
+- 范围：建立 Swift Package/Xcode 可构建的菜单栏项目、Python 子进程生命周期、NDJSON 事件协议、headless 录音桥和最小 HUD；保留现有终端模式。
+- 明确不做：不实现完整卡片、历史和公证；不改现有意图、权限判定和工具执行逻辑。
+- 直接前置：T63
+- 完成条件：Swift 构建通过；事件协议有自动化测试；进行一次真实录音→转写→回复或明确记录真实设备 `WAITING_USER`。
+- Tag：`task-t64-swiftui-engine-bridge`
+
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
