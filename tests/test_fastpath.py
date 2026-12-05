@@ -940,6 +940,91 @@ class FastpathTest(unittest.TestCase):
         self.assertEqual(reply, "已打开 Terminal")
         catalog.assert_not_called()
 
+    def test_browser_search_builds_fixed_engine_urls(self) -> None:
+        self.assertEqual(
+            fastpath.build_search_url("google", "Swift 教程"),
+            "https://www.google.com/search?q=Swift+%E6%95%99%E7%A8%8B",
+        )
+        self.assertEqual(
+            fastpath.build_search_url("bing", "天气"),
+            "https://www.bing.com/search?q=%E5%A4%A9%E6%B0%94",
+        )
+        self.assertEqual(
+            fastpath.build_search_url("baidu", "天气"),
+            "https://www.baidu.com/s?wd=%E5%A4%A9%E6%B0%94",
+        )
+
+    def test_browser_search_uses_default_browser_with_safe_url(self) -> None:
+        match = SimpleNamespace(
+            intent="browser.search",
+            slots={"query": "Swift 教程", "engine": "google"},
+        )
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_browser_search(match)
+
+        self.assertEqual(reply, "已在 Google 搜索")
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "/usr/bin/open",
+                "https://www.google.com/search?q=Swift+%E6%95%99%E7%A8%8B",
+            ],
+        )
+
+    def test_browser_search_opens_explicit_http_url(self) -> None:
+        match = SimpleNamespace(
+            intent="browser.search",
+            slots={"url": "https://example.com/path?q=1"},
+        )
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_browser_search(match)
+
+        self.assertEqual(reply, "已打开网址")
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/bin/open", "https://example.com/path?q=1"],
+        )
+
+    def test_browser_url_validation_rejects_unsafe_schemes_and_credentials(self) -> None:
+        for url in (
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "https://user:pass@example.com",
+            "https://example.com:bad/path",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(RuntimeError):
+                    fastpath.validate_browser_url(url)
+
+    def test_browser_search_failure_is_explicit(self) -> None:
+        match = SimpleNamespace(
+            intent="browser.search",
+            slots={"query": "天气", "engine": "google"},
+        )
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 1, "", "failed"),
+        ):
+            reply = fastpath.handle_browser_search(match)
+
+        self.assertEqual(reply, "浏览器搜索失败，请稍后重试")
+
+    def test_browser_search_handler_ignores_other_intents(self) -> None:
+        self.assertIsNone(
+            fastpath.handle_browser_search(
+                SimpleNamespace(intent="file.find", slots={})
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

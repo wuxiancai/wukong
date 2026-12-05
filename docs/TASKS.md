@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t47"></a>
+### T47 浏览器搜索与网址打开 · 修改时间 2026-12-06 01:26:31（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:26:31（Asia/Shanghai）
+- 范围：实现 Top 50 `31 browser.search`；默认使用系统浏览器和 Google，支持显式百度/必应，安全打开显式 HTTP(S) URL。
+- 明确不做：不实现浏览器标签管理、全屏页面读取、默认浏览器切换、文件路径或非 HTTP(S) scheme。
+- 直接前置：T30；产品负责人于 2026-12-06 选择默认“Google 搜索”。
+- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_fastpath.py tests/test_pipeline.py tests/test_intent_matcher.py -q`、`make test`、真实打开 Google 搜索页。
+- 验证结果：修正“搜索”被截成“索”的查询槽位；Google/必应/百度 URL 使用固定 HTTPS 模板和 URL 编码；仅允许无凭据 HTTP(S) URL；系统默认浏览器打开成功。
+- 现场验收：产品负责人确认“搜索 Swift 教程”打开了 Google Swift 教程搜索结果页。
+- 自动回归：定向测试 127 项、788 个子用例通过；`make test` 通过，225 项测试及 867 个子用例通过。
+- Tag：`task-t47-browser-search`
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、产品负责人 2026-12-06 弹窗选择“已打开”。
+
 <a id="t31"></a>
 ### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-06 01:23:13（Asia/Shanghai）
 

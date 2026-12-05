@@ -44,6 +44,7 @@ except ModuleNotFoundError as exc:
 
 from fastpath import (
     handle_app_open,
+    handle_browser_search,
     handle_file_find,
     handle_shortcut_list,
     handle_status_query,
@@ -927,6 +928,12 @@ def run_voice_turn(state: SessionState) -> bool:
             state,
             speaking_label="正在朗读识别结果...",
         )
+        return True
+
+    browser_reply = handle_browser_search(intent_match)
+    if browser_reply is not None:
+        print("命中浏览器搜索快路径")
+        respond(browser_reply, state, speaking_label="正在朗读结果...")
         return True
 
     # 只有未识别或明确为 app.open 时才进入宽泛应用解析，避免吞掉其他意图。

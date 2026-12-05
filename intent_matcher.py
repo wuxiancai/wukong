@@ -1506,7 +1506,7 @@ RULES: list[RuleSpec] = [
         191,
         r"^(?!(?:.*(?:文件|文件夹|pdf|截图|图片|文档|表格|在桌面|在下载)))"
         r"(?:在(?P<engine>必应|百度|谷歌|google))?"
-        r"(?:搜|查|google)(?P<query>.+)$",
+        r"(?:搜索|搜一下|搜|查询|查一下|查|google)(?P<query>.+)$",
         path="escalate",
         source="Top50补充",
         slots=(

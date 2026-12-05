@@ -147,6 +147,21 @@ class IntentMatcherTest(unittest.TestCase):
                 assert match is not None
                 self.assertEqual(match.intent, expected)
 
+    def test_browser_search_extracts_complete_query_and_engine(self) -> None:
+        cases = [
+            ("搜索 Swift 教程", "google", "swift教程"),
+            ("在百度搜索 Swift 教程", "baidu", "swift教程"),
+            ("在必应查 Swift 教程", "bing", "swift教程"),
+        ]
+        for utterance, engine, query in cases:
+            with self.subTest(utterance=utterance):
+                match = intent_matcher.match_intent(utterance)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "browser.search")
+                self.assertEqual(match.slots["engine"], engine)
+                self.assertEqual(match.slots["query"], query)
+
     def test_multi_action_splits_apps_joined_by_he(self) -> None:
         match = intent_matcher.match_intent(
             "关掉微信和 Slack，然后开勿扰一小时"

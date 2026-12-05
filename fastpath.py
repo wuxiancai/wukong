@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import unicodedata
+from urllib.parse import quote_plus, urlsplit
 
 from asr_normalize import (
     canonicalize_unique,
@@ -25,6 +26,17 @@ TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
 NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
+SEARCH_URLS = {
+    "google": "https://www.google.com/search?q={}",
+    "bing": "https://www.bing.com/search?q={}",
+    "baidu": "https://www.baidu.com/s?wd={}",
+}
+SEARCH_ENGINE_LABELS = {
+    "google": "Google",
+    "bing": "必应",
+    "baidu": "百度",
+}
+DEFAULT_SEARCH_ENGINE = "google"
 APP_ALIASES = {
     "终端": "Terminal",
     "命令行": "Terminal",
@@ -377,6 +389,84 @@ def open_app_by_phonetic(
     if same_pinyin_count > 1:
         return f"找到多个 {app_name} 应用，暂未打开"
     return f"没有找到 {app_name}，可能未安装"
+
+
+def build_search_url(engine: str, query: str) -> str:
+    """把受限搜索词编码为固定 HTTPS 搜索引擎 URL。"""
+    normalized = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", query)).strip()
+    if not normalized or len(normalized) > 200:
+        raise RuntimeError("搜索词无效")
+    template = SEARCH_URLS.get(engine, SEARCH_URLS[DEFAULT_SEARCH_ENGINE])
+    return template.format(quote_plus(normalized))
+
+
+def validate_browser_url(url: str) -> str:
+    """只接受不含凭据和用户信息的安全 HTTP(S) URL。"""
+    normalized = url.strip()
+    if not normalized or len(normalized) > 2048:
+        raise RuntimeError("网址无效")
+    if any(ord(character) < 32 for character in normalized):
+        raise RuntimeError("网址无效")
+    parsed = urlsplit(normalized)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise RuntimeError("网址无效")
+    if parsed.username is not None or parsed.password is not None:
+        raise RuntimeError("网址无效")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise RuntimeError("网址无效") from exc
+    return normalized
+
+
+def open_browser_url(url: str, *, open_command: Path = OPEN) -> None:
+    """使用系统默认浏览器打开已验证 URL。"""
+    safe_url = validate_browser_url(url)
+    try:
+        completed = subprocess.run(
+            [str(open_command), safe_url],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("打开浏览器失败") from exc
+    except OSError as exc:
+        raise RuntimeError("打开浏览器失败") from exc
+    if completed.returncode != 0:
+        raise RuntimeError("打开浏览器失败")
+
+
+def handle_browser_search(
+    intent_match: object | None,
+    *,
+    open_command: Path = OPEN,
+) -> str | None:
+    """执行已识别的网址打开或搜索引擎查询。"""
+    if getattr(intent_match, "intent", None) != "browser.search":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    if not isinstance(slots, dict):
+        return "浏览器搜索参数无效"
+
+    url = slots.get("url")
+    try:
+        if isinstance(url, str) and url:
+            open_browser_url(url, open_command=open_command)
+            return "已打开网址"
+        query = slots.get("query")
+        if not isinstance(query, str):
+            return "浏览器搜索参数无效"
+        engine = str(slots.get("engine") or DEFAULT_SEARCH_ENGINE)
+        open_browser_url(
+            build_search_url(engine, query),
+            open_command=open_command,
+        )
+    except RuntimeError:
+        return "浏览器搜索失败，请稍后重试"
+    label = SEARCH_ENGINE_LABELS.get(engine, SEARCH_ENGINE_LABELS[DEFAULT_SEARCH_ENGINE])
+    return f"已在 {label} 搜索"
 
 
 def is_guarded(text: str) -> bool:

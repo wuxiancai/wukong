@@ -131,6 +131,35 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("助手回复：已打开 Terminal", rendered)
         self.assertNotIn("kMDItem", rendered)
 
+    def test_browser_search_skips_llm_and_reports_search_engine(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="搜索 Swift 教程",
+            ),
+            patch.object(
+                main,
+                "handle_browser_search",
+                return_value="已在 Google 搜索",
+            ) as browser,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        browser.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已在 Google 搜索")
+        self.assertIn("命中浏览器搜索快路径", output.getvalue())
+
     def test_dictation_prefix_takes_priority_over_app_open_and_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
         transcript = "帮我写：打开 Safari 然后搜索天气"

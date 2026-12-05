@@ -1,6 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:21:14（Asia/Shanghai）
+最后更新：2026-12-06 01:26:31（Asia/Shanghai）
+
+<a id="t47"></a>
+
+## T47 浏览器搜索与网址打开
+
+- 修正 `browser.search` 的查询槽位，“搜索 Swift 教程”现在提取为 `swift教程`，不再变成 `索swift教程`。
+- 默认搜索引擎由产品负责人选择为 Google；构造 URL 使用固定 HTTPS 模板和 `quote_plus`，支持 Google、必应、百度。
+- 网址打开只接受安全 HTTP(S) URL，拒绝 `file://`、JavaScript、账号密码和非法端口。
+- 使用系统默认浏览器打开，未新增 App 权限或浏览器供应商。
+- 产品负责人现场确认“搜索 Swift 教程”打开了 Google Swift 教程搜索结果页。
+- `.venv/bin/python -m pytest tests/test_fastpath.py tests/test_pipeline.py tests/test_intent_matcher.py -q` 通过：127 项测试、788 个子用例通过。
+- `make test` 通过：225 项测试、867 个子用例通过。
 
 <a id="t30"></a>
 

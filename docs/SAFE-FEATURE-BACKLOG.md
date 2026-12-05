@@ -51,7 +51,7 @@ T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子�
 | 28 | `tab.manage` | EXCLUDED_TECH | Accessibility |
 | 29 | `tab.navigate` | EXCLUDED_TECH | Accessibility |
 | 30 | `app.menu_invoke` | PARTIAL_SAFE | T38 已支持当前 App 菜单递归查找和 `AXPress`；不可逆菜单拒绝，跨 App 解析未实现 |
-| 31 | `browser.search` | WAITING_USER | 默认浏览器 GUI 打开需人工验收 |
+| 31 | `browser.search` | PARTIAL_SAFE | T47 已支持系统浏览器 + Google/必应/百度搜索和安全 HTTP(S) URL；标签页控制未实现 |
 | 32 | `window.hide_others` | EXCLUDED_TECH | Accessibility / System Events |
 | 33 | `shortcut.run` | WAITING_USER | SP-12、用户快捷指令和自动化权限 |
 | 34 | `shortcut.list` | DONE | 已实现只读列表和前五项摘要；不执行 Shortcut |
