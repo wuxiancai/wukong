@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 10:03:00（Asia/Shanghai）
+最后更新：2026-12-05 10:13:06（Asia/Shanghai）
 
 ## 当前状态
 
@@ -32,7 +32,7 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T29](TASKS.md#t29) 完成剪贴板与上一条回复朗读安全子集。Whisper 中文漂移、提示词回显、`say` 选项注入、异常泄漏和解码异常均已修复；回归 84 项通过、20 个子用例通过，普通短文本、选项样式短文本和 624 字长文本均经产品负责人验收通过。
 
-[T30](TASKS.md#t30) 的 Spotlight 精确解析方案、短设计和 Terminal 测试 App 已获批准，[实现计划](superpowers/plans/2026-12-05-app-open.md)已完成自检；当前等待计划和执行方式确认。
+[T30](TASKS.md#t30) 已按 [Native 实现计划](superpowers/plans/2026-12-05-app-open.md) 完成实现，提交 `525ea4b`。自动回归 96 项通过、38 个子用例通过；真实 Spotlight 已唯一解析 Terminal，当前等待 GUI 激活验收。
 
 ## 如何运行
 
@@ -75,8 +75,8 @@ python -m pytest
 
 ## 当前等待
 
-9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`app.open` 的设计已批准，当前等待 T30 实现计划确认和执行方式选择；其余项仍未解锁。
+9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`app.open` 当前只等待 Terminal GUI 验收；其余项仍未解锁。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T30](TASKS.md#t30)、[应用打开短设计](superpowers/specs/2026-12-05-app-open-design.md)、[实现计划](superpowers/plans/2026-12-05-app-open.md)、[WAITING_USER.md](WAITING_USER.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。计划确认前不得写产品代码。
+先读 [GOAL.md](GOAL.md)，再查看 [T30](TASKS.md#t30)、[应用打开短设计](superpowers/specs/2026-12-05-app-open-design.md)、[实现计划](superpowers/plans/2026-12-05-app-open.md)、[WAITING_USER.md](WAITING_USER.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。从 Task 2 的 Terminal GUI 验收继续。

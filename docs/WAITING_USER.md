@@ -1,12 +1,12 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-05 10:03:00（Asia/Shanghai）
+最后更新：2026-12-05 10:13:06（Asia/Shanghai）
 
 以下剩余 9 项需要真实听感、GUI 观察、权限配置、产品决策或安全确认。自动开发已跳过，必须逐项取得授权。
 
 | Top 50 | 能力 | 需要用户处理的事项 | 解锁条件 |
 |---:|---|---|---|
-| 21 | `app.open` | 方案 A、Terminal 测试 App 和短设计已批准；需确认实现计划并选择执行方式 | 确认 `docs/superpowers/plans/2026-12-05-app-open.md` |
+| 21 | `app.open` | T30 实现与自动回归完成；需实际说“开个终端”并观察 Terminal 激活 | Terminal GUI 验收通过 |
 | 23 | `app.switch` | 人工观察应用切换并确认 GUI 路线 | 明确授权与验收环境 |
 | 31 | `browser.search` | 确认默认浏览器行为和人工验收方式 | 人工打开测试 URL |
 | 33 | `shortcut.run` | 准备测试 Shortcut 并完成 SP-12 权限验证 | 指定 Shortcut，确认自动化权限 |

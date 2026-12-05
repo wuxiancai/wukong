@@ -1,6 +1,6 @@
 # 安全自动化功能范围
 
-最后更新：2026-12-05 10:03:00（Asia/Shanghai）
+最后更新：2026-12-05 10:13:06（Asia/Shanghai）
 
 ## 判定规则
 
@@ -39,7 +39,7 @@
 | 18 | `text.translate` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 19 | `text.format` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 20 | `text.read_aloud` | PARTIAL_SAFE | T29 已完成剪贴板、上一条回复和长文本确认，并通过独立复审与安全复验；选中文本、barge-in 和语速调整仍需单独授权 |
-| 21 | `app.open` | WAITING_USER | 方案 A、Terminal 测试 App 和短设计已批准；实现计划待确认 |
+| 21 | `app.open` | WAITING_USER | T30 实现和自动回归完成；等待 Terminal GUI 验收 |
 | 22 | `app.quit` | EXCLUDED_RISK | R2、未保存文档、Apple Events |
 | 23 | `app.switch` | WAITING_USER | 应用聚焦属于 GUI 自动操作，需人工验收 |
 | 24 | `window.tile` | EXCLUDED_TECH | Accessibility |
