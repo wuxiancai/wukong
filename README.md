@@ -1,6 +1,6 @@
 # DaSheng 语音智能体
 
-DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径、Accessibility 安全子集、指定 App 的 AppleEvents 切换、当前窗口截图、Vision OCR 脱敏、2–5 步任务编排、屏幕问答和跨 App 安全搬运**，并完成 **Top 50 意图的归一化、护栏和识别覆盖**。
+DaSheng 的最终目标是 macOS 语音智能体。当前可用能力包括 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径、Accessibility 安全子集、指定 App 的 AppleEvents 切换、当前窗口截图、Vision OCR 脱敏、2–5 步任务编排、屏幕问答和跨 App 安全搬运**，以及 **Top 50 意图的归一化、护栏和识别覆盖**。
 
 当前版本可以完成麦克风录音、本地 Whisper large-v3-turbo 转写、LLM 对话和 macOS `say` 朗读，也支持 3 条音量语音指令。
 
@@ -454,12 +454,12 @@ DaSheng 语音智能体 0.1.0
 
 - 每次改动都提供「如何验证」的命令和预期结果。
 - 一次只改一处。
-- 任务完成时立即同步任务、GOAL 和其他当前状态文档。
+- 任务完成历史只记录在 `docs/TASKS.md`；其他文档只更新当前状态或指针。
 - 通过验证后提交一次本地 Git commit，并在最终 commit 上创建任务级 annotated tag。
 - tag 不得移动或删除；回退优先使用 `git revert`。
 - 安装依赖、更换方案或配置 API Key 前先询问产品负责人。
 
-完整规则见 [AGENTS.md](AGENTS.md) 和 [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)，项目当前状态见 [docs/GOAL.md](docs/GOAL.md)。
+完整规则见 [AGENTS.md](AGENTS.md) 和 [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)，项目当前状态见 [docs/GOAL.md](docs/GOAL.md)，任务状态见 [docs/TASKS.md](docs/TASKS.md)。
 
 固定回归验证：
 
@@ -482,8 +482,8 @@ python -m pytest
 
 默认本地语音链路使用 Whisper large-v3-turbo 转写，并用 macOS `say` 的 Tingting 音色在本机朗读。
 
-历史 MVP-1 验收记录见 [测试报告](docs/TEST-REPORT.md#历史验收)。
+历史 MVP-1 验收任务见 [T14](docs/TASKS.md#t14)。
 
 当前已支持连续会话、静音/恢复朗读、上一回复重播、明确退出、剪贴板上一条回复朗读、长文本确认、选中文本读取、窗口分屏与大小、安全菜单调用、明确且正在运行的 App 切换、浏览器搜索、指定 Shortcut 运行、自定义语音别名、最近音量和窗口状态撤销、文件与白名单文件夹打开、当前窗口截图到剪贴板、当前窗口纯文本 OCR 与脱敏、2–5 步任务编排、屏幕总结/解释/问答、跨 App 安全写入、音量快路径、路由提示、疑似漏命中澄清、只读系统状态查询（含 Wi-Fi SSID）、只读文件查找和快捷指令只读列表。Top 50 意图已全部具备识别、护栏和正负例覆盖，但未接入执行的意图只会安全提示。后续执行能力需要另立任务，不自动扩展到表格/代码/链接 OCR、全屏或永久截图、应用循环切换、可靠朗读中打断、语速调整、Shell、文件写入或高风险系统控制。
 
-Top 50 实现状态和每项测试数量见 [reports/coverage.md](reports/coverage.md)。
+Top 50 当前任务状态只查 [docs/TASKS.md](docs/TASKS.md)；[reports/coverage.md](reports/coverage.md) 是 2026-12-05 的原始覆盖证据快照，不代表后续执行状态。

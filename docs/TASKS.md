@@ -1,11 +1,43 @@
 # DaSheng 语音智能体任务
 
-状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
+状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`、`EXCLUDED`。
+
+本文是任务状态、完成时间、验证证据、PRD 需求映射和 tag 的唯一台账。其他文档不得复制同一任务完成历史。
+
+PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
+
+<a id="t55"></a>
+### T55 回填现有任务的 PRD 需求编号 · 修改时间 2026-12-06 02:23:12（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：无直接对应（跨需求文档治理任务）
+- 范围：为 T01–T54 中与 PRD 有直接关系的任务补充 `FR-*`/`NFR-*` 编号；对无直接对应项写明原因。
+- 明确不做：不改变任务状态、不改变产品实现、不猜测未获批的产品范围。
+- 完成条件：PRD 中所有可执行需求编号都能在 `TASKS.md` 中检索到对应任务或明确排除决定。
+- Tag：完成后创建 `task-t55-prd-coverage-backfill`
+
+<a id="t54"></a>
+### T54 建立文档记录唯一性规则 · 修改时间 2026-12-06 02:23:12（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（跨需求文档治理任务）
+- 完成时间：2026-12-06 02:23:12（Asia/Shanghai）
+- 范围：确立 `TASKS.md` 为唯一任务台账；收敛 GOAL、HANDOFF、TEST-REPORT、SAFE-FEATURE-BACKLOG 的重复完成历史；定义 PRD 与 TASKS 的编号映射规则。
+- 明确不做：不修改产品代码、不改变已完成任务的产品行为、不删除 TASKS 中的历史任务记录。
+- 直接前置：产品负责人要求绝对保持文档记录唯一性，并希望通过 PRD 与 TASKS 判断遗漏。
+- 已知限制：现有历史任务尚未回填 PRD 编号，因此自动覆盖比对由 T55 完成。
+- 写入路径：`AGENTS.md`、`README.md`、`docs/DOCUMENTATION.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：文档唯一性检索、USS `check-state.py docs`、`git diff --check`、`make test`。
+- 验证结果：GOAL、HANDOFF、TEST-REPORT 不再保存逐任务完成历史；WAITING_USER 只保留开放项；任务状态只由 TASKS 承载。
+- 自动回归：`make test` 通过，264 项测试及 870 个子用例通过；`check-state.py docs`、`git diff --check` 和唯一性检索通过。
+- Tag：`task-t54-document-single-source`
+- 证据：`AGENTS.md`、`README.md`、`docs/DOCUMENTATION.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
 
 <a id="t53"></a>
 ### T53 清理等待清单中的已完成项 · 修改时间 2026-12-06 02:15:29（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：无直接对应（文档治理）
 - 完成时间：2026-12-06 02:15:29（Asia/Shanghai）
 - 范围：把 `docs/WAITING_USER.md` 收敛为真正的待处理清单；删除已完成能力表、重复后续建议和过期完成描述，并同步当前等待项数量。
 - 明确不做：不修改产品代码、不改变任何等待项的解锁条件、不删除历史任务记录。
@@ -21,6 +53,7 @@
 ### T52 安全打开文件与文件夹 · 修改时间 2026-12-06 02:07:14（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：无直接对应（Top 50 `file.open`）
 - 完成时间：2026-12-06 02:07:14（Asia/Shanghai）
 - 范围：实现 Top 50 `48 file.open`；打开白名单文件夹或唯一、存在且位于用户目录内的文件/文件夹。
 - 明确不做：不打开不存在的路径、不猜测多个搜索结果、不执行文件、不移动/删除/修改文件，不使用 shell 拼接。
@@ -37,6 +70,7 @@
 ### T51 流式中止与朗读中打断 · 修改时间 2026-12-06 02:03:16（Asia/Shanghai）
 
 - 状态：WAITING_USER
+- PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
 - 范围：实现 Top 50 `45 agent.stop`；提供统一流式 ASR 接口、开发期 Whisper 分块后端、本地 Apple Speech 实时关键词监测，并在朗读中检测“停/停止/取消”后终止 `say`。
 - 明确不做：不上传音频、不使用云端 ASR、不承诺无 AEC 条件下的零误触发；没有流式后端时降级为普通阻塞朗读。
 - 直接前置：T50；产品负责人要求开发期使用 Whisper，正式版换模型，并要求保留所有流式方案接口。
@@ -52,6 +86,7 @@
 ### T50 撤销最近编排动作 · 修改时间 2026-12-06 01:41:46（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-AGENT-03
 - 完成时间：2026-12-06 01:41:46（Asia/Shanghai）
 - 范围：实现 Top 50 `44 agent.undo_last` 安全子集；记录音量/静音和窗口 frame 的前状态，按逆序恢复并校验。
 - 明确不做：不撤销 App 打开、网页搜索、文本写入、文件操作、跨 App 搬运或不可逆动作。
@@ -69,6 +104,7 @@
 ### T49 创建持久化语音别名 · 修改时间 2026-12-06 01:36:19（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-EXT-02
 - 完成时间：2026-12-06 01:36:19（Asia/Shanghai）
 - 范围：实现 Top 50 `35 custom.alias.create`；把完整口令映射到目标命令，保存到 `.dasheng/aliases.json`，文件权限 `0600`。
 - 明确不做：不做模糊别名、不执行别名目标创建、不允许空口令/控制字符、不把别名字典提交 Git。
@@ -85,6 +121,7 @@
 ### T48 运行指定快捷指令 · 修改时间 2026-12-06 01:30:53（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-EXT-01
 - 完成时间：2026-12-06 01:30:53（Asia/Shanghai）
 - 范围：实现 Top 50 `33 shortcut.run`；仅运行本机列表中存在且名称精确匹配的 Shortcut，执行前展示高风险确认。
 - 明确不做：不创建、修改、删除或导入 Shortcut；不传参数；不执行未列出、模糊或带命令拼接的名称。
@@ -101,6 +138,7 @@
 ### T47 浏览器搜索与网址打开 · 修改时间 2026-12-06 01:26:31（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：无直接对应（Top 50 `browser.search`）
 - 完成时间：2026-12-06 01:26:31（Asia/Shanghai）
 - 范围：实现 Top 50 `31 browser.search`；默认使用系统浏览器和 Google，支持显式百度/必应，安全打开显式 HTTP(S) URL。
 - 明确不做：不实现浏览器标签管理、全屏页面读取、默认浏览器切换、文件路径或非 HTTP(S) scheme。
@@ -117,6 +155,7 @@
 ### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-06 01:23:13（Asia/Shanghai）
 
 - 状态：WAITING_USER
+- PRD 需求：FR-NLU-04、FR-NLU-05
 - 范围：按产品负责人选择的方案 B，新增统一 ASR 归一化模块、繁转简、拼音候选、动作族护栏和真实变体 corpus；接入音量、朗读和应用打开，禁止继续为单个真实变体在各业务模块堆 alias。
 - 明确不做：不承诺 ASR 零错误；不用 LLM 兜底分类；不改变各动作权限和风险边界；不上传音频、转写或剪贴板正文。
 - 直接前置：T29 `PASSED`；T30 现场 GUI 验收已完成。
@@ -132,6 +171,7 @@
 ### T30 安全打开应用 · 修改时间 2026-12-06 01:21:14（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-APP-01
 - 完成时间：2026-12-06 01:21:14（Asia/Shanghai）
 - 范围：按产品负责人选择的方案 A，先用 Spotlight 精确解析唯一已安装 `.app` 路径，再用固定参数 `/usr/bin/open <path>` 打开；Terminal 为授权验收 App。
 - 明确不做：不实现应用切换、退出、窗口或菜单控制；不实现默认浏览器别名；不打开普通文件/文件夹或网址；不使用 Accessibility、System Events、AppleScript、模糊名称或 `open -a` 原始名称。
@@ -147,6 +187,7 @@
 ### T46 校正等待清单与模型目录状态 · 修改时间 2026-12-06 01:12:40（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：无直接对应（等待清单状态校正）
 - 完成时间：2026-12-06 01:12:40（Asia/Shanghai）
 - 范围：校正 GOAL 中 Top 50 等待项数量与 WAITING_USER 后续处理建议；按产品负责人确认保留 `models/README.md` 删除。
 - 明确不做：不修改产品代码、不改变任何 WAITING_USER 的解锁条件。
@@ -160,6 +201,7 @@
 ### T45 跨 App 搬运与编排验收 · 修改时间 2026-12-06 01:05:02（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：无直接对应（跨 App 搬运属于 Top 50 扩展能力）
 - 完成时间：2026-12-06 01:05:02（Asia/Shanghai）
 - 范围：实现选中文本/窗口 OCR 来源、可选 LLM 变换、目标 App 激活、安全可编辑焦点写入与回读校验；输出编排报告。
 - 明确不做：不发送、不退出、不付款、不替换原文、不猜测或坐标点击、不新增 LLM 供应商。
@@ -177,6 +219,7 @@
 ### T44 屏幕总结、解释与可溯源问答 · 修改时间 2026-12-06 01:02:37（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-CTX-01、FR-CTX-03、FR-CTX-04、FR-CTX-05
 - 完成时间：2026-12-06 01:02:37（Asia/Shanghai）
 - 范围：复用当前窗口捕获/OCR/脱敏，接入 `screen.summarize`、`screen.explain`、`screen.qa`，使用现有 LLM 和固定低温 prompt。
 - 明确不做：不上传未脱敏文本、不保存屏幕原文、不允许找不到时推测、不新增供应商。
@@ -193,6 +236,7 @@
 ### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 01:00:07（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-AGENT-01、FR-AGENT-04
 - 完成时间：2026-12-06 01:00:07（Asia/Shanghai）
 - 范围：从 `agent.multi_action` 生成 2–5 步计划，顺序执行、展示计划、失败停止、高风险单独确认和最多一次 2–3 选项澄清。
 - 明确不做：超过 5 步、静默跳过、重复澄清、全局确认后连续执行多个高风险步骤。
@@ -210,6 +254,7 @@
 ### T42 单步执行器、校验与重试 · 修改时间 2026-12-06 00:56:56（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-AGENT-02
 - 完成时间：2026-12-06 00:56:56（Asia/Shanghai）
 - 范围：建立编排数据模型和单步执行适配层；每步校验，失败重试 1 次，仍失败停止并列出已完成/失败/未执行步骤。
 - 明确不做：不实现多动作路由、不调用 LLM 规划、不修改 `intent_matcher.py`、不改变现有单步主链路。
@@ -225,6 +270,7 @@
 ### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-06 00:28:05（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-CTX-01、FR-CTX-02、FR-CTX-03、FR-CTX-05、FR-PRIV-04
 - 完成时间：2026-12-06 00:28:05（Asia/Shanghai）
 - 范围：验证 Vision OCR 当前窗口与本地图片；接入脱敏后的窗口文字提取；输出完整权限矩阵。
 - 明确不做：不新增独立 OCR 权限；不上传未脱敏内容；不扩展意图规则。
@@ -244,6 +290,7 @@
 ### T40 ScreenCaptureKit 当前窗口截图与内容读取 · 修改时间 2026-12-06 00:24:27（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-SYS-06、FR-CTX-02、FR-CTX-05
 - 完成时间：2026-12-06 00:24:27（Asia/Shanghai）
 - 范围：验证并接入只捕获明确窗口的 ScreenCaptureKit；读取前在终端打印“正在读取 X”，临时图片用后即删。
 - 明确不做：默认全屏捕获、后台录屏、保存永久截图或修改窗口内容。
@@ -262,6 +309,7 @@
 ### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-06 00:18:17（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-APP-01、FR-PERM-01、FR-PERM-03
 - 完成时间：2026-12-06 00:18:17（Asia/Shanghai）
 - 范围：预检并渐进申请指定 App 的 Automation 权限，用无副作用 AppleEvent 激活目标 App；spike 通过后接入 `app.switch`。
 - 明确不做：不退出 App、不发送消息、不删除或付款；不修改现有意图分类。
@@ -279,6 +327,7 @@
 ### T38 Accessibility 窗口、选中文本与菜单能力 · 修改时间 2026-12-06 00:07:46（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-TXT-02、FR-APP-02、FR-APP-05、FR-PERM-01、FR-PERM-03
 - 完成时间：2026-12-06 00:07:46（Asia/Shanghai）
 - 范围：按风险最低顺序先验证并接入 Accessibility；使用项目内 Swift 适配器读取/写入窗口 frame、读取/写入选中文本、遍历并调用菜单项。先完成独立 spike 和报告，再接入现有终端主流程。
 - 明确不做：不修改意图匹配规则；不实现任意坐标点击、键盘注入、发送、删除或其他不可逆菜单操作；不在启动时申请权限。
@@ -296,6 +345,7 @@
 ### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）
 
 - 状态：WAITING_USER
+- PRD 需求：FR-NLU-02、FR-NLU-05
 - 范围：按产品负责人批准的推荐方案，增加本地隐私安全的 ASR 观测日志；扩充统一 Whisper 命令提示；对“打开/切换 + X模式”实现命令级拼音候选纠正；低置信候选只要求复述，不进入 App 打开或 LLM；不新增外观切换执行权限。
 - 明确不做：不保存音频、不上传转写、不引入云端 ASR、不调整全局拼音阈值、不为单一变体硬编码 alias、不切换 ASR 模型。
 - 产品决定：2026-12-05 产品负责人同意“日志基线 + 提示词 + 命令级候选纠正 + 路由护栏”推荐方案。
@@ -310,6 +360,7 @@
 ### T36 补齐 Top 50 意图识别与覆盖 · 修改时间 2026-12-05 22:57:09（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：无直接对应（Top 50 意图覆盖）
 - 完成时间：2026-12-05 22:57:09（Asia/Shanghai）
 - 范围：按产品负责人批准的推荐方案，完成 Top 50 全部意图的归一化、护栏、匹配、槽位、风险与路径识别；执行顺序为 `L1 → L2 → L3 → L4 → L7 → L5 → L6`。80 条规则缺失或仅部分的 Top 50 意图按清单示例补充“仅识别、不直接执行”规则。
 - 明确不做：不给尚未批准的意图新增系统执行能力；不修改已实现音量、状态、朗读、应用和文件执行的既有安全逻辑；不加入 Top 50 之外的意图。
@@ -326,10 +377,11 @@
 ### T35 SP-07 候选方案先行验证 · 修改时间 2026-12-05 21:48:04（Asia/Shanghai）
 
 - 状态：BLOCKED
+- PRD 需求：FR-AUD-06、FR-NLU-03
 - 范围：先用独立探针验证本地流式转写与预加载确认声。组件探针达标后继续做组合验证；整链路达到 SP-07 要求后才进入产品代码修改。
 - 写入路径：`spikes/sp07_confirmation_probe.py`、`spikes/sp07_asr_probe.py`、`spikes/sp07_apple_asr_probe.swift`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
 - 产品决定：已批准在隔离的探针目录安装 sherpa-onnx 并下载中英双语 Zipformer 权重。测试录音留在本机。
-- 验证结果：预加载确认声 20/20 轮满足 100 毫秒。Zipformer 在干净合成语料仍有截断、错字和超预算；项目已有 Qwen3-ASR 首个结果约 1.04 秒；Apple SpeechAnalyzer 读音更准，但亚秒策略仍会截断长停顿，且 API 要求 macOS 26。详见 [探针记录](TEST-REPORT.md#t35)。
+- 验证结果：预加载确认声 20/20 轮满足 100 毫秒。Zipformer 在干净合成语料仍有截断、错字和超预算；项目已有 Qwen3-ASR 首个结果约 1.04 秒；Apple SpeechAnalyzer 读音更准，但亚秒策略仍会截断长停顿，且 API 要求 macOS 26。证据为 `spikes/sp07_*` 探针输出。
 - 阻塞：当前候选没有满足原定 SP-07 设计和 macOS 14 的 D1 验收条件，因此尚未进入产品实现。下一轮需验证 macOS 14 兼容的本地流式识别，或由产品负责人批准调整系统基线。
 - 验证入口：`.venv/bin/python spikes/sp07_confirmation_probe.py`、`PYTHONPATH=reports/sp07-runtime/packages .venv/bin/python spikes/sp07_asr_probe.py --energy-end --threshold .45 --flush-ms 640`、`.venv/bin/python spikes/sp07_asr_probe.py --apple .38`。
 
@@ -349,7 +401,7 @@
 - 状态：PASSED
 - 完成时间：2026-12-05 20:30:44（Asia/Shanghai）
 - 范围：按产品负责人决定，恢复 macOS `say` 的 Tingting 本机朗读，从项目依赖清单移除 MLX-Audio。继续使用 Whisper large-v3-turbo 转写。
-- 验证入口：`.venv/bin/python main.py --say-text "你好，我是大圣。"`，预期扬声器播放 Tingting 普通话。独立朗读、固定管线与全部回归见 [验收证据](TEST-REPORT.md#t34)。
+- 验证入口：`.venv/bin/python main.py --say-text "你好，我是大圣。"`，预期扬声器播放 Tingting 普通话。独立朗读、固定管线与全部回归记录在本任务。
 - Tag：`task-t34-restore-macos-say`
 
 <a id="t32"></a>
@@ -359,7 +411,7 @@
 - 完成时间：2026-12-05 19:54:26（Asia/Shanghai）
 - 范围：默认 ASR 切换为本地 Whisper large-v3-turbo，验证后删除旧 small。默认 TTS 切换为 MLX-Audio 和本地 Qwen3-TTS 0.6B CustomVoice 8-bit。
 - 产品决定：同意安装 MLX-Audio，提供 8-bit 模型并指定本地目录。默认音色采用 Vivian。
-- 验收：独立中文朗读及真实麦克风、时间查询、扬声器朗读、退出和录音清理通过。121 项回归与 73 个子用例通过。命令与环境见 [测试报告](TEST-REPORT.md#t32)。
+- 验收：独立中文朗读及真实麦克风、时间查询、扬声器朗读、退出和录音清理通过。121 项回归与 73 个子用例通过。命令与环境记录在本任务。
 - Tag：`task-t32-local-speech-models`
 
 <a id="t29"></a>

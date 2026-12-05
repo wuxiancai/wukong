@@ -1,38 +1,86 @@
-# 文档一致性与任务完成规则
+# 文档记录唯一性与任务完成规则
 
-最后更新：2026-12-05 02:01:46（Asia/Shanghai）
+最后更新：2026-12-06 02:23:12（Asia/Shanghai）
 
 ## 目标
 
-已完成能力必须立即写入项目文档。文档不能被当作事后汇总，也不能长期保存与代码事实相反的范围说明。
+每类事实只允许一个权威记录位置。任务完成历史不得在多个文档各存一份，否则就会出现状态冲突、重复维护和无法判断遗漏。
 
-## 单一事实来源
+## 唯一事实来源
 
 | 文档 | 唯一职责 |
 |---|---|
 | `AGENTS.md` | 稳定项目规则、完成流程和 tag 强制要求 |
-| `docs/GOAL.md` | 当前阶段、已实现能力、当前授权范围、下一步和阻塞项的唯一入口 |
-| `docs/TASKS.md` | 每项任务的稳定 ID、状态、范围、写入路径、验证、完成时间和 tag |
-| `docs/TEST-REPORT.md` | 自动测试、真实设备和系统验收证据 |
-| `docs/HANDOFF.md` | 会话恢复方式、当前状态摘要和等待项 |
-| `README.md` | 面向使用者的当前运行方式和支持能力 |
-| `docs/MVP-1语音链路.md` | 已冻结的历史 MVP-1 基线，不代表后续增量范围 |
-| PRD、M0、Top 50、80 条规则 | 产品规划和技术参考，不代表当前实现状态 |
+| `docs/TASKS.md` | 任务状态、范围、完成时间、验证证据、PRD 需求映射和 tag |
+| `docs/GOAL.md` | 当前阶段、当前授权范围、开放项和唯一指针 |
+| `docs/HANDOFF.md` | 恢复入口、启动方式和当前检查点 |
+| `docs/TEST-REPORT.md` | 当前可复现测试环境、命令、聚合结果和已知缺口 |
+| `docs/WAITING_USER.md` | 当前仍需产品负责人处理的开放条目 |
+| `README.md` | 用户当前可用的运行方式和支持能力 |
+| PRD | 需求文本、稳定需求编号、验收目标、风险和产品边界 |
+| Top 50、M0、80 条规则 | 产品和技术参考基线 |
+| `reports/` | 特定验证的原始证据快照，不作为任务状态来源 |
 
-发生冲突时，以 `docs/GOAL.md` 的当前状态和 `docs/TASKS.md` 的 `PASSED` 证据为准；同时必须修复冲突文档，而不是只声明 GOAL 优先。
+发生冲突时：
+
+- 任务是否完成，只以 `docs/TASKS.md` 为准。
+- 当前是否获准开发，只以 `docs/GOAL.md` 为准。
+- 产品要求是什么，只以 PRD 的 `FR-*`/`NFR-*` 编号为准。
+- 当前还必须等什么，只以 `docs/WAITING_USER.md` 为准。
+
+## 绝对唯一性规则
+
+1. 任务完成历史只能在 `docs/TASKS.md` 保存一次。
+2. `GOAL.md` 不得列出逐任务完成结果、完成耗时或重复验证证据。
+3. `HANDOFF.md` 不得复制任务历史；只保留恢复所需的当前检查点。
+4. `TEST-REPORT.md` 不得为每个已完成任务建立通过记录；只保留当前测试基线。
+5. `WAITING_USER.md` 不得保留已完成项；完成后直接删除。
+6. PRD 不得写任务状态、commit、tag 或“已完成/未完成”。
+7. `reports/` 可以保留历史测量，但必须由 `TASKS.md` 引用，且不得被解释为当前状态。
+8. 发现重复记录时，先删除重复副本并改成唯一指针，再继续下一任务。
+
+允许的重复只有短指针、链接和无法避免的标题，不允许复制同一完成事实的完整描述。
+
+## PRD 与 TASKS 比对
+
+PRD 中每个可执行需求必须有稳定编号，例如 `FR-APP-01`、`FR-CTX-03`。
+
+每个任务必须包含：
+
+```text
+- PRD 需求：FR-APP-01、FR-APP-05
+```
+
+或：
+
+```text
+- PRD 需求：无直接对应（原因）
+```
+
+覆盖判断规则：
+
+- PRD 编号出现在 `TASKS.md` 且任务为 `PASSED`：该需求已有实现证据。
+- PRD 编号出现在 `TASKS.md` 且任务为 `PENDING/IN_PROGRESS/WAITING_USER/BLOCKED/EXCLUDED`：该需求已有任务，但未完成。
+- PRD 编号完全没有出现在 `TASKS.md`：该需求尚未建立开发任务，属于覆盖缺口。
+- 一个任务可以覆盖多个 PRD 编号；一个 PRD 也可以由多个任务分阶段覆盖。
+- “Top 50 编号”和“PRD 编号”是两套不同标识，必须分别记录，不能互相替代。
+
+历史任务在 T54 之前没有回填 `PRD 需求` 字段。回填完成前，只能人工核对，不能宣称已经具备完整自动比对能力；回填任务必须在 `TASKS.md` 中单独登记。
 
 ## 任务完成顺序
 
 每个任务严格按照以下顺序完成：
 
-1. 运行该任务要求的测试和实际验收，保存真实结果。
-2. 更新 `docs/TASKS.md`：状态改为 `PASSED`，记录实际完成时间、验证结果、证据和任务 tag 名称。
-3. 更新 `docs/GOAL.md`：同步当前能力、下一步、最近完成任务和阻塞项。
-4. 同步所有受影响的当前状态文档；历史文档如有旧范围，增加明确的“历史基线”说明。
-5. 执行文档一致性检查、代码回归、`git diff --check` 和 USS `check-state.py`。
-6. 只暂存本任务文件，执行本地 commit。
-7. 在当前任务最终 commit 上创建 annotated tag。
-8. 验证 tag 指向、任务状态、工作树和 Git 日志。
+1. 运行任务要求的测试和实际验收，保存真实结果。
+2. 在 `docs/TASKS.md` 写入唯一任务记录，包括状态、PRD 需求、范围、完成时间、验证结果、证据和 tag。
+3. 只更新 `docs/GOAL.md` 中的当前授权、当前开放项和指针。
+4. 只更新 `docs/HANDOFF.md` 中的恢复入口和当前检查点。
+5. 只更新 `docs/TEST-REPORT.md` 中的当前测试基线和聚合结果。
+6. 从 `docs/WAITING_USER.md` 删除已经完成的等待项。
+7. 执行文档唯一性检查和代码回归。
+8. 只暂存本任务文件，执行本地 commit。
+9. 在当前任务最终 commit 上创建 annotated tag。
+10. 验证 tag 指向、任务状态、工作树和 Git 日志。
 
 任一步骤失败，任务都不能视为最终交付。
 
@@ -44,81 +92,52 @@
 task-tNN-kebab-name
 ```
 
-示例：
-
-```text
-task-t18-doc-consistency
-```
-
-规则：
-
 - 使用 annotated tag，不使用 lightweight tag。
 - tag 必须指向任务最终 commit。
-- tag message 必须包含任务 ID、完成时间和一句验证摘要。
+- tag message 包含任务 ID、完成时间和一句验证摘要。
 - 已创建的 tag 不得移动、覆盖或删除。
-- `mvp-N` 是里程碑 tag，可用于更大范围回退，但不能替代每个新任务的 `task-tNN-*` tag。
-- 历史任务 T01–T14 由 `mvp-1` 提供聚合回退点；从 T15 起补任务级 tag，从 T18 起严格执行本规范。
+- `mvp-N` 是里程碑 tag，不能替代任务级 tag。
 
-创建和验证示例：
+## 文档唯一性检查
 
-```bash
-git tag -a task-t18-doc-consistency \
-  -m "T18 文档一致性规则完成 2026-12-05 02:01:46 +0800；check-state 与一致性检查通过" \
-  HEAD
-git show --no-patch --format=fuller task-t18-doc-consistency
-git rev-parse task-t18-doc-consistency^{commit}
-git status --short --branch
-```
+每个任务完成前至少检查：
 
-## 文档一致性检查
-
-每个任务完成前检查以下内容：
-
-- `docs/GOAL.md` 的当前能力与 `docs/TASKS.md` 的 `PASSED` 任务一致。
-- `AGENTS.md` 没有重复维护易变化的当前能力清单。
-- `README.md` 的支持能力与 `docs/GOAL.md` 一致。
-- `docs/HANDOFF.md` 的恢复入口和等待项与 `docs/GOAL.md` 一致。
-- `docs/TEST-REPORT.md` 引用的测试数量、命令和结果与实际验证一致。
-- 历史文档明确标注历史基线，不与当前状态竞争。
+- `docs/TASKS.md` 中是否存在唯一完整任务记录。
+- 其他文档是否复制了同一完成历史。
+- 新任务是否填写了 `PRD 需求`。
+- `docs/WAITING_USER.md` 是否仍包含已完成项。
+- `docs/GOAL.md` 是否只保留当前状态和指针。
+- `docs/HANDOFF.md` 是否仍可作为恢复入口，但没有历史副本。
+- `docs/TEST-REPORT.md` 是否只有当前测试基线和聚合结果。
+- PRD 编号与 `TASKS.md` 的映射是否可检索。
+- 历史基线是否明确标注，不能冒充当前状态。
 - 文档中的 tag 名称与实际 tag 一致。
-- 链接指向存在的文件和任务锚点。
+- 所有链接和任务锚点存在。
 
-可使用下列命令辅助审计：
+辅助检查：
 
 ```bash
-rg -n "当前只|不提前实现|明确不做|系统控制|App 操作|tag|回退" \
-  AGENTS.md README.md docs/GOAL.md docs/HANDOFF.md docs/TASKS.md docs/DOCUMENTATION.md
+rg -n "已完成|完成时间|验证结果|Tag：" \
+  docs/GOAL.md docs/HANDOFF.md docs/TEST-REPORT.md docs/WAITING_USER.md
 python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs
 git diff --check
 ```
 
+除当前检查点、开放项和用户能力的必要描述外，上述历史关键词不应出现在 `TASKS.md` 之外的完成记录中。
+
 ## 回退方式
 
-查看任务快照：
+- 查看任务快照：`git show --stat task-tNN-name`。
+- 临时检查：`git switch --detach task-tNN-name`。
+- 正式撤销：优先 `git revert task-tNN-name^{commit}`，不重写已发布历史。
 
-```bash
-git show --stat task-t18-doc-consistency
-```
-
-临时检查历史版本：
-
-```bash
-git switch --detach task-t18-doc-consistency
-```
-
-正式撤销已合入的改动时，优先创建反向提交，不重写历史：
-
-```bash
-git revert task-t18-doc-consistency^{commit}
-```
-
-回退后必须重新运行验证，并更新 `docs/GOAL.md`、`docs/TASKS.md` 和 `docs/HANDOFF.md`，不能只回退代码或只回退文档。
+回退后必须重新运行验证，并只更新 `TASKS.md` 的唯一状态记录和 `GOAL/WAITING_USER` 的当前状态。
 
 ## 禁止事项
 
-- 不允许任务 commit 后推迟创建 tag，也不允许在 tag 创建和验证前进入下一任务。
-- 任务记录可以预先写入目标 tag 名称；如果 tag 创建或验证失败，必须立即把任务改回未完成状态并停止后续开发。
-- 不允许 tag 指向共享中途状态或未验证提交。
-- 不允许移动或删除已存在的任务 tag。
-- 不允许批量推迟完成状态和 tag，除非任务明确是历史迁移。
-- 不允许只修改代码而不修改受影响文档，或只修改文档而不核对实现证据。
+- 不允许在多个文档维护同一任务完成历史。
+- 不允许任务 commit 后推迟创建 tag。
+- 不允许 tag 指向未验证的中途提交。
+- 不允许移动、覆盖或删除已有任务 tag。
+- 不允许只修改代码不更新 `TASKS.md`。
+- 不允许在没有 `PRD 需求` 映射的情况下宣称 PRD/TASKS 覆盖比对已经完成。
