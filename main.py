@@ -55,7 +55,9 @@ OUTPUT_PATH = Path("reports/recording.wav")
 MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
 WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
 SAY_COMMAND = Path("/usr/bin/say")
+PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
 SAY_VOICE = "Tingting"
+LONG_READ_THRESHOLD = 500
 ENV_PATH = PROJECT_ROOT / ".env"
 LLM_PROVIDER_PRESETS = {
     "qwen": (
@@ -90,6 +92,14 @@ class LLMConfig:
 class SessionState:
     silent_mode: bool = False
     last_reply: str | None = None
+    pending_read_text: str | None = None
+
+
+@dataclass(frozen=True)
+class ReadAloudResult:
+    handled: bool
+    message: str | None = None
+    speech_text: str | None = None
 
 
 def record_audio(output_path: Path) -> Path:
@@ -385,6 +395,109 @@ def is_exit_command(text: str) -> bool:
     return normalize_session_phrase(text) in {"退出对话", "结束对话"}
 
 
+def read_clipboard_text(*, pbpaste_command: Path = PBPASTE_COMMAND) -> str:
+    """只读获取剪贴板文本，不向终端输出正文。"""
+    try:
+        completed = subprocess.run(
+            [str(pbpaste_command)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise RuntimeError("读取剪贴板失败") from exc
+    if completed.returncode != 0:
+        raise RuntimeError("读取剪贴板失败")
+    return completed.stdout.strip()
+
+
+def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult:
+    """识别明确来源的朗读命令，正文只进入待朗读字段。"""
+    normalized = normalize_session_phrase(text)
+    read_commands = {
+        "朗读剪贴板内容",
+        "朗读剪贴板",
+        "读一下剪贴板",
+        "念一下剪贴板",
+        "读一下上一条回复",
+        "朗读上一条回复",
+        "读一下刚才的回复",
+    }
+    if state.silent_mode and normalized in read_commands | {"全读"}:
+        state.pending_read_text = None
+        return ReadAloudResult(
+            handled=True,
+            message="当前是静音模式，请先恢复朗读",
+        )
+
+    if state.pending_read_text is not None:
+        if normalized == "全读":
+            pending_text = state.pending_read_text
+            state.pending_read_text = None
+            return ReadAloudResult(
+                handled=True,
+                message=f"正在朗读剪贴板内容，共 {len(pending_text)} 个字符。",
+                speech_text=pending_text,
+            )
+        if normalized == "不读":
+            state.pending_read_text = None
+            return ReadAloudResult(
+                handled=True,
+                message="已取消朗读",
+                speech_text="已取消朗读",
+            )
+        state.pending_read_text = None
+
+    if normalized in {"读一下上一条回复", "朗读上一条回复", "读一下刚才的回复"}:
+        if state.last_reply is None:
+            return ReadAloudResult(
+                handled=True,
+                message="还没有可朗读的上一条回复",
+                speech_text="还没有可朗读的上一条回复",
+            )
+        return ReadAloudResult(
+            handled=True,
+            message="正在朗读上一条回复。",
+            speech_text=state.last_reply,
+        )
+    if normalized in read_commands - {
+        "读一下上一条回复",
+        "朗读上一条回复",
+        "读一下刚才的回复",
+    }:
+        try:
+            clipboard_text = read_clipboard_text()
+        except RuntimeError:
+            return ReadAloudResult(
+                handled=True,
+                message="读取剪贴板失败，请稍后重试",
+                speech_text="读取剪贴板失败，请稍后重试",
+            )
+        if not clipboard_text:
+            return ReadAloudResult(
+                handled=True,
+                message="剪贴板没有可朗读的文本",
+                speech_text="剪贴板没有可朗读的文本",
+            )
+        if len(clipboard_text) > LONG_READ_THRESHOLD:
+            state.pending_read_text = clipboard_text
+            prompt = (
+                f"剪贴板共 {len(clipboard_text)} 个字符，"
+                "内容较长，要全读吗？"
+            )
+            return ReadAloudResult(
+                handled=True,
+                message=prompt,
+                speech_text=prompt,
+            )
+        return ReadAloudResult(
+            handled=True,
+            message=f"剪贴板共 {len(clipboard_text)} 个字符，正在朗读。",
+            speech_text=clipboard_text,
+        )
+    return ReadAloudResult(handled=False)
+
+
 def handle_session_command(text: str, state: SessionState) -> tuple[str | None, bool]:
     """处理会改变当前会话状态的命令，返回回复和是否退出。"""
     normalized = normalize_session_phrase(text)
@@ -425,6 +538,17 @@ def run_voice_turn(state: SessionState) -> bool:
     print("正在使用本地 whisper.cpp 转写...")
     transcript = transcribe_audio(audio_path)
     print(f"识别结果：{transcript}")
+
+    read_aloud = handle_read_aloud_command(transcript, state)
+    if read_aloud.handled:
+        print("命中剪贴板朗读")
+        if read_aloud.message is not None:
+            print(f"助手回复：{read_aloud.message}")
+        if read_aloud.speech_text is not None:
+            print("正在朗读...")
+            speak_text(read_aloud.speech_text)
+        return True
+
     was_silent = state.silent_mode
     session_reply, should_exit = handle_session_command(transcript, state)
     if should_exit:

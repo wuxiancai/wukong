@@ -2,12 +2,265 @@ import io
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from subprocess import CompletedProcess
 from unittest.mock import call, patch
 
 import main
 
 
 class PipelineTest(unittest.TestCase):
+    def test_read_clipboard_text_uses_pbpaste_and_trims_output(self) -> None:
+        with patch.object(
+            main.subprocess,
+            "run",
+            return_value=CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout="  剪贴板样例  \n",
+                stderr="",
+            ),
+        ) as run:
+            result = main.read_clipboard_text()
+
+        self.assertEqual(result, "剪贴板样例")
+        run.assert_called_once_with(
+            ["/usr/bin/pbpaste"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_read_clipboard_text_raises_generic_failure(self) -> None:
+        with (
+            patch.object(
+                main.subprocess,
+                "run",
+                return_value=CompletedProcess(
+                    args=[],
+                    returncode=1,
+                    stdout="敏感正文",
+                    stderr="失败",
+                ),
+            ),
+            self.assertRaisesRegex(RuntimeError, "^读取剪贴板失败$"),
+        ):
+            main.read_clipboard_text()
+
+    def test_read_clipboard_text_turns_os_error_into_generic_failure(self) -> None:
+        with (
+            patch.object(main.subprocess, "run", side_effect=OSError("denied")),
+            self.assertRaisesRegex(RuntimeError, "^读取剪贴板失败$"),
+        ):
+            main.read_clipboard_text()
+
+    def test_short_clipboard_read_is_spoken_without_exposing_body(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        clipboard_text = "这是剪贴板测试正文"
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="朗读剪贴板内容"),
+            patch.object(
+                main.subprocess,
+                "run",
+                return_value=CompletedProcess(
+                    args=[],
+                    returncode=0,
+                    stdout=clipboard_text,
+                    stderr="",
+                ),
+            ),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion", return_value="不应请求 LLM") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with(clipboard_text)
+        rendered = output.getvalue()
+        self.assertIn("剪贴板共 9 个字符", rendered)
+        self.assertNotIn(clipboard_text, rendered)
+
+    def test_previous_reply_read_replays_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        state = main.SessionState(last_reply="上一条助手回复")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="读一下上一条回复"),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("上一条助手回复")
+
+    def test_long_clipboard_waits_for_full_read_confirmation(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        clipboard_text = "长" * 501
+        state = main.SessionState()
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["朗读剪贴板内容", "全读"],
+            ),
+            patch.object(main, "read_clipboard_text", return_value=clipboard_text),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+                self.assertEqual(state.pending_read_text, clipboard_text)
+                main.run_voice_turn(state)
+
+        chat.assert_not_called()
+        prompt = "剪贴板共 501 个字符，内容较长，要全读吗？"
+        self.assertEqual(
+            speak.call_args_list,
+            [call(prompt), call(clipboard_text)],
+        )
+        self.assertIsNone(state.pending_read_text)
+
+    def test_cancel_discards_pending_clipboard(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        clipboard_text = "长" * 501
+        state = main.SessionState()
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["朗读剪贴板内容", "不读"],
+            ),
+            patch.object(main, "read_clipboard_text", return_value=clipboard_text),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+                main.run_voice_turn(state)
+
+        self.assertNotIn(call(clipboard_text), speak.call_args_list)
+        self.assertIn(call("已取消朗读"), speak.call_args_list)
+        self.assertIsNone(state.pending_read_text)
+
+    def test_unrelated_command_discards_pending_clipboard(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        clipboard_text = "长" * 501
+        state = main.SessionState()
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["朗读剪贴板内容", "现在几点"],
+            ),
+            patch.object(main, "read_clipboard_text", return_value=clipboard_text),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value="现在是 10:00"),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+                main.run_voice_turn(state)
+
+        self.assertNotIn(call(clipboard_text), speak.call_args_list)
+        self.assertIn(call("现在是 10:00"), speak.call_args_list)
+        self.assertIsNone(state.pending_read_text)
+
+    def test_silent_mode_does_not_read_clipboard(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        state = main.SessionState(silent_mode=True)
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="朗读剪贴板内容"),
+            patch.object(main, "read_clipboard_text") as read_clipboard,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(state)
+
+        read_clipboard.assert_not_called()
+        speak.assert_not_called()
+        self.assertIn("当前是静音模式，请先恢复朗读", output.getvalue())
+
+    def test_empty_clipboard_returns_text_only(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="朗读剪贴板内容"),
+            patch.object(main, "read_clipboard_text", return_value=""),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("剪贴板没有可朗读的文本")
+
+    def test_clipboard_read_failure_does_not_end_session(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        failure: RuntimeError | None = None
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="朗读剪贴板内容"),
+            patch.object(
+                main,
+                "read_clipboard_text",
+                side_effect=RuntimeError("读取剪贴板失败"),
+            ),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                try:
+                    should_continue = main.run_voice_turn(main.SessionState())
+                except RuntimeError as exc:
+                    failure = exc
+                    should_continue = False
+
+        self.assertIsNone(failure)
+        self.assertTrue(should_continue)
+        speak.assert_called_once_with("读取剪贴板失败，请稍后重试")
+
+    def test_previous_reply_read_without_history_returns_clear_message(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="读一下上一条回复"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("还没有可朗读的上一条回复")
+
     def test_exit_command_ends_continuous_session_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 
