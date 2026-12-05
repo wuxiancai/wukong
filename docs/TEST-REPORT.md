@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 03:03:07（Asia/Shanghai）
+最后更新：2026-12-06 03:46:34（Asia/Shanghai）
 
 ## 记录边界
 
@@ -42,6 +42,16 @@ git diff --check
 ```
 
 预期：两条命令均无错误输出，退出码为 0。
+
+PRD 编号覆盖：
+
+```bash
+comm -23 \
+  <(rg -o 'FR-[A-Z]+-[0-9]+|NFR-[0-9]+' 'docs/macOS 语音智能体 PRD.md' | sort -u) \
+  <(rg -o 'FR-[A-Z]+-[0-9]+|NFR-[0-9]+' docs/TASKS.md | sort -u)
+```
+
+预期：无输出，表示每个 PRD 编号都能在任务台账中检索到。
 
 意图分类烟测：
 

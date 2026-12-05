@@ -6,6 +6,87 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t62"></a>
+### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-TRG-03、FR-UI-01、FR-UI-02、FR-UI-03、FR-UI-04、FR-UI-05、FR-UI-06、FR-UI-07、FR-UI-08、FR-UI-09、FR-UI-10、FR-VOICE-02、FR-PERM-02、FR-PERM-04、FR-PERM-05、FR-PERM-06、NFR-09、NFR-13
+- 范围：建立 SwiftUI/AppKit 菜单栏外壳、无焦点 HUD、执行与确认卡片、历史、设置、渐进权限页、流式 TTS 展示、卸载脚本以及 Developer ID 公证分发。
+- 明确不做：不启用 App Sandbox；不改变意图、路由、权限判定、风险分级和工具执行核心逻辑。
+- 直接前置：T55；实现任务需在架构、UX 和分发生命周期验证通过后细分。
+- 完成条件：完整界面可用；权限渐进申请与撤销可感知；Hardened Runtime、签名、公证和干净 Mac 验收通过；`reports/distribution.md` 可复现。
+- Tag：完成后按实际任务拆分创建独立 annotated tag。
+
+<a id="t61"></a>
+### T61 完成性能、可观测与国际化验收 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：NFR-03、NFR-04、NFR-11、NFR-12、NFR-14
+- 范围：建立 ASR 质量集、意图成功率、跨层耗时和失败原因记录；提供文本注入回归入口；完成中英文 UI 与可扩展本地化结构。
+- 明确不做：不以固定 fixture 代替真实嘈杂环境和真实用户验收；不上传转写正文。
+- 直接前置：T55；对应语音、意图和 UI 能力完成后验收。
+- 完成条件：指标达到 PRD 底线；每会话 trace 可本地导出；CLI 回归可脱离音频注入文本；中英文界面可切换。
+- Tag：完成后按实际任务拆分创建独立 annotated tag。
+
+<a id="t60"></a>
+### T60 完成风险确认、审计与隐私能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-AGENT-05、FR-RISK-01、FR-RISK-02、FR-RISK-03、FR-RISK-06、FR-RISK-08、FR-PRIV-01、FR-PRIV-02、FR-PRIV-03、FR-PRIV-05、FR-PRIV-06、FR-PRIV-07、FR-PRIV-08
+- 范围：补齐 30 秒任务超时、关键参数复述、明确确认词、15 秒确认超时、锁屏拒绝、R2/R3 审计日志、隐私存储策略、云处理同意、麦克风视觉指示和隐私仪表盘。
+- 明确不做：不保存原始音频；不做用户画像、广告或未经同意的遥测。
+- 直接前置：T55；依赖相应执行、状态和 UI 任务。
+- 完成条件：模糊确认不执行；审计和隐私行为有自动回归；设置页可清空本地数据并展示上云与存储信息。
+- Tag：完成后按实际任务拆分创建独立 annotated tag。
+
+<a id="t59"></a>
+### T59 完成系统控制、App 适配与扩展能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-SYS-02、FR-SYS-03、FR-SYS-04、FR-SYS-05、FR-SYS-07、FR-SYS-08、FR-SYS-09、FR-APP-03、FR-APP-04、FR-APP-06、FR-APP-07、FR-EXT-03、FR-EXT-04、FR-EXT-05、FR-RISK-04、FR-RISK-07、NFR-10
+- 范围：补齐剩余 L1 系统控制、Top 20 App 适配、标签页与多窗口布局、自定义意图、导入导出和白名单 Shell；离线基础能力必须可用。
+- 明确不做：不启用私有 API 作为主路径；不默认开放任意 Shell；不永久删除文件。
+- 直接前置：T55；涉及权限的能力先完成权限 spike。
+- 完成条件：逐能力有专项授权、风险分级、权限降级和自动测试；未适配 App 明确失败不猜测。
+- Tag：完成后按实际任务拆分创建独立 annotated tag。
+
+<a id="t58"></a>
+### T58 完成文字输入与语音编辑能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-TXT-01、FR-TXT-03、FR-TXT-04、FR-TXT-05、FR-TXT-06、FR-TXT-07、FR-VOICE-01、FR-VOICE-03、FR-VOICE-05、FR-VOICE-06、FR-RISK-05
+- 范围：完成任意可编辑控件的长口述、编辑与改写指令、中英混说、自动标点、模式消歧、字数策略和安全输入检测。
+- 明确不做：不在密码框或安全输入状态下听写；不覆盖用户原文且无恢复路径。
+- 直接前置：T55；T38 的 AX 写入基础和安全输入检测。
+- 完成条件：真实 App 矩阵和自动回归通过；长口述不丢字；所有写入失败可恢复原剪贴板和原文。
+- Tag：完成后按实际任务拆分创建独立 annotated tag。
+
+<a id="t57"></a>
+### T57 完成语音采集、触发方式与会话状态机 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-TRG-01、FR-TRG-02、FR-TRG-04、FR-STATE-01、FR-STATE-02、FR-STATE-03、FR-STATE-04、FR-STATE-05、FR-AUD-01、FR-AUD-02、FR-AUD-03、FR-AUD-04、FR-AUD-05、FR-AUD-07、FR-AUD-08、FR-NLU-01、NFR-01、NFR-02、NFR-05、NFR-06、NFR-07、NFR-08
+- 范围：建立 AVAudioEngine/VPIO 音频链路、VAD、AEC、PTT、唤醒词、全局快捷键、五态状态机、设备切换、麦克风占用检测和真实性能验收。
+- 明确不做：不伪造流式识别；唤醒词默认关闭且必须本地运行；未经真实设备验证不宣称达标。
+- 直接前置：T55；T35/T37/T51 的流式、AEC 和真实麦克风问题需要先解决或明确降级。
+- 完成条件：真实设备矩阵、五态视觉、Esc 中止、资源占用和唤醒指标达到 PRD 底线。
+- Tag：完成后按实际任务拆分创建独立 annotated tag。
+
+<a id="t55"></a>
+### T55 回填现有任务的 PRD 需求编号 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（跨需求文档治理任务）
+- 完成时间：2026-12-06 03:46:34（Asia/Shanghai）
+- 范围：为 T01–T54 中与 PRD 有直接关系的任务补充 `FR-*`/`NFR-*` 编号；对无直接对应项写明原因。
+- 明确不做：不改变任务状态、不改变产品实现、不猜测未获批的产品范围。
+- 补充映射：T04 对应 FR-AUD-01；T08 对应 NFR-10；T13 对应 NFR-12；T15、T16、T17、T19 对应 FR-SYS-01；T21 对应 FR-SYS-10；T26 对应 FR-EXT-01；T28、T29 对应 FR-VOICE-04；T36 对应 NFR-04；T38 增加 FR-TXT-01、FR-TXT-06。
+- 覆盖任务：新增 T57–T62，覆盖当前尚无任务承载的 PRD 功能与非功能需求。
+- 验证入口：PRD 与 `TASKS.md` 的唯一编号集合比对；`make test`；USS `check-state.py docs`；`git diff --check`。
+- 验证结果：PRD 中 114 个唯一 `FR-*`/`NFR-*` 编号均能在 `TASKS.md` 检索；历史任务状态保持不变。
+- Tag：`task-t55-prd-coverage-backfill`
+- 证据：`docs/TASKS.md`、PRD 与任务编号集合比对输出。
+
 <a id="t56"></a>
 ### T56 切换 whisper.cpp small 并移除 MLX 运行时 · 修改时间 2026-12-06 03:03:07（Asia/Shanghai）
 
@@ -38,16 +119,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 自动回归：完整 corpus、定向测试和 `make test` 通过；当前完整回归为 266 项测试及 870 个子用例。
 - Tag：`task-t31-asr-normalization`
 - 证据：`tests/fixtures/asr_variants.jsonl`、`tests/test_asr_normalize.py`、`tests/test_transcription.py`、真实 Whisper small 三句探针输出。
-
-<a id="t55"></a>
-### T55 回填现有任务的 PRD 需求编号 · 修改时间 2026-12-06 02:23:12（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：无直接对应（跨需求文档治理任务）
-- 范围：为 T01–T54 中与 PRD 有直接关系的任务补充 `FR-*`/`NFR-*` 编号；对无直接对应项写明原因。
-- 明确不做：不改变任务状态、不改变产品实现、不猜测未获批的产品范围。
-- 完成条件：PRD 中所有可执行需求编号都能在 `TASKS.md` 中检索到对应任务或明确排除决定。
-- Tag：完成后创建 `task-t55-prd-coverage-backfill`
 
 <a id="t54"></a>
 ### T54 建立文档记录唯一性规则 · 修改时间 2026-12-06 02:23:12（Asia/Shanghai）
@@ -344,7 +415,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T38 Accessibility 窗口、选中文本与菜单能力 · 修改时间 2026-12-06 00:07:46（Asia/Shanghai）
 
 - 状态：PASSED
-- PRD 需求：FR-TXT-02、FR-APP-02、FR-APP-05、FR-PERM-01、FR-PERM-03
+- PRD 需求：FR-TXT-01、FR-TXT-02、FR-TXT-06、FR-APP-02、FR-APP-05、FR-PERM-01、FR-PERM-03
 - 完成时间：2026-12-06 00:07:46（Asia/Shanghai）
 - 范围：按风险最低顺序先验证并接入 Accessibility；使用项目内 Swift 适配器读取/写入窗口 frame、读取/写入选中文本、遍历并调用菜单项。先完成独立 spike 和报告，再接入现有终端主流程。
 - 明确不做：不修改意图匹配规则；不实现任意坐标点击、键盘注入、发送、删除或其他不可逆菜单操作；不在启动时申请权限。
@@ -377,7 +448,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T36 补齐 Top 50 意图识别与覆盖 · 修改时间 2026-12-05 22:57:09（Asia/Shanghai）
 
 - 状态：PASSED
-- PRD 需求：无直接对应（Top 50 意图覆盖）
+- PRD 需求：NFR-04
 - 完成时间：2026-12-05 22:57:09（Asia/Shanghai）
 - 范围：按产品负责人批准的推荐方案，完成 Top 50 全部意图的归一化、护栏、匹配、槽位、风险与路径识别；执行顺序为 `L1 → L2 → L3 → L4 → L7 → L5 → L6`。80 条规则缺失或仅部分的 Top 50 意图按清单示例补充“仅识别、不直接执行”规则。
 - 明确不做：不给尚未批准的意图新增系统执行能力；不修改已实现音量、状态、朗读、应用和文件执行的既有安全逻辑；不加入 Top 50 之外的意图。
@@ -435,6 +506,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:46:36（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-VOICE-04
 - 范围：按产品负责人选择的方案 A，支持明确命令读取并朗读剪贴板文本，支持重播上一条助手回复；剪贴板超过 500 字时先询问，确认“全读”后朗读，“不读”则丢弃。剪贴板正文不打印、不写文件、不写日志、不发送给 LLM。
 - 明确不做：不读取选中文本或窗口内容，不引入 Accessibility/TCC，不支持无法确定来源的指代，不实现 barge-in、停播或语速调整。
 - 直接前置：T28；产品负责人于 2026-12-05 选择方案 A。
@@ -450,6 +522,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T28 增加连续会话与输出控制安全子集 · 修改时间 2026-12-05 08:52:57（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-VOICE-04
 - 范围：按产品负责人确认的 `1B 2B 3A`，让程序持续处理“两次 Enter”的语音回合；支持“退出对话/结束对话”、进入静音模式、恢复朗读，以及只重播上一条助手回复的“再说一遍”。静音期间终端显示 `[静音模式]` 并跳过 `say`，但仍执行音量、状态、文件、快捷指令和 LLM 路由。
 - 明确不做：不实现 barge-in、语音打断、朗读中停播、语速调整、详细/简短回复或跨回合上下文；不改变现有快路径行为。`session.control` 本轮只完成已批准的连续会话与输出控制安全子集。
 - 直接前置：T27；产品负责人于 2026-12-05 确认 `1B 2B 3A`。
@@ -480,6 +553,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T26 增加快捷指令只读列表 · 修改时间 2026-12-05 06:24:45（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-EXT-01
 - 范围：实现“我有哪些快捷指令 / 列出能跑的流程 / 有没有跟 X 相关的”只读查询；使用 `shortcuts list`，最多朗读前五个名称；不执行任何 Shortcut。
 - 明确不做：不运行 Shortcut，不创建或修改 Shortcut。
 - 直接前置：T25
@@ -555,6 +629,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T21 实现通用快路径路由与系统状态查询 · 修改时间 2026-12-05 02:28:11（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-SYS-10
 - 范围：实现 R025/R026 的安全子集：时间、日期、电量、磁盘、本机 IP、当前音量、CPU；建立顺序快路径路由，保留音量命中与漏命中提示。
 - 明确不做：不实现 Wi-Fi SSID、亮度状态或其他需要 Location/TCC/私有 API 的查询。
 - 直接前置：T20
@@ -584,6 +659,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T19 增加音量快路径路由提示与漏命中护栏 · 修改时间 2026-12-05 02:11:23（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-SYS-01
 - 范围：终端明确显示“命中音量快路径”或“进入 LLM 聊天”；疑似音量指令未命中时提示“我没听清这条音量指令，请再说一次”，不调用 LLM；使用真实 ASR 误识别“请把应量调到30%”建立回归。
 - 明确不做：不增加新的系统控制能力，不放宽为通用模糊匹配，不扩展到 App、窗口、GUI 或唤醒词。
 - 直接前置：T18
@@ -614,6 +690,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T17 修复 ASR 同音误识导致音量快路径漏命中 · 修改时间 2026-12-05 01:42:11（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-SYS-01
 - 现象：用户说“音量调到30%”后听到助手回复，但 Mac 音量没有变化。
 - 直接前置：T16
 - 根因：真实转写结果是“请把应量调到30%”；`fastpath.py` 只识别“音量/声音/volume”，因此返回未命中并进入 LLM。LLM 的文字回复不代表系统音量操作已经执行。
@@ -629,6 +706,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T16 接入 3 条音量快路径 · 修改时间 2026-12-05 01:31:35（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-SYS-01
 - 范围：实现音量数值设置、相对调大/调小、静音/取消静音三条快路径；转写后先匹配，命中时执行并朗读简短确认，未命中继续走原 LLM；执行失败用中文明确提示。
 - 明确不做：App 控制、窗口控制、唤醒词、GUI、其余 77 条快路径规则。
 - 直接前置：T15
@@ -647,6 +725,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T15 验证 osascript 系统音量控制 spike · 修改时间 2026-12-05 01:25:45（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-SYS-01
 - 范围：按 SP-11 验证 `osascript` 设置并回读系统输出音量，测试 `0`、`50`、`100`、`150`；确认 `150` 在执行前钳制为 `100`，记录耗时、权限观察和副作用；不修改 `main.py`，不增加意图解析。
 - 直接前置：无
 - 写入路径：`.gitignore`、`spikes/volume_probe.py`、`reports/volume_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
@@ -687,6 +766,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T13 增加完整语音链路回归 · 修改时间 2026-12-04 23:55:31（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：NFR-12
 - 范围：增加不访问真实麦克风、模型和网络的端到端测试，验证主流程严格按“检查依赖 → 录音 → 转写 → LLM → say”执行。
 - 直接前置：T08、T10、T11
 - 写入路径：`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
@@ -735,6 +815,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T08 接入本地 whisper.cpp 转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：NFR-10
 - 范围：录音前后检查 `whisper-cli` 与模型；调用本地 `whisper-cli`，使用中文识别并生成 `reports/recording.txt`；补充可离线执行的回归测试。
 - 直接前置：T07
 - 写入路径：`main.py`、`README.md`、`tests/test_transcription.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`
@@ -784,6 +865,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 ### T04 实现回车控制的最小麦克风录音 · 修改时间 2026-12-04 22:44:50（Asia/Shanghai）
 
 - 状态：PASSED
+- PRD 需求：FR-AUD-01
 - 范围：在项目 `.venv` 安装 `sounddevice` 和 `numpy`；实现第一次回车开始录音、第二次回车结束；把单声道 16 kHz、16-bit PCM WAV 保存到 `reports/recording.wav`；更新 README。
 - 直接前置：T03
 - 写入路径：`requirements.txt`、`main.py`、`README.md`、`docs/GOAL.md`、`docs/TASKS.md`、`docs/HANDOFF.md`
