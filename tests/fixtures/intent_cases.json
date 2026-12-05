@@ -673,5 +673,102 @@
       {"kind": "negation", "text": "别把这页翻成中文"},
       {"kind": "negation", "text": "不要翻译当前窗口"}
     ]
+  },
+  {
+    "intent": "agent.multi_action",
+    "positives": [
+      {
+        "text": "把音量调到30%，打开深色模式",
+        "slots": {
+          "steps": [
+            {"intent": "sys.volume.set", "slots": {"value": 30, "requested_value": 30}},
+            {"intent": "sys.appearance.toggle", "slots": {"mode": "dark"}}
+          ]
+        }
+      },
+      {
+        "text": "静音，锁屏",
+        "slots": {
+          "steps": [
+            {"intent": "sys.volume.mute", "slots": {"state": "on"}},
+            {"intent": "sys.power", "slots": {"action": "lock"}}
+          ]
+        }
+      }
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把音量调到30%打开深色模式了"},
+      {"kind": "statement", "text": "昨天静音锁屏过"},
+      {"kind": "question", "text": "把音量调到30%打开深色模式怎么做"},
+      {"kind": "question", "text": "静音锁屏怎么说"},
+      {"kind": "negation", "text": "别把音量调到30%打开深色模式"},
+      {"kind": "negation", "text": "不要静音锁屏"}
+    ]
+  },
+  {
+    "intent": "agent.cross_app_transfer",
+    "positives": [
+      {
+        "text": "把选中的内容总结一下放到备忘录新建一条",
+        "slots": {"source": "选中的内容", "transform": "summarize", "destination": "备忘录"}
+      },
+      {
+        "text": "复制这段到微信输入框",
+        "slots": {"source": "这段", "destination": "微信", "mode": "new"}
+      }
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把选中的内容放到备忘录了"},
+      {"kind": "statement", "text": "昨天复制这段到微信过"},
+      {"kind": "question", "text": "把选中的内容放到备忘录怎么做"},
+      {"kind": "question", "text": "复制这段到微信怎么说"},
+      {"kind": "negation", "text": "别把选中的内容放到备忘录"},
+      {"kind": "negation", "text": "不要复制这段到微信"}
+    ]
+  },
+  {
+    "intent": "agent.undo_last",
+    "positives": [
+      {"text": "撤销刚才的操作", "slots": {"scope": "last_action"}},
+      {"text": "别改了", "slots": {"scope": "last_action"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才撤销刚才的操作了"},
+      {"kind": "statement", "text": "昨天别改了过"},
+      {"kind": "question", "text": "撤销刚才的操作怎么做"},
+      {"kind": "question", "text": "别改了怎么说"},
+      {"kind": "negation", "text": "不要撤销刚才的操作"},
+      {"kind": "negation", "text": "别别改了"}
+    ]
+  },
+  {
+    "intent": "agent.stop",
+    "positives": [
+      {"text": "停", "slots": {"scope": "all"}},
+      {"text": "别说了", "slots": {"scope": "all"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才停了"},
+      {"kind": "statement", "text": "昨天别说了过"},
+      {"kind": "question", "text": "停怎么说"},
+      {"kind": "question", "text": "别说了怎么做"},
+      {"kind": "negation", "text": "不要停"},
+      {"kind": "negation", "text": "别别说了"}
+    ]
+  },
+  {
+    "intent": "session.control",
+    "positives": [
+      {"text": "再说一遍", "slots": {"action": "repeat"}},
+      {"text": "说慢一点", "slots": {"action": "slower"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才再说一遍了"},
+      {"kind": "statement", "text": "昨天说慢一点过"},
+      {"kind": "question", "text": "再说一遍怎么做"},
+      {"kind": "question", "text": "说慢一点怎么说"},
+      {"kind": "negation", "text": "别再说一遍"},
+      {"kind": "negation", "text": "不要说慢一点"}
+    ]
   }
 ]

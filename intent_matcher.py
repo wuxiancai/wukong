@@ -696,6 +696,62 @@ def _extract_type(value: str) -> str:
     return "text"
 
 
+def _session_action(value: str) -> str:
+    if "慢" in value:
+        return "slower"
+    if "快" in value:
+        return "faster"
+    if "详细" in value:
+        return "detail"
+    if "简短" in value:
+        return "concise"
+    if "大声" in value:
+        return "louder"
+    return "quieter"
+
+
+def _session_control_action(value: str) -> str:
+    if value in {"退出对话", "结束对话", "退出", "exit"}:
+        return "exit"
+    return "silent_mode"
+
+
+def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    parts = [
+        part
+        for part in re.split(r",|然后|并且|、", normalize_intent_text(raw))
+        if part
+    ]
+    steps: list[dict[str, object]] = []
+    risks: list[str] = []
+    for part in parts:
+        match = match_intent(part)
+        if match is None or match.intent == "agent.multi_action":
+            continue
+        steps.append({"intent": match.intent, "slots": match.slots})
+        risks.append(match.risk)
+    slots["steps"] = steps
+    risk_order = {"R0": 0, "R1": 1, "R2": 2, "R3": 3}
+    slots["_risk"] = max(risks, key=risk_order.get) if risks else "R2"
+    return slots
+
+
+def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    normalized = normalize_intent_text(raw)
+    if "总结" in normalized:
+        slots["transform"] = "summarize"
+    elif "翻译" in normalized:
+        slots["transform"] = "translate"
+    elif any(marker in normalized for marker in ("整理", "格式", "要点")):
+        slots["transform"] = "format"
+    else:
+        slots["transform"] = "none"
+    slots["mode"] = "replace" if "替换" in normalized else (
+        "append" if "追加" in normalized else "new"
+    )
+    return slots
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -1627,6 +1683,97 @@ RULES: list[RuleSpec] = [
             "target_lang": slots.get("target_lang", "zh"),
         },
     ),
+    RuleSpec(
+        "R073",
+        "agent.stop",
+        1,
+        r"^(?P<scope>停|停下|停止|别说了|闭嘴|取消|不用做了|stop|cancel)$",
+        risk="R0",
+        fixed=(("scope", "all"),),
+        exempt=("G-3", "G-7"),
+    ),
+    RuleSpec(
+        "R074",
+        "agent.stop",
+        1,
+        r"^(?:你别说话了|别念了|停止朗读|别读了)$",
+        risk="R0",
+        fixed=(("scope", "tts"),),
+        exempt=("G-3", "G-7"),
+    ),
+    RuleSpec(
+        "A042",
+        "agent.multi_action",
+        6,
+        r"^(?!(?:左边.*右边|上面.*下面))"
+        r"(?P<actions>.+(?:,|然后|并且|、).+)$",
+        risk="R2",
+        path="escalate",
+        source="Top50补充",
+        slots=(_slot("actions", "actions", str),),
+        postprocess=_multi_action_slots,
+    ),
+    RuleSpec(
+        "R076",
+        "agent.undo_last",
+        119,
+        r"^(?:撤销刚才的(?:操作|动作)|把刚才那一串(?:都)?退回去|"
+        r"恢复原样|还原|别改了)$",
+        fixed=(("scope", "last_action"), ("steps", 1)),
+        exempt=("G-3",),
+    ),
+    RuleSpec(
+        "R075",
+        "session.control",
+        420,
+        r"^(?:再说一遍|再讲一遍|重复一遍|说一遍|repeat)$",
+        risk="R0",
+        fixed=(("action", "repeat"),),
+    ),
+    RuleSpec(
+        "R077",
+        "session.control",
+        421,
+        r"^(?:说)?(?P<action>慢一点|快一点|慢点|快点|详细点|详细一点|"
+        r"简短一点|简短点|大声点说|小声点说)$",
+        risk="R0",
+        slots=(_slot("action", "action", _session_action),),
+    ),
+    RuleSpec(
+        "R078",
+        "session.control",
+        422,
+        r"^(?P<action>别出声只显示文字|只显示文字|静音模式|退出对话|结束对话|退出|exit)$",
+        risk="R0",
+        slots=(_slot("action", "action", _session_control_action),),
+        exempt=("G-3",),
+    ),
+    RuleSpec(
+        "A043",
+        "agent.cross_app_transfer",
+        423,
+        r"^(?:把)?(?P<source>选中的内容|选中内容|这段|这个页面的要点|邮件正文)"
+        r"(?P<transform_text>总结(?:一下)?|翻译成英文|提炼成待办)?"
+        r"(?P<verb>放到|复制到|追加到|整理到|放进)"
+        r"(?P<destination>备忘录|微信|Numbers|文档|提醒事项)(?:输入框|新建一条|末尾)?$"
+        r"|^(?P<verb_before>复制|放到|整理到)"
+        r"(?P<source_before>这段|选中内容|这个页面的要点)"
+        r"(?:到)?(?P<destination_before>备忘录|微信|Numbers|文档|提醒事项)"
+        r"(?:输入框|新建一条|末尾)?$",
+        risk="R2",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("source", "source", str),
+            _slot("transform_text", "transform_text", str),
+            _slot("verb", "verb", str),
+            _slot("destination", "destination", str),
+            _slot("verb_before", "verb", str),
+            _slot("source_before", "source", str),
+            _slot("destination_before", "destination", str),
+        ),
+        postprocess=_cross_app_slots,
+    ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
 
@@ -1724,11 +1871,13 @@ def match_intent(
             confidence -= 0.25
         if confidence < 0.75:
             return None
+        slots = _build_slots(rule, match, text)
+        risk = str(slots.pop("_risk", rule.risk))
         return IntentMatch(
             intent=rule.intent,
-            slots=_build_slots(rule, match, text),
+            slots=slots,
             rid=rule.rid,
-            risk=rule.risk,
+            risk=risk,
             path=rule.path,
             confidence=confidence,
             reason="rule-match",
@@ -1742,6 +1891,8 @@ def _is_dictation_control(normalized: str) -> bool:
     return bool(
         re.fullmatch(
             r"(?:退出口述|结束口述|停止听写|结束听写|退出口述模式|停止口述|"
+            r"停|停下|停止|别说了|闭嘴|取消|不用做了|stop|cancel|"
+            r"你别说话了|别念了|停止朗读|别读了|"
             r"换行|新段落|另起一段|回车|逗号|句号|问号|感叹号|冒号|分号|空格|制表符)",
             normalized,
         )

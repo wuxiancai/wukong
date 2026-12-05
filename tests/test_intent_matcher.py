@@ -52,6 +52,22 @@ class IntentMatcherTest(unittest.TestCase):
             if rule.intent not in intent_matcher.INTENT_CATALOG
         }
         self.assertEqual(unknown, set())
+        self.assertEqual(
+            set(intent_matcher.INTENT_CATALOG),
+            {rule.intent for rule in intent_matcher.RULES},
+        )
+
+    def test_fixture_covers_all_50_intents_with_required_case_counts(self) -> None:
+        case_intents = {case["intent"] for case in self.cases}
+        self.assertEqual(case_intents, set(intent_matcher.INTENT_CATALOG))
+        self.assertEqual(len(self.cases), 50)
+
+        for case in self.cases:
+            with self.subTest(intent=case["intent"]):
+                self.assertGreaterEqual(len(case["positives"]), 2)
+                negative_kinds = [item["kind"] for item in case["negatives"]]
+                for kind in ("statement", "question", "negation"):
+                    self.assertGreaterEqual(negative_kinds.count(kind), 2)
 
     def test_dictate_mode_passes_raw_content_without_matching_embedded_command(self) -> None:
         match = intent_matcher.match_intent(
