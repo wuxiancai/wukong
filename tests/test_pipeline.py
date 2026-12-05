@@ -53,6 +53,44 @@ class PipelineTest(unittest.TestCase):
         ):
             main.read_clipboard_text()
 
+    def test_read_clipboard_accepts_common_asr_variants(self) -> None:
+        variants = [
+            "朗读一下简贴版商的内容",
+            "朗讀簡帖板上的內容",
+            "朗读简帖版内容",
+            "朗读剪贴板上的内容",
+        ]
+
+        for transcript in variants:
+            with self.subTest(transcript=transcript):
+                state = main.SessionState()
+                with patch.object(
+                    main,
+                    "read_clipboard_text",
+                    return_value="剪贴板测试正文",
+                ) as read_clipboard:
+                    result = main.handle_read_aloud_command(transcript, state)
+
+                self.assertTrue(result.handled)
+                self.assertEqual(result.speech_text, "剪贴板测试正文")
+                read_clipboard.assert_called_once_with()
+
+    def test_long_read_confirmation_accepts_traditional_characters(self) -> None:
+        state = main.SessionState(pending_read_text="长文本正文")
+        result = main.handle_read_aloud_command("全讀", state)
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.speech_text, "长文本正文")
+        self.assertIsNone(state.pending_read_text)
+
+    def test_cancel_read_accepts_traditional_characters(self) -> None:
+        state = main.SessionState(pending_read_text="长文本正文")
+        result = main.handle_read_aloud_command("不讀", state)
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.message, "已取消朗读")
+        self.assertIsNone(state.pending_read_text)
+
     def test_short_clipboard_read_is_spoken_without_exposing_body(self) -> None:
         audio_path = Path("reports/recording.wav")
         clipboard_text = "这是剪贴板测试正文"

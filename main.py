@@ -54,6 +54,10 @@ CHANNELS = 1
 OUTPUT_PATH = Path("reports/recording.wav")
 MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
 WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
+WHISPER_INITIAL_PROMPT = (
+    "以下是普通话的简体中文句子。"
+    "用户可能会说：朗读剪贴板内容、读一下上一条回复、全读、不读。"
+)
 SAY_COMMAND = Path("/usr/bin/say")
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
 SAY_VOICE = "Tingting"
@@ -193,6 +197,8 @@ def transcribe_audio(
             str(audio_path),
             "-l",
             "zh",
+            "--prompt",
+            WHISPER_INITIAL_PROMPT,
             "-otxt",
             "-of",
             str(output_base),
@@ -395,6 +401,33 @@ def is_exit_command(text: str) -> bool:
     return normalize_session_phrase(text) in {"退出对话", "结束对话"}
 
 
+def normalize_read_aloud_phrase(text: str) -> str:
+    """归一化朗读命令中的常见繁体和 ASR 近似字。"""
+    normalized = normalize_session_phrase(text).translate(
+        str.maketrans(
+            {
+                "讀": "读",
+                "簡": "简",
+                "貼": "贴",
+                "帖": "贴",
+                "內": "内",
+                "復": "复",
+                "這": "这",
+                "條": "条",
+                "剛": "刚",
+            }
+        )
+    )
+    for source, target in (
+        ("简贴版商", "剪贴板上"),
+        ("简贴版", "剪贴板"),
+        ("简贴板", "剪贴板"),
+        ("剪贴版", "剪贴板"),
+    ):
+        normalized = normalized.replace(source, target)
+    return normalized.replace("一下", "").replace("的", "")
+
+
 def read_clipboard_text(*, pbpaste_command: Path = PBPASTE_COMMAND) -> str:
     """只读获取剪贴板文本，不向终端输出正文。"""
     try:
@@ -413,17 +446,16 @@ def read_clipboard_text(*, pbpaste_command: Path = PBPASTE_COMMAND) -> str:
 
 def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult:
     """识别明确来源的朗读命令，正文只进入待朗读字段。"""
-    normalized = normalize_session_phrase(text)
-    read_commands = {
-        "朗读剪贴板内容",
-        "朗读剪贴板",
-        "读一下剪贴板",
-        "念一下剪贴板",
-        "读一下上一条回复",
-        "朗读上一条回复",
-        "读一下刚才的回复",
-    }
-    if state.silent_mode and normalized in read_commands | {"全读"}:
+    normalized = normalize_read_aloud_phrase(text)
+    is_previous_reply = re.fullmatch(
+        r"(?:朗读|读|念)(?:上一条|刚才)回复(?:内容)?",
+        normalized,
+    )
+    is_clipboard = re.fullmatch(
+        r"(?:朗读|读|念)(?:剪贴板|剪贴板上)(?:内容)?",
+        normalized,
+    )
+    if state.silent_mode and (is_previous_reply or is_clipboard or normalized == "全读"):
         state.pending_read_text = None
         return ReadAloudResult(
             handled=True,
@@ -448,7 +480,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
             )
         state.pending_read_text = None
 
-    if normalized in {"读一下上一条回复", "朗读上一条回复", "读一下刚才的回复"}:
+    if is_previous_reply:
         if state.last_reply is None:
             return ReadAloudResult(
                 handled=True,
@@ -460,11 +492,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
             message="正在朗读上一条回复。",
             speech_text=state.last_reply,
         )
-    if normalized in read_commands - {
-        "读一下上一条回复",
-        "朗读上一条回复",
-        "读一下刚才的回复",
-    }:
+    if is_clipboard:
         try:
             clipboard_text = read_clipboard_text()
         except RuntimeError:
