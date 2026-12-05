@@ -6,6 +6,44 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t71"></a>
+### T71 完成分发脚本与卸载能力 · 修改时间 2026-12-06 04:24:13（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PERM-04、FR-PERM-05、FR-PERM-06
+- 完成时间：2026-12-06 04:24:13（Asia/Shanghai）
+- 范围：实现 Developer ID 构建切换、DMG、notarytool、staple、spctl 检查、卸载和可选 TCC 重置脚本；生成完整 `reports/distribution.md`。
+- 明确不做：不在没有证书或凭据时伪造公证通过；不保存 Apple ID 密码或 App 专用密码。
+- 直接前置：T68
+- 验证结果：4 项分发脚本测试通过；构建、验证、公证和卸载脚本通过 `bash -n`；默认 ad-hoc 构建和 App 验证仍通过；notarize 脚本在缺少身份时明确退出。
+- 自动回归：`make test` 通过，Python 279 项测试及 870 个子用例、Swift 11 项测试通过。
+- Tag：`task-t71-release-scripts`
+- 证据：`scripts/notarize_macos_app.sh`、`scripts/uninstall_dasheng.sh`、`tests/test_distribution_scripts.py`、`reports/distribution.md`。
+
+<a id="t70"></a>
+### T70 完成干净用户环境与最终分发验收 · 修改时间 2026-12-06 04:24:13（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03、FR-PERM-04、FR-PERM-05、FR-PERM-06
+- 范围：在新用户账户或外部干净 Mac 验证 DMG 安装、Gatekeeper、渐进授权、真实麦克风、AX、Automation、屏幕录制、权限撤销、重启和卸载。
+- 明确不做：不以当前开发账户的临时授权冒充干净机验收。
+- 直接前置：T71、T69；等待 Developer ID 公证包和外部干净 Mac。
+- 当前等待：先完成 T69 公证，再由产品负责人在干净 Mac 或新用户账户执行安装、授权和卸载验收。
+- 完成条件：干净环境证据、Checksum、安装与卸载记录写入 `reports/distribution.md`。
+- Tag：`task-t70-clean-install-acceptance`
+
+<a id="t69"></a>
+### T69 完成 Developer ID 签名、公证与 DMG · 修改时间 2026-12-06 04:24:13（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-PERM-04、FR-PERM-05、FR-PERM-06
+- 范围：使用 T71 脚本完成 Developer ID 签名、DMG 生成、`notarytool submit --wait`、staple、Gatekeeper 验证和最终分发文档。
+- 明确不做：不保存 Apple ID 密码、App-specific password 或 Team 凭据到项目；不使用 ad-hoc 包冒充公证产物。
+- 直接前置：T71；Developer ID Application 证书和 notarytool 凭据属于 `WAITING_USER`。
+- 当前等待：安装 Developer ID Application 证书并配置本机 notarytool Keychain profile；脚本已准备好，实际提交需要产品负责人操作。
+- 完成条件：公证通过；`stapler validate` 和 `spctl` 通过；`reports/distribution.md` 写入实际结果。
+- Tag：`task-t69-developer-id-notarization`
+
 <a id="t68"></a>
 ### T68 完成 App 资源打包与 ad-hoc 可运行包 · 修改时间 2026-12-06 04:22:33（Asia/Shanghai）
 
@@ -99,28 +137,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 自动回归：`make test` 通过，266 项测试及 870 个子用例通过；USS `check-state.py docs` 与 `git diff --check` 通过。
 - Tag：`task-t63-app-architecture-ux`
 - 证据：`docs/ARCHITECTURE.md`、`docs/UX.md`、`make test` 输出。
-
-<a id="t70"></a>
-### T70 完成干净用户环境与最终分发验收 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03、FR-PERM-04、FR-PERM-05、FR-PERM-06
-- 范围：在新用户账户或外部干净 Mac 验证 DMG 安装、Gatekeeper、渐进授权、真实麦克风、AX、Automation、屏幕录制、权限撤销、重启和卸载。
-- 明确不做：不以当前开发账户的临时授权冒充干净机验收。
-- 直接前置：T68、T69；外部干净 Mac 不可用时保持 `WAITING_USER`，本地脚本和其他验收继续。
-- 完成条件：干净环境证据、Checksum、安装与卸载记录写入 `reports/distribution.md`。
-- Tag：`task-t70-clean-install-acceptance`
-
-<a id="t69"></a>
-### T69 完成 Developer ID 签名、公证与 DMG · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-PERM-04、FR-PERM-05、FR-PERM-06
-- 范围：建立可复现签名脚本、entitlements 校验、DMG 生成、`notarytool submit --wait`、staple、Gatekeeper 验证和卸载说明。
-- 明确不做：不保存 Apple ID 密码、App-specific password 或 Team 凭据到项目；不修改已发布 tag。
-- 直接前置：T68；Developer ID Application 证书和 notarytool 凭据属于 `WAITING_USER`。
-- 完成条件：公证通过；`stapler validate` 和 `spctl` 通过；`reports/distribution.md` 完整。
-- Tag：`task-t69-developer-id-notarization`
 
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）

@@ -18,6 +18,7 @@ reports/*
 !reports/hud_spike.md
 !reports/ui_events.md
 !reports/app_bundle.md
+!reports/distribution.md
 
 # 本地模型与下载附带文件
 /models/*

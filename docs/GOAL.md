@@ -26,16 +26,16 @@
 
 ## 03 当前状态
 
-- 当前任务：T69 完成 Developer ID 签名、公证与 DMG；本地脚本完成后等待账号凭据。
+- 当前任务：T69 等待 Developer ID 证书和 notarytool 凭据；本地独立工作转到 T57 语音核心。
 - 最近完成任务：见 [TASKS.md](TASKS.md)。
-- 最近完整回归：`make test` 通过，Python 275 项测试及 870 个子用例、Swift 11 项测试通过。
+- 最近完整回归：`make test` 通过，Python 279 项测试及 870 个子用例、Swift 11 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
-- WAITING_USER：T64–T67 等待真实麦克风、HUD、权限页、卡片和历史现场验收；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
+- WAITING_USER：T69 等待 Developer ID/公证凭据；T70 等待公证包和干净 Mac；T64–T67 等待真实麦克风、HUD、权限页、卡片和历史现场验收；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - BLOCKED：T35 的流式识别改码门槛未通过。
-- 前置：T67 已完成执行事件、卡片、历史和设置；T68 已生成签名有效的 ad-hoc 可运行 App。
-- 下一步：建立 Developer ID 签名、公证、staple 和 DMG 脚本；证书或公证凭据缺失时保持 `WAITING_USER`。
+- 前置：T68 已生成签名有效的 ad-hoc App；T71 已准备构建、公证和卸载脚本。
+- 下一步：继续不依赖账号的 T57 语音采集、触发方式和会话状态机；T69/T70 保持外部等待。
 - 外部账号、真实麦克风和最终干净 Mac 验收在对应任务中保持 `WAITING_USER`，不阻塞本地外壳与构建脚本。
-- 修改时间：2026-12-06 04:22:33（Asia/Shanghai）
+- 修改时间：2026-12-06 04:26:17（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 

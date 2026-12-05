@@ -9,7 +9,7 @@ BARGE_IN_HELPER := $(BARGE_IN_APP)/Contents/MacOS/dasheng-barge-in
 SWIFT_TARGET := $(shell uname -m)-apple-macosx14.0
 SWIFT_PACKAGE_DIR := macos/DaShengApp
 
-.PHONY: build-permissions build-barge-in test test-swift permission-spike-ax permission-status clean-build
+.PHONY: build-permissions build-barge-in test test-swift build-app verify-app notarize-app permission-spike-ax permission-status clean-build
 
 build-permissions: $(PERMISSION_HELPER) $(AX_FIXTURE)
 build-barge-in: $(BARGE_IN_HELPER)
@@ -41,6 +41,15 @@ test: build-permissions build-barge-in test-swift
 
 test-swift:
 	swift test --package-path $(SWIFT_PACKAGE_DIR)
+
+build-app:
+	scripts/build_macos_app.sh
+
+verify-app:
+	scripts/verify_macos_app.sh
+
+notarize-app:
+	scripts/notarize_macos_app.sh
 
 permission-spike-ax: build-permissions
 	$(PYTHON) spikes/permission_spike.py accessibility

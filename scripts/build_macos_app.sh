@@ -8,6 +8,12 @@ APP="$BUILD/DaSheng.app"
 CONTENTS="$APP/Contents"
 RESOURCES="$CONTENTS/Resources"
 PYTHON_BIN="/opt/homebrew/opt/python@3.12/bin/python3.12"
+SIGN_IDENTITY="${DASHENG_CODESIGN_IDENTITY:--}"
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    TIMESTAMP_ARG=(--timestamp=none)
+else
+    TIMESTAMP_ARG=(--timestamp)
+fi
 
 if [ ! -x "$PYENV/bin/python" ]; then
     "$PYTHON_BIN" -m venv "$PYENV"
@@ -107,11 +113,11 @@ sign_macho() {
     local entitlements="${2:-}"
     if file "$target" | grep -q "Mach-O"; then
         if [ -n "$entitlements" ]; then
-            codesign --force --options runtime --timestamp=none \
-                --entitlements "$entitlements" --sign - "$target"
+            codesign --force --options runtime "${TIMESTAMP_ARG[@]}" \
+                --entitlements "$entitlements" --sign "$SIGN_IDENTITY" "$target"
         else
-            codesign --force --options runtime --timestamp=none \
-                --sign - "$target"
+            codesign --force --options runtime "${TIMESTAMP_ARG[@]}" \
+                --sign "$SIGN_IDENTITY" "$target"
         fi
     fi
 }
@@ -129,9 +135,9 @@ sign_macho \
 sign_macho \
     "$RESOURCES/helpers/DaShengBargeIn.app/Contents/MacOS/dasheng-barge-in" \
     "$ROOT/macos/DaShengApp/Resources/BargeIn.entitlements"
-codesign --force --options runtime --timestamp=none \
+codesign --force --options runtime "${TIMESTAMP_ARG[@]}" \
     --entitlements "$ROOT/macos/DaShengApp/Resources/BargeIn.entitlements" \
-    --sign - "$RESOURCES/helpers/DaShengBargeIn.app"
+    --sign "$SIGN_IDENTITY" "$RESOURCES/helpers/DaShengBargeIn.app"
 
 for file in \
     "$RESOURCES/whisper/bin/whisper-cli" \
@@ -145,9 +151,9 @@ done
 sign_macho \
     "$CONTENTS/MacOS/DaSheng" \
     "$ROOT/macos/DaShengApp/Resources/DaSheng.entitlements"
-codesign --force --options runtime --timestamp=none \
+codesign --force --options runtime "${TIMESTAMP_ARG[@]}" \
     --entitlements "$ROOT/macos/DaShengApp/Resources/DaSheng.entitlements" \
-    --sign - "$APP"
+    --sign "$SIGN_IDENTITY" "$APP"
 
 codesign --verify --deep --strict --verbose=2 "$APP"
 
