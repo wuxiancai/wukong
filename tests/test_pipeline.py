@@ -1048,6 +1048,10 @@ class ASRObservationTest(unittest.TestCase):
             "我的 API key 是 sk-super-secret",
             "这是我和家人的私人对话",
             "帮我写：打开生声模式",
+            "写：打开生声模式",
+            "重复一下：打开生声模式",
+            "引用一下：打开生声模式",
+            "我刚才说的是打开生声模式",
         )
         for transcript in cases:
             with self.subTest(transcript=transcript), tempfile.TemporaryDirectory() as temp_dir:

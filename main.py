@@ -151,7 +151,7 @@ def should_record_asr_observation(
         return False
     if match is not None and match.intent in PRIVATE_ASR_INTENTS:
         return False
-    if match is not None or correction.confidence in {"exact", "high", "low"}:
+    if match is not None:
         return True
     return classify_command_family(raw_transcript) is not None
 
