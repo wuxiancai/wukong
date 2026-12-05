@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 09:30:34（Asia/Shanghai）
+最后更新：2026-12-05 09:32:56（Asia/Shanghai）
 
 ## 当前状态
 
@@ -30,7 +30,7 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T28](TASKS.md#t28) 完成连续会话安全子集：程序不再一轮退出，支持静音/恢复朗读、上一回复重播和“退出对话”结束。自动化回归 66 项通过、16 个子用例通过；产品负责人已在真实终端和麦克风环境验收通过。
 
-[T29](TASKS.md#t29) 已按 [Native 实现计划](superpowers/plans/2026-12-05-read-aloud.md) 完成实现，提交 `ef94959`。两次真实验收依次发现 Whisper 中文漂移和提示词回显；已增加简体中文领域提示、`-nt` 和受限命令归一化，完整回归 81 项通过、20 个子用例通过，最新短文本实测通过。当前等待长文本“不读/全读”听感验收。
+[T29](TASKS.md#t29) 完成剪贴板与上一条回复朗读安全子集。Whisper 中文漂移和提示词回显已修复；完整回归 81 项通过、20 个子用例通过，产品负责人短文本和 624 字长文本“不读/全读”均验收通过。
 
 ## 如何运行
 
@@ -73,8 +73,8 @@ python -m pytest
 
 ## 当前等待
 
-10 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`text.read_aloud` 的短文本已经通过，当前只等待长文本“不读/全读”听感；其余项目和排除边界不变。
+9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`text.read_aloud` 的剪贴板和上一条回复安全子集已完成；选中文本、barge-in 和语速调整仍不在本轮。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T29](TASKS.md#t29)、[朗读短设计](superpowers/specs/2026-12-05-read-aloud-design.md)、[实现计划](superpowers/plans/2026-12-05-read-aloud.md)、[WAITING_USER.md](WAITING_USER.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。从计划 Task 2 的真实听感验收继续。
+先读 [GOAL.md](GOAL.md)，再查看 [T29](TASKS.md#t29)、[朗读短设计](superpowers/specs/2026-12-05-read-aloud-design.md)、[实现计划](superpowers/plans/2026-12-05-read-aloud.md)、[WAITING_USER.md](WAITING_USER.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。下一项需从剩余 9 个等待条目中选择并单独授权。

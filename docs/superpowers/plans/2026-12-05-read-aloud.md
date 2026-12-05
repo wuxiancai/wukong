@@ -12,7 +12,7 @@
 
 **Approval:** 产品负责人于 2026-12-05 批准计划，选择 Native 执行。
 
-**Status:** Task 1 完成并提交为 `ef94959`；Task 2 已修复中文 ASR 漂移和提示词回显，短文本真实验收通过；等待长文本“不读/全读”验收。
+**Status:** 完成。Task 1 实现通过；Task 2 修复中文 ASR 漂移和提示词回显，短文本与 624 字长文本“不读/全读”均真实验收通过。
 
 ## Global Constraints
 
@@ -261,19 +261,19 @@ git commit -m "feat: 增加剪贴板朗读"
 
 Product owner copies a non-sensitive short text, runs `python main.py`, says “朗读剪贴板内容”，and confirms the spoken text matches while the terminal does not print the body.
 
-- [ ] **Step 2: Run the real long-text acceptance**
+- [x] **Step 2: Run the real long-text acceptance**
 
 Product owner copies a non-sensitive text longer than 500 characters, verifies no immediate read, then tests “不读” and “全读”.
 
-- [ ] **Step 3: Record actual acceptance evidence**
+- [x] **Step 3: Record actual acceptance evidence**
 
 Update `docs/TEST-REPORT.md` with the exact command, environment, observed result categories and any missing evidence. Do not copy the clipboard body into the report.
 
-- [ ] **Step 4: Update task and current-state documents**
+- [x] **Step 4: Update task and current-state documents**
 
 Mark T29 `PASSED` with actual time, result, evidence and tag. Update `GOAL.md`, `HANDOFF.md`, `README.md`, `WAITING_USER.md` and `SAFE-FEATURE-BACKLOG.md` to describe the safe subset only.
 
-- [ ] **Step 5: Run final verification**
+- [x] **Step 5: Run final verification**
 
 ```bash
 source .venv/bin/activate
@@ -285,7 +285,7 @@ git diff --check
 
 Expected: full regression passes, state check has no output and diff check has no errors.
 
-- [ ] **Step 6: Commit documents and create annotated tag**
+- [x] **Step 6: Commit documents and create annotated tag**
 
 ```bash
 git add README.md docs
