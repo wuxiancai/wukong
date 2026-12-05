@@ -639,11 +639,14 @@ def run_voice_turn(state: SessionState) -> bool:
 
     intent_match = match_intent(transcript)
     if intent_match is not None:
-        print(
-            "命中意图识别："
-            f"{intent_match.intent} [{intent_match.rid} "
-            f"{intent_match.risk} {intent_match.path}]"
-        )
+        if intent_match.intent == "blocked":
+            print("命中永久拒绝护栏")
+        else:
+            print(
+                "命中意图识别："
+                f"{intent_match.intent} [{intent_match.rid} "
+                f"{intent_match.risk} {intent_match.path}]"
+            )
         reply = recognized_intent_notice(intent_match)
         respond(reply, state, speaking_label="正在朗读识别结果...")
         return True

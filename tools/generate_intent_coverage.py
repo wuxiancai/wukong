@@ -3,16 +3,18 @@
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 import sys
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from intent_matcher import INTENT_CATALOG  # noqa: E402
+from intent_matcher import INTENT_CATALOG, match_intent  # noqa: E402
 
 
 FIXTURE_PATH = PROJECT_ROOT / "tests" / "fixtures" / "intent_cases.json"
+TOP50_PATH = PROJECT_ROOT / "docs" / "Top 50 意图清单.md"
 REPORT_PATH = PROJECT_ROOT / "reports" / "coverage.md"
 EXECUTION_LABELS = {
     "existing": "已接入现有执行",
@@ -29,6 +31,53 @@ def main() -> None:
     }
     total_positive = sum(len(case["positives"]) for case in cases.values())
     total_negative = sum(len(case["negatives"]) for case in cases.values())
+    markdown = TOP50_PATH.read_text(encoding="utf-8")
+    sections = re.split(r"(?m)^### \d+ `([^`]+)`.*$", markdown)
+    official_examples: dict[str, list[str]] = {}
+    for index in range(1, len(sections), 2):
+        intent = sections[index]
+        body = sections[index + 1].split("\n## ", 1)[0]
+        phrases = []
+        for line in body.splitlines():
+            stripped = line.strip()
+            if stripped.startswith('- "'):
+                phrases.append(stripped[3:].rsplit('"', 1)[0])
+        official_examples[intent] = phrases
+
+    official_total = sum(len(items) for items in official_examples.values())
+    official_correct = 0
+    coverage_by_intent: dict[str, bool] = {}
+    for intent, meta in INTENT_CATALOG.items():
+        case = cases[intent]
+        positives_ok = all(
+            (match := match_intent(item["text"])) is not None
+            and match.intent == intent
+            for item in case["positives"]
+        )
+        negatives_ok = all(
+            match_intent(
+                item["text"],
+                item.get("context"),
+            )
+            is None
+            for item in case["negatives"]
+        )
+        official_ok = True
+        for utterance in official_examples.get(intent, []):
+            match = match_intent(utterance)
+            if match is not None and match.intent == intent:
+                official_correct += 1
+            else:
+                official_ok = False
+        coverage_by_intent[intent] = (
+            len(case["positives"]) >= 2
+            and sum(item["kind"] == "statement" for item in case["negatives"]) >= 2
+            and sum(item["kind"] == "question" for item in case["negatives"]) >= 2
+            and sum(item["kind"] == "negation" for item in case["negatives"]) >= 2
+            and positives_ok
+            and negatives_ok
+            and official_ok
+        )
     generated_at = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
 
     lines = [
@@ -50,11 +99,12 @@ def main() -> None:
         f"- 负例：{total_negative}",
         f"- 测试样本合计：{total_positive + total_negative}",
         "- 每条意图：正例 ≥2；陈述、疑问、否定负例各 ≥2。",
+        f"- Top 50 文档示例：{official_correct}/{official_total} 命中预期意图。",
         "",
         "## 明细",
         "",
-        "| 序号 | 层级 | 意图 | 名称 | 识别状态 | 执行状态 | 规则来源 | 正例 | 负例 | 合计 |",
-        "| ---: | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |",
+        "| 序号 | 层级 | 意图 | 名称 | 识别状态 | 执行状态 | 规则来源 | 文档示例 | 正例 | 负例 | 合计 |",
+        "| ---: | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
     ]
 
     for intent, meta in sorted(
@@ -64,10 +114,14 @@ def main() -> None:
         case = cases[intent]
         positive = len(case["positives"])
         negative = len(case["negatives"])
+        recognition_status = (
+            "COMPLETE" if coverage_by_intent[intent] else "INCOMPLETE"
+        )
         lines.append(
             f"| {meta.number:02d} | {meta.layer} | `{intent}` | {meta.name} | "
-            f"COMPLETE | {EXECUTION_LABELS[meta.execution_status]} | "
-            f"{meta.rule_source} | {positive} | {negative} | {positive + negative} |"
+            f"{recognition_status} | {EXECUTION_LABELS[meta.execution_status]} | "
+            f"{meta.rule_source} | {len(official_examples.get(intent, []))} | "
+            f"{positive} | {negative} | {positive + negative} |"
         )
 
     lines.extend(

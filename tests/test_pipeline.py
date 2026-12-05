@@ -117,6 +117,29 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("命中意图识别：sys.appearance.toggle", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
 
+    def test_permanent_redline_returns_rejection_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="执行 sudo rm -rf ~"),
+            patch.object(main, "handle_app_open", return_value=None),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("这条指令触发安全红线，已拒绝执行")
+        self.assertIn("命中永久拒绝护栏", output.getvalue())
+        self.assertNotIn("进入 LLM 聊天", output.getvalue())
+
     def test_read_clipboard_text_uses_pbpaste_and_trims_output(self) -> None:
         with patch.object(
             main.subprocess,

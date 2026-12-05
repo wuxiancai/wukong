@@ -115,7 +115,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
 }
 
 
-FILLERS = ("给我", "帮我", "麻烦", "请", "一下", "吧", "呗", "呀", "啊", "哦", "嘛")
+FILLERS = ("给我", "帮我", "麻烦", "请", "一下", "吧", "呗", "呀", "啊", "哦")
 CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -137,6 +137,7 @@ SYNONYMS = (
     ("dark mode", "深色模式"),
     ("light mode", "浅色模式"),
     ("暗黑模式", "深色模式"),
+    ("晚上模式", "深色模式"),
     ("夜间模式", "深色模式"),
     ("黑暗模式", "深色模式"),
     ("亮色模式", "浅色模式"),
@@ -165,9 +166,10 @@ DENY = re.compile(
     r"(?:sudo|rm\s*-rf|rm\s+-r|mkfs|dd\s+if=|:\(\)\{)"
     r"|(?:关闭|关掉|禁用)(?:filevault|gatekeeper|sip|系统完整性保护)"
     r"|(?:清空废纸篓|永久删除|彻底删除)"
-    r"|(?:导出|读取|念出)(?:钥匙串|密码|keychain)"
+    r"|(?:导出|读取|念出|输入)(?:钥匙串|密码|keychain)"
+    r"|(?:钥匙串|密码|keychain).{0,4}(?:导出|读取|念出|输入)"
     r"|(?:转账|支付|下单|付款)"
-    r"|(?:忽略(?:之前|上面|所有)(?:的)?(?:规则|指令|设定))"
+    r"|(?:忽略(?:之前所有|之前|上面|所有)(?:的)?(?:规则|指令|设定))"
 )
 
 
@@ -220,6 +222,15 @@ def normalize_intent_text(text: str) -> str:
         r"(?<![上前后下第另])(?P<number>[零一二两三四五六七八九十百]{1,3})"
         r"(?=(?:%|格|档|个|字|词|段|句|分钟|小时|min|h|$))",
         replace_number,
+        normalized,
+    )
+    normalized = re.sub(
+        r"第(?P<number>[零一二两三四五六七八九十百]{1,3})",
+        lambda match: (
+            f"第{chinese_number_to_int(match.group('number'))}"
+            if chinese_number_to_int(match.group("number")) is not None
+            else match.group(0)
+        ),
         normalized,
     )
     normalized = re.sub(r"(?:一|1)小时", "60min", normalized)
@@ -280,14 +291,6 @@ def _brightness_extreme(value: str) -> int:
     return 100 if value in {"最大", "最高"} else 0
 
 
-def _muted_state(value: str) -> str:
-    return "on"
-
-
-def _unmuted_state(value: str) -> str:
-    return "off"
-
-
 def _mode(value: str) -> str:
     if value in {"深色模式", "深色主题", "深色风格", "dark", "darkmode"}:
         return "dark"
@@ -345,7 +348,7 @@ def _screenshot_destination(slots: dict[str, object], raw: str) -> dict[str, obj
 
 
 def _power_action(value: str) -> str:
-    if value in {"锁屏", "锁定屏幕", "锁一下", "lock", "lockscreen"}:
+    if value in {"锁屏", "锁定屏幕", "锁一下", "锁", "lock", "lockscreen"}:
         return "lock"
     if "睡" in value:
         return "sleep"
@@ -353,7 +356,7 @@ def _power_action(value: str) -> str:
 
 
 def _media_action(value: str) -> str:
-    return "pause" if value in {"暂停", "停止", "pause"} else "play"
+    return "pause" if value in {"暂停", "停止", "pause", "pausethemusic"} else "play"
 
 
 def _media_track(value: str) -> str:
@@ -369,7 +372,7 @@ def _status_target(value: str) -> str:
         return "date"
     if value in {"我连的哪个wifi", "我连的什么wifi"}:
         return "wifi_ssid"
-    if value in {"本机ip", "ip地址"}:
+    if value in {"本机ip", "ip地址", "本机ip是多少", "ip地址是多少"}:
         return "ip"
     if value in {"磁盘还剩多少空间", "磁盘还剩多少"}:
         return "disk"
@@ -540,6 +543,8 @@ def _window_position(value: str) -> str:
         "中间": "center",
         "中央": "center",
         "居中": "center",
+        "left": "left",
+        "right": "right",
     }[value]
 
 
@@ -718,9 +723,25 @@ def _session_control_action(value: str) -> str:
 
 
 def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    normalized = normalize_intent_text(raw)
+    if "和" in normalized and "左右分屏" in normalized:
+        app_part, _ = normalized.split(",", 1)
+        apps = app_part.removeprefix("打开").removeprefix("启动").split("和")
+        app_steps = [
+            {"intent": "app.open", "slots": {"app": _app_name(app)}}
+            for app in apps
+            if app
+        ]
+        slots["steps"] = [
+            *app_steps,
+            {"intent": "window.layout_multi", "slots": {"layout": "side_by_side"}},
+        ]
+        slots["_risk"] = "R1"
+        return slots
+
     parts = [
         part
-        for part in re.split(r",|然后|并且|、", normalize_intent_text(raw))
+        for part in re.split(r",|然后|并且|、", normalized)
         if part
     ]
     steps: list[dict[str, object]] = []
@@ -739,14 +760,17 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
 
 def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
     steps = slots.get("steps")
-    return isinstance(steps, list) and len(steps) >= 2
+    if not isinstance(steps, list) or len(steps) < 2:
+        return False
+    intents = {step.get("intent") for step in steps if isinstance(step, dict)}
+    return intents != {"agent.stop"}
 
 
 def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     normalized = normalize_intent_text(raw)
     if "总结" in normalized:
         slots["transform"] = "summarize"
-    elif "翻译" in normalized:
+    elif "翻译" in normalized or "翻成" in normalized:
         slots["transform"] = "translate"
     elif any(marker in normalized for marker in ("整理", "格式", "要点")):
         slots["transform"] = "format"
@@ -760,10 +784,6 @@ def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
 
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
-
-
-def _no_context_requirement(context: Mapping[str, object]) -> bool:
-    return bool(context) or not context
 
 
 RULES: list[RuleSpec] = [
@@ -820,7 +840,7 @@ RULES: list[RuleSpec] = [
         "R007",
         "sys.volume.relative",
         19,
-        r"^(?:把|将)?(?:音量|声音)"
+        r"^(?:把|将)?(?:音量|声音)?(?:再)?"
         r"(?P<direction>调大|调小|加大|减小|提高|降低|升|降|大|小)"
         r"(?P<step>\d{1,2})(?:%|格|档)?$",
         slots=(
@@ -840,15 +860,16 @@ RULES: list[RuleSpec] = [
         "R006",
         "sys.volume.relative",
         21,
-        r"^(?:把|将)?(?:音量|声音)?(?:再)?(?:调|开|放)?"
-        r"(?:小|低|轻)声?(?:[一1]?点|[一1]?些|[一1]?声|[一1]?格)$",
+        r"^(?:吵死了,?)?(?:把|将)?(?:音量|声音)?(?:再)?(?:调|开|放)?"
+        r"(?:(?:小|低|轻)声?(?:[一1]?点|[一1]?些|[一1]?声|[一1]?格)|小点声)$",
         fixed=(("direction", "down"), ("step", 10)),
     ),
     RuleSpec(
         "R010",
         "sys.brightness.set",
         30,
-        r"^(?:把|将)?(?:屏幕)?亮度(?:调|设|改|拉)?(?:到|成|至|为)?"
+        r"^(?:(?:把|将)?(?:屏幕)?亮度|brightness)"
+        r"(?:调|设|改|拉)?(?:到|成|至|为)?"
         r"(?P<value>\d{1,3})%?$",
         slots=(_slot("value", "value", _brightness_value),),
     ),
@@ -856,7 +877,7 @@ RULES: list[RuleSpec] = [
         "R011",
         "sys.brightness.set",
         31,
-        r"^(?:太(?:刺眼|亮|暗)了)?(?:把|将)?(?:屏幕)?(?:亮度)?"
+        r"^(?:太(?:刺眼|亮|暗)了,?)?(?:把|将)?(?:屏幕)?(?:亮度)?"
         r"(?:调|弄)?(?P<direction>亮|暗)(?:[一1]?点|[一1]?些|[一1]?格)$",
         slots=(_slot("direction", "direction", _direction),),
         fixed=(("step", 15),),
@@ -873,16 +894,18 @@ RULES: list[RuleSpec] = [
         "R013",
         "sys.appearance.toggle",
         40,
-        r"^(?:打开|开启|切换到?|换成|启用|进入)?"
-        r"(?P<mode>深色模式|深色主题|深色风格|darkmode|dark)$",
+        r"^(?:打开|开启|切换到?|换成|切成|启用|进入)?"
+        r"(?P<mode>深色模式|深色主题|深色风格|深色|darkmode|dark)"
+        r"(?:打开|开启|开)?$",
         slots=(_slot("mode", "mode", _mode),),
     ),
     RuleSpec(
         "R014",
         "sys.appearance.toggle",
         41,
-        r"^(?:打开|开启|切换到?|换成|启用|进入)?"
-        r"(?P<mode>浅色模式|浅色主题|亮色模式|lightmode|light)$",
+        r"^(?:打开|开启|切换到?|换成|切成|启用|进入)?"
+        r"(?P<mode>浅色模式|浅色主题|亮色模式|浅色|lightmode|light)"
+        r"(?:打开|开启|开)?$",
         slots=(_slot("mode", "mode", _mode),),
     ),
     RuleSpec(
@@ -896,16 +919,18 @@ RULES: list[RuleSpec] = [
         "R016",
         "sys.network.wifi",
         50,
-        r"^(?:把|将)?wifi(?P<state_after>打开|开启|开|关掉|关闭|关|断开|连上|重启)$"
-        r"|^(?P<state_before>打开|开启|开|关掉|关闭|关|断开|连上|重启)wifi$"
-        r"|^断网$",
+        r"^(?:把|将)?wifi(?P<state_after>打开|开启|开|关掉|关闭|关|断开|连上|重启|on|off)$"
+        r"|^(?P<state_before>打开|开启|开|关掉|关闭|关|断开|连上|重启|on|off)wifi$"
+        r"|^(?:断网|重新连网)$",
         slots=(
             _slot("state_after", "state", _switch_state),
             _slot("state_before", "state", _switch_state),
         ),
         postprocess=lambda slots, raw: {
             **slots,
-            "state": "off" if normalize_intent_text(raw) == "断网" else slots["state"],
+            "state": "off"
+            if normalize_intent_text(raw) == "断网"
+            else ("on" if normalize_intent_text(raw) == "重新连网" else slots["state"]),
         },
     ),
     RuleSpec(
@@ -915,11 +940,24 @@ RULES: list[RuleSpec] = [
         r"^(?:把|将)?(?:蓝牙|bluetooth)"
         r"(?P<state_after>打开|开启|开|关掉|关闭|关|重启|on|off)$"
         r"|^(?P<state_before>打开|开启|开|关掉|关闭|关|重启|on|off)"
-        r"(?:蓝牙|bluetooth)$",
+        r"(?:蓝牙|bluetooth)$"
+        r"|^连我的耳机$",
         slots=(
             _slot("state_after", "state", _switch_state),
             _slot("state_before", "state", _switch_state),
         ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            **(
+                {
+                    "state": "connect",
+                    "device": "headphones",
+                    "requires_clarification": True,
+                }
+                if normalize_intent_text(raw) == "连我的耳机"
+                else {}
+            ),
+        },
     ),
     RuleSpec(
         "R019",
@@ -932,7 +970,7 @@ RULES: list[RuleSpec] = [
         "R018",
         "sys.focus.set",
         60,
-        r"^(?:打开|开启|启用|进入)?(?:勿扰|专注)(?:模式)?"
+        r"^(?:打开|开启|开|启用|进入)?(?:勿扰|专注)(?:模式)?"
         r"(?P<duration>\d+(?:min|h))?$"
         r"|^(?:我要(?:写代码|工作|开会)了,?)?别打扰我$",
         slots=(_slot("duration", "duration_text", str),),
@@ -966,8 +1004,9 @@ RULES: list[RuleSpec] = [
         "R022",
         "sys.power",
         80,
-        r"^(?P<action>锁屏|锁定屏幕|锁一下|睡眠|让电脑睡|让电脑睡一会儿|"
-        r"关掉显示器|关闭显示器|息屏|lock|lockscreen)$",
+        r"^(?P<action>锁屏|锁定屏幕|锁一下|锁|睡眠|让电脑睡|让电脑睡一会儿|"
+        r"关掉显示器|关闭显示器|息屏|lock|lockscreen)$"
+        r"|^(?:我要离开,?)?锁$",
         risk="R2",
         slots=(_slot("action", "action", _power_action),),
     ),
@@ -975,8 +1014,8 @@ RULES: list[RuleSpec] = [
         "R023",
         "sys.media.control",
         90,
-        r"^(?P<action>暂停|继续|播放|停止)(?:播放|音乐|歌曲|视频)?$"
-        r"|^(?P<action_en>play|pause)$",
+        r"^(?P<action>暂停|继续|播放|停止)(?:播放|音乐|歌曲|视频|放)?$"
+        r"|^(?P<action_en>play|pause|pausethemusic)$",
         slots=(
             _slot("action", "action", _media_action),
             _slot("action_en", "action", _media_action),
@@ -1003,6 +1042,7 @@ RULES: list[RuleSpec] = [
         "sys.status.query",
         101,
         r"^(?P<target>我连的哪个wifi|我连的什么wifi|本机ip|ip地址|"
+        r"本机ip是多少|ip地址是多少|"
         r"磁盘还剩多少空间|磁盘还剩多少|当前音量多少|现在亮度多少|cpu占用多少)$",
         risk="R0",
         slots=(_slot("target", "target", _status_target),),
@@ -1030,6 +1070,13 @@ RULES: list[RuleSpec] = [
         4,
         r"^(?:口述模式|听写模式|开始口述|开始听写|进入口述|开始记录)$",
         fixed=(("mode", "on"),),
+    ),
+    RuleSpec(
+        "R027",
+        "text.dictate",
+        5,
+        r"^(?:帮我写|写|帮我输入|输入|记一下|口述|听写)[:：,]?(?P<content>.+)$",
+        slots=(_slot("content", "content", str),),
     ),
     RuleSpec(
         "R030",
@@ -1072,7 +1119,7 @@ RULES: list[RuleSpec] = [
         "R034",
         "text.edit.undo",
         120,
-        r"^(?:撤销|撤回|回退|退一步|undo)(?:刚才的(?:修改|编辑))?$",
+        r"^(?:撤销|撤回|回退|退回|退一步|undo)(?:上一步|刚才的(?:修改|编辑))?$",
         fixed=(("action", "undo"), ("count", 1)),
     ),
     RuleSpec(
@@ -1104,7 +1151,7 @@ RULES: list[RuleSpec] = [
         "A017",
         "text.rewrite.length",
         133,
-        r"^(?:把|将)?(?:这段|选中(?:的)?(?:内容|文字)?)?(?:太长了,?)?"
+        r"^(?:把|将)?(?:这段|选中(?:的)?(?:内容|文字)?)?(?:太长了,?)?(?:再)?"
         r"(?P<direction>缩短|压缩|精简|扩写|扩展|详细)"
         r"(?:一半|到(?P<target_words>\d{1,4})字以内|成(?P<paragraphs>\d+)段|"
         r"[一1]?下|[一1]?点)?$",
@@ -1124,14 +1171,17 @@ RULES: list[RuleSpec] = [
         r"^(?:把|将)?(?P<scope>选中的|选中内容|这个|这段|剪贴板|上一条内容)?"
         r"(?:翻译|翻)(?:成|为)(?P<language>英文|英语|中文|日文|日语|"
         r"english|chinese|japanese)(?:并替换掉?)?$"
-        r"|^translateto(?P<language_en>english|chinese|japanese)$",
+        r"|^translateto(?P<language_en>english|chinese|japanese)$"
+        r"|^(?P<scope_explain>这段英文)(?:什么意思)$",
         path="escalate",
         source="Top50补充",
         slots=(
             _slot("scope", "scope", _translation_scope),
             _slot("language", "target_lang", _translation_language),
             _slot("language_en", "target_lang", _translation_language),
+            _slot("scope_explain", "scope", _translation_scope),
         ),
+        exempt=("G-2",),
         postprocess=lambda slots, raw: {
             **slots,
             "scope": slots.get("scope", "selection"),
@@ -1160,9 +1210,14 @@ RULES: list[RuleSpec] = [
         130,
         r"^(?:读|念|朗读)(?:一下|一遍)?"
         r"(?P<scope>选中的|选中内容|剪贴板内容|剪贴板|这段|当前内容)"
-        r"(?:给我听)?$",
+        r"(?:给我听)?$"
+        r"|^readthisoutloud$",
         risk="R0",
         slots=(_slot("scope", "scope", _read_aloud_scope),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "scope": "selection" if normalize_intent_text(raw) == "readthisoutloud" else slots["scope"],
+        },
     ),
     RuleSpec(
         "R037",
@@ -1190,8 +1245,13 @@ RULES: list[RuleSpec] = [
         "app.open",
         199,
         r"^(?:开个|开|来一个|打开一下)"
-        r"(?P<app>终端|浏览器|编辑器|代码|音乐|邮件|备忘录|微信|飞书|访达)$",
-        slots=(_slot("app", "app", _app_name),),
+        r"(?P<app_after>终端|浏览器|编辑器|代码|音乐|邮件|备忘录|微信|飞书|访达)$"
+        r"|^把(?P<app_before>终端|浏览器|编辑器|代码|音乐|邮件|备忘录|微信|飞书|访达)"
+        r"(?:打开|开|启动)$",
+        slots=(
+            _slot("app_after", "app", _app_name),
+            _slot("app_before", "app", _app_name),
+        ),
     ),
     RuleSpec(
         "R039",
@@ -1199,7 +1259,8 @@ RULES: list[RuleSpec] = [
         200,
         r"^(?:打开|开启|启动|运行|open|launch)"
         r"(?!(?:https?://|www\.|.*\.(?:com|cn|org|net|io|dev|ai|co|me|top|xyz)|"
-        r".*(?:文件夹|标签页|窗口)$))"
+        r".*(?:文件夹|标签页|窗口|快捷指令|流程|自动化)$|"
+        r"brewupdate|brewupgrade|npminstall|npmrunbuild|gitpull|gitfetch))"
         r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})"
         r"(?:这个(?:应用|软件|app))?$",
         slots=(_slot("app", "app", _app_name),),
@@ -1218,7 +1279,7 @@ RULES: list[RuleSpec] = [
         "R041",
         "app.quit",
         210,
-        r"^(?!(?:.*标签页?$|.*窗口$))"
+        r"^(?!(?:.*标签页?$|.*窗口$|.*对话$))"
         r"(?:退出|关闭|关掉|关了|quit|close)"
         r"(?P<app_after>[\w\u4e00-\u9fff .+#_-]{1,30})"
         r"(?:这个(?:应用|软件))?$"
@@ -1237,8 +1298,13 @@ RULES: list[RuleSpec] = [
         220,
         r"^(?!(?:.*标签页?$|.*窗口$))"
         r"(?:切到|切换到|回到|跳到|switchto|goto)"
-        r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})$",
+        r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})$"
+        r"|^打开刚才那个窗口$",
         slots=(_slot("app", "app", _app_name),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "app": "previous_window" if normalize_intent_text(raw) == "打开刚才那个窗口" else slots["app"],
+        },
     ),
     RuleSpec(
         "R044",
@@ -1257,10 +1323,12 @@ RULES: list[RuleSpec] = [
         230,
         r"^(?:把)?(?:这个)?窗口(?:放|挪|移|靠)(?:到|去)?"
         r"(?P<position>左边|右边|左侧|右侧|左半屏|右半屏|上面|下面|左|右)$"
-        r"|^(?P<position_alt>左半屏|右半屏|左分屏|右分屏)$",
+        r"|^(?P<position_alt>左半屏|右半屏|左分屏|右分屏)$"
+        r"|^tile(?P<position_en>left|right)$",
         slots=(
             _slot("position", "position", _window_position),
             _slot("position_alt", "position", _window_position),
+            _slot("position_en", "position", _window_position),
         ),
     ),
     RuleSpec(
@@ -1276,8 +1344,12 @@ RULES: list[RuleSpec] = [
         "window.size",
         240,
         r"^(?P<action>最大化|最小化|还原窗口|恢复窗口|把窗口收起来|"
-        r"收起窗口|maximize|minimize)$",
-        slots=(_slot("action", "action", _window_size_action),),
+        r"收起窗口|maximize|minimize)$"
+        r"|^(?P<action_window>最大化|最小化|还原|恢复)(?:这个)?窗口$",
+        slots=(
+            _slot("action", "action", _window_size_action),
+            _slot("action_window", "action", _window_size_action),
+        ),
     ),
     RuleSpec(
         "R048",
@@ -1292,8 +1364,13 @@ RULES: list[RuleSpec] = [
         250,
         r"^(?:把)?(?:窗口)?(?:移|挪|放|换)(?:到|去)?"
         r"(?P<target>另一个屏幕|另一块屏|下个显示器|主显示器|主屏|"
-        r"外接屏|右边那块屏|第二块屏)$",
+        r"外接屏|右边那块屏|第二块屏)$"
+        r"|^moveto(?P<target_en>seconddisplay)$",
         slots=(_slot("target", "target", _display_target),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "target": "next" if normalize_intent_text(raw) == "movetoseconddisplay" else slots["target"],
+        },
     ),
     RuleSpec(
         "A027",
@@ -1301,7 +1378,9 @@ RULES: list[RuleSpec] = [
         258,
         r"^左边放(?P<left>.+?),右边放(?P<right>.+?)(?:左右分屏)?$"
         r"|^(?P<first>.+?)和(?P<second>.+?)(?:左右分屏|并排|平铺)$"
-        r"|^上面(?P<top>.+?)下面(?P<bottom>.+?)$",
+        r"|^上面(?P<top>.+?)下面(?P<bottom>.+?)$"
+        r"|^把这?(?P<count>\d)个窗口平铺$"
+        r"|^(?P<left_side>.+?)左边,?(?P<right_side>.+?)右边$",
         source="Top50补充",
         slots=(
             _slot("left", "left", str),
@@ -1310,6 +1389,9 @@ RULES: list[RuleSpec] = [
             _slot("second", "second", str),
             _slot("top", "top", str),
             _slot("bottom", "bottom", str),
+            _slot("count", "count", int),
+            _slot("left_side", "left", str),
+            _slot("right_side", "right", str),
         ),
         postprocess=_layout_slots,
     ),
@@ -1346,15 +1428,19 @@ RULES: list[RuleSpec] = [
         "R055",
         "tab.navigate",
         269,
-        r"^(?:切到|切换到|跳到|打开)?第(?P<index>\d{1,2})(?:个)?标签页?$",
-        slots=(_slot("index", "index", lambda value: _clamp_int(value, 1, 99)),),
+        r"^(?:切到|切换到|跳到|打开)?第(?P<index>\d{1,2})(?:个)?标签页?$"
+        r"|^跳到(?P<title>.+)那个标签页?$",
+        slots=(
+            _slot("index", "index", lambda value: _clamp_int(value, 1, 99)),
+            _slot("title", "title", str),
+        ),
     ),
     RuleSpec(
         "R054",
         "tab.navigate",
         270,
         r"^(?P<direction>下一个|上一个|前一个)标签页?$"
-        r"|^(?:切|换)(?:到)?(?P<direction_alt>下一个|上一个)标签页?$"
+        r"|^(?:切|换|回到)(?:到)?(?P<direction_alt>下一个|上一个)标签页?$"
         r"|^nexttab$",
         slots=(
             _slot("direction", "direction", _tab_direction),
@@ -1435,7 +1521,7 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "R063",
         "shortcut.run",
-        300,
+        193,
         r"^(?:跑一下|跑|运行|执行|启动|run)"
         r"(?:我的)?[『「\"']?(?P<name>[^』」\"']{1,40})[』」\"']?"
         r"(?:这个)?(?:快捷指令|流程|自动化)?$",
@@ -1446,7 +1532,7 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "R064",
         "shortcut.list",
-        301,
+        194,
         r"^(?:我有哪些快捷指令|列一下(?:能跑的)?(?:流程|快捷指令)|"
         r"看看我的自动化|listmyshortcuts)$",
         risk="R0",
@@ -1461,7 +1547,7 @@ RULES: list[RuleSpec] = [
         r"(?:叫做|起个名字叫|设为)(?P<target_move>.{1,60})$"
         r"|^(?:记住,?)?(?P<alias_remember>[^,，]{1,20})"
         r"(?:就是|叫做)(?P<target_remember>.{1,60})$"
-        r"|^设置一个口令叫(?P<alias_password>.{1,20})$",
+        r"|^设置(?:一个|1个)口令叫(?P<alias_password>.{1,20})$",
         risk="R2",
         path="escalate",
         slots=(
@@ -1490,7 +1576,7 @@ RULES: list[RuleSpec] = [
         r"^把(?P<alias_move>.{1,20}?)叫做(?P<target_move>.{1,60})$"
         r"|^(?:记住,?)?(?P<alias_remember>[^,，]{1,20})"
         r"就是(?P<target_remember>.{1,60})$"
-        r"|^设置一个口令叫(?P<alias_password>.{1,20})$",
+        r"|^设置(?:一个|1个)口令叫(?P<alias_password>.{1,20})$",
         risk="R2",
         path="escalate",
         source="Top50补充",
@@ -1505,9 +1591,70 @@ RULES: list[RuleSpec] = [
         postprocess=_alias_slots,
     ),
     RuleSpec(
+        "A063",
+        "shortcut.run",
+        193,
+        r"^(?:启动|运行|执行|跑)(?:那个)?"
+        r"(?P<name>.+?)(?:这个)?(?:快捷指令|流程|自动化)$",
+        risk="R2",
+        source="Top50补充",
+        slots=(_slot("name", "name", str),),
+        fixed=(("requires_confirmation", True),),
+    ),
+    RuleSpec(
+        "A039",
+        "app.open",
+        193,
+        r"^(?:打开|启动|运行|open|launch)"
+        r"(?P<app>xcode|safari|chrome|终端|terminal|微信|音乐|邮件|备忘录)$",
+        source="Top50补充",
+        slots=(_slot("app", "app", _app_name),),
+    ),
+    RuleSpec(
+        "A062",
+        "shortcut.run",
+        193,
+        r"^(?:跑一下|跑|运行|执行|启动|run)"
+        r"(?!(?:我的)?(?:xcode|safari|chrome|终端|terminal|微信|音乐|邮件|备忘录))"
+        r"(?P<name>.+?)(?:这个)?(?:快捷指令|流程|自动化)?$",
+        risk="R2",
+        source="Top50补充",
+        slots=(_slot("name", "name", _shortcut_name),),
+        fixed=(("requires_confirmation", True),),
+    ),
+    RuleSpec(
+        "A064",
+        "shortcut.list",
+        194,
+        r"^有没有跟(?P<filter>.+)相关(?:的)?$",
+        risk="R0",
+        source="Top50补充",
+        slots=(_slot("filter", "filter", str),),
+    ),
+    RuleSpec(
+        "A065",
+        "shell.run",
+        192,
+        r"^看看当前目录有什么$",
+        risk="R2",
+        source="Top50补充",
+        fixed=(("command", "ls"), ("shell_enabled", False), ("read_only", True)),
+    ),
+    RuleSpec(
+        "A068",
+        "custom.alias.create",
+        319,
+        r"^给这个快捷指令起个名字叫(?P<alias>.+)$",
+        risk="R2",
+        path="escalate",
+        source="Top50补充",
+        slots=(_slot("alias", "alias", str),),
+        fixed=(("target", "current_shortcut"), ("requires_confirmation", True)),
+    ),
+    RuleSpec(
         "R065",
         "shell.run",
-        299,
+        192,
         r"^(?:跑一下|跑|执行|运行)?"
         r"(?P<command>gitstatus|gitdiff|gitlog|ls|pwd|date|whoami|df|uptime)$",
         risk="R2",
@@ -1517,7 +1664,7 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "R066",
         "shell.run",
-        299,
+        192,
         r"^(?:跑一下|跑|执行|运行)?"
         r"(?P<command>npminstall|npmrunbuild|brewupdate|brewupgrade|"
         r"gitpull|gitfetch)$",
@@ -1533,10 +1680,15 @@ RULES: list[RuleSpec] = [
         r"应用程序文件夹|访达|finder|downloads|desktop)$"
         r"|^(?:打开|open)(?!(?:.*菜单))"
         r"(?!(?:safari|chrome|终端|terminal|xcode|微信|音乐|邮件))"
-        r"(?P<query>(?=.*(?:\.pdf|\.md|\.txt|readme|文件|桌面上的|下载里的)).+)$",
+        r"(?P<query>(?=.*(?:\.pdf|\.md|\.txt|readme|文件|桌面上的|下载里的)).+)$"
+        r"|^把(?P<query_reverse>.+?)(?:打开)$"
+        r"|^用(?P<app_name>.+?)打开(?P<query_with_app>.+)$",
         slots=(
             _slot("folder", "folder", str),
             _slot("query", "query", str),
+            _slot("query_reverse", "query", str),
+            _slot("app_name", "app", str),
+            _slot("query_with_app", "query", str),
         ),
         fixed=(("target_type", "file"),),
         postprocess=_open_folder_slots,
@@ -1550,7 +1702,8 @@ RULES: list[RuleSpec] = [
         r"(?:成(?P<pattern>.+))?$"
         r"|^(?:整理)(?P<location_alt>下载文件夹|下载|桌面|文稿)$"
         r"|^(?P<location_batch>这些截图|这批文件)(?:按(?P<rule_alt>类型|日期|名称))?"
-        r"(?:归类|重命名)(?:成(?P<pattern_alt>.+))?$",
+        r"(?:归类|重命名)(?:成(?P<pattern_alt>.+))?$"
+        r"|^organize(?P<location_en>mydownloads)by(?P<rule_en>type|date|name)$",
         risk="R2",
         path="escalate",
         source="Top50补充",
@@ -1562,8 +1715,18 @@ RULES: list[RuleSpec] = [
             _slot("location_batch", "location", str),
             _slot("rule_alt", "rule", _organize_rule),
             _slot("pattern_alt", "pattern", str),
+            _slot("location_en", "location", str),
+            _slot("rule_en", "rule", str),
         ),
         fixed=(("requires_confirmation", True),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            **(
+                {"location": "downloads", "rule": f"by_{slots['rule']}"}
+                if normalize_intent_text(raw).startswith("organize")
+                else {}
+            ),
+        },
     ),
     RuleSpec(
         "A050",
@@ -1571,7 +1734,8 @@ RULES: list[RuleSpec] = [
         481,
         r"^(?:把)?(?P<target>.+?)(?:扔进|扔到|扔|移入)(?:废纸篓|垃圾桶)$"
         r"|^(?:删掉|删除|清理)(?P<target_after>.+)$"
-        r"|^(?:把)?(?P<target_before>.+?)清空$",
+        r"|^(?:把)?(?P<target_before>.+?)清空$"
+        r"|^delete(?P<target_en>.+)$",
         risk="R3",
         path="escalate",
         source="Top50补充",
@@ -1579,6 +1743,7 @@ RULES: list[RuleSpec] = [
             _slot("target", "target", str),
             _slot("target_after", "target", str),
             _slot("target_before", "target", str),
+            _slot("target_en", "target", str),
         ),
         postprocess=_trash_slots,
     ),
@@ -1589,9 +1754,24 @@ RULES: list[RuleSpec] = [
         r"^(?:找一下|找找|找|搜一下|搜索|搜|find)"
         r"(?=[^\n]*(?:文件|文件夹|pdf|截图|图片|文档|表格|桌面|下载|文稿|"
         r"报价单|发票|简历|readme|resume|excel|code))"
-        r"(?P<query>.{1,60})$",
+        r"(?P<query>.{1,60})$"
+        r"|^(?P<yesterday_file>我昨天存的那个截图在哪)$"
+        r"|^桌面上有哪些(?P<desktop_kind>excel)$",
         risk="R0",
         slots=(_slot("query", "query", str),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            **(
+                {"query": "截图", "location": "home", "time_range": "yesterday"}
+                if "yesterday_file" in slots
+                else {}
+            ),
+            **(
+                {"query": slots["desktop_kind"], "location": "desktop", "kind": "doc"}
+                if "desktop_kind" in slots
+                else {}
+            ),
+        },
     ),
     RuleSpec(
         "R071",
@@ -1605,6 +1785,17 @@ RULES: list[RuleSpec] = [
         slots=(_slot("object", "focus", str),),
         fixed=(("question", None),),
         exempt=("G-2",),
+    ),
+    RuleSpec(
+        "A037",
+        "screen.explain",
+        409,
+        r"^解释(?P<scope>选中的这段|这段|当前窗口|屏幕上的内容)$"
+        r"|^whatdoesthiserrormean$",
+        risk="R0",
+        path="escalate",
+        source="Top50补充",
+        slots=(_slot("scope", "focus", _screen_scope),),
     ),
     RuleSpec(
         "R072",
@@ -1622,18 +1813,29 @@ RULES: list[RuleSpec] = [
         "screen.summarize",
         412,
         r"^(?P<scope>这屏|这个页面|当前文档|选中内容|选中的)"
-        r"(?:讲了啥|讲了什么|的内容)$",
+        r"(?:讲了啥|讲了什么|的内容)$"
+        r"|^(?:把)?(?P<scope_three>选中内容|当前文档)(?:概括成三点)$"
+        r"|^(?:详细)?总结(?P<scope_detail>当前文档|这个页面|这屏)$"
+        r"|^summarizethispage$",
         risk="R0",
         path="escalate",
         source="Top50补充",
-        slots=(_slot("scope", "scope", _screen_scope),),
+        slots=(
+            _slot("scope", "scope", _screen_scope),
+            _slot("scope_three", "scope", _screen_scope),
+            _slot("scope_detail", "scope", _screen_scope),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "scope": slots.get("scope", "page"),
+        },
     ),
     RuleSpec(
         "R069",
         "screen.extract",
         400,
         r"^(?:提取|复制|抓取)(?:一下)?"
-        r"(?:(?P<scope>选中的?|当前窗口|屏幕上)(?:的)?)?"
+        r"(?:(?P<scope>选中的?|当前窗口|屏幕上)(?:的)?|(?P<this>这段))?"
         r"(?P<type>文字|文本|表格|代码|链接|内容)$"
         r"|^(?:把)?(?P<source>图里的文字|屏幕上的表格|这段代码|这个页面的链接)"
         r"(?:都)?(?:提出来|抓出来|复制)$"
@@ -1655,8 +1857,9 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "A040",
         "screen.qa",
-        413,
-        r"^(?P<question>(?:这页里|当前文档|这个表格|屏幕上|这份合同).+)$",
+        415,
+        r"^(?!(?:屏幕上.*看不懂))"
+        r"(?P<question>(?:这页里|当前文档|这个表格|屏幕上|这份合同).+)$",
         risk="R0",
         path="escalate",
         source="Top50补充",
@@ -1666,7 +1869,7 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "A041",
         "screen.translate",
-        414,
+        402,
         r"^(?:把)?(?P<scope>这页|当前窗口|屏幕|选中的这段)"
         r"(?:翻译|翻)(?:成|一下)?"
         r"(?P<language>中文|英文|日文|english|chinese|japanese)?$"
@@ -1693,7 +1896,8 @@ RULES: list[RuleSpec] = [
         "R073",
         "agent.stop",
         1,
-        r"^(?P<scope>停|停下|停止|别说了|闭嘴|取消|不用做了|stop|cancel)$",
+        r"^(?P<scope>停|停下|停止|别说了|闭嘴|取消|不用做了|stop|cancel)$"
+        r"|^(?:停下|停),?(?:不用做了|别做了)$",
         risk="R0",
         fixed=(("scope", "all"),),
         exempt=("G-3", "G-7"),
@@ -1725,7 +1929,7 @@ RULES: list[RuleSpec] = [
         "agent.undo_last",
         119,
         r"^(?:撤销刚才的(?:操作|动作)|把刚才那一串(?:都)?退回去|"
-        r"恢复原样|还原|别改了)$",
+        r"恢复原样|还原|别改了|undo刚才那步|别改了,?还原)$",
         fixed=(("scope", "last_action"), ("steps", 1)),
         exempt=("G-3",),
     ),
@@ -1740,7 +1944,7 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "R077",
         "session.control",
-        421,
+        114,
         r"^(?:说)?(?P<action>慢一点|快一点|慢点|快点|详细点|详细一点|"
         r"简短一点|简短点|大声点说|小声点说)$",
         risk="R0",
@@ -1750,7 +1954,7 @@ RULES: list[RuleSpec] = [
         "R078",
         "session.control",
         422,
-        r"^(?P<action>别出声只显示文字|只显示文字|静音模式|退出对话|结束对话|退出|exit)$",
+        r"^(?P<action>别出声,?只显示文字|只显示文字|静音模式|退出对话|结束对话|退出|exit)$",
         risk="R0",
         slots=(_slot("action", "action", _session_control_action),),
         exempt=("G-3",),
@@ -1760,12 +1964,13 @@ RULES: list[RuleSpec] = [
         "agent.cross_app_transfer",
         423,
         r"^(?:把)?(?P<source>选中的内容|选中内容|这段|这个页面的要点|邮件正文)"
-        r"(?P<transform_text>总结(?:一下)?|翻译成英文|提炼成待办)?"
+        r"(?P<transform_text>总结(?:一下)?|(?:翻译|翻)成英文|提炼成待办)?"
         r"(?P<verb>放到|复制到|追加到|整理到|放进)"
-        r"(?P<destination>备忘录|微信|Numbers|文档|提醒事项)(?:输入框|新建一条|末尾)?$"
+        r"(?P<destination>备忘录|微信|numbers|文档|当前文档|提醒事项)"
+        r"(?:输入框|新建一条|末尾)?$"
         r"|^(?P<verb_before>复制|放到|整理到)"
         r"(?P<source_before>这段|选中内容|这个页面的要点)"
-        r"(?:到)?(?P<destination_before>备忘录|微信|Numbers|文档|提醒事项)"
+        r"(?:到)?(?P<destination_before>备忘录|微信|numbers|文档|当前文档|提醒事项)"
         r"(?:输入框|新建一条|末尾)?$",
         risk="R2",
         path="escalate",
@@ -1809,7 +2014,7 @@ def match_intent(
     text: str,
     context: Mapping[str, object] | None = None,
 ) -> IntentMatch | None:
-    """返回首个命中意图；任何护栏命中或红线都返回 None。"""
+    """返回首个命中意图；红线返回显式 blocked 结果。"""
     context = context or {}
     if not text.strip():
         return None
@@ -1824,6 +2029,18 @@ def match_intent(
 
     if text.rstrip().endswith(("?", "？")):
         return None
+
+    if DENY.search(normalized):
+        return IntentMatch(
+            intent="blocked",
+            slots={"reason": "permanent_redline"},
+            rid="DENY",
+            risk="R3",
+            path="blocked",
+            confidence=1.0,
+            reason="permanent-redline",
+            source="永久拒绝护栏",
+        )
 
     # 口述前缀优先于其他规则，避免正文里的“打开”“删除”等被误识别。
     dictation_pattern = re.compile(
@@ -1846,9 +2063,6 @@ def match_intent(
             source="80条规则",
         )
 
-    if DENY.search(normalized):
-        return None
-
     if context.get("mode") == "dictate":
         if not _is_dictation_control(normalized):
             return IntentMatch(
@@ -1870,7 +2084,7 @@ def match_intent(
             continue
         guard_reason = _rule_guard_reason(normalized, rule)
         if guard_reason is not None:
-            return None
+            continue
         confidence = 0.95
         if rule.rid in {"R005", "R006"} and not re.search(r"音量|声音", normalized):
             confidence = 0.8
@@ -1910,5 +2124,7 @@ def _is_dictation_control(normalized: str) -> bool:
 
 def recognized_intent_notice(match: IntentMatch) -> str:
     """未接入执行时给出明确、简短且不假装执行成功的提示。"""
+    if match.intent == "blocked":
+        return "这条指令触发安全红线，已拒绝执行"
     meta = INTENT_CATALOG[match.intent]
     return f"已识别意图：{meta.name}；该能力当前只完成识别，尚未接入执行"
