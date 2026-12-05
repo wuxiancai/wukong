@@ -6,8 +6,6 @@ import asr_normalize
 
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "asr_variants.jsonl"
-APP_NAME_ALIASES = {"终端": "Terminal"}
-READ_ALOUD_ALIASES = {"朗读剪贴板上的内容": "朗读剪贴板内容"}
 
 
 class AsrNormalizeTest(unittest.TestCase):
@@ -70,9 +68,11 @@ class AsrNormalizeTest(unittest.TestCase):
             ("打开一个终端", "app.open"),
             ("开一个中端", "app.open"),
             ("朗读简帖版内容", "text.read_aloud"),
+            ("朗读简帖版", "text.read_aloud"),
             ("读一下上一条回复", "text.read_aloud"),
             ("应量调到30%", "volume.set"),
             ("音量调到30%", "volume.set"),
+            ("音量调整到30%", "volume.set"),
         ]
         for text, family in cases:
             with self.subTest(text=text):
@@ -87,6 +87,8 @@ class AsrNormalizeTest(unittest.TestCase):
             "为什么朗读不了",
             "别打开终端",
             "帮我写：打开 Safari 然后搜索天气",
+            "打开终端？",
+            "音量调到30%？",
         ]
         for text in utterances:
             with self.subTest(text=text):
@@ -106,13 +108,14 @@ class AsrNormalizeTest(unittest.TestCase):
             for line in FIXTURE_PATH.read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 8)
 
         candidate_sets = {
-            "volume.set": ["音量"],
+            "volume.set": ["音量", "声音"],
             "text.read_aloud": [
                 "朗读剪贴板内容",
                 "朗读剪贴板上的内容",
+                "朗读剪贴板",
                 "读一下上一条回复",
                 "全读",
                 "不读",
@@ -127,15 +130,21 @@ class AsrNormalizeTest(unittest.TestCase):
                 if actual_family is None:
                     actual_family = "none"
                 self.assertEqual(actual_family, record["family"])
+                expected_by_confidence = {
+                    "exact": "execute",
+                    "high": "execute",
+                    "low": "clarify",
+                    "none": "ignore",
+                }
+                self.assertEqual(
+                    record["expected"],
+                    expected_by_confidence[record["confidence"]],
+                )
                 result = asr_normalize.find_best_match(
                     record["raw"],
                     candidate_sets[record["family"]],
                 )
-                candidate = result.candidate
-                if candidate is not None:
-                    candidate = READ_ALOUD_ALIASES.get(candidate, candidate)
-                    candidate = APP_NAME_ALIASES.get(candidate, candidate)
-                self.assertEqual(candidate, record["candidate"])
+                self.assertEqual(result.candidate, record["candidate"])
                 self.assertEqual(result.confidence, record["confidence"])
 
 

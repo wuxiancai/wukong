@@ -179,6 +179,9 @@ def find_best_match(text: str, candidates: Sequence[str]) -> CanonicalMatch:
 
 def classify_command_family(text: str) -> str | None:
     """只识别明确电脑指令，拒绝问答、否定和普通提及。"""
+    if text.rstrip().endswith(("？", "?")):
+        return None
+
     normalized = normalize_asr_text(text)
     if not normalized:
         return None
@@ -203,7 +206,7 @@ def classify_command_family(text: str) -> str | None:
     read_match = read_aloud_pattern.fullmatch(normalized)
     if read_match:
         target = read_match.group("target")
-        target_markers = (
+        read_targets = (
             "剪贴板",
             "上一条回复",
             "刚才的回复",
@@ -214,19 +217,23 @@ def classify_command_family(text: str) -> str | None:
             "这段",
             "这条",
         )
-        if any(marker in target for marker in target_markers):
+        if find_best_match(target, read_targets).candidate is not None:
             return "text.read_aloud"
 
     volume_pattern = re.compile(
         r"^(?:请|帮我|麻烦|给我)?\s*(?:把|将)?\s*(?:系统|电脑)?\s*"
-        r"(?:音量|声音|应量)\s*"
-        r"(?:调|设|定|改|变|开|降|升|关)?\s*"
+        r"(?P<target>.+?)\s*"
+        r"(?:调整|调|设|定|改|变|开|降|升|关)?\s*"
         r"(?:到|成|至|为|=)?\s*"
         r"(?P<value>\d{1,3}%?|百分之[零一二两三四五六七八九十百]+|"
         r"大一点|小一点|大声一点|小声一点|静音|取消静音)$"
     )
-    if volume_pattern.fullmatch(normalized):
-        return "volume.set"
+    volume_match = volume_pattern.fullmatch(normalized)
+    if volume_match:
+        target = volume_match.group("target")
+        volume_targets = ("音量", "声音")
+        if find_best_match(target, volume_targets).candidate is not None:
+            return "volume.set"
 
     return None
 
