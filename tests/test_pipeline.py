@@ -1,5 +1,6 @@
 import io
 import json
+import tempfile
 import unittest
 import wave
 from contextlib import redirect_stdout
@@ -11,6 +12,11 @@ import main
 
 
 class PipelineTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.asr_log = self.enterContext(
+            patch.object(main, "append_asr_observation")
+        )
+
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()
         with (
@@ -116,6 +122,36 @@ class PipelineTest(unittest.TestCase):
         )
         rendered = output.getvalue()
         self.assertIn("命中意图识别：sys.appearance.toggle", rendered)
+        self.assertNotIn("进入 LLM 聊天", rendered)
+
+    def test_fuzzy_appearance_command_requests_repeat_without_app_open_or_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="打开生声模式"),
+            patch.object(main, "handle_app_open") as app_open,
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        app_open.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with(
+            "我听到的是「打开生声模式」，可能是「打开深色模式」。"
+            "请再重复一次完整指令"
+        )
+        rendered = output.getvalue()
+        self.assertIn("ASR候选纠正：打开深色模式（低置信）", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
 
     def test_recognized_non_app_intents_skip_broad_app_fastpath(self) -> None:
@@ -949,6 +985,37 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("进入 LLM 聊天", rendered)
         self.assertIn("助手回复：你好，我是大圣。", rendered)
         self.assertIn("正在朗读回复...", rendered)
+
+
+class ASRObservationTest(unittest.TestCase):
+    def test_append_asr_observation_writes_private_local_jsonl(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            log_path = Path(temp_dir) / "asr_observations.jsonl"
+            correction = main.correct_command_text("打开生声模式")
+            match = main.match_intent(correction.canonical_text)
+
+            main.append_asr_observation(
+                "打开生声模式",
+                correction,
+                match,
+                path=log_path,
+            )
+
+            records = [
+                json.loads(line)
+                for line in log_path.read_text(encoding="utf-8").splitlines()
+            ]
+            permissions = log_path.stat().st_mode & 0o777
+
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        self.assertEqual(record["raw_transcript"], "打开生声模式")
+        self.assertEqual(record["canonical_transcript"], "打开深色模式")
+        self.assertEqual(record["correction_confidence"], "low")
+        self.assertTrue(record["requires_confirmation"])
+        self.assertEqual(record["intent"], "sys.appearance.toggle")
+        self.assertNotIn("audio", record)
+        self.assertEqual(permissions, 0o600)
 
 
 if __name__ == "__main__":

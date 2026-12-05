@@ -6,3 +6,4 @@
 {"raw":"帮我写：打开 Safari 然后搜索天气","family":"none","expected":"ignore","candidate":null,"confidence":"none"}
 {"raw":"音量调整到30%","family":"volume.set","expected":"execute","candidate":"音量","confidence":"exact"}
 {"raw":"朗读简帖版","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板","confidence":"high"}
+{"raw":"打开生声模式","family":"app.open","expected":"clarify","candidate":"深色模式","confidence":"low","command_correction":"打开深色模式"}

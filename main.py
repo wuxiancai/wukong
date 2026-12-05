@@ -6,6 +6,7 @@ import subprocess
 import sys
 import wave
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
@@ -49,11 +50,13 @@ from fastpath import (
     handle_volume_command,
     is_probable_volume_command,
 )
-from intent_matcher import match_intent, recognized_intent_notice
+from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
 from asr_normalize import (
+    CommandCorrection,
     build_asr_prompt_hints,
     canonicalize_unique,
     classify_command_family,
+    correct_command_text,
     normalize_asr_text,
 )
 
@@ -78,6 +81,7 @@ CLIPBOARD_READ_CANDIDATES = frozenset(
 )
 COMMON_COMMAND_CLARIFICATION = "我没听清这条电脑指令，请再说一次完整名称"
 ENV_PATH = PROJECT_ROOT / ".env"
+ASR_OBSERVATION_PATH = PROJECT_ROOT / "reports" / "asr_observations.jsonl"
 LLM_PROVIDER_PRESETS = {
     "qwen": (
         "https://maas.qianwenaiapi.com/compatible-mode/v1",
@@ -119,6 +123,36 @@ class ReadAloudResult:
     handled: bool
     message: str | None = None
     speech_text: str | None = None
+
+
+def append_asr_observation(
+    raw_transcript: str,
+    correction: CommandCorrection,
+    match: IntentMatch | None,
+    *,
+    path: Path = ASR_OBSERVATION_PATH,
+) -> None:
+    """追加一行本地 ASR 观测，不保存音频或剪贴板正文。"""
+    payload: dict[str, object] = {
+        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "raw_transcript": raw_transcript,
+        "canonical_transcript": correction.canonical_text,
+        "correction_candidate": correction.candidate,
+        "correction_confidence": correction.confidence,
+        "correction_reason": correction.reason,
+        "requires_confirmation": correction.requires_confirmation,
+        "intent": match.intent if match is not None else None,
+        "rid": match.rid if match is not None else None,
+        "risk": match.risk if match is not None else None,
+        "path": match.path if match is not None else None,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
 
 
 def record_audio(output_path: Path) -> Path:
@@ -361,12 +395,20 @@ def chat_completion(text: str, config: LLMConfig | None = None) -> str:
 
 def classify_text(text: str) -> dict[str, object]:
     """供命令行验收 Top 50 意图识别，不执行命中的系统操作。"""
-    match = match_intent(text)
+    correction = correct_command_text(text)
+    match = match_intent(correction.canonical_text)
+    correction_fields = {
+        "canonical_text": correction.canonical_text,
+        "correction_candidate": correction.candidate,
+        "correction_confidence": correction.confidence,
+        "requires_confirmation": correction.requires_confirmation,
+    }
     if match is None:
-        return {"matched": False, "text": text}
+        return {"matched": False, "text": text, **correction_fields}
     return {
         "matched": True,
         "text": text,
+        **correction_fields,
         "intent": match.intent,
         "slots": match.slots,
         "rid": match.rid,
@@ -578,7 +620,32 @@ def run_voice_turn(state: SessionState) -> bool:
         transcript = transcribe_audio(audio_path)
     print(f"识别结果：{transcript}")
 
-    read_aloud = handle_read_aloud_command(transcript, state)
+    correction = correct_command_text(transcript)
+    working_transcript = (
+        correction.canonical_text
+        if correction.confidence in {"exact", "high", "low"}
+        else transcript
+    )
+    intent_match = match_intent(working_transcript)
+    try:
+        append_asr_observation(transcript, correction, intent_match)
+    except OSError:
+        print("ASR 观测日志写入失败，不影响本轮")
+
+    if correction.confidence == "low":
+        print(
+            f"ASR候选纠正：{correction.canonical_text}（低置信）"
+        )
+        prompt = (
+            f"我听到的是「{transcript}」，可能是「{correction.canonical_text}」。"
+            "请再重复一次完整指令"
+        )
+        respond(prompt, state, speaking_label="正在朗读确认提示...")
+        return True
+    if correction.confidence == "high" and correction.canonical_text != transcript:
+        print(f"ASR命令归一：{transcript} -> {correction.canonical_text}")
+
+    read_aloud = handle_read_aloud_command(working_transcript, state)
     if read_aloud.handled:
         print("命中剪贴板朗读")
         if read_aloud.message is not None:
@@ -589,7 +656,7 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
 
     was_silent = state.silent_mode
-    session_reply, should_exit = handle_session_command(transcript, state)
+    session_reply, should_exit = handle_session_command(working_transcript, state)
     if should_exit:
         print("已退出连续会话。")
         return False
@@ -607,7 +674,6 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    intent_match = match_intent(transcript)
     if intent_match is not None and intent_match.intent == "blocked":
         print("命中永久拒绝护栏")
         respond(
@@ -619,31 +685,31 @@ def run_voice_turn(state: SessionState) -> bool:
 
     # 只有未识别或明确为 app.open 时才进入宽泛应用解析，避免吞掉其他意图。
     if intent_match is None or intent_match.intent == "app.open":
-        app_reply = handle_app_open(transcript)
+        app_reply = handle_app_open(working_transcript)
         if app_reply is not None:
             print("命中应用打开快路径")
             respond(app_reply, state, speaking_label="正在朗读结果...")
             return True
 
-    volume_reply = handle_volume_command(transcript)
+    volume_reply = handle_volume_command(working_transcript)
     if volume_reply is not None:
         print("命中音量快路径")
         respond(volume_reply, state, speaking_label="正在朗读确认...")
         return True
 
-    status_reply = handle_status_query(transcript)
+    status_reply = handle_status_query(working_transcript)
     if status_reply is not None:
         print("命中系统状态快路径")
         respond(status_reply, state, speaking_label="正在朗读结果...")
         return True
 
-    file_reply = handle_file_find(transcript)
+    file_reply = handle_file_find(working_transcript)
     if file_reply is not None:
         print("命中文件查找快路径")
         respond(file_reply, state, speaking_label="正在朗读结果...")
         return True
 
-    shortcut_reply = handle_shortcut_list(transcript)
+    shortcut_reply = handle_shortcut_list(working_transcript)
     if shortcut_reply is not None:
         print("命中快捷指令列表快路径")
         respond(shortcut_reply, state, speaking_label="正在朗读结果...")
@@ -659,13 +725,13 @@ def run_voice_turn(state: SessionState) -> bool:
         respond(reply, state, speaking_label="正在朗读识别结果...")
         return True
 
-    if is_probable_volume_command(transcript):
+    if is_probable_volume_command(working_transcript):
         prompt = "我没听清这条音量指令，请再说一次"
         print("未命中音量快路径：疑似音量指令")
         respond(prompt, state, speaking_label="正在朗读提示...")
         return True
 
-    if classify_command_family(transcript) is not None:
+    if classify_command_family(working_transcript) is not None:
         print("未命中快路径：疑似电脑指令")
         respond(
             COMMON_COMMAND_CLARIFICATION,
@@ -676,7 +742,7 @@ def run_voice_turn(state: SessionState) -> bool:
 
     print("进入 LLM 聊天")
     print("正在请求 LLM 回复...")
-    reply = chat_completion(transcript)
+    reply = chat_completion(working_transcript)
     respond(reply, state, speaking_label="正在朗读回复...")
     return True
 

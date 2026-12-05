@@ -105,12 +105,54 @@ class AsrNormalizeTest(unittest.TestCase):
                 self.assertIsNone(asr_normalize.classify_command_family(text))
 
     def test_prompt_hints_use_central_vocabulary(self) -> None:
-        self.assertEqual(
-            asr_normalize.build_asr_prompt_hints(),
-            "以下是普通话的简体中文句子。用户可能会说："
-            "朗读剪贴板内容、读一下上一条回复、全读、不读、"
-            "开个终端、打开 Terminal、Safari、音量、静音。",
-        )
+        prompt = asr_normalize.build_asr_prompt_hints()
+        for phrase in (
+            "打开深色模式",
+            "切换到浅色模式",
+            "外观模式",
+            "音量",
+            "静音",
+            "截图",
+            "专注模式",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, prompt)
+
+    def test_corrects_fuzzy_appearance_command_without_global_alias(self) -> None:
+        result = asr_normalize.correct_command_text("打开生声模式")
+
+        self.assertEqual(result.canonical_text, "打开深色模式")
+        self.assertEqual(result.candidate, "深色模式")
+        self.assertEqual(result.confidence, "low")
+        self.assertTrue(result.requires_confirmation)
+
+    def test_command_correction_keeps_exact_and_aliases(self) -> None:
+        cases = [
+            ("打开深色模式", "打开深色模式", "深色模式", "exact"),
+            ("切换到夜间模式", "切换到深色模式", "深色模式", "high"),
+            ("换成亮色模式", "换成浅色模式", "浅色模式", "high"),
+        ]
+        for raw, canonical, candidate, confidence in cases:
+            with self.subTest(raw=raw):
+                result = asr_normalize.correct_command_text(raw)
+                self.assertEqual(result.canonical_text, canonical)
+                self.assertEqual(result.candidate, candidate)
+                self.assertEqual(result.confidence, confidence)
+                self.assertFalse(result.requires_confirmation)
+
+    def test_command_correction_guards_conditions_and_unrelated_modes(self) -> None:
+        for raw in (
+            "如果打开生声模式的话",
+            "你觉得生声模式好看吗",
+            "打开保护模式",
+            "生声模式",
+        ):
+            with self.subTest(raw=raw):
+                result = asr_normalize.correct_command_text(raw)
+                self.assertEqual(result.canonical_text, raw)
+                self.assertIsNone(result.candidate)
+                self.assertEqual(result.confidence, "none")
+                self.assertFalse(result.requires_confirmation)
 
     def test_corpus_records_route_to_expected_families_and_candidates(self) -> None:
         records = [
@@ -118,7 +160,7 @@ class AsrNormalizeTest(unittest.TestCase):
             for line in FIXTURE_PATH.read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
-        self.assertEqual(len(records), 8)
+        self.assertEqual(len(records), 9)
 
         candidate_sets = {
             "volume.set": ["音量", "声音"],
@@ -136,6 +178,15 @@ class AsrNormalizeTest(unittest.TestCase):
 
         for record in records:
             with self.subTest(raw=record["raw"]):
+                if "command_correction" in record:
+                    result = asr_normalize.correct_command_text(record["raw"])
+                    self.assertEqual(
+                        result.canonical_text,
+                        record["command_correction"],
+                    )
+                    self.assertEqual(result.candidate, record["candidate"])
+                    self.assertEqual(result.confidence, record["confidence"])
+                    continue
                 actual_family = asr_normalize.classify_command_family(record["raw"])
                 if actual_family is None:
                     actual_family = "none"

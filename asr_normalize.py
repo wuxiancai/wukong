@@ -13,6 +13,7 @@ from zhconv import convert
 PINYIN_THRESHOLD = 0.86
 CHAR_THRESHOLD = 0.45
 MARGIN_THRESHOLD = 0.08
+COMMAND_CORRECTION_THRESHOLD = 0.75
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,54 @@ class PhoneticMatch:
 class CanonicalMatch:
     candidate: str | None
     confidence: str
+
+
+@dataclass(frozen=True)
+class CommandCorrection:
+    original_text: str
+    canonical_text: str
+    candidate: str | None
+    confidence: str
+    reason: str
+
+    @property
+    def requires_confirmation(self) -> bool:
+        return self.confidence == "low"
+
+
+APPEARANCE_CANDIDATES = ("深色模式", "浅色模式")
+APPEARANCE_ALIASES = {
+    "暗黑模式": "深色模式",
+    "夜间模式": "深色模式",
+    "晚上模式": "深色模式",
+    "亮色模式": "浅色模式",
+    "白天模式": "浅色模式",
+}
+MODE_COMMAND_PATTERN = re.compile(
+    r"^(?P<prefix>.*?)(?P<action>切换到|切换成|换成|切成|换到|打开|开启|进入)"
+    r"(?P<target>[^，。！？\s]+模式)$"
+)
+COMMAND_GUARD_PATTERN = re.compile(
+    r"^(?:如果|要是|假如|假设|万一|别|不要|不用|怎么|如何|为什么|"
+    r"你觉得|是不是|对不对|好不好)"
+    r"|(?:的话|吗)$"
+)
+ASR_PROMPT_COMMANDS = (
+    "打开深色模式",
+    "切换到浅色模式",
+    "外观模式",
+    "音量",
+    "静音",
+    "截图",
+    "专注模式",
+    "锁屏",
+    "打开终端",
+    "打开浏览器",
+    "朗读剪贴板内容",
+    "读一下上一条回复",
+    "全读",
+    "不读",
+)
 
 
 def normalize_asr_text(text: str) -> str:
@@ -178,6 +227,51 @@ def find_best_match(text: str, candidates: Sequence[str]) -> CanonicalMatch:
     return best
 
 
+def correct_command_text(text: str) -> CommandCorrection:
+    """只纠正明确命令结构中的外观模式候选，不做全局同音替换。"""
+    normalized = normalize_asr_text(text)
+    if not normalized:
+        return CommandCorrection(text, "", None, "none", "empty")
+    if COMMAND_GUARD_PATTERN.search(normalized):
+        return CommandCorrection(text, normalized, None, "none", "guard")
+
+    match = MODE_COMMAND_PATTERN.fullmatch(normalized)
+    if match is None:
+        return CommandCorrection(text, normalized, None, "none", "no-mode-command")
+
+    target = match.group("target")
+    canonical_candidate = APPEARANCE_ALIASES.get(target, target)
+    prefix = match.group("prefix")
+    action = match.group("action")
+    canonical_text = f"{prefix}{action}{canonical_candidate}"
+
+    if canonical_candidate in APPEARANCE_CANDIDATES:
+        confidence = "exact" if target == canonical_candidate else "high"
+        return CommandCorrection(
+            original_text=text,
+            canonical_text=canonical_text,
+            candidate=canonical_candidate,
+            confidence=confidence,
+            reason="known-appearance-command",
+        )
+
+    ranked = rank_phonetic_matches(target, APPEARANCE_CANDIDATES)
+    if not ranked:
+        return CommandCorrection(text, normalized, None, "none", "no-candidate")
+    top = ranked[0]
+    margin = top.score - ranked[1].score if len(ranked) > 1 else 1.0
+    if top.score < COMMAND_CORRECTION_THRESHOLD or margin < MARGIN_THRESHOLD:
+        return CommandCorrection(text, normalized, None, "none", "below-threshold")
+
+    return CommandCorrection(
+        original_text=text,
+        canonical_text=f"{prefix}{action}{top.candidate}",
+        candidate=top.candidate,
+        confidence="low",
+        reason="unique-fuzzy-candidate",
+    )
+
+
 def classify_command_family(text: str) -> str | None:
     """只识别明确电脑指令，拒绝问答、否定和普通提及。"""
     if text.rstrip().endswith(("？", "?")):
@@ -241,8 +335,6 @@ def classify_command_family(text: str) -> str | None:
 
 def build_asr_prompt_hints() -> str:
     """生成统一的 whisper 初始提示。"""
-    return (
-        "以下是普通话的简体中文句子。用户可能会说："
-        "朗读剪贴板内容、读一下上一条回复、全读、不读、"
-        "开个终端、打开 Terminal、Safari、音量、静音。"
+    return "以下是普通话的简体中文命令。用户可能会说：" + "、".join(
+        ASR_PROMPT_COMMANDS
     )
