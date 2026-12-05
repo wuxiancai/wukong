@@ -1,0 +1,371 @@
+"""macOS 系统权限适配、主链路分流与敏感文本脱敏。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+import subprocess
+from typing import Protocol, Sequence
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+PERMISSION_HELPER = PROJECT_ROOT / ".build" / "dasheng-permissions"
+PERMISSION_SETTINGS_URL = (
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+)
+
+
+class CommandRunner(Protocol):
+    def run(
+        self,
+        arguments: Sequence[str],
+        *,
+        input_text: str | None = None,
+    ) -> dict[str, object]: ...
+
+
+class PermissionUnavailable(RuntimeError):
+    """权限缺失或执行中被撤销，可由主流程转换为中文降级提示。"""
+
+    def __init__(self, permission: str, code: str, message: str) -> None:
+        super().__init__(message)
+        self.permission = permission
+        self.code = code
+        self.message = message
+
+
+class NativePermissionRunner:
+    def __init__(
+        self,
+        helper: Path = PERMISSION_HELPER,
+        *,
+        timeout: float = 15,
+    ) -> None:
+        self.helper = helper
+        self.timeout = timeout
+
+    def run(
+        self,
+        arguments: Sequence[str],
+        *,
+        input_text: str | None = None,
+    ) -> dict[str, object]:
+        if not self.helper.is_file():
+            raise PermissionUnavailable(
+                "accessibility",
+                "HELPER_NOT_BUILT",
+                "系统权限适配器尚未构建，请先运行 make build-permissions",
+            )
+        try:
+            completed = subprocess.run(
+                [str(self.helper), *arguments],
+                capture_output=True,
+                input=input_text,
+                text=True,
+                timeout=self.timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise PermissionUnavailable(
+                "system",
+                "TIMEOUT",
+                "系统权限操作超时，请稍后重试",
+            ) from exc
+        except (OSError, UnicodeError) as exc:
+            raise PermissionUnavailable(
+                "system",
+                "HELPER_START_FAILED",
+                "系统权限适配器启动失败",
+            ) from exc
+
+        try:
+            result = json.loads(completed.stdout)
+        except json.JSONDecodeError as exc:
+            raise PermissionUnavailable(
+                "system",
+                "INVALID_RESPONSE",
+                "系统权限适配器返回了无法解析的结果",
+            ) from exc
+        if not isinstance(result, dict):
+            raise PermissionUnavailable(
+                "system",
+                "INVALID_RESPONSE",
+                "系统权限适配器返回格式错误",
+            )
+        if completed.returncode != 0 or result.get("ok") is not True:
+            code = str(result.get("code") or "NATIVE_ERROR")
+            message = str(result.get("message") or "系统权限操作失败")
+            permission = permission_for_code(code)
+            raise PermissionUnavailable(permission, code, message)
+        return result
+
+
+def permission_for_code(code: str) -> str:
+    if code.startswith("ACCESSIBILITY_") or code.startswith("AX_") or code in {
+        "WINDOW_NOT_FOUND",
+        "FOCUSED_ELEMENT_NOT_FOUND",
+        "SECURE_FIELD",
+        "MENU_BAR_NOT_FOUND",
+        "MENU_ITEM_NOT_FOUND",
+        "MENU_ITEM_DISABLED",
+        "UNSAFE_MENU",
+    }:
+        return "accessibility"
+    if code.startswith("AUTOMATION_"):
+        return "automation"
+    if code.startswith("SCREEN_CAPTURE_"):
+        return "screen_capture"
+    if code.startswith("VISION_"):
+        return "vision"
+    return "system"
+
+
+def permission_status(
+    runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    return runner.run(["status"])
+
+
+def accessibility_message(error: PermissionUnavailable) -> str:
+    if error.code == "ACCESSIBILITY_PERMISSION_MISSING":
+        return (
+            "需要辅助功能权限才能执行这个操作。"
+            "请打开系统设置 → 隐私与安全性 → 辅助功能，允许当前终端后重试"
+        )
+    if error.code == "SECURE_FIELD":
+        return "检测到安全输入框，已停止读取或写入"
+    if error.code == "WINDOW_NOT_FOUND":
+        return "当前 App 没有可操作窗口"
+    if error.code == "UNSAFE_MENU":
+        return "这个菜单操作可能造成不可逆影响，已拒绝执行"
+    if error.code == "TIMEOUT":
+        return "系统权限操作超时，请稍后重试"
+    return "辅助功能操作失败，请检查窗口或选中文本后重试"
+
+
+def frontmost_window_info(
+    runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    return runner.run(["ax-windows"])
+
+
+def read_selected_text(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> str:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-read-selected"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    result = runner.run(arguments)
+    text = result.get("text")
+    if not isinstance(text, str):
+        raise RuntimeError("读取选中文本失败")
+    return text
+
+
+def write_selected_text(
+    text: str,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> None:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-write-selected", "--stdin"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    runner.run(arguments, input_text=text)
+
+
+def read_focused_value(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> str:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-read-value"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    result = runner.run(arguments)
+    text = result.get("text")
+    if not isinstance(text, str):
+        raise RuntimeError("读取控件文本失败")
+    return text
+
+
+def arrange_front_window(
+    position: str,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> None:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-arrange-window", "--position", position]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    runner.run(arguments)
+
+
+def resize_front_window(
+    action: str,
+    *,
+    runner: CommandRunner | None = None,
+) -> None:
+    runner = runner or NativePermissionRunner()
+    runner.run(["ax-resize-window", "--action", action])
+
+
+def invoke_menu(
+    menu_path: str,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> None:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-invoke-menu", "--path", menu_path]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    runner.run(arguments)
+
+
+@dataclass(frozen=True)
+class PermissionCommandResult:
+    handled: bool
+    message: str | None = None
+    speech_text: str | None = None
+
+
+def _intent_value(match: object | None, name: str) -> object | None:
+    if match is None:
+        return None
+    return getattr(match, name, None)
+
+
+def _slot(match: object | None, name: str) -> object | None:
+    slots = _intent_value(match, "slots")
+    return slots.get(name) if isinstance(slots, dict) else None
+
+
+def handle_accessibility_command(
+    text: str,
+    intent_match: object | None,
+    *,
+    runner: CommandRunner | None = None,
+) -> PermissionCommandResult:
+    intent = _intent_value(intent_match, "intent")
+    runner = runner or NativePermissionRunner()
+    try:
+        if intent == "text.read_aloud" and _slot(intent_match, "scope") == "selection":
+            selected = read_selected_text(runner=runner)
+            if not selected:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="当前没有选中的文本",
+                    speech_text="当前没有选中的文本",
+                )
+            return PermissionCommandResult(
+                handled=True,
+                message=f"正在朗读选中的 {len(selected)} 个字符。",
+                speech_text=selected,
+            )
+
+        if intent == "text.dictate":
+            content = _slot(intent_match, "content")
+            if not isinstance(content, str) or not content:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="没有可写入的文字",
+                    speech_text="没有可写入的文字",
+                )
+            write_selected_text(content, runner=runner)
+            return PermissionCommandResult(
+                handled=True,
+                message="已写入当前选中位置",
+                speech_text="已写入当前选中位置",
+            )
+
+        if intent == "window.tile":
+            position = str(_slot(intent_match, "position") or "center")
+            arrange_front_window(position, runner=runner)
+            return PermissionCommandResult(
+                handled=True,
+                message="已调整当前窗口位置",
+                speech_text="已调整当前窗口位置",
+            )
+
+        if intent == "window.size":
+            action = str(_slot(intent_match, "action") or "restore")
+            resize_front_window(action, runner=runner)
+            return PermissionCommandResult(
+                handled=True,
+                message="已调整当前窗口大小",
+                speech_text="已调整当前窗口大小",
+            )
+
+        if intent == "app.menu_invoke":
+            menu_path = str(_slot(intent_match, "menu_path") or "")
+            invoke_menu(menu_path, runner=runner)
+            return PermissionCommandResult(
+                handled=True,
+                message="已调用指定菜单项",
+                speech_text="已调用指定菜单项",
+            )
+    except PermissionUnavailable as exc:
+        message = accessibility_message(exc)
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+        )
+    return PermissionCommandResult(handled=False)
+
+
+REDACTIONS = (
+    (
+        re.compile(
+            r"(?im)(?P<prefix>(?:password|passwd|pwd|密码|口令)\s*[:=：]\s*)"
+            r"(?P<value>[^\s,，;；]{1,128})"
+        ),
+        r"\g<prefix>[已脱敏]",
+    ),
+    (
+        re.compile(
+            r"(?<!\d)[1-8]\d{5}(?:19|20)\d{2}"
+            r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)"
+        ),
+        "[身份证号已脱敏]",
+    ),
+    (
+        re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"),
+        "[银行卡号已脱敏]",
+    ),
+    (
+        re.compile(
+            r"(?i)\b(?:sk-[a-z0-9_-]{12,}|"
+            r"gh[pousr]_[a-z0-9_]{12,}|"
+            r"AKIA[0-9A-Z]{16})\b"
+        ),
+        "[密钥已脱敏]",
+    ),
+    (
+        re.compile(
+            r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----.*?"
+            r"-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+            re.DOTALL,
+        ),
+        "[私钥已脱敏]",
+    ),
+)
+
+
+def redact_sensitive_text(text: str) -> str:
+    """供终端或云端使用前脱敏密码、卡号、身份证和密钥。"""
+    redacted = text
+    for pattern, replacement in REDACTIONS:
+        redacted = pattern.sub(replacement, redacted)
+    return redacted

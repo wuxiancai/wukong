@@ -8,6 +8,7 @@ reports/*
 !reports/volume_spike.md
 !reports/latency.md
 !reports/coverage.md
+!reports/accessibility_spike.md
 
 # 本地模型与下载附带文件
 /models/*
@@ -20,6 +21,7 @@ third_party/whisper.cpp/
 __pycache__/
 *.py[cod]
 .venv/
+.build/
 
 # macOS 文件
 .DS_Store

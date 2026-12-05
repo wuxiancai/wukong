@@ -1,6 +1,20 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-05 23:23:22（Asia/Shanghai）
+最后更新：2026-12-06 00:07:46（Asia/Shanghai）
+
+<a id="t38"></a>
+
+## T38 Accessibility 权限与主流程接入
+
+- 2026-12-06 00:06:40（Asia/Shanghai），`make build-permissions` 构建成功；`.venv/bin/python main.py --permission-status` 返回 `accessibility: true`，无额外授权弹窗。
+- `.venv/bin/python spikes/permission_spike.py accessibility` 使用项目内 AppKit 夹具验证：窗口读、窗口 frame 写、选中文本读、选中文本写、焦点元素读取、菜单 `AXPress`、全屏进入与恢复。窗口目标 frame 和回读 frame 完全一致，菜单事件文件成功生成。
+- 10 轮 Python 到独立 Swift helper 往返耗时：窗口读 P50 225.67 ms / P95 450.18 ms；窗口写 P50 267.96 ms / P95 430.11 ms；选中文本读 P50 262.94 ms / P95 322.24 ms；选中文本写 P50 288.08 ms / P95 313.72 ms；菜单调用 P50 155.61 ms / P95 159.81 ms。
+- 上述耗时包含每个命令重新启动 Swift helper 的开销，高于 SP-08 的 150 ms 底线；进程内纯 AX 查询未单独测量，不能据此宣称达到 SP-08 性能目标。
+- 主流程已按意图槽位接入当前窗口分屏/大小、选中文本读写、明确菜单路径和选中文本朗读；`intent_matcher.py` 未修改。选中文本写入通过 stdin 传递，正文不进入进程参数或终端回显。
+- 权限缺失返回 `ACCESSIBILITY_PERMISSION_MISSING` 和系统设置引导；执行中被撤销返回 `AX_*` 错误并降级；helper 未构建、超时和无效 JSON 均转换为可恢复中文错误。
+- 菜单路径含删除、移除、清空、发送、付款、关机、重启、退出等不可逆词时拒绝；安全输入状态和 `AXSecureTextField` 不读取、不写入；写入选中文本失败不再覆盖整个控件值。
+- `make test` 通过：158 项测试、838 个子用例通过。覆盖权限缺失、执行中撤销、无效原生响应、窗口/菜单参数、正文不回显，以及“读一下选中的”绕过剪贴板朗读分支。
+- 限制：SP-08 要求的 Top 20 App × 6 能力矩阵、跨显示器、Stage Manager 和 Retina 缩放矩阵尚未执行；`reports/accessibility_spike.md` 已明确标注。
 
 <a id="t37"></a>
 

@@ -16,6 +16,13 @@ class PipelineTest(unittest.TestCase):
         self.asr_log = self.enterContext(
             patch.object(main, "append_asr_observation")
         )
+        self.permission_command = self.enterContext(
+            patch.object(
+                main,
+                "handle_accessibility_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            )
+        )
 
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()

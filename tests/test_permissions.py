@@ -1,0 +1,321 @@
+import unittest
+from unittest.mock import ANY, Mock, patch
+
+import main
+from intent_matcher import IntentMatch
+from permissions import (
+    NativePermissionRunner,
+    PermissionUnavailable,
+    handle_accessibility_command,
+    redact_sensitive_text,
+)
+
+
+class FakeRunner:
+    def __init__(
+        self,
+        *,
+        status: dict[str, object] | None = None,
+        error: dict[str, object] | None = None,
+        selected_text: str = "选中的测试文本",
+    ) -> None:
+        self.status = status or {
+            "ok": True,
+            "accessibility": True,
+            "screen_capture": True,
+            "vision_ocr": True,
+        }
+        self.error = error
+        self.selected_text = selected_text
+        self.calls: list[list[str]] = []
+        self.inputs: list[tuple[list[str], str | None]] = []
+
+    def run(
+        self,
+        arguments: list[str] | tuple[str, ...],
+        *,
+        input_text: str | None = None,
+    ) -> dict[str, object]:
+        self.calls.append(list(arguments))
+        self.inputs.append((list(arguments), input_text))
+        if self.error is not None:
+            raise PermissionUnavailable(
+                str(self.error.get("permission", "accessibility")),
+                str(self.error["code"]),
+                str(self.error["message"]),
+            )
+        if list(arguments) == ["status"]:
+            return self.status
+        if list(arguments) == ["ax-read-selected"]:
+            return {"ok": True, "text": self.selected_text}
+        return {"ok": True}
+
+
+def match(intent: str, **slots: object) -> IntentMatch:
+    return IntentMatch(
+        intent=intent,
+        slots=slots,
+        rid="test",
+        risk="R1",
+        path="fast",
+        confidence=1.0,
+        reason="test",
+        source="test",
+    )
+
+
+class AccessibilityPermissionTest(unittest.TestCase):
+    def test_missing_permission_returns_actionable_message(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "accessibility",
+                "code": "ACCESSIBILITY_PERMISSION_MISSING",
+                "message": "需要辅助功能权限",
+            }
+        )
+
+        result = handle_accessibility_command(
+            "窗口放左边",
+            match("window.tile", position="left"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("辅助功能", result.message or "")
+        self.assertIn("系统设置", result.message or "")
+
+    def test_revocation_during_operation_returns_failure_without_crash(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "accessibility",
+                "code": "AX_WRITE_FAILED",
+                "message": "无法写入窗口坐标",
+            }
+        )
+
+        result = handle_accessibility_command(
+            "窗口放左边",
+            match("window.tile", position="left"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertEqual(
+            result.speech_text,
+            "辅助功能操作失败，请检查窗口或选中文本后重试",
+        )
+
+    def test_selected_text_reads_and_speaks(self) -> None:
+        runner = FakeRunner(selected_text="测试选中文本")
+
+        result = handle_accessibility_command(
+            "读一下选中的",
+            match("text.read_aloud", scope="selection"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.speech_text, "测试选中文本")
+        self.assertIn(["ax-read-selected"], runner.calls)
+
+    def test_explicit_selection_read_is_left_for_accessibility_handler(self) -> None:
+        result = main.handle_read_aloud_command(
+            "读一下选中的",
+            main.SessionState(),
+        )
+
+        self.assertFalse(result.handled)
+
+    def test_selected_text_write_never_echoes_content(self) -> None:
+        runner = FakeRunner()
+        secret = "需要写入但不回显"
+
+        result = handle_accessibility_command(
+            f"帮我写：{secret}",
+            match("text.dictate", content=secret),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertNotIn(secret, result.message or "")
+        self.assertNotIn(secret, result.speech_text or "")
+        self.assertIn(
+            ["ax-write-selected", "--stdin"],
+            runner.calls,
+        )
+        self.assertIn(
+            (["ax-write-selected", "--stdin"], secret),
+            runner.inputs,
+        )
+
+    def test_window_and_resize_commands_use_accessibility(self) -> None:
+        runner = FakeRunner()
+
+        tile = handle_accessibility_command(
+            "窗口放左边",
+            match("window.tile", position="left"),
+            runner=runner,
+        )
+        resize = handle_accessibility_command(
+            "最大化",
+            match("window.size", action="maximize"),
+            runner=runner,
+        )
+
+        self.assertTrue(tile.handled)
+        self.assertTrue(resize.handled)
+        self.assertIn(
+            ["ax-arrange-window", "--position", "left"],
+            runner.calls,
+        )
+        self.assertIn(
+            ["ax-resize-window", "--action", "maximize"],
+            runner.calls,
+        )
+
+    def test_menu_invocation_uses_exact_path(self) -> None:
+        runner = FakeRunner()
+
+        result = handle_accessibility_command(
+            "打开文件菜单里的保存",
+            match("app.menu_invoke", menu_path="文件/保存"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn(
+            ["ax-invoke-menu", "--path", "文件/保存"],
+            runner.calls,
+        )
+
+    def test_unsafe_menu_is_degraded(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "accessibility",
+                "code": "UNSAFE_MENU",
+                "message": "该菜单操作可能造成不可逆影响",
+            }
+        )
+
+        result = handle_accessibility_command(
+            "点删除",
+            match("app.menu_invoke", menu_path="文件/删除"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("不可逆", result.message or "")
+
+    def test_pipeline_permission_failure_skips_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=main.PROJECT_ROOT / "reports" / "recording.wav",
+            ),
+            patch.object(main, "transcribe_audio", return_value="窗口放左边"),
+            patch.object(
+                main,
+                "handle_accessibility_command",
+                return_value=main.PermissionCommandResult(
+                    handled=True,
+                    message="需要辅助功能权限",
+                    speech_text="需要辅助功能权限",
+                ),
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("需要辅助功能权限")
+
+    def test_selected_text_is_not_intercepted_by_clipboard_read_aloud(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=main.PROJECT_ROOT / "reports" / "recording.wav",
+            ),
+            patch.object(main, "transcribe_audio", return_value="读一下选中的"),
+            patch.object(
+                main,
+                "handle_accessibility_command",
+                return_value=main.PermissionCommandResult(
+                    handled=True,
+                    message="正在朗读选中的 4 个字符。",
+                    speech_text="选中文本",
+                ),
+            ) as accessibility,
+            patch.object(
+                main,
+                "handle_read_aloud_command",
+                return_value=main.ReadAloudResult(handled=False),
+            ) as read_aloud,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with patch("sys.stdout"):
+                main.run_voice_turn(main.SessionState())
+
+        accessibility.assert_called_once()
+        read_aloud.assert_called_once_with("读一下选中的", ANY)
+        chat.assert_not_called()
+        speak.assert_called_once_with("选中文本")
+
+
+class NativePermissionRunnerTest(unittest.TestCase):
+    def test_missing_helper_returns_actionable_error(self) -> None:
+        runner = NativePermissionRunner(
+            helper=main.PROJECT_ROOT / ".build" / "missing-permissions"
+        )
+
+        with self.assertRaises(PermissionUnavailable) as raised:
+            runner.run(["status"])
+
+        self.assertEqual(raised.exception.code, "HELPER_NOT_BUILT")
+        self.assertIn("make build-permissions", raised.exception.message)
+
+    def test_malformed_native_response_is_a_permission_error(self) -> None:
+        runner = NativePermissionRunner()
+        completed = Mock(returncode=0, stdout="not-json")
+
+        with patch("permissions.subprocess.run", return_value=completed):
+            with self.assertRaises(PermissionUnavailable) as raised:
+                runner.run(["status"])
+
+        self.assertEqual(raised.exception.code, "INVALID_RESPONSE")
+
+
+class RedactionTest(unittest.TestCase):
+    def test_redacts_required_sensitive_values(self) -> None:
+        text = (
+            "密码: abc123\n"
+            "卡号 6222 0212 3456 7890\n"
+            "身份证 11010519900307123X\n"
+            "API key sk-super-secret-value-123\n"
+        )
+
+        redacted = redact_sensitive_text(text)
+
+        self.assertNotIn("abc123", redacted)
+        self.assertNotIn("6222 0212 3456 7890", redacted)
+        self.assertNotIn("11010519900307123X", redacted)
+        self.assertNotIn("sk-super-secret-value-123", redacted)
+        self.assertIn("[已脱敏]", redacted)
+        self.assertIn("[银行卡号已脱敏]", redacted)
+        self.assertIn("[身份证号已脱敏]", redacted)
+        self.assertIn("[密钥已脱敏]", redacted)
+
+    def test_normal_text_is_preserved(self) -> None:
+        text = "DaSheng 权限验证通过，普通数字 2026。"
+        self.assertEqual(redact_sensitive_text(text), text)
+
+    def test_redaction_is_idempotent(self) -> None:
+        once = redact_sensitive_text("密码=hello 卡号 6222021234567890")
+        self.assertEqual(redact_sensitive_text(once), once)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,659 @@
+import AppKit
+import ApplicationServices
+import Carbon
+import CoreGraphics
+import Foundation
+
+let axFullScreenAttribute = "AXFullScreen"
+
+enum HelperFailure: Error {
+    case failure(code: String, message: String)
+    case usage(String)
+}
+
+struct JSONError: Error {
+    let code: String
+    let message: String
+}
+
+func jsonObject(from failure: HelperFailure) -> [String: Any] {
+    switch failure {
+    case let .failure(code, message):
+        return ["ok": false, "code": code, "message": message]
+    case let .usage(message):
+        return ["ok": false, "code": "USAGE", "message": message]
+    }
+}
+
+func emit(_ object: [String: Any], exitCode: Int32 = 0) -> Never {
+    let data = try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    FileHandle.standardOutput.write(data)
+    FileHandle.standardOutput.write(Data("\n".utf8))
+    exit(exitCode)
+}
+
+func fail(_ code: String, _ message: String) -> Never {
+    emit(["ok": false, "code": code, "message": message], exitCode: 1)
+}
+
+func usage(_ message: String) -> Never {
+    emit(jsonObject(from: .usage(message)), exitCode: 2)
+}
+
+func argumentValue(_ name: String, in arguments: [String]) -> String? {
+    guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else {
+        return nil
+    }
+    return arguments[index + 1]
+}
+
+func requiredArgument(_ name: String, in arguments: [String]) -> String {
+    guard let value = argumentValue(name, in: arguments) else {
+        usage("缺少参数 \(name)")
+    }
+    return value
+}
+
+func accessibilityTrusted(prompt: Bool) -> Bool {
+    if !prompt {
+        return AXIsProcessTrusted()
+    }
+    let options = [
+        kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
+    ] as CFDictionary
+    return AXIsProcessTrustedWithOptions(options)
+}
+
+func requireAccessibility(prompt: Bool) {
+    guard accessibilityTrusted(prompt: prompt) else {
+        fail("ACCESSIBILITY_PERMISSION_MISSING", "需要辅助功能权限才能操作窗口或文本")
+    }
+}
+
+func frontmostPID() -> pid_t {
+    guard let application = NSWorkspace.shared.frontmostApplication else {
+        fail("FRONTMOST_APP_NOT_FOUND", "找不到当前前台 App")
+    }
+    return application.processIdentifier
+}
+
+func targetPID(_ arguments: [String]) -> pid_t {
+    if let raw = argumentValue("--pid", in: arguments), let pid = Int32(raw) {
+        return pid
+    }
+    return frontmostPID()
+}
+
+func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    let result = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+    return result == .success ? value : nil
+}
+
+func attributeString(_ element: AXUIElement, _ name: String) -> String? {
+    guard let value = attribute(element, name), CFGetTypeID(value) == CFStringGetTypeID() else {
+        return nil
+    }
+    return value as? String
+}
+
+func attributeBool(_ element: AXUIElement, _ name: String) -> Bool? {
+    guard let value = attribute(element, name), CFGetTypeID(value) == CFBooleanGetTypeID() else {
+        return nil
+    }
+    return (value as? NSNumber)?.boolValue
+}
+
+func attributeElements(_ element: AXUIElement, _ name: String) -> [AXUIElement] {
+    guard let value = attribute(element, name) else {
+        return []
+    }
+    return value as? [AXUIElement] ?? []
+}
+
+func pointValue(_ element: AXUIElement, _ name: String) -> CGPoint? {
+    guard let value = attribute(element, name), CFGetTypeID(value) == AXValueGetTypeID() else {
+        return nil
+    }
+    let axValue = unsafeBitCast(value, to: AXValue.self)
+    var point = CGPoint.zero
+    return AXValueGetValue(axValue, .cgPoint, &point) ? point : nil
+}
+
+func sizeValue(_ element: AXUIElement, _ name: String) -> CGSize? {
+    guard let value = attribute(element, name), CFGetTypeID(value) == AXValueGetTypeID() else {
+        return nil
+    }
+    let axValue = unsafeBitCast(value, to: AXValue.self)
+    var size = CGSize.zero
+    return AXValueGetValue(axValue, .cgSize, &size) ? size : nil
+}
+
+func setPoint(_ element: AXUIElement, _ name: String, _ point: CGPoint) throws {
+    var mutablePoint = point
+    guard let value = AXValueCreate(.cgPoint, &mutablePoint) else {
+        throw JSONError(code: "AX_VALUE_FAILED", message: "无法创建窗口坐标值")
+    }
+    let result = AXUIElementSetAttributeValue(element, name as CFString, value)
+    guard result == .success else {
+        throw JSONError(code: "AX_WRITE_FAILED", message: "无法写入窗口坐标")
+    }
+}
+
+func setSize(_ element: AXUIElement, _ name: String, _ size: CGSize) throws {
+    var mutableSize = size
+    guard let value = AXValueCreate(.cgSize, &mutableSize) else {
+        throw JSONError(code: "AX_VALUE_FAILED", message: "无法创建窗口尺寸值")
+    }
+    let result = AXUIElementSetAttributeValue(element, name as CFString, value)
+    guard result == .success else {
+        throw JSONError(code: "AX_WRITE_FAILED", message: "无法写入窗口尺寸")
+    }
+}
+
+func applicationElement(pid: pid_t) -> AXUIElement {
+    AXUIElementCreateApplication(pid)
+}
+
+func windows(pid: pid_t) -> [AXUIElement] {
+    attributeElements(applicationElement(pid: pid), kAXWindowsAttribute as String)
+}
+
+func firstWindow(pid: pid_t) throws -> AXUIElement {
+    guard let window = windows(pid: pid).first else {
+        throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
+    }
+    return window
+}
+
+func windowDescription(_ window: AXUIElement, index: Int) -> [String: Any] {
+    let point = pointValue(window, kAXPositionAttribute as String) ?? .zero
+    let size = sizeValue(window, kAXSizeAttribute as String) ?? .zero
+    return [
+        "index": index,
+        "title": attributeString(window, kAXTitleAttribute as String) ?? "",
+        "role": attributeString(window, kAXRoleAttribute as String) ?? "",
+        "x": Int(point.x.rounded()),
+        "y": Int(point.y.rounded()),
+        "width": Int(size.width.rounded()),
+        "height": Int(size.height.rounded()),
+        "minimized": attributeBool(window, kAXMinimizedAttribute as String) ?? false,
+        "fullscreen": attributeBool(window, axFullScreenAttribute) ?? false
+    ]
+}
+
+func focusedElement(pid: pid_t) throws -> AXUIElement {
+    guard
+        let value = attribute(applicationElement(pid: pid), kAXFocusedUIElementAttribute as String),
+        CFGetTypeID(value) == AXUIElementGetTypeID()
+    else {
+        throw JSONError(code: "FOCUSED_ELEMENT_NOT_FOUND", message: "当前 App 没有可读的焦点控件")
+    }
+    return unsafeBitCast(value, to: AXUIElement.self)
+}
+
+func secureField(_ element: AXUIElement) -> Bool {
+    let role = attributeString(element, kAXRoleAttribute as String) ?? ""
+    let subrole = attributeString(element, kAXSubroleAttribute as String) ?? ""
+    return role == "AXSecureTextField" || subrole == "AXSecureTextField"
+}
+
+func requireSafeEventInput() throws {
+    guard !IsSecureEventInputEnabled() else {
+        throw JSONError(code: "SECURE_FIELD", message: "系统处于安全输入状态，不读取或写入文本")
+    }
+}
+
+func commandStatus() -> [String: Any] {
+    [
+        "ok": true,
+        "accessibility": accessibilityTrusted(prompt: false),
+        "screen_capture": CGPreflightScreenCaptureAccess(),
+        "vision_ocr": true
+    ]
+}
+
+func commandWindows(_ arguments: [String]) -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let descriptions = windows(pid: pid).enumerated().map { windowDescription($1, index: $0) }
+    let application = NSRunningApplication(processIdentifier: pid)
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "app": application?.localizedName ?? "",
+        "windows": descriptions
+    ]
+}
+
+func commandFocused(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let element = try focusedElement(pid: pid)
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "role": attributeString(element, kAXRoleAttribute as String) ?? "",
+        "subrole": attributeString(element, kAXSubroleAttribute as String) ?? "",
+        "title": attributeString(element, kAXTitleAttribute as String) ?? ""
+    ]
+}
+
+func commandReadSelected(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    try requireSafeEventInput()
+    let pid = targetPID(arguments)
+    let element = try focusedElement(pid: pid)
+    guard !secureField(element) else {
+        throw JSONError(code: "SECURE_FIELD", message: "安全输入框中的内容不读取")
+    }
+    let text = attributeString(element, kAXSelectedTextAttribute as String) ?? ""
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "role": attributeString(element, kAXRoleAttribute as String) ?? "",
+        "text": text
+    ]
+}
+
+func commandReadValue(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    try requireSafeEventInput()
+    let pid = targetPID(arguments)
+    let element = try focusedElement(pid: pid)
+    guard !secureField(element) else {
+        throw JSONError(code: "SECURE_FIELD", message: "安全输入框中的内容不读取")
+    }
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "role": attributeString(element, kAXRoleAttribute as String) ?? "",
+        "text": attributeString(element, kAXValueAttribute as String) ?? ""
+    ]
+}
+
+func commandWriteSelected(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    try requireSafeEventInput()
+    let pid = targetPID(arguments)
+    let text: String
+    if arguments.contains("--stdin") {
+        let data = FileHandle.standardInput.readDataToEndOfFile()
+        guard let decoded = String(data: data, encoding: .utf8) else {
+            throw JSONError(code: "AX_TEXT_DECODE_FAILED", message: "写入文本不是有效的 UTF-8")
+        }
+        text = decoded
+    } else {
+        text = requiredArgument("--text", in: arguments)
+    }
+    let element = try focusedElement(pid: pid)
+    guard !secureField(element) else {
+        throw JSONError(code: "SECURE_FIELD", message: "不在安全输入框中写入文本")
+    }
+
+    let result = AXUIElementSetAttributeValue(
+        element,
+        kAXSelectedTextAttribute as CFString,
+        text as CFString
+    )
+    guard result == .success else {
+        throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "当前控件不允许写入选中文本")
+    }
+    return ["ok": true, "pid": Int(pid), "characters": text.count]
+}
+
+func primaryScreen() -> NSScreen? {
+    let screens = NSScreen.screens
+    return screens.first(where: { $0.frame.origin == .zero })
+        ?? NSScreen.main
+        ?? screens.first
+}
+
+func accessibilityFrame(from cocoaFrame: NSRect) -> CGRect {
+    let screenTop = primaryScreen()?.frame.maxY ?? cocoaFrame.maxY
+    return CGRect(
+        x: cocoaFrame.minX,
+        y: screenTop - cocoaFrame.maxY,
+        width: cocoaFrame.width,
+        height: cocoaFrame.height
+    )
+}
+
+func visibleFrame(containing point: CGPoint) -> CGRect {
+    let screens = NSScreen.screens
+    let fallback = primaryScreen()
+    guard let screen = screens.first(where: {
+        accessibilityFrame(from: $0.frame).contains(point)
+    }) ?? fallback else {
+        return .zero
+    }
+    return accessibilityFrame(from: screen.visibleFrame)
+}
+
+func targetRect(position: String, in frame: CGRect) -> CGRect {
+    let halfWidth = floor(frame.width / 2)
+    let halfHeight = floor(frame.height / 2)
+    switch position {
+    case "left":
+        return CGRect(x: frame.minX, y: frame.minY, width: halfWidth, height: frame.height)
+    case "right":
+        return CGRect(
+            x: frame.minX + halfWidth,
+            y: frame.minY,
+            width: frame.width - halfWidth,
+            height: frame.height
+        )
+    case "top":
+        return CGRect(
+            x: frame.minX,
+            y: frame.minY + halfHeight,
+            width: frame.width,
+            height: frame.height - halfHeight
+        )
+    case "bottom":
+        return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: halfHeight)
+    case "tl":
+        return CGRect(
+            x: frame.minX,
+            y: frame.minY + halfHeight,
+            width: halfWidth,
+            height: frame.height - halfHeight
+        )
+    case "tr":
+        return CGRect(
+            x: frame.minX + halfWidth,
+            y: frame.minY + halfHeight,
+            width: frame.width - halfWidth,
+            height: frame.height - halfHeight
+        )
+    case "bl":
+        return CGRect(x: frame.minX, y: frame.minY, width: halfWidth, height: halfHeight)
+    case "br":
+        return CGRect(
+            x: frame.minX + halfWidth,
+            y: frame.minY,
+            width: frame.width - halfWidth,
+            height: halfHeight
+        )
+    case "center":
+        let width = min(frame.width * 0.7, 960)
+        let height = min(frame.height * 0.7, 720)
+        return CGRect(
+            x: frame.midX - width / 2,
+            y: frame.midY - height / 2,
+            width: width,
+            height: height
+        )
+    default:
+        return frame
+    }
+}
+
+func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let position = argumentValue("--position", in: arguments) ?? "center"
+    let window = try firstWindow(pid: pid)
+    let currentPoint = pointValue(window, kAXPositionAttribute as String) ?? .zero
+    let currentSize = sizeValue(window, kAXSizeAttribute as String) ?? .zero
+    let area = visibleFrame(
+        containing: CGPoint(
+            x: currentPoint.x + currentSize.width / 2,
+            y: currentPoint.y + currentSize.height / 2
+        )
+    )
+    let rect = targetRect(position: position, in: area)
+    try setPoint(window, kAXPositionAttribute as String, rect.origin)
+    try setSize(window, kAXSizeAttribute as String, rect.size)
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "target": [
+            "x": Int(rect.minX.rounded()),
+            "y": Int(rect.minY.rounded()),
+            "width": Int(rect.width.rounded()),
+            "height": Int(rect.height.rounded())
+        ],
+        "window": windowDescription(window, index: 0)
+    ]
+}
+
+func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let action = requiredArgument("--action", in: arguments)
+    let window = try firstWindow(pid: pid)
+
+    if action == "minimize" {
+        let result = AXUIElementSetAttributeValue(
+            window,
+            kAXMinimizedAttribute as CFString,
+            kCFBooleanTrue
+        )
+        guard result == .success else {
+            throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法修改窗口最小化状态")
+        }
+        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+    }
+
+    if action == "restore" {
+        if attributeBool(window, axFullScreenAttribute) == true {
+            let fullscreenResult = AXUIElementSetAttributeValue(
+                window,
+                axFullScreenAttribute as CFString,
+                kCFBooleanFalse
+            )
+            guard fullscreenResult == .success else {
+                throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法退出全屏")
+            }
+        }
+        let minimizedResult = AXUIElementSetAttributeValue(
+            window,
+            kAXMinimizedAttribute as CFString,
+            kCFBooleanFalse
+        )
+        guard minimizedResult == .success else {
+            throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法还原窗口")
+        }
+        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+    }
+
+    if action == "fullscreen" {
+        let result = AXUIElementSetAttributeValue(
+            window,
+            axFullScreenAttribute as CFString,
+            kCFBooleanTrue
+        )
+        guard result == .success else {
+            throw JSONError(code: "AX_FULLSCREEN_UNSUPPORTED", message: "当前窗口不支持全屏")
+        }
+        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+    }
+
+    guard action == "maximize" else {
+        throw JSONError(code: "UNSUPPORTED_WINDOW_ACTION", message: "暂不支持该窗口大小操作")
+    }
+    let currentPoint = pointValue(window, kAXPositionAttribute as String) ?? .zero
+    let currentSize = sizeValue(window, kAXSizeAttribute as String) ?? .zero
+    let area = visibleFrame(
+        containing: CGPoint(
+            x: currentPoint.x + currentSize.width / 2,
+            y: currentPoint.y + currentSize.height / 2
+        )
+    )
+    try setPoint(window, kAXPositionAttribute as String, area.origin)
+    try setSize(window, kAXSizeAttribute as String, area.size)
+    return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+}
+
+func normalizedMenuTitle(_ value: String) -> String {
+    value.lowercased().replacingOccurrences(of: " ", with: "")
+}
+
+func findMenuItem(
+    _ element: AXUIElement,
+    components: [String],
+    componentIndex: Int,
+    depth: Int
+) -> AXUIElement? {
+    guard componentIndex < components.count, depth <= 10 else {
+        return nil
+    }
+    let expected = normalizedMenuTitle(components[componentIndex])
+    for child in attributeElements(element, kAXChildrenAttribute as String) {
+        let title = attributeString(child, kAXTitleAttribute as String) ?? ""
+        if normalizedMenuTitle(title) != expected {
+            if title.isEmpty, let found = findMenuItem(
+                child,
+                components: components,
+                componentIndex: componentIndex,
+                depth: depth + 1
+            ) {
+                return found
+            }
+            continue
+        }
+        if componentIndex == components.count - 1 {
+            return child
+        }
+        if let found = findMenuItem(
+            child,
+            components: components,
+            componentIndex: componentIndex + 1,
+            depth: depth + 1
+        ) {
+            return found
+        }
+    }
+    return nil
+}
+
+func unsafeMenuPath(_ path: String) -> Bool {
+    let normalized = path.lowercased()
+    let blocked = [
+        "delete", "remove", "erase", "trash", "clear", "reset",
+        "删除", "移除", "清除", "清空", "废纸篓",
+        "send", "发送", "pay", "付款",
+        "shutdown", "关机", "restart", "重启", "quit", "退出"
+    ]
+    if blocked.contains(where: normalized.contains) {
+        return true
+    }
+    return normalized.contains("format")
+        && ["disk", "drive", "volume", "磁盘", "硬盘", "宗卷"].contains(
+            where: normalized.contains
+        )
+}
+
+func menuTitles(_ element: AXUIElement, prefix: String = "", depth: Int = 0) -> [String] {
+    guard depth <= 3 else {
+        return []
+    }
+    var titles: [String] = []
+    for child in attributeElements(element, kAXChildrenAttribute as String) {
+        let title = attributeString(child, kAXTitleAttribute as String) ?? ""
+        let path = title.isEmpty ? prefix : "\(prefix)/\(title)"
+        if !title.isEmpty {
+            titles.append(path)
+        }
+        titles.append(contentsOf: menuTitles(child, prefix: path, depth: depth + 1))
+    }
+    return titles
+}
+
+func commandMenuTitles(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    guard
+        let menuBarValue = attribute(applicationElement(pid: pid), kAXMenuBarAttribute as String),
+        CFGetTypeID(menuBarValue) == AXUIElementGetTypeID()
+    else {
+        throw JSONError(code: "MENU_BAR_NOT_FOUND", message: "当前 App 没有可访问菜单栏")
+    }
+    let menuBar = unsafeBitCast(menuBarValue, to: AXUIElement.self)
+    return ["ok": true, "pid": Int(pid), "titles": menuTitles(menuBar)]
+}
+
+func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let path = requiredArgument("--path", in: arguments)
+    guard !unsafeMenuPath(path) else {
+        throw JSONError(code: "UNSAFE_MENU", message: "该菜单操作可能造成不可逆影响，已拒绝")
+    }
+    let components = path.split(separator: "/").map(String.init).filter { !$0.isEmpty }
+    guard !components.isEmpty else {
+        throw JSONError(code: "INVALID_MENU_PATH", message: "菜单路径不能为空")
+    }
+
+    guard
+        let menuBarValue = attribute(applicationElement(pid: pid), kAXMenuBarAttribute as String),
+        CFGetTypeID(menuBarValue) == AXUIElementGetTypeID()
+    else {
+        throw JSONError(code: "MENU_BAR_NOT_FOUND", message: "当前 App 没有可访问菜单栏")
+    }
+    let menuBar = unsafeBitCast(menuBarValue, to: AXUIElement.self)
+    guard
+        let item = findMenuItem(
+            menuBar,
+            components: components,
+            componentIndex: 0,
+            depth: 0
+        )
+    else {
+        throw JSONError(code: "MENU_ITEM_NOT_FOUND", message: "找不到指定菜单项")
+    }
+    if attributeBool(item, kAXEnabledAttribute as String) == false {
+        throw JSONError(code: "MENU_ITEM_DISABLED", message: "指定菜单项目前不可用")
+    }
+    let result = AXUIElementPerformAction(item, kAXPressAction as CFString)
+    guard result == .success else {
+        throw JSONError(code: "MENU_PRESS_FAILED", message: "菜单项调用失败")
+    }
+    return ["ok": true, "pid": Int(pid), "path": path]
+}
+
+@main
+struct PermissionHelper {
+    static func main() async {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        guard let command = arguments.first else {
+            usage("缺少命令")
+        }
+
+        do {
+            let response: [String: Any]
+            switch command {
+            case "status":
+                response = commandStatus()
+            case "ax-windows":
+                response = commandWindows(arguments)
+            case "ax-focused":
+                response = try commandFocused(arguments)
+            case "ax-read-selected":
+                response = try commandReadSelected(arguments)
+            case "ax-read-value":
+                response = try commandReadValue(arguments)
+            case "ax-write-selected":
+                response = try commandWriteSelected(arguments)
+            case "ax-arrange-window":
+                response = try commandArrangeWindow(arguments)
+            case "ax-resize-window":
+                response = try commandResizeWindow(arguments)
+            case "ax-menu-titles":
+                response = try commandMenuTitles(arguments)
+            case "ax-invoke-menu":
+                response = try commandInvokeMenu(arguments)
+            default:
+                usage("未知命令 \(command)")
+            }
+            emit(response)
+        } catch let error as JSONError {
+            fail(error.code, error.message)
+        } catch let error as HelperFailure {
+            emit(jsonObject(from: error), exitCode: 2)
+        } catch {
+            fail("UNEXPECTED_ERROR", "系统适配器执行失败")
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 ## 01 项目目标
 
-项目代号为 DaSheng。最终目标是 macOS 语音智能体。当前已完成 MVP-1 纯语音聊天、3 条音量快路径增量，以及 Top 50 全部意图的归一化、护栏和识别覆盖。
+项目代号为 DaSheng。最终目标是 macOS 语音智能体。当前已完成 MVP-1 纯语音聊天、3 条音量快路径增量、Accessibility 窗口/选中文本/菜单安全子集，以及 Top 50 全部意图的归一化、护栏和识别覆盖。
 
 当前语音链路采用 Whisper large-v3-turbo 转写和 macOS `say` 本机朗读。
 
@@ -46,14 +46,23 @@ T36 Top 50 意图覆盖的最终交付是：
 - `tests/test_intent_matcher.py`：50 项、400 个 fixture 样本及 Top 50 文档 254 条明确说法的自动回归。
 - `reports/coverage.md`：逐项识别状态、执行边界、规则来源和测试数量。
 
+T38 Accessibility 的最终交付是：
+
+- `native/permission_helper.swift`、`native/accessibility_fixture.swift`：窗口 frame、选中文本、焦点控件和菜单 `AXPress` 适配器及固定夹具。
+- `permissions.py`：权限预检、稳定错误码、中文降级、渐进式主链路由和敏感文本脱敏工具。
+- `reports/accessibility_spike.md`：SP-08/SP-09/SP-10 当前夹具能力、耗时、限制和后续覆盖缺口。
+- `tests/test_permissions.py`：权限缺失、执行中撤销、无效响应、文本不回显、窗口和菜单调用回归。
+
 ## 03 当前状态
 
+- T38 结果：Accessibility 窗口 frame 读写、选中文本读写、焦点元素读取、菜单遍历与 `AXPress`、全屏进入/恢复已通过固定夹具 spike 和主流程接入；权限缺失、撤销和无效原生响应均优雅降级。完整回归 158 项、838 个子用例通过。Top 20 App 矩阵和 SP-08 的 150 ms 性能底线尚未完成，见 [Accessibility 报告](../reports/accessibility_spike.md)。
 - T37 结果：代码、自动回归和独立复审完成。新增本机 ASR JSONL 观测、统一命令提示、外观模式命令级候选纠正和低置信复述护栏；“打开生声模式”不再进入 App 或 LLM。完整回归 143 项、838 个子用例通过。真实麦克风命令集复测待产品负责人完成，见 [T37](TASKS.md#t37)。
 - T36 结果：Top 50 全部 50 项意图识别完成；254/254 条文档示例命中预期意图。T36 按产品负责人批准的推荐方案完成 L1–L4、L7、L5、L6，缺失规则以“仅识别、不执行”补充。完整回归 135 项、806 个子用例通过，独立复审无剩余 findings，见 [T36](TASKS.md#t36) 和 [覆盖报告](../reports/coverage.md)。
 - T34 结果：默认为 macOS `say` 的 Tingting 本机朗读，转写继续使用 Whisper large-v3-turbo，见 [T34](TASKS.md#t34)。
 - 历史 T32：Whisper large-v3-turbo 和 MLX-Audio／Qwen3-TTS 8-bit 链路的验收见 [T32](TASKS.md#t32)。
 - T33 结果：当前链路的 20 轮延迟测量完成，两类路径均超出 SP-07 首声预算，转写耗时最高。详见 [延迟报告](../reports/latency.md)。
-- 当前任务：T37“改善 ASR 命令识别率与模式类路由”为 `WAITING_USER`，等待真实麦克风命令集复测。
+- 当前任务：T39“AppleEvents Automation 指定 App 控制”为 `PENDING`，T38 已通过，可开始独立 spike。
+- 等待任务：T37“改善 ASR 命令识别率与模式类路由”为 `WAITING_USER`，等待真实麦克风命令集复测。
 - 原任务状态：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`。T30 实现完成后等待共用 T31 的 Terminal GUI 重验。
 - 阻塞任务：T35“SP-07 候选方案先行验证”为 `BLOCKED`。预加载确认声通过，现有 ASR 候选未满足门槛。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
@@ -74,18 +83,22 @@ T36 Top 50 意图覆盖的最终交付是：
 - T29 结果：剪贴板朗读、上一条回复、长文本确认/取消、静音和错误边界已实现；ASR 漂移与提示词回显已修复；独立复审发现并修复 `say` 选项注入、错误泄漏和解码异常。完整回归 84 项通过、20 个子用例通过；普通短文本、选项样式短文本和 624 字长文本均真实验收通过。
 - T30 进展：应用解析、Spotlight 唯一路径校验、固定参数打开和主链路分流已实现；首次真实验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；完整回归 96 项通过、41 个子用例通过。
 - T31 进展：[实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，开始由独立代理逐任务实现与审查。
-- 下一步：产品负责人先完成 T37 真实麦克风命令集复测；随后继续 T31/T30 的真实变体与 Terminal GUI 验收。T35 等待 macOS 14 兼容的本地流式识别方案，或产品负责人调整系统基线。
+- 下一步：继续 T39 AppleEvents Automation spike；独立完成后按顺序推进 T40 和 T41。T37 真实麦克风命令集复测继续等待产品负责人；T31/T30 的真实变体与 Terminal GUI 验收不受本轮权限任务影响。
 - WAITING_USER：T30 等待 Terminal GUI 重验，另有 9 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：T35 改码门槛未通过，现有候选存在识别准确性、语音截断或系统版本限制。
-- 修改时间：2026-12-05 23:23:22（Asia/Shanghai）
+- 修改时间：2026-12-06 00:07:46（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 当前任务：[docs/TASKS.md#t37](TASKS.md#t37)
+- 当前任务：[docs/TASKS.md#t39](TASKS.md#t39)
+- Accessibility 报告：[reports/accessibility_spike.md](../reports/accessibility_spike.md)
+- 权限设计：[系统权限能力短设计](superpowers/specs/2026-12-05-system-permissions-design.md)
+- 权限计划：[系统权限分阶段实现计划](superpowers/plans/2026-12-05-system-permissions.md)
+- 等待复测任务：[docs/TASKS.md#t37](TASKS.md#t37)
 - 原任务：[docs/TASKS.md#t31](TASKS.md#t31)
 - 阻塞任务：[docs/TASKS.md#t35](TASKS.md#t35)
-- 最近完成任务：[docs/TASKS.md#t36](TASKS.md#t36)
-- 上一项完成任务：[docs/TASKS.md#t34](TASKS.md#t34)
+- 最近完成任务：[docs/TASKS.md#t38](TASKS.md#t38)
+- 上一项完成任务：[docs/TASKS.md#t36](TASKS.md#t36)
 - 意图覆盖：[reports/coverage.md](../reports/coverage.md)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)
@@ -100,7 +113,7 @@ T36 Top 50 意图覆盖的最终交付是：
 
 ## 05 开发原则
 
-- 当前实现边界以本文件 01–03 和 `TASKS.md` 的 `PASSED` 记录为准：已完成 MVP-1、3 条音量快路径、路由提示、疑似漏命中澄清、只读系统状态安全子集、只读文件查找安全子集、连续会话/静音/重播/退出安全子集、剪贴板和上一条回复朗读安全子集，以及 Top 50 全部意图识别与护栏。Top 50 中未接入执行的 App、窗口、屏幕、Shell、文件和系统控制只做识别，不得把识别结果当作执行授权。
+- 当前实现边界以本文件 01–03 和 `TASKS.md` 的 `PASSED` 记录为准：已完成 MVP-1、3 条音量快路径、路由提示、疑似漏命中澄清、只读系统状态安全子集、只读文件查找安全子集、连续会话/静音/重播/退出安全子集、剪贴板/上一条回复/选中文本朗读安全子集、当前前台窗口与安全菜单 Accessibility 安全子集，以及 Top 50 全部意图识别与护栏。Top 50 中未接入执行的 App 切换、屏幕、Shell、文件和系统控制只做识别，不得把识别结果当作执行授权。
 - 单文件优先，函数清晰，中文注释。
 - 一次只改一处；任务完成时立即更新文档、验证、提交并创建任务级 annotated tag。
 - 安装依赖、换方案、申请 API Key 前先获得产品负责人同意。

@@ -51,6 +51,11 @@ from fastpath import (
     is_probable_volume_command,
 )
 from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
+from permissions import (
+    PermissionCommandResult,
+    handle_accessibility_command,
+    permission_status,
+)
 from asr_normalize import (
     CommandCorrection,
     build_asr_prompt_hints,
@@ -536,6 +541,9 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
     )
     is_full_read = structural == "全读"
     is_cancel_read = structural == "不读"
+    is_selection = re.fullmatch(r"(?:朗读|读|念)选中的(?:内容)?", structural)
+    if is_selection:
+        return ReadAloudResult(handled=False)
     if not (is_previous_reply or is_clipboard or is_full_read or is_cancel_read):
         # 结构未命中时走共享拼音候选；近似候选只澄清，不读取剪贴板。
         match = canonicalize_unique(normalized, READ_ALOUD_CANDIDATES)
@@ -721,6 +729,20 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
+    permission_result = handle_accessibility_command(working_transcript, intent_match)
+    if permission_result.handled:
+        print("命中辅助功能快路径")
+        if permission_result.message is not None:
+            print(f"助手回复：{permission_result.message}")
+        state.last_reply = permission_result.message or permission_result.speech_text
+        if permission_result.speech_text is not None:
+            if state.silent_mode:
+                print("[静音模式] 跳过语音朗读")
+            else:
+                print("正在朗读...")
+                speak_text(permission_result.speech_text)
+        return True
+
     if intent_match is not None and intent_match.intent == "blocked":
         print("命中永久拒绝护栏")
         respond(
@@ -822,6 +844,10 @@ def main() -> None:
         classify_query = get_cli_option("--classify-text")
         if classify_query is not None:
             print(json.dumps(classify_text(classify_query), ensure_ascii=False))
+            return
+
+        if "--permission-status" in sys.argv[1:]:
+            print(json.dumps(permission_status(), ensure_ascii=False))
             return
 
         say_text = get_cli_option("--say-text")

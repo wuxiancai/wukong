@@ -1,8 +1,8 @@
 # 安全自动化功能范围
 
-最后更新：2026-12-05 22:57:09（Asia/Shanghai）
+最后更新：2026-12-06 00:07:46（Asia/Shanghai）
 
-T36 已完成 Top 50 意图识别层，不改变本文各能力的执行状态。`DONE`、`PARTIAL_SAFE` 仍表示既有执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
+T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
 
 ## 判定规则
 
@@ -33,24 +33,24 @@ T36 已完成 Top 50 意图识别层，不改变本文各能力的执行状态�
 | 10 | `sys.power` | EXCLUDED_RISK | 锁屏/睡眠中断会话，SP-11 未完成 |
 | 11 | `sys.media.control` | EXCLUDED_TECH | MediaRemote 私有框架 |
 | 12 | `sys.status.query` | PARTIAL_SAFE | 所有安全只读状态查询已完成，包括 Wi-Fi SSID；亮度状态属于排除项 |
-| 13 | `text.dictate` | EXCLUDED_TECH | Accessibility / CGEvent / 剪贴板 |
+| 13 | `text.dictate` | PARTIAL_SAFE | T38 已支持当前焦点控件选中位置写入；连续口述、CGEvent 和剪贴板兜底未实现 |
 | 14 | `text.edit.delete` | EXCLUDED_TECH | Accessibility / CGEvent |
 | 15 | `text.edit.undo` | EXCLUDED_TECH | CGEvent / 当前 App 状态 |
 | 16 | `text.rewrite.tone` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 17 | `text.rewrite.length` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 18 | `text.translate` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 19 | `text.format` | EXCLUDED_TECH | 依赖选区或剪贴板 |
-| 20 | `text.read_aloud` | PARTIAL_SAFE | T29 已完成剪贴板、上一条回复和长文本确认，并通过独立复审与安全复验；选中文本、barge-in 和语速调整仍需单独授权 |
+| 20 | `text.read_aloud` | PARTIAL_SAFE | T29 已完成剪贴板、上一条回复和长文本确认；T38 已接入选中文本读取；barge-in 和语速调整仍未实现 |
 | 21 | `app.open` | WAITING_USER | T30 实现和自动回归完成；等待 Terminal GUI 验收 |
 | 22 | `app.quit` | EXCLUDED_RISK | R2、未保存文档、Apple Events |
 | 23 | `app.switch` | WAITING_USER | 应用聚焦属于 GUI 自动操作，需人工验收 |
-| 24 | `window.tile` | EXCLUDED_TECH | Accessibility |
-| 25 | `window.size` | EXCLUDED_TECH | Accessibility |
+| 24 | `window.tile` | PARTIAL_SAFE | T38 已支持当前前台窗口左右、上下、四角和居中；Top 20 App 覆盖矩阵未完成 |
+| 25 | `window.size` | PARTIAL_SAFE | T38 已支持最大化、最小化、还原和全屏切换；Top 20 App 覆盖矩阵未完成 |
 | 26 | `window.move_display` | EXCLUDED_TECH | Accessibility |
 | 27 | `window.layout_multi` | EXCLUDED_TECH | Accessibility |
 | 28 | `tab.manage` | EXCLUDED_TECH | Accessibility |
 | 29 | `tab.navigate` | EXCLUDED_TECH | Accessibility |
-| 30 | `app.menu_invoke` | EXCLUDED_TECH | Accessibility |
+| 30 | `app.menu_invoke` | PARTIAL_SAFE | T38 已支持当前 App 菜单递归查找和 `AXPress`；不可逆菜单拒绝，跨 App 解析未实现 |
 | 31 | `browser.search` | WAITING_USER | 默认浏览器 GUI 打开需人工验收 |
 | 32 | `window.hide_others` | EXCLUDED_TECH | Accessibility / System Events |
 | 33 | `shortcut.run` | WAITING_USER | SP-12、用户快捷指令和自动化权限 |
@@ -83,7 +83,7 @@ T36 已完成 Top 50 意图识别层，不改变本文各能力的执行状态�
 | Spike | 受影响能力 | 本轮处理 |
 |---|---|---|
 | SP-02 | barge-in、停止朗读 | `WAITING_USER`，需真实音频和人工听感 |
-| SP-08/09/10 | AX、文本、窗口 | `EXCLUDED_TECH` |
+| SP-08/09/10 | AX、文本、窗口 | T38 固定夹具可行性通过；Top 20 App 矩阵和 150 ms 性能底线未完成 |
 | SP-11 | 系统控制 | 音量已完成；时间/日期/电量等只读状态本轮可验证 |
 | SP-12 | Shortcuts / Automation | `WAITING_USER` |
 | SP-13 | 屏幕上下文 | `EXCLUDED_TECH` |
@@ -93,4 +93,4 @@ T36 已完成 Top 50 意图识别层，不改变本文各能力的执行状态�
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
 
-当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；没有剩余 `SAFE_TODO`。
+当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；T38 已增加 Accessibility 文本、窗口和菜单安全子集；没有剩余 `SAFE_TODO`。

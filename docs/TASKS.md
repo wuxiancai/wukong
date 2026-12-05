@@ -2,6 +2,50 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t38"></a>
+### T38 Accessibility 窗口、选中文本与菜单能力 · 修改时间 2026-12-06 00:07:46（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 00:07:46（Asia/Shanghai）
+- 范围：按风险最低顺序先验证并接入 Accessibility；使用项目内 Swift 适配器读取/写入窗口 frame、读取/写入选中文本、遍历并调用菜单项。先完成独立 spike 和报告，再接入现有终端主流程。
+- 明确不做：不修改意图匹配规则；不实现任意坐标点击、键盘注入、发送、删除或其他不可逆菜单操作；不在启动时申请权限。
+- 直接前置：产品负责人于 2026-12-05 明确授权四类权限按顺序 spike、接入、测试和提交。
+- 写入路径：`native/permission_helper.swift`、`native/accessibility_fixture.swift`、`permissions.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`Makefile`、`.gitignore`、`README.md`、`reports/accessibility_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python spikes/permission_spike.py accessibility`、`make test`。
+- 人工依赖：无；当前执行环境的 Accessibility 预检已返回已授权。
+- 验证结果：固定 Ax fixture 的窗口读、窗口 frame 写、选中文本读、选中文本写、焦点元素读取、菜单 `AXPress`、全屏进入与恢复全部通过；窗口目标 frame 与实际 frame 一致。每次操作重新检查权限，写入正文通过 stdin 传递，安全输入和不可逆菜单均被拒绝。
+- 自动回归：`make test` 通过，158 项测试及 838 个子用例全部通过；覆盖权限缺失、执行中撤销、无效原生响应和主链路降级。
+- 验证限制：独立 Swift helper 进程往返 P95 为 155.61–450.18 ms，未达到 SP-08 的 150 ms 底线；Top 20 App × 6 能力矩阵尚未执行。当前仅证明 API 与项目夹具可行，不宣称完成全 App 覆盖。
+- Tag：`task-t38-accessibility`
+- 证据：`reports/accessibility_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`、`docs/superpowers/specs/2026-12-05-system-permissions-design.md`、`docs/superpowers/plans/2026-12-05-system-permissions.md`
+
+<a id="t41"></a>
+### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-05 23:47:12（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：验证 Vision OCR 当前窗口与本地图片；接入脱敏后的窗口文字提取；输出完整权限矩阵。
+- 明确不做：不新增独立 OCR 权限；不上传未脱敏内容；不扩展意图规则。
+- 直接前置：T40
+- Tag：`task-t41-vision-ocr`（完成后创建）
+
+<a id="t40"></a>
+### T40 ScreenCaptureKit 当前窗口截图与内容读取 · 修改时间 2026-12-05 23:47:12（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：验证并接入只捕获明确窗口的 ScreenCaptureKit；读取前在终端打印“正在读取 X”，临时图片用后即删。
+- 明确不做：默认全屏捕获、后台录屏、保存永久截图或修改窗口内容。
+- 直接前置：T39
+- Tag：`task-t40-screencapturekit`（完成后创建）
+
+<a id="t39"></a>
+### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-05 23:47:12（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：预检并渐进申请指定 App 的 Automation 权限，用无副作用 AppleEvent 激活目标 App；spike 通过后接入 `app.switch`。
+- 明确不做：不退出 App、不发送消息、不删除或付款；不修改现有意图分类。
+- 直接前置：T38
+- Tag：`task-t39-appleevents`（完成后创建）
+
 <a id="t37"></a>
 ### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）
 

@@ -1,0 +1,186 @@
+"""系统权限独立探针；输出 JSON 供验证报告引用。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from typing import TypeVar
+
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from permissions import (
+    NativePermissionRunner,
+    invoke_menu,
+    permission_status,
+    read_focused_value,
+    read_selected_text,
+    write_selected_text,
+)
+
+
+AX_FIXTURE = ROOT / ".build" / "dasheng-ax-fixture"
+T = TypeVar("T")
+
+
+def wait_for_file(path: Path, timeout: float = 5) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.is_file() and path.read_text(encoding="utf-8").strip():
+            return
+        time.sleep(0.05)
+    raise RuntimeError(f"等待文件超时：{path}")
+
+
+def measure(
+    action: Callable[[], T],
+    rounds: int = 10,
+) -> tuple[T | None, dict[str, object]]:
+    samples: list[float] = []
+    value: T | None = None
+    for _ in range(rounds):
+        started = time.perf_counter()
+        value = action()
+        samples.append((time.perf_counter() - started) * 1000)
+    ordered = sorted(samples)
+    p50_index = math.ceil(0.50 * len(ordered)) - 1
+    p95_index = math.ceil(0.95 * len(ordered)) - 1
+    return value, {
+        "rounds": rounds,
+        "p50_ms": round(ordered[p50_index], 2),
+        "p95_ms": round(ordered[p95_index], 2),
+        "max_ms": round(ordered[-1], 2),
+    }
+
+
+def run_accessibility_spike() -> dict[str, object]:
+    if not AX_FIXTURE.is_file():
+        raise RuntimeError("Accessibility 夹具未构建，请先运行 make build-permissions")
+
+    runner = NativePermissionRunner()
+    status = permission_status(runner)
+    with tempfile.TemporaryDirectory(prefix="dasheng-ax-spike-") as temp_dir:
+        temp = Path(temp_dir)
+        pid_path = temp / "pid"
+        event_path = temp / "event"
+        process = subprocess.Popen(
+            [
+                str(AX_FIXTURE),
+                "--pid-file",
+                str(pid_path),
+                "--event-file",
+                str(event_path),
+                "--hold-seconds",
+                "60",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            wait_for_file(pid_path)
+            pid = int(pid_path.read_text(encoding="utf-8").strip())
+
+            windows, window_read_timing = measure(
+                lambda: runner.run(["ax-windows", "--pid", str(pid)])
+            )
+            first_window = windows["windows"][0]
+
+            selected_before, selected_read_timing = measure(
+                lambda: read_selected_text(runner=runner, pid=pid)
+            )
+
+            test_text = "DaSheng AX 写入成功"
+            _, selected_write_timing = measure(
+                lambda: write_selected_text(test_text, runner=runner, pid=pid)
+            )
+            value_after = read_focused_value(runner=runner, pid=pid)
+
+            arranged, window_write_timing = measure(
+                lambda: runner.run(
+                    [
+                        "ax-arrange-window",
+                        "--position",
+                        "left",
+                        "--pid",
+                        str(pid),
+                    ]
+                )
+            )
+            windows_after = runner.run(["ax-windows", "--pid", str(pid)])
+            second_window = windows_after["windows"][0]
+            target_window = arranged["target"]
+            window_matches_target = all(
+                second_window[key] == target_window[key]
+                for key in ("x", "y", "width", "height")
+            )
+
+            _, menu_timing = measure(
+                lambda: invoke_menu(
+                    "dasheng-ax-fixture/Test Action",
+                    runner=runner,
+                    pid=pid,
+                )
+            )
+            wait_for_file(event_path)
+
+            fullscreen_started = time.perf_counter()
+            runner.run(["ax-resize-window", "--action", "fullscreen", "--pid", str(pid)])
+            time.sleep(0.8)
+            fullscreen_state = runner.run(["ax-windows", "--pid", str(pid)])["windows"][0]
+            runner.run(["ax-resize-window", "--action", "restore", "--pid", str(pid)])
+            time.sleep(0.8)
+            restored_state = runner.run(["ax-windows", "--pid", str(pid)])["windows"][0]
+            fullscreen_cycle_ms = (time.perf_counter() - fullscreen_started) * 1000
+
+            return {
+                "ok": True,
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S %Z"),
+                "status": status,
+                "fixture_pid": pid,
+                "window_before": first_window,
+                "window_target": target_window,
+                "window_after": second_window,
+                "window_matches_target": window_matches_target,
+                "selected_before_length": len(selected_before),
+                "selected_write_present": test_text in value_after,
+                "timings_ms": {
+                    "window_read": window_read_timing,
+                    "window_write": window_write_timing,
+                    "selected_read": selected_read_timing,
+                    "selected_write": selected_write_timing,
+                    "menu_invoke": menu_timing,
+                },
+                "menu_event_recorded": event_path.is_file(),
+                "fullscreen_entered": fullscreen_state["fullscreen"],
+                "fullscreen_restored": not restored_state["fullscreen"],
+                "fullscreen_cycle_ms": round(fullscreen_cycle_ms, 2),
+            }
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("permission", choices=["accessibility"])
+    args = parser.parse_args()
+    if args.permission == "accessibility":
+        print(json.dumps(run_accessibility_spike(), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
