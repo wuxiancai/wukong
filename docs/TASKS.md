@@ -2,6 +2,20 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t37"></a>
+### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：按产品负责人批准的推荐方案，增加本地隐私安全的 ASR 观测日志；扩充统一 Whisper 命令提示；对“打开/切换 + X模式”实现命令级拼音候选纠正；低置信候选只要求复述，不进入 App 打开或 LLM；不新增外观切换执行权限。
+- 明确不做：不保存音频、不上传转写、不引入云端 ASR、不调整全局拼音阈值、不为单一变体硬编码 alias、不切换 ASR 模型。
+- 产品决定：2026-12-05 产品负责人同意“日志基线 + 提示词 + 命令级候选纠正 + 路由护栏”推荐方案。
+- 写入路径：`asr_normalize.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_transcription.py`、`tests/test_pipeline.py`、`tests/fixtures/asr_variants.jsonl`、`.gitignore`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_asr_normalize.py tests/test_transcription.py tests/test_pipeline.py -q`、`.venv/bin/python -m pytest -q`、`.venv/bin/python main.py --classify-text "打开生声模式"`。
+- 实现提交：`1210923`、`d3bf68b`、`8b2577f`、`02c5c15`。新增命令级外观候选纠正、低置信复述护栏、统一 ASR 提示词、本机 JSONL 观测和 `生声模式` 真实变体语料。
+- 验证进展：定向测试通过；完整回归 143 项、838 个子用例通过；命令纠正 P50 0.226 ms、P95 0.233 ms。独立复审最终无 Critical、Important 或 Minor。
+- 当前等待：产品负责人运行 `python main.py`，依次说“打开深色模式”“打开浅色模式”“打开生声模式”等命令，并确认终端显示、纠正确认和 `reports/asr_observations.jsonl` 记录符合预期。
+- Tag：`task-t37-asr-command-correction`（真实麦克风复测通过后创建）
+
 <a id="t36"></a>
 ### T36 补齐 Top 50 意图识别与覆盖 · 修改时间 2026-12-05 22:57:09（Asia/Shanghai）
 

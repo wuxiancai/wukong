@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 22:57:09（Asia/Shanghai）
+最后更新：2026-12-05 23:23:22（Asia/Shanghai）
 
 ## 当前状态
 
@@ -43,6 +43,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T35](TASKS.md#t35) 已完成本轮独立探针。整链路改码门槛仍未通过，现有产品代码可继续使用。候选取舍和复测命令见 [测试报告](TEST-REPORT.md#t35)。
 
 [T36](TASKS.md#t36) 已完成 Top 50 全部意图识别覆盖。50 项均有 2 个正例和陈述、疑问、否定各 2 个负例；清单中的 254 条明确说法全部命中预期意图。未接入执行的意图在主链路只显示和朗读“仅完成识别”，永久拒绝表达进入独立 `blocked` 分支，不调用 LLM。逐项状态见 [reports/coverage.md](../reports/coverage.md)。
+
+[T37](TASKS.md#t37) 已接入 ASR 命令纠正与观测：统一 Whisper 提示增加外观命令词；“打开生声模式”会低置信提示“可能是打开深色模式”，不进入 App 或 LLM；普通私聊、密码、密钥、口述和引用语句不写观测日志。代码和自动回归完成，等待真实麦克风命令复测。
 
 ## 如何运行
 
@@ -93,7 +95,7 @@ python -m pytest
 
 ## 当前等待
 
-Top 50 识别本身已完成；尚未接入执行的能力仍按 [WAITING_USER.md](WAITING_USER.md) 和 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 处理。T31 仍在实现，完成后统一重验 T30 Terminal。
+T37 需要产品负责人在真实麦克风环境复测“打开深色模式”“打开浅色模式”“打开生声模式”等固定命令，并查看 `reports/asr_observations.jsonl`。Top 50 识别本身已完成；尚未接入执行的能力仍按 [WAITING_USER.md](WAITING_USER.md) 和 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 处理。T31 仍在实现，完成后统一重验 T30 Terminal。
 
 ## 恢复入口
 
