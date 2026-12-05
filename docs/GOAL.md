@@ -6,6 +6,8 @@
 
 当前语音链路采用 Whisper large-v3-turbo 转写和 macOS `say` 本机朗读。
 
+新增授权范围是多步任务编排、跨 App 信息搬运和屏幕上下文问答/总结/提取；按 T42–T45 先完成可靠单步与校验，再推进多步和高风险确认。
+
 历史 MVP-1 授权范围首先是完成真实模型转写与完整语音验收。真实麦克风、`whisper.cpp` 转写、Qwen 回复和 `say` 朗读均已完成，产品负责人确认一切正常；MVP-1 功能验收通过。
 
 另按独立授权完成 SP-11 的音量控制 spike，验证 `osascript` 可设置并回读系统输出音量。当前新增授权只把其中 3 条音量快路径接入产品，形成第一个“语音控制电脑”闭环；其他系统控制能力仍不进入本轮。
@@ -76,6 +78,7 @@ T41 Vision OCR 的最终交付是：
 
 ## 03 当前状态
 
+- T42 结果：编排数据模型、现有安全单步适配器、显式校验、失败重试 1 次和停止报告已完成。`tests/test_orchestration.py` 15 项测试通过，完整回归 190 项、841 个子用例通过。LLM 稳定性探针使用固定脱敏屏幕文本连续请求 3 次，事实答案均为“2026年12月20日”。
 - T41 结果：Vision OCR 固定窗口中英文三轮验证的内容准确率为 `100%`；`screen.extract` 当前窗口纯文本已接入，原始文本在终端和上云前统一脱敏。完整往返 P50 `2118.22 ms`、P95 `2483.81 ms`，高于 SP-13 的 800 ms 目标。完整回归 175 项、838 个子用例通过，见 [Vision OCR 报告](../reports/vision_ocr_spike.md)和[权限矩阵](../reports/permission_matrix.md)。
 - T40 结果：ScreenCaptureKit 固定窗口捕获通过，连续 5 次均为有效 PNG；读取前提示、测试剪贴板写入和临时文件删除通过。`sys.screenshot` 当前窗口截图已接入剪贴板，全屏和永久保存不接管。完整回归 169 项、838 个子用例通过，见 [ScreenCaptureKit 报告](../reports/screencapturekit_spike.md)。
 - T39 结果：Finder Automation 首次授权和后续静默激活通过；`app.switch` 已接入 AppleEvents，目标未运行或权限拒绝时中文降级。首次含授权交互耗时 `6710.69 ms`，后续激活 `183.47 ms`。完整回归 164 项、838 个子用例通过，见 [AppleEvents 报告](../reports/appleevents_spike.md)。
@@ -85,7 +88,8 @@ T41 Vision OCR 的最终交付是：
 - T34 结果：默认为 macOS `say` 的 Tingting 本机朗读，转写继续使用 Whisper large-v3-turbo，见 [T34](TASKS.md#t34)。
 - 历史 T32：Whisper large-v3-turbo 和 MLX-Audio／Qwen3-TTS 8-bit 链路的验收见 [T32](TASKS.md#t32)。
 - T33 结果：当前链路的 20 轮延迟测量完成，两类路径均超出 SP-07 首声预算，转写耗时最高。详见 [延迟报告](../reports/latency.md)。
-- 当前任务：无；T38–T41 四类系统权限均已按顺序完成 spike、接入、测试和标签。
+- 当前任务：T43“多动作计划、澄清与高风险确认”为 `PENDING`，T42 已通过，可开始。
+- 下一任务：T44 屏幕上下文、T45 跨 App 搬运均为 `PENDING`，按直接前置顺序执行。
 - 等待任务：T37“改善 ASR 命令识别率与模式类路由”为 `WAITING_USER`，等待真实麦克风命令集复测。
 - 原任务状态：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`。T30 实现完成后等待共用 T31 的 Terminal GUI 重验。
 - 阻塞任务：T35“SP-07 候选方案先行验证”为 `BLOCKED`。预加载确认声通过，现有 ASR 候选未满足门槛。
@@ -107,14 +111,16 @@ T41 Vision OCR 的最终交付是：
 - T29 结果：剪贴板朗读、上一条回复、长文本确认/取消、静音和错误边界已实现；ASR 漂移与提示词回显已修复；独立复审发现并修复 `say` 选项注入、错误泄漏和解码异常。完整回归 84 项通过、20 个子用例通过；普通短文本、选项样式短文本和 624 字长文本均真实验收通过。
 - T30 进展：应用解析、Spotlight 唯一路径校验、固定参数打开和主链路分流已实现；首次真实验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；完整回归 96 项通过、41 个子用例通过。
 - T31 进展：[实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，开始由独立代理逐任务实现与审查。
-- 下一步：产品负责人可运行 `python main.py` 验收窗口、App 切换、当前窗口截图和窗口文字提取；性能与真实 App 覆盖限制已记录。T37 真实麦克风命令集复测继续等待产品负责人；T31/T30 的真实变体与 Terminal GUI 验收不受本轮权限任务影响。
+- 下一步：实现 T43 的 2–5 步计划生成、计划展示、高风险逐步确认、一次澄清和失败停止。T37 真实麦克风命令集复测继续等待产品负责人；T31/T30 的真实变体与 Terminal GUI 验收不受本轮权限任务影响。
 - WAITING_USER：T30 等待 Terminal GUI 重验，另有 8 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：T35 改码门槛未通过，现有候选存在识别准确性、语音截断或系统版本限制。
-- 修改时间：2026-12-06 00:28:05（Asia/Shanghai）
+- 修改时间：2026-12-06 00:56:56（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 当前任务：无
+- 当前任务：[docs/TASKS.md#t43](TASKS.md#t43)
+- 编排设计：[多步编排与屏幕上下文短设计](superpowers/specs/2026-12-06-orchestration-design.md)
+- 编排计划：[T42–T45 实现计划](superpowers/plans/2026-12-06-orchestration.md)
 - Accessibility 报告：[reports/accessibility_spike.md](../reports/accessibility_spike.md)
 - AppleEvents 报告：[reports/appleevents_spike.md](../reports/appleevents_spike.md)
 - ScreenCaptureKit 报告：[reports/screencapturekit_spike.md](../reports/screencapturekit_spike.md)
@@ -125,8 +131,8 @@ T41 Vision OCR 的最终交付是：
 - 等待复测任务：[docs/TASKS.md#t37](TASKS.md#t37)
 - 原任务：[docs/TASKS.md#t31](TASKS.md#t31)
 - 阻塞任务：[docs/TASKS.md#t35](TASKS.md#t35)
-- 最近完成任务：[docs/TASKS.md#t41](TASKS.md#t41)
-- 上一项完成任务：[docs/TASKS.md#t40](TASKS.md#t40)
+- 最近完成任务：[docs/TASKS.md#t42](TASKS.md#t42)
+- 上一项完成任务：[docs/TASKS.md#t41](TASKS.md#t41)
 - 意图覆盖：[reports/coverage.md](../reports/coverage.md)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)

@@ -1,6 +1,19 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 00:28:05（Asia/Shanghai）
+最后更新：2026-12-06 00:56:56（Asia/Shanghai）
+
+<a id="t42"></a>
+
+## T42 单步执行器、校验与重试
+
+- 新增 `orchestration.py`：`TaskPlan` 限定 1–5 个连续步骤；`StepOutcome` 必须同时满足 `ok` 与 `validated`；`execute_plan` 顺序执行并共享已校验数据。
+- 可恢复失败最多重试 1 次；不可恢复失败立即停止；第二次仍失败时报告已完成步骤、失败步骤、实际重试次数和未执行步骤。
+- 未预期异常只输出通用原因，不把异常正文暴露给用户。
+- 新增 `orchestration_actions.py`：把音量、状态、App 打开/切换、窗口、选中文本、屏幕截图/OCR、只读文件和快捷指令列表适配为编排步骤；未实现步骤显式失败。
+- `PermissionCommandResult` 增加显式 `succeeded`，编排不再根据中文前缀猜成功。
+- 固定屏幕问答稳定性探针使用同一脱敏文本连续调用现有 LLM 3 次，均返回“2026年12月20日”。
+- `.venv/bin/python -m pytest tests/test_orchestration.py -q` 通过：15 项测试、3 个子用例通过。
+- `make test` 通过：190 项测试、841 个子用例通过。
 
 <a id="t41"></a>
 

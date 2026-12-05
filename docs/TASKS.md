@@ -2,6 +2,54 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t42"></a>
+### T42 单步执行器、校验与重试 · 修改时间 2026-12-06 00:56:56（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 00:56:56（Asia/Shanghai）
+- 范围：建立编排数据模型和单步执行适配层；每步校验，失败重试 1 次，仍失败停止并列出已完成/失败/未执行步骤。
+- 明确不做：不实现多动作路由、不调用 LLM 规划、不修改 `intent_matcher.py`、不改变现有单步主链路。
+- 直接前置：T41
+- 写入路径：`orchestration.py`、`orchestration_actions.py`、`permissions.py`、`tests/test_orchestration.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py -q`、`make test`。
+- 验证结果：计划模型支持 1–5 步连续序号；单步结果必须显式通过校验；可恢复失败最多重试 1 次；失败报告包含已完成、失败原因和未执行步骤。现有音量、状态、App、窗口、屏幕、文件只读和快捷指令只读入口已适配为安全步骤。
+- 自动回归：`tests/test_orchestration.py` 15 项测试、3 个子用例通过；`make test` 通过，190 项测试及 841 个子用例通过。
+- Tag：`task-t42-step-executor`
+- 证据：`tests/test_orchestration.py`、`docs/TEST-REPORT.md`
+
+<a id="t45"></a>
+### T45 跨 App 搬运与编排验收 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：实现选中文本/窗口 OCR 来源、可选 LLM 变换、目标 App 激活、安全可编辑焦点写入与回读校验；输出编排报告。
+- 明确不做：不发送、不退出、不付款、不替换原文、不猜测或坐标点击、不新增 LLM 供应商。
+- 直接前置：T44
+- 写入路径：`orchestration.py`、`main.py`、`permissions.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/orchestration.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
+- Tag：`task-t45-cross-app-transfer`（完成后创建）
+
+<a id="t44"></a>
+### T44 屏幕总结、解释与可溯源问答 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：复用当前窗口捕获/OCR/脱敏，接入 `screen.summarize`、`screen.explain`、`screen.qa`，使用现有 LLM 和固定低温 prompt。
+- 明确不做：不上传未脱敏文本、不保存屏幕原文、不允许找不到时推测、不新增供应商。
+- 直接前置：T43
+- 写入路径：`orchestration.py`、`main.py`、`permissions.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
+- Tag：`task-t44-screen-context`（完成后创建）
+
+<a id="t43"></a>
+### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）
+
+- 状态：PENDING
+- 范围：从 `agent.multi_action` 生成 2–5 步计划，顺序执行、展示计划、失败停止、高风险单独确认和最多一次 2–3 选项澄清。
+- 明确不做：超过 5 步、静默跳过、重复澄清、全局确认后连续执行多个高风险步骤。
+- 直接前置：T42
+- 写入路径：`orchestration.py`、`main.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`tests/fixtures/orchestration_cases.json`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
+- Tag：`task-t43-multi-action`（完成后创建）
+
 <a id="t41"></a>
 ### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-06 00:28:05（Asia/Shanghai）
 

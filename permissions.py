@@ -378,6 +378,7 @@ class PermissionCommandResult:
     message: str | None = None
     speech_text: str | None = None
     kind: str | None = None
+    succeeded: bool = True
 
 
 def _intent_value(match: object | None, name: str) -> object | None:
@@ -408,6 +409,7 @@ def handle_accessibility_command(
                     message="当前没有选中的文本",
                     speech_text="当前没有选中的文本",
                     kind="accessibility",
+                    succeeded=False,
                 )
             return PermissionCommandResult(
                 handled=True,
@@ -424,6 +426,7 @@ def handle_accessibility_command(
                     message="没有可写入的文字",
                     speech_text="没有可写入的文字",
                     kind="accessibility",
+                    succeeded=False,
                 )
             write_selected_text(content, runner=runner)
             return PermissionCommandResult(
@@ -469,6 +472,7 @@ def handle_accessibility_command(
             message=message,
             speech_text=message,
             kind="accessibility",
+            succeeded=False,
         )
     return PermissionCommandResult(handled=False)
 
@@ -494,6 +498,7 @@ def handle_automation_command(
             message="查找目标 App 失败，请稍后重试",
             speech_text="查找目标 App 失败，请稍后重试",
             kind="automation",
+            succeeded=False,
         )
     if resolution.match_count == 0 or resolution.path is None:
         message = f"没有找到 {app_name}，可能未安装"
@@ -502,6 +507,7 @@ def handle_automation_command(
             message=message,
             speech_text=message,
             kind="automation",
+            succeeded=False,
         )
     if resolution.match_count > 1:
         message = f"找到多个 {app_name} 应用，暂未切换"
@@ -510,6 +516,7 @@ def handle_automation_command(
             message=message,
             speech_text=message,
             kind="automation",
+            succeeded=False,
         )
 
     try:
@@ -521,6 +528,7 @@ def handle_automation_command(
             message=message,
             speech_text=message,
             kind="automation",
+            succeeded=False,
         )
     message = f"已切换到 {app_name}"
     return PermissionCommandResult(
@@ -549,6 +557,7 @@ def handle_screen_capture_command(
             message=message,
             speech_text=message,
             kind="screen_capture",
+            succeeded=False,
         )
 
     runner = runner or NativePermissionRunner()
@@ -567,6 +576,7 @@ def handle_screen_capture_command(
                 message=message,
                 speech_text=message,
                 kind="screen_capture",
+                succeeded=False,
             )
         except (OSError, RuntimeError):
             message = "读取当前窗口失败，请稍后重试"
@@ -575,6 +585,7 @@ def handle_screen_capture_command(
                 message=message,
                 speech_text=message,
                 kind="screen_capture",
+                succeeded=False,
             )
     message = "已截取当前窗口并复制到剪贴板"
     return PermissionCommandResult(
@@ -601,6 +612,7 @@ def handle_vision_command(
             message=message,
             speech_text=message,
             kind="vision_ocr",
+            succeeded=False,
         )
 
     runner = runner or NativePermissionRunner()
@@ -625,6 +637,7 @@ def handle_vision_command(
                 message=message,
                 speech_text=message,
                 kind="vision_ocr",
+                succeeded=False,
             )
         except (OSError, RuntimeError):
             message = "读取当前窗口文字失败，请稍后重试"
@@ -633,6 +646,7 @@ def handle_vision_command(
                 message=message,
                 speech_text=message,
                 kind="vision_ocr",
+                succeeded=False,
             )
 
     redacted = redact_sensitive_text(raw_text).strip()
@@ -643,6 +657,7 @@ def handle_vision_command(
             message=message,
             speech_text=message,
             kind="vision_ocr",
+            succeeded=False,
         )
     preview = redacted if len(redacted) <= 2000 else f"{redacted[:2000]}\n[内容已截断]"
     message = f"当前窗口文字（已脱敏）：\n{preview}"

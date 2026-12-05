@@ -1,0 +1,226 @@
+"""把现有安全单步入口适配成可校验的编排步骤。"""
+
+from __future__ import annotations
+
+from typing import Callable, Mapping
+
+from fastpath import (
+    handle_app_open,
+    handle_file_find,
+    handle_shortcut_list,
+    handle_status_query,
+    handle_volume_command,
+)
+from intent_matcher import IntentMatch
+from orchestration import StepOutcome, TaskStep
+from permissions import (
+    handle_accessibility_command,
+    handle_automation_command,
+    handle_screen_capture_command,
+    handle_vision_command,
+)
+
+
+StepHandler = Callable[[TaskStep, Mapping[str, object]], StepOutcome]
+
+
+def _intent_match(step: TaskStep) -> IntentMatch:
+    return IntentMatch(
+        intent=step.intent,
+        slots=dict(step.slots),
+        rid="orchestration",
+        risk=step.risk,
+        path="orchestrated",
+        confidence=1.0,
+        reason="orchestration-step",
+        source="orchestration",
+    )
+
+
+def _volume_text(step: TaskStep) -> str | None:
+    if step.intent == "sys.volume.set":
+        value = step.slots.get("value")
+        if isinstance(value, int):
+            return f"音量调到{value}%"
+        return None
+    if step.intent == "sys.volume.relative":
+        direction = "大" if step.slots.get("direction") == "up" else "小"
+        step_value = step.slots.get("step", 10)
+        return f"音量调{direction}{step_value}%"
+    if step.intent == "sys.volume.mute":
+        return "静音" if step.slots.get("state") == "on" else "取消静音"
+    return None
+
+
+def _status_text(step: TaskStep) -> str | None:
+    return {
+        "time": "现在几点",
+        "date": "今天几号",
+        "battery": "还剩多少电",
+        "disk": "磁盘还剩多少空间",
+        "ip": "本机 IP",
+        "wifi_ssid": "我连的哪个 Wi-Fi",
+        "volume": "当前音量多少",
+        "cpu": "CPU 占用多少",
+    }.get(str(step.slots.get("target")))
+
+
+def _permission_outcome(
+    result: object,
+    *,
+    success_data: Mapping[str, object] | None = None,
+) -> StepOutcome:
+    handled = bool(getattr(result, "handled", False))
+    succeeded = bool(getattr(result, "succeeded", False))
+    message = getattr(result, "message", None)
+    if not handled or not succeeded or not isinstance(message, str):
+        return StepOutcome.failure(
+            message if isinstance(message, str) else "单步操作失败"
+        )
+    return StepOutcome.success(message, data=success_data)
+
+
+class ExistingActionExecutor:
+    """复用现有安全入口；测试可覆盖任意 Intent handler。"""
+
+    def __init__(
+        self,
+        handlers: Mapping[str, StepHandler] | None = None,
+    ) -> None:
+        self._handlers: dict[str, StepHandler] = {
+            "sys.volume.set": self._volume,
+            "sys.volume.relative": self._volume,
+            "sys.volume.mute": self._volume,
+            "sys.status.query": self._status,
+            "app.open": self._app_open,
+            "app.switch": self._app_switch,
+            "window.tile": self._accessibility,
+            "window.size": self._accessibility,
+            "app.menu_invoke": self._accessibility,
+            "text.dictate": self._accessibility,
+            "text.read_aloud": self._accessibility,
+            "sys.screenshot": self._screen_capture,
+            "screen.extract": self._vision_extract,
+            "file.find": self._file_find,
+            "shortcut.list": self._shortcut_list,
+        }
+        if handlers:
+            self._handlers.update(handlers)
+
+    def __call__(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        handler = self._handlers.get(step.intent)
+        if handler is None:
+            return StepOutcome.failure(f"步骤类型 {step.intent} 尚未接入执行")
+        return handler(step, shared)
+
+    def _volume(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        text = _volume_text(step)
+        if text is None:
+            return StepOutcome.failure("音量步骤参数不完整")
+        reply = handle_volume_command(text)
+        if not isinstance(reply, str):
+            return StepOutcome.failure("音量步骤没有返回结果", retryable=True)
+        return StepOutcome.success(reply, data={"reply": reply})
+
+    def _status(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        text = _status_text(step)
+        if text is None:
+            return StepOutcome.failure("状态查询目标不支持")
+        reply = handle_status_query(text)
+        if not isinstance(reply, str):
+            return StepOutcome.failure("状态查询没有返回结果", retryable=True)
+        return StepOutcome.success(reply, data={"reply": reply})
+
+    def _app_open(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        app_name = step.slots.get("app")
+        if app_name == "default_browser":
+            return StepOutcome.failure("浏览器目标需要澄清")
+        if not isinstance(app_name, str) or not app_name:
+            return StepOutcome.failure("打开 App 步骤缺少应用名")
+        reply = handle_app_open(f"打开 {app_name}")
+        if not isinstance(reply, str) or not reply.startswith("已打开"):
+            return StepOutcome.failure(
+                reply if isinstance(reply, str) else "打开 App 没有返回结果"
+            )
+        return StepOutcome.success(reply, data={"reply": reply, "app": app_name})
+
+    def _app_switch(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        return _permission_outcome(handle_automation_command(_intent_match(step)))
+
+    def _accessibility(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        result = handle_accessibility_command("", _intent_match(step))
+        data: dict[str, object] = {}
+        speech_text = getattr(result, "speech_text", None)
+        if step.intent == "text.read_aloud" and isinstance(speech_text, str):
+            data["source_text"] = speech_text
+        return _permission_outcome(result, success_data=data)
+
+    def _screen_capture(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        return _permission_outcome(
+            handle_screen_capture_command(_intent_match(step))
+        )
+
+    def _vision_extract(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        result = handle_vision_command(_intent_match(step))
+        outcome = _permission_outcome(result)
+        if not outcome.ok:
+            return outcome
+        message = outcome.message
+        prefix = "当前窗口文字（已脱敏）：\n"
+        text = message[len(prefix) :] if message.startswith(prefix) else message
+        return StepOutcome.success(message, data={"source_text": text})
+
+    def _file_find(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        query = step.slots.get("query")
+        if not isinstance(query, str):
+            return StepOutcome.failure("文件查找步骤缺少查询词")
+        reply = handle_file_find(query)
+        if not isinstance(reply, str):
+            return StepOutcome.failure("文件查找没有返回结果", retryable=True)
+        return StepOutcome.success(reply, data={"reply": reply})
+
+    def _shortcut_list(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        reply = handle_shortcut_list("我有哪些快捷指令")
+        if not isinstance(reply, str):
+            return StepOutcome.failure("快捷指令列表没有返回结果", retryable=True)
+        return StepOutcome.success(reply, data={"reply": reply})

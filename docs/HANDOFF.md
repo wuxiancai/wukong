@@ -1,8 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 00:28:05（Asia/Shanghai）
+最后更新：2026-12-06 00:56:56（Asia/Shanghai）
 
 ## 当前状态
+
+[T42](TASKS.md#t42) 已完成编排核心和现有安全单步适配器：结果必须显式校验，可恢复失败最多重试 1 次，仍失败时报告已完成、失败原因和未执行步骤。固定屏幕问答探针连续 3 次返回一致事实。当前下一任务是 T43 多动作计划。
 
 [T38](TASKS.md#t38) 已完成 Accessibility 固定夹具 spike 和主流程接入。窗口 frame 读写、选中文本读写、焦点元素读取、菜单 `AXPress`、全屏进入/恢复均通过；权限缺失、执行中撤销和无效原生响应会返回中文提示。报告见 [accessibility_spike.md](../reports/accessibility_spike.md)。
 
@@ -111,4 +113,4 @@ T37 需要产品负责人在真实麦克风环境复测“打开深色模式”�
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看已完成的 [T41](TASKS.md#t41)、[系统权限分阶段实现计划](superpowers/plans/2026-12-05-system-permissions.md) 和 [权限矩阵](../reports/permission_matrix.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前任务 [T43](TASKS.md#t43)、[编排短设计](superpowers/specs/2026-12-06-orchestration-design.md) 和 [实现计划](superpowers/plans/2026-12-06-orchestration.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
