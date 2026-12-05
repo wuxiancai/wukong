@@ -448,5 +448,80 @@
       {"kind": "negation", "text": "别点导出 PDF"},
       {"kind": "negation", "text": "不要打开文件菜单里的保存"}
     ]
+  },
+  {
+    "intent": "browser.search",
+    "positives": [
+      {"text": "搜一下 Swift 并发教程", "slots": {"query": "swift并发教程"}},
+      {"text": "打开 github.com", "slots": {"url": "https://github.com"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才搜 Swift 并发教程了"},
+      {"kind": "statement", "text": "昨天打开 github.com 过"},
+      {"kind": "question", "text": "搜 Swift 并发教程怎么做"},
+      {"kind": "question", "text": "打开 github.com 怎么说"},
+      {"kind": "negation", "text": "别搜 Swift 并发教程"},
+      {"kind": "negation", "text": "不要打开 github.com"}
+    ]
+  },
+  {
+    "intent": "window.hide_others",
+    "positives": [
+      {"text": "隐藏其他窗口", "slots": {"action": "hide_others"}},
+      {"text": "显示桌面", "slots": {"action": "show_desktop"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才隐藏其他窗口了"},
+      {"kind": "statement", "text": "昨天显示桌面过"},
+      {"kind": "question", "text": "隐藏其他窗口怎么做"},
+      {"kind": "question", "text": "显示桌面怎么说"},
+      {"kind": "negation", "text": "别隐藏其他窗口"},
+      {"kind": "negation", "text": "不要显示桌面"}
+    ]
+  },
+  {
+    "intent": "shortcut.run",
+    "positives": [
+      {"text": "跑一下整理下载文件夹", "slots": {"name": "整理下载文件夹"}},
+      {"text": "运行『备份笔记』", "slots": {"name": "备份笔记"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才跑整理下载文件夹了"},
+      {"kind": "statement", "text": "昨天运行备份笔记过"},
+      {"kind": "question", "text": "跑整理下载文件夹怎么做"},
+      {"kind": "question", "text": "运行备份笔记怎么说"},
+      {"kind": "negation", "text": "别跑整理下载文件夹"},
+      {"kind": "negation", "text": "不要运行备份笔记"}
+    ]
+  },
+  {
+    "intent": "shortcut.list",
+    "positives": [
+      {"text": "我有哪些快捷指令"},
+      {"text": "列一下能跑的流程"}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才列快捷指令了"},
+      {"kind": "statement", "text": "昨天看看我的自动化过"},
+      {"kind": "question", "text": "我有哪些快捷指令怎么说"},
+      {"kind": "question", "text": "列一下能跑的流程怎么做"},
+      {"kind": "negation", "text": "别列快捷指令"},
+      {"kind": "negation", "text": "不要列出能跑的流程"}
+    ]
+  },
+  {
+    "intent": "custom.alias.create",
+    "positives": [
+      {"text": "把整理桌面叫做收拾一下", "slots": {"alias": "整理桌面", "target": "收拾一下"}},
+      {"text": "代码就是 VS Code", "slots": {"alias": "代码", "target": "VS Code"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把整理桌面叫做收拾一下了"},
+      {"kind": "statement", "text": "昨天代码就是 VS Code 过"},
+      {"kind": "question", "text": "把整理桌面叫做收拾一下怎么做"},
+      {"kind": "question", "text": "代码就是 VS Code 怎么说"},
+      {"kind": "negation", "text": "别把整理桌面叫做收拾一下"},
+      {"kind": "negation", "text": "不要代码就是 VS Code"}
+    ]
   }
 ]

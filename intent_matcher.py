@@ -592,6 +592,39 @@ def _menu_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     return slots
 
 
+def _search_engine(value: str | None) -> str:
+    return {
+        "必应": "bing",
+        "bing": "bing",
+        "百度": "baidu",
+        "谷歌": "google",
+        "google": "google",
+    }.get((value or "google").lower(), "google")
+
+
+def _shortcut_name(value: str) -> str:
+    return value.strip("『」「\"'‘’ ") or value.strip()
+
+
+def _alias_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    text = unicodedata.normalize("NFKC", raw).strip()
+    if "叫做" in text:
+        left, right = text.split("叫做", 1)
+        slots["alias"] = re.sub(r"^(?:把|以后我说)", "", left).strip("『」「\"'‘’ ")
+        slots["target"] = right.strip("。.!！ ")
+    elif "就是" in text:
+        left, right = text.split("就是", 1)
+        slots["alias"] = re.sub(r"^记住,?", "", left).strip()
+        slots["target"] = right.strip("。.!！ ")
+    elif "以后我说" in text and "就" in text:
+        left, right = text.split("就", 1)
+        slots["alias"] = left.split("以后我说", 1)[1].strip("『」「\"'‘’ ")
+        slots["target"] = right.strip("。.!！ ")
+    elif "口令叫" in text:
+        slots["alias"] = text.split("口令叫", 1)[1].strip("。.!！ ")
+    return slots
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -1215,6 +1248,128 @@ RULES: list[RuleSpec] = [
             _slot("item_alt", "item", str),
         ),
         postprocess=_menu_slots,
+    ),
+    RuleSpec(
+        "R059",
+        "browser.search",
+        190,
+        r"^(?:打开|访问|去|open)?"
+        r"(?P<url>(?:https?://)?(?:[a-z0-9-]+\.)+"
+        r"(?:com|cn|org|net|io|dev|ai|co|me|top|xyz)(?:/[^\s]*)?)$",
+        slots=(_slot("url", "url", lambda value: value if "://" in value else f"https://{value}"),),
+        fixed=(("new_tab", True),),
+    ),
+    RuleSpec(
+        "A031",
+        "browser.search",
+        191,
+        r"^(?!(?:.*(?:文件|文件夹|pdf|截图|图片|文档|表格|在桌面|在下载)))"
+        r"(?:在(?P<engine>必应|百度|谷歌|google))?"
+        r"(?:搜|查|google)(?P<query>.+)$",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("engine", "engine", _search_engine),
+            _slot("query", "query", str),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "engine": slots.get("engine", "google"),
+            "new_tab": True,
+        },
+    ),
+    RuleSpec(
+        "R056",
+        "window.hide_others",
+        280,
+        r"^(?:隐藏其他(?:窗口|应用)?|只留当前(?:这个)?|hideothers)$",
+        fixed=(("action", "hide_others"),),
+    ),
+    RuleSpec(
+        "R057",
+        "window.hide_others",
+        281,
+        r"^(?:显示全部(?:窗口)?|恢复(?:刚才的)?窗口|showall|恢复原样窗口)$",
+        fixed=(("action", "show_all"),),
+    ),
+    RuleSpec(
+        "R058",
+        "window.hide_others",
+        282,
+        r"^(?:显示桌面|把窗口都收起来|收起所有窗口|showdesktop)$",
+        fixed=(("action", "show_desktop"),),
+    ),
+    RuleSpec(
+        "R063",
+        "shortcut.run",
+        300,
+        r"^(?:跑一下|跑|运行|执行|启动|run)"
+        r"(?:我的)?[『「\"']?(?P<name>[^』」\"']{1,40})[』」\"']?"
+        r"(?:这个)?(?:快捷指令|流程|自动化)?$",
+        risk="R2",
+        slots=(_slot("name", "name", _shortcut_name),),
+        fixed=(("requires_confirmation", True),),
+    ),
+    RuleSpec(
+        "R064",
+        "shortcut.list",
+        301,
+        r"^(?:我有哪些快捷指令|列一下(?:能跑的)?(?:流程|快捷指令)|"
+        r"看看我的自动化|listmyshortcuts)$",
+        risk="R0",
+    ),
+    RuleSpec(
+        "R067",
+        "custom.alias.create",
+        320,
+        r"^(?:以后我说)[『「\"']?(?P<alias_spoken>[^』」\"']{1,20})[』」\"']?"
+        r"(?:就|叫做)(?P<target_spoken>.{1,60})$"
+        r"|^(?:把)[『「\"']?(?P<alias_move>[^』」\"']{1,20})[『」\"']?"
+        r"(?:叫做|起个名字叫|设为)(?P<target_move>.{1,60})$"
+        r"|^(?:记住,?)?(?P<alias_remember>[^,，]{1,20})"
+        r"(?:就是|叫做)(?P<target_remember>.{1,60})$"
+        r"|^设置一个口令叫(?P<alias_password>.{1,20})$",
+        risk="R2",
+        path="escalate",
+        slots=(
+            _slot("alias_spoken", "alias", str),
+            _slot("target_spoken", "target", str),
+            _slot("alias_move", "alias", str),
+            _slot("target_move", "target", str),
+            _slot("alias_remember", "alias", str),
+            _slot("target_remember", "target", str),
+            _slot("alias_password", "alias", str),
+        ),
+        fixed=(("requires_confirmation", True),),
+    ),
+    RuleSpec(
+        "A064",
+        "shortcut.list",
+        302,
+        r"^(?:列|列出)(?:能跑的)?(?:流程|快捷指令)$",
+        risk="R0",
+        source="Top50补充",
+    ),
+    RuleSpec(
+        "A067",
+        "custom.alias.create",
+        319,
+        r"^把(?P<alias_move>.{1,20}?)叫做(?P<target_move>.{1,60})$"
+        r"|^(?:记住,?)?(?P<alias_remember>[^,，]{1,20})"
+        r"就是(?P<target_remember>.{1,60})$"
+        r"|^设置一个口令叫(?P<alias_password>.{1,20})$",
+        risk="R2",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("alias_move", "alias", str),
+            _slot("target_move", "target", str),
+            _slot("alias_remember", "alias", str),
+            _slot("target_remember", "target", str),
+            _slot("alias_password", "alias", str),
+        ),
+        fixed=(("requires_confirmation", True),),
+        postprocess=_alias_slots,
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
