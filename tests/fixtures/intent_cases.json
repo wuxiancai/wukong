@@ -223,5 +223,80 @@
       {"kind": "negation", "text": "别撤销"},
       {"kind": "negation", "text": "不要重做"}
     ]
+  },
+  {
+    "intent": "text.rewrite.tone",
+    "positives": [
+      {"text": "把选中的改正式些", "slots": {"tone": "formal"}},
+      {"text": "make it more professional", "slots": {"tone": "formal"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把选中的改正式些了"},
+      {"kind": "statement", "text": "昨天语气缓和过"},
+      {"kind": "question", "text": "把选中的改正式些怎么做"},
+      {"kind": "question", "text": "语气缓和点怎么说"},
+      {"kind": "negation", "text": "别把选中的改正式些"},
+      {"kind": "negation", "text": "不要语气缓和点"}
+    ]
+  },
+  {
+    "intent": "text.rewrite.length",
+    "positives": [
+      {"text": "缩短一半", "slots": {"direction": "shorten", "ratio": 0.5}},
+      {"text": "压缩到100字以内", "slots": {"direction": "shorten", "target_words": 100}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才缩短一半了"},
+      {"kind": "statement", "text": "昨天压缩到100字以内过"},
+      {"kind": "question", "text": "缩短一半怎么做"},
+      {"kind": "question", "text": "压缩到100字以内怎么说"},
+      {"kind": "negation", "text": "别缩短一半"},
+      {"kind": "negation", "text": "不要压缩到100字以内"}
+    ]
+  },
+  {
+    "intent": "text.translate",
+    "positives": [
+      {"text": "翻译成英文", "slots": {"target_lang": "en"}},
+      {"text": "把选中的翻成中文", "slots": {"target_lang": "zh", "scope": "selection"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才翻译成英文了"},
+      {"kind": "statement", "text": "昨天把选中的翻成中文过"},
+      {"kind": "question", "text": "翻译成英文怎么做"},
+      {"kind": "question", "text": "把选中的翻成中文怎么说"},
+      {"kind": "negation", "text": "别翻译成英文"},
+      {"kind": "negation", "text": "不要把选中的翻成中文"}
+    ]
+  },
+  {
+    "intent": "text.format",
+    "positives": [
+      {"text": "改成要点列表", "slots": {"format": "bullets"}},
+      {"text": "把这些排成表格", "slots": {"format": "table"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才改成要点列表了"},
+      {"kind": "statement", "text": "昨天把这些排成表格过"},
+      {"kind": "question", "text": "改成要点列表怎么做"},
+      {"kind": "question", "text": "把这些排成表格怎么说"},
+      {"kind": "negation", "text": "别改成要点列表"},
+      {"kind": "negation", "text": "不要把这些排成表格"}
+    ]
+  },
+  {
+    "intent": "text.read_aloud",
+    "positives": [
+      {"text": "读一下选中的", "slots": {"scope": "selection"}},
+      {"text": "朗读剪贴板内容", "slots": {"scope": "clipboard"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才读一下选中的了"},
+      {"kind": "statement", "text": "昨天朗读剪贴板内容过"},
+      {"kind": "question", "text": "读一下选中的怎么做"},
+      {"kind": "question", "text": "朗读剪贴板内容怎么说"},
+      {"kind": "negation", "text": "别读一下选中的"},
+      {"kind": "negation", "text": "不要朗读剪贴板内容"}
+    ]
   }
 ]

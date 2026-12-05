@@ -409,6 +409,84 @@ def _dictation_punctuation(value: str) -> str:
     }[value]
 
 
+def _tone(value: str) -> str:
+    return {
+        "客气": "polite",
+        "正式": "formal",
+        "口语化": "casual",
+        "口语": "casual",
+        "友好": "friendly",
+        "简洁": "concise",
+        "缓和": "polite",
+        "polite": "polite",
+        "formal": "formal",
+        "casual": "casual",
+        "friendly": "friendly",
+        "concise": "concise",
+        "professional": "formal",
+    }[value.lower()]
+
+
+def _rewrite_length(value: str) -> str:
+    return "shorten" if value in {"缩短", "压缩", "精简"} else "expand"
+
+
+def _rewrite_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    normalized = normalize_intent_text(raw)
+    if "一半" in normalized:
+        slots["ratio"] = 0.5
+    if "paragraphs" in slots:
+        slots["paragraphs"] = int(slots.pop("paragraphs"))
+    if "target_words" in slots:
+        slots["target_words"] = int(slots.pop("target_words"))
+    return slots
+
+
+def _translation_language(value: str) -> str:
+    return {
+        "英文": "en",
+        "英语": "en",
+        "english": "en",
+        "中文": "zh",
+        "chinese": "zh",
+        "日文": "ja",
+        "日语": "ja",
+        "japanese": "ja",
+    }[value.lower()]
+
+
+def _translation_scope(value: str | None) -> str:
+    if value and "剪贴板" in value:
+        return "clipboard"
+    if value and ("刚刚" in value or "上一" in value):
+        return "last_inserted"
+    return "selection"
+
+
+def _text_format(value: str) -> str:
+    if value in {"要点列表", "列表", "三条"}:
+        return "bullets"
+    if value in {"编号列表", "编号"}:
+        return "numbered"
+    if value == "表格":
+        return "table"
+    if value == "markdown":
+        return "markdown"
+    return "plain"
+
+
+def _read_aloud_scope(value: str) -> str:
+    if "剪贴板" in value:
+        return "clipboard"
+    if value in {"这段", "这个", "它", "当前内容"}:
+        return "selection"
+    return "selection"
+
+
+def _read_speed(value: str) -> str:
+    return "slower" if "慢" in value else "faster"
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -732,6 +810,109 @@ RULES: list[RuleSpec] = [
         121,
         r"^(?:重做|重作|redo|恢复刚才的撤销)$",
         fixed=(("action", "redo"), ("count", 1)),
+    ),
+    RuleSpec(
+        "A016",
+        "text.rewrite.tone",
+        132,
+        r"^(?:把|将)?(?:上一句|刚才那句|选中(?:的)?(?:内容|文字)?|这段(?:话|文字)?)"
+        r"(?:太生硬了?)?,?(?:改|变得?|调整成?|语气)?"
+        r"(?P<tone>客气|正式|口语化|口语|友好|简洁|缓和)(?:[一1]?点|[一1]?些)?$"
+        r"|^语气(?P<tone_short>客气|正式|口语化|口语|友好|简洁|缓和)(?:[一1]?点|[一1]?些)?$"
+        r"|^(?:makeitmore)?(?P<tone_en>professional|polite|formal|casual|friendly|concise)$",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("tone", "tone", _tone),
+            _slot("tone_short", "tone", _tone),
+            _slot("tone_en", "tone", _tone),
+        ),
+        fixed=(("scope", "selection"),),
+    ),
+    RuleSpec(
+        "A017",
+        "text.rewrite.length",
+        133,
+        r"^(?:把|将)?(?:这段|选中(?:的)?(?:内容|文字)?)?(?:太长了,?)?"
+        r"(?P<direction>缩短|压缩|精简|扩写|扩展|详细)"
+        r"(?:一半|到(?P<target_words>\d{1,4})字以内|成(?P<paragraphs>\d+)段|"
+        r"[一1]?下|[一1]?点)?$",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("direction", "direction", _rewrite_length),
+            _slot("target_words", "target_words", str),
+            _slot("paragraphs", "paragraphs", str),
+        ),
+        postprocess=_rewrite_slots,
+    ),
+    RuleSpec(
+        "A018",
+        "text.translate",
+        134,
+        r"^(?:把|将)?(?P<scope>选中的|选中内容|这个|这段|剪贴板|上一条内容)?"
+        r"(?:翻译|翻)(?:成|为)(?P<language>英文|英语|中文|日文|日语|"
+        r"english|chinese|japanese)(?:并替换掉?)?$"
+        r"|^translateto(?P<language_en>english|chinese|japanese)$",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("scope", "scope", _translation_scope),
+            _slot("language", "target_lang", _translation_language),
+            _slot("language_en", "target_lang", _translation_language),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "scope": slots.get("scope", "selection"),
+            "replace": "替换" in raw,
+        },
+    ),
+    RuleSpec(
+        "A019",
+        "text.format",
+        135,
+        r"^(?:把)?(?:这些|这段|选中(?:的)?(?:内容|文字)?)?"
+        r"(?:改成|整理成|转成|排成|变为)(?P<format>要点列表|列表|三条|"
+        r"编号列表|编号|表格|markdown|纯文本)$"
+        r"|^去掉格式$",
+        path="escalate",
+        source="Top50补充",
+        slots=(_slot("format", "format", _text_format),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "format": "plain" if normalize_intent_text(raw) == "去掉格式" else slots["format"],
+        },
+    ),
+    RuleSpec(
+        "R036",
+        "text.read_aloud",
+        130,
+        r"^(?:读|念|朗读)(?:一下|一遍)?"
+        r"(?P<scope>选中的|选中内容|剪贴板内容|剪贴板|这段|当前内容)"
+        r"(?:给我听)?$",
+        risk="R0",
+        slots=(_slot("scope", "scope", _read_aloud_scope),),
+    ),
+    RuleSpec(
+        "R037",
+        "text.read_aloud",
+        131,
+        r"^(?:把)?(?P<scope>这段|这个|它)(?:念|读)(?:给我)?(?:听|一遍)$",
+        risk="R0",
+        slots=(_slot("scope", "scope", _read_aloud_scope),),
+    ),
+    RuleSpec(
+        "A020",
+        "text.read_aloud",
+        132,
+        r"^(?:读|念|朗读)(?:[一1]?下)?(?P<speed>慢一点|快一点|慢点|快点)$"
+        r"|^(?P<speed_before>慢一点|快一点|慢点|快点)(?:读|念|朗读)$",
+        risk="R0",
+        source="Top50补充",
+        slots=(
+            _slot("speed", "speed", _read_speed),
+            _slot("speed_before", "speed", _read_speed),
+        ),
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
