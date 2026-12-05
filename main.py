@@ -49,6 +49,7 @@ from fastpath import (
     handle_volume_command,
     is_probable_volume_command,
 )
+from intent_matcher import match_intent, recognized_intent_notice
 from asr_normalize import (
     build_asr_prompt_hints,
     canonicalize_unique,
@@ -358,6 +359,23 @@ def chat_completion(text: str, config: LLMConfig | None = None) -> str:
     return content.strip()
 
 
+def classify_text(text: str) -> dict[str, object]:
+    """供命令行验收 Top 50 意图识别，不执行命中的系统操作。"""
+    match = match_intent(text)
+    if match is None:
+        return {"matched": False, "text": text}
+    return {
+        "matched": True,
+        "text": text,
+        "intent": match.intent,
+        "slots": match.slots,
+        "rid": match.rid,
+        "risk": match.risk,
+        "path": match.path,
+        "confidence": match.confidence,
+    }
+
+
 def list_llm_models(config: LLMConfig | None = None) -> list[str]:
     """列出 OpenAI 兼容接口当前 Key 可用的模型。"""
     config = config or get_llm_config()
@@ -619,6 +637,17 @@ def run_voice_turn(state: SessionState) -> bool:
         respond(shortcut_reply, state, speaking_label="正在朗读结果...")
         return True
 
+    intent_match = match_intent(transcript)
+    if intent_match is not None:
+        print(
+            "命中意图识别："
+            f"{intent_match.intent} [{intent_match.rid} "
+            f"{intent_match.risk} {intent_match.path}]"
+        )
+        reply = recognized_intent_notice(intent_match)
+        respond(reply, state, speaking_label="正在朗读识别结果...")
+        return True
+
     if is_probable_volume_command(transcript):
         prompt = "我没听清这条音量指令，请再说一次"
         print("未命中音量快路径：疑似音量指令")
@@ -664,6 +693,11 @@ def main() -> None:
         ask_text = get_cli_option("--ask-text")
         if ask_text is not None:
             print(f"助手回复：{chat_completion(ask_text)}")
+            return
+
+        classify_query = get_cli_option("--classify-text")
+        if classify_query is not None:
+            print(json.dumps(classify_text(classify_query), ensure_ascii=False))
             return
 
         say_text = get_cli_option("--say-text")

@@ -42,6 +42,7 @@ class RuleSpec:
     exempt: tuple[str, ...] = ()
     requires: Callable[[Mapping[str, object]], bool] | None = None
     postprocess: Callable[[dict[str, object], str], dict[str, object]] | None = None
+    validate: Callable[[dict[str, object], str], bool] | None = None
     regex: re.Pattern[str] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -734,6 +735,11 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
     risk_order = {"R0": 0, "R1": 1, "R2": 2, "R3": 3}
     slots["_risk"] = max(risks, key=risk_order.get) if risks else "R2"
     return slots
+
+
+def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
+    steps = slots.get("steps")
+    return isinstance(steps, list) and len(steps) >= 2
 
 
 def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
@@ -1712,6 +1718,7 @@ RULES: list[RuleSpec] = [
         source="Top50补充",
         slots=(_slot("actions", "actions", str),),
         postprocess=_multi_action_slots,
+        validate=_is_valid_multi_action,
     ),
     RuleSpec(
         "R076",
@@ -1872,6 +1879,8 @@ def match_intent(
         if confidence < 0.75:
             return None
         slots = _build_slots(rule, match, text)
+        if rule.validate is not None and not rule.validate(slots, text):
+            continue
         risk = str(slots.pop("_risk", rule.risk))
         return IntentMatch(
             intent=rule.intent,

@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 import wave
 from contextlib import redirect_stdout
@@ -10,6 +11,25 @@ import main
 
 
 class PipelineTest(unittest.TestCase):
+    def test_classify_text_cli_prints_intent_without_execution(self) -> None:
+        output = io.StringIO()
+        with (
+            patch.object(
+                main.sys,
+                "argv",
+                ["main.py", "--classify-text", "打开深色模式"],
+            ),
+            patch.object(main, "speak_text") as speak,
+            redirect_stdout(output),
+        ):
+            main.main()
+
+        speak.assert_not_called()
+        result = json.loads(output.getvalue().splitlines()[-1])
+        self.assertTrue(result["matched"])
+        self.assertEqual(result["intent"], "sys.appearance.toggle")
+        self.assertEqual(result["risk"], "R1")
+
     def test_app_open_skips_other_routes_and_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 
@@ -46,7 +66,7 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("助手回复：已打开 Terminal", rendered)
         self.assertNotIn("kMDItem", rendered)
 
-    def test_app_open_negative_continues_to_llm(self) -> None:
+    def test_dictation_prefix_takes_priority_over_app_open_and_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
         transcript = "帮我写：打开 Safari 然后搜索天气"
 
@@ -59,18 +79,43 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "handle_status_query", return_value=None),
             patch.object(main, "handle_file_find", return_value=None),
             patch.object(main, "handle_shortcut_list", return_value=None),
-            patch.object(
-                main,
-                "chat_completion",
-                return_value="只处理文字内容",
-            ) as chat,
-            patch.object(main, "speak_text"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
         ):
-            with redirect_stdout(io.StringIO()):
+            output = io.StringIO()
+            with redirect_stdout(output):
                 main.run_voice_turn(main.SessionState())
 
         app_open.assert_called_once_with(transcript)
-        chat.assert_called_once_with(transcript)
+        chat.assert_not_called()
+        speak.assert_called_once()
+        self.assertIn("命中意图识别：text.dictate", output.getvalue())
+
+    def test_unimplemented_intent_returns_recognition_notice_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="打开深色模式"),
+            patch.object(main, "handle_app_open", return_value=None),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with(
+            "已识别意图：外观模式；该能力当前只完成识别，尚未接入执行"
+        )
+        rendered = output.getvalue()
+        self.assertIn("命中意图识别：sys.appearance.toggle", rendered)
+        self.assertNotIn("进入 LLM 聊天", rendered)
 
     def test_read_clipboard_text_uses_pbpaste_and_trims_output(self) -> None:
         with patch.object(
