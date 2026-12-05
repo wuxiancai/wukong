@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-05 19:04:48（Asia/Shanghai）
+最后更新：2026-12-05 19:54:26（Asia/Shanghai）
 
 <a id="t32"></a>
 
@@ -9,8 +9,14 @@
 - `.venv/bin/python -m pytest -q`：121 项通过，73 个子用例通过。覆盖本地模型路径、简体中文和英文空格、录音自动清理、CustomVoice 播放参数、bfloat16 兼容、长文分段和朗读错误隐私。
 - `.venv/bin/python -m pip check`：依赖检查通过。项目环境包含 `mlx-whisper 0.4.3` 与 `mlx-audio 0.6.9`。
 - Apple Silicon 下用合成测试语音生成单声道 16 kHz Int16 WAV，设置 `HF_HUB_OFFLINE=1` 运行真实模型。识别“开个终端”“你好,请用一句话介绍你自己”“现在几点”“退出对话”。时间查询命中系统状态快路径，退出正常，无 LLM 请求。该探针替换了麦克风和 TTS，首次转写约 17.92 秒，同进程后续约 8.31–11.81 秒。
-- `python main.py --say-text "你好，我是大圣。"`：现有目录正确报告缺少 `speech_tokenizer/config.json` 和文本 tokenizer 文件。真实 TTS 合成、扬声器播放和麦克风整轮验收等待完整兼容模型。
+- `python main.py --say-text "你好，我是大圣。"`：原 Swift 裁剪版目录在首次验证中正确报告缺少 `speech_tokenizer/config.json` 和文本 tokenizer 文件。
 - 旧 `models/ggml-small.bin` 在真实 ASR 测试通过后移除。
+
+- 2026-12-05 19:06:46（Asia/Shanghai） 重新检查模型目录并运行独立朗读命令，仍收到相同缺文件提示。当时目录仍为面向 Swift 的裁剪权重。
+
+- 2026-12-05 19:54:26（Asia/Shanghai） 用户提供的 MLX Community 8-bit 模型位于 `models/qwen3-tts-0.6b-8bit/`。执行 `HF_HUB_OFFLINE=1 .venv/bin/python main.py --say-text "你好，我是大圣。"`，真实模型加载、合成与阻塞播放成功退出，冷启动到播放结束约 44.70 秒。Transformers 在 tokenizer 加载时输出模型类型提示，语音仍生成并播放完成。
+- 同一会话经真实扬声器向麦克风播放“现在几点”和“退出对话”测试语音。大圣真实录音并转写，第一轮命中时间查询，MLX-Audio 生成约 2.64 秒、24 kHz 的有效音频并由 MacBook Air 扬声器播放；第二轮正常退出。临时录音已清理。测试以程序模拟回车，禁用 LLM。
+- 更新目录后重新执行固定回归和依赖检查，121 项测试与 73 个子用例通过，`pip check` 无问题。
 
 ## 历史验收
 

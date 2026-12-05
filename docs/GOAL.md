@@ -40,8 +40,8 @@
 
 ## 03 当前状态
 
-- 当前任务：T32“切换本地语音识别与朗读模型”为 `WAITING_USER`，ASR 已实测并移除 small，MLX-Audio 已接入，等待产品负责人提供兼容的 TTS 模型，详见 [T32](TASKS.md#t32)。
-- 原任务状态：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`，短设计和 Subagent-driven 计划已批准；T30 实现完成后等待共用 T31 的 Terminal GUI 重验；T29 及之前任务均 `PASSED`。
+- T32 结果：本地转写已切换到 Whisper large-v3-turbo，默认朗读已切换到 MLX-Audio 和 Qwen3-TTS 0.6B CustomVoice 8-bit。真实录音、转写、状态查询、播放和退出已通过，见 [T32](TASKS.md#t32)。
+- 当前任务：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`。T30 实现完成后等待共用 T31 的 Terminal GUI 重验。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
 - 历史 MVP-1 已完成：真实录音 5.69 秒；本地转写为“您好 请用一句话介绍你自己”；Qwen 返回非空回复；产品负责人听到 `say` 中文朗读并确认一切正常。
 - SP-11 结果：`0`、`50`、`100`、`150` 四档全部成功；`150` 在执行前钳制为 `100`；最大设置耗时 192.0 ms；未观察到额外授权提示；输入音量未变，原输出音量和静音状态已恢复。
@@ -60,17 +60,16 @@
 - T29 结果：剪贴板朗读、上一条回复、长文本确认/取消、静音和错误边界已实现；ASR 漂移与提示词回显已修复；独立复审发现并修复 `say` 选项注入、错误泄漏和解码异常。完整回归 84 项通过、20 个子用例通过；普通短文本、选项样式短文本和 624 字长文本均真实验收通过。
 - T30 进展：应用解析、Spotlight 唯一路径校验、固定参数打开和主链路分流已实现；首次真实验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；完整回归 96 项通过、41 个子用例通过。
 - T31 进展：[实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，开始由独立代理逐任务实现与审查。
-- 下一步：收到兼容 TTS 模型后完成 T32 中文朗读及完整语音链路验证。T30/T31 的现场验收继续按原任务记录。
-- WAITING_USER：T32 等待产品负责人提供兼容的本地 TTS 模型；另外有 9 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
+- 下一步：继续 T31 的真实语音变体和 T30 的 Terminal GUI 重验，见各自任务记录。
+- WAITING_USER：T30 等待 Terminal GUI 重验，另有 9 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：无。
-- 修改时间：2026-12-05 19:04:48（Asia/Shanghai）
+- 修改时间：2026-12-05 19:54:26（Asia/Shanghai）
 
 ## 04 唯一指针
 
-- 当前任务：[docs/TASKS.md#t32](TASKS.md#t32)
-- 原任务：[docs/TASKS.md#t31](TASKS.md#t31)
-- 最近完成任务：[docs/TASKS.md#t29](TASKS.md#t29)
-- 上一项完成任务：[docs/TASKS.md#t28](TASKS.md#t28)
+- 当前任务：[docs/TASKS.md#t31](TASKS.md#t31)
+- 最近完成任务：[docs/TASKS.md#t32](TASKS.md#t32)
+- 上一项完成任务：[docs/TASKS.md#t29](TASKS.md#t29)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)
 - 安全范围：[docs/SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)

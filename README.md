@@ -49,7 +49,7 @@ python3 -m venv .venv
 | 用途 | 路径 | 模型来源 |
 | --- | --- | --- |
 | 语音识别 | `models/whisper/` | [MLX 格式的 Whisper large-v3-turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo)，包含 `config.json` 和 `weights.safetensors` |
-| 语音朗读 | `models/qwen-tts/` | [MLX-Audio 文档示例使用的 Qwen3-TTS 0.6B CustomVoice bf16](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16)，包含根目录配置、权重与 tokenizer 文件，以及 `speech_tokenizer/` 内的配置和权重 |
+| 语音朗读 | `models/qwen3-tts-0.6b-8bit/` | [MLX Community 的 Qwen3-TTS 0.6B CustomVoice 8-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit)，包含根目录配置、权重与 tokenizer 文件，以及 `speech_tokenizer/` 内的配置和权重 |
 
 两个模型均从指定目录读取。朗读首次使用时加载模型，同一会话后续朗读复用模型。默认音色为 Vivian，由模型自动选择语言。
 
@@ -222,8 +222,8 @@ python -m pytest
 
 ## 当前状态
 
-Whisper large-v3-turbo 已用中文 WAV 验证。默认 MLX-Audio 朗读已接入，实际合成和播放等待兼容模型文件。
+默认本地语音链路使用 Whisper large-v3-turbo 转写，以及 MLX-Audio 配合 Qwen3-TTS 0.6B CustomVoice 8-bit 朗读。麦克风转写、系统时间查询与扬声器朗读已实测通过。
 
-MVP-1 已完成真实麦克风验收：录音、本地中文转写、Qwen 回复和中文朗读均正常。
+历史 MVP-1 验收记录见 [测试报告](docs/TEST-REPORT.md#历史验收)。
 
 当前已支持连续会话、静音/恢复朗读、上一回复重播、明确退出、剪贴板上一条回复朗读、长文本确认、音量快路径、路由提示、疑似漏命中澄清、只读系统状态查询（含 Wi-Fi SSID）、只读文件查找和快捷指令只读列表。后续功能需要另立任务，不自动扩展到选中文本读取、barge-in、朗读中停播、语速调整、App、窗口、GUI、私有 API 或高风险系统控制。
