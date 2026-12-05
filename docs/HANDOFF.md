@@ -1,8 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 01:12:40（Asia/Shanghai）
+最后更新：2026-12-06 01:21:14（Asia/Shanghai）
 
 ## 当前状态
+
+[T30](TASKS.md#t30) 已完成现场 GUI 验收。真实 `开个终端` 唯一解析 `/System/Applications/Utilities/Terminal.app`，返回“已打开 Terminal”；产品负责人通过阻塞弹窗确认“已看到前台”，无额外权限弹窗。下一项是收尾 T31。
 
 [T46](TASKS.md#t46) 已校正等待清单状态：Top 50 仍有 7 项真实待处理，另加 T37 真实麦克风复测；T31 仍 `IN_PROGRESS`，T35 仍 `BLOCKED`。`models/README.md` 删除已由产品负责人确认保留。
 

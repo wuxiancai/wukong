@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t30"></a>
+### T30 安全打开应用 · 修改时间 2026-12-06 01:21:14（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:21:14（Asia/Shanghai）
+- 范围：按产品负责人选择的方案 A，先用 Spotlight 精确解析唯一已安装 `.app` 路径，再用固定参数 `/usr/bin/open <path>` 打开；Terminal 为授权验收 App。
+- 明确不做：不实现应用切换、退出、窗口或菜单控制；不实现默认浏览器别名；不打开普通文件/文件夹或网址；不使用 Accessibility、System Events、AppleScript、模糊名称或 `open -a` 原始名称。
+- 直接前置：T29；产品负责人于 2026-12-05 选择方案 A，并指定 Terminal 作为测试 App。
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/superpowers/specs/2026-12-05-app-open-design.md`、`docs/superpowers/plans/2026-12-05-app-open.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`README.md`。
+- 实现提交：`525ea4b`；后续 ASR 变体和主链路修复见 T31/T37 范围。
+- 现场验收：`.venv/bin/python` 调用 `handle_app_open("开个终端")`，Spotlight 唯一解析 `/System/Applications/Utilities/Terminal.app`，固定参数打开返回“已打开 Terminal”。产品负责人在复测弹窗中选择“已看到前台”，并确认没有额外权限弹窗。
+- 自动证据：应用名、别名、唯一路径、歧义、非法名称、URL/文件拒绝、`open` 失败和主链路分流回归已通过；最终完整回归见 T37/T46 当前记录。
+- Tag：`task-t30-app-open`
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、产品负责人 2026-12-06 弹窗选择“已看到前台”。
+
 <a id="t46"></a>
 ### T46 校正等待清单与模型目录状态 · 修改时间 2026-12-06 01:12:40（Asia/Shanghai）
 
@@ -235,21 +250,6 @@
 - 当前进展：按 [实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 由独立实现/审查代理逐任务执行。
 - Tag：`task-t31-asr-normalization`（实现、回归和真实变体验收通过后创建）
 - 证据：`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`。
-
-<a id="t30"></a>
-### T30 安全打开应用 · 修改时间 2026-12-05 10:21:09（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- 范围：按产品负责人选择的方案 A，先用 Spotlight 精确解析唯一已安装 `.app` 路径，再用固定参数 `/usr/bin/open <path>` 打开；支持明确应用名和有限别名，Terminal 为授权验收 App。
-- 明确不做：不实现应用切换、退出、窗口或菜单控制；不实现默认浏览器别名；不打开普通文件/文件夹或网址；不使用 Accessibility、System Events、AppleScript、模糊名称或 `open -a` 原始名称。
-- 直接前置：T29；产品负责人于 2026-12-05 选择方案 A，并指定 Terminal 作为测试 App。
-- 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/superpowers/specs/2026-12-05-app-open-design.md`、`docs/superpowers/plans/2026-12-05-app-open.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/TEST-REPORT.md`、`README.md`。
-- 人工依赖：短设计和实现计划已批准，Native 执行；实现完成后由产品负责人实际说“开个终端”并观察 Terminal 激活。
-- 验证入口：`python -m pytest`、真实 `/usr/bin/open` 与 GUI 人工验收。
-- 验证进展：实现提交 `525ea4b`。首次真实验收发现“终端”被转成“中端”，且“开一个”未命中；已增加应用词汇提示和受限“中端/开一个”变体。完整回归 96 项通过、41 个子用例通过；真实 Spotlight 唯一定位 Terminal，Tingting 生成的“开个终端”经完整 whisper 流程得到“开个终端。”并解析为 Terminal。真实 GUI 打开验收待重试。
-- 当前等待：产品负责人运行程序说“开个终端”，确认 Terminal 激活且无权限弹窗。
-- Tag：`task-t30-app-open`（实现和验收通过后创建）
-- 证据：`docs/superpowers/specs/2026-12-05-app-open-design.md`、`docs/superpowers/plans/2026-12-05-app-open.md`、`tests/test_fastpath.py`、`tests/test_pipeline.py`。
 
 <a id="t29"></a>
 ### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:46:36（Asia/Shanghai）

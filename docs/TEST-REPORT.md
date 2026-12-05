@@ -1,6 +1,16 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:05:02（Asia/Shanghai）
+最后更新：2026-12-06 01:21:14（Asia/Shanghai）
+
+<a id="t30"></a>
+
+## T30 安全打开应用现场验收
+
+- 2026-12-06 01:21:14（Asia/Shanghai），`.venv/bin/python` 调用 `fastpath.handle_app_open("开个终端")`。
+- `parse_app_open_target()` 返回 `Terminal`；Spotlight 去重后唯一路径为 `/System/Applications/Utilities/Terminal.app`。
+- 固定参数 `/usr/bin/open <path>` 执行成功，返回“已打开 Terminal”。
+- 产品负责人通过阻塞确认弹窗复测，选择“已看到前台”，确认 Terminal 到达前台且未出现额外 Accessibility、Automation 或管理员权限弹窗。
+- 先前的解析、URL/文件拒绝、唯一路径、歧义、`open` 失败和主链路分流自动回归继续有效。
 
 <a id="t45"></a>
 
