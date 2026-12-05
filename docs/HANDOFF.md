@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 09:46:36（Asia/Shanghai）
+最后更新：2026-12-05 09:55:25（Asia/Shanghai）
 
 ## 当前状态
 
@@ -31,6 +31,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T28](TASKS.md#t28) 完成连续会话安全子集：程序不再一轮退出，支持静音/恢复朗读、上一回复重播和“退出对话”结束。自动化回归 66 项通过、16 个子用例通过；产品负责人已在真实终端和麦克风环境验收通过。
 
 [T29](TASKS.md#t29) 完成剪贴板与上一条回复朗读安全子集。Whisper 中文漂移、提示词回显、`say` 选项注入、异常泄漏和解码异常均已修复；回归 84 项通过、20 个子用例通过，普通短文本、选项样式短文本和 624 字长文本均经产品负责人验收通过。
+
+[T30](TASKS.md#t30) 已选择 Spotlight 精确解析并打开已安装应用，Terminal 为授权测试 App；[短设计](superpowers/specs/2026-12-05-app-open-design.md)等待产品负责人批准，尚未修改产品代码。
 
 ## 如何运行
 
@@ -73,8 +75,8 @@ python -m pytest
 
 ## 当前等待
 
-9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`text.read_aloud` 的剪贴板和上一条回复安全子集已完成；选中文本、barge-in 和语速调整仍不在本轮。
+9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`app.open` 的路线与测试 App 已选定，当前等待 T30 短设计批准；其余项仍未解锁。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T29](TASKS.md#t29)、[朗读短设计](superpowers/specs/2026-12-05-read-aloud-design.md)、[实现计划](superpowers/plans/2026-12-05-read-aloud.md)、[REVIEW.md](REVIEW.md)、[WAITING_USER.md](WAITING_USER.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。下一项需从剩余 9 个等待条目中选择并单独授权。
+先读 [GOAL.md](GOAL.md)，再查看 [T30](TASKS.md#t30)、[应用打开短设计](superpowers/specs/2026-12-05-app-open-design.md)、[WAITING_USER.md](WAITING_USER.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。设计批准前不得写产品代码。

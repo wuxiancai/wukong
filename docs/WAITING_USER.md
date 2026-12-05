@@ -1,12 +1,12 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-05 09:46:36（Asia/Shanghai）
+最后更新：2026-12-05 09:55:25（Asia/Shanghai）
 
 以下剩余 9 项需要真实听感、GUI 观察、权限配置、产品决策或安全确认。自动开发已跳过，必须逐项取得授权。
 
 | Top 50 | 能力 | 需要用户处理的事项 | 解锁条件 |
 |---:|---|---|---|
-| 21 | `app.open` | 决策产品运行期如何执行 GUI 自动操作并人工验收 | 确认实现路线，允许实际打开测试 App |
+| 21 | `app.open` | 已选方案 A，Terminal 为授权测试 App；需批准 Spotlight 精确解析与固定路径打开短设计 | 批准 `docs/superpowers/specs/2026-12-05-app-open-design.md` |
 | 23 | `app.switch` | 人工观察应用切换并确认 GUI 路线 | 明确授权与验收环境 |
 | 31 | `browser.search` | 确认默认浏览器行为和人工验收方式 | 人工打开测试 URL |
 | 33 | `shortcut.run` | 准备测试 Shortcut 并完成 SP-12 权限验证 | 指定 Shortcut，确认自动化权限 |
