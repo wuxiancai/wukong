@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t72"></a>
+### T72 完成界面中英文与字号可访问性 · 修改时间 2026-12-06 04:30:11（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-10、NFR-14
+- 完成时间：2026-12-06 04:30:11（Asia/Shanghai）
+- 范围：简体中文/英文切换、系统首选语言初始化、小/标准/大字号、偏好持久化；覆盖菜单栏、HUD、权限页、设置和历史；保留图标加文字的色盲友好状态表达。
+- 明确不做：不修改语音、意图、权限判定和执行核心；不把自动测试冒充 VoiceOver 与真实布局验收。
+- 直接前置：T65、T66、T67
+- 写入路径：`AppLanguage.swift`、`Models.swift`、`MenuBarView.swift`、`HUDView.swift`、`SettingsView.swift`、`HistoryView.swift`、Swift 测试、`reports/accessibility_i18n.md`。
+- 验证结果：语言和字号偏好可持久化恢复；中英文状态、权限说明和设置路径有覆盖；HUD 非激活、不抢焦点属性保持通过。
+- 自动回归：Swift 12 项测试通过；重新构建 ad-hoc App 并通过 `scripts/verify_macos_app.sh` 与 `codesign --verify --deep --strict`。
+- 现场等待：VoiceOver 遍历、真实字号无截断和双语布局仍需 GUI 现场确认。
+- Tag：`task-t72-accessibility-i18n`
+- 证据：`reports/accessibility_i18n.md`、Swift 测试输出、重建后的 App。
+
 <a id="t71"></a>
 ### T71 完成分发脚本与卸载能力 · 修改时间 2026-12-06 04:24:13（Asia/Shanghai）
 

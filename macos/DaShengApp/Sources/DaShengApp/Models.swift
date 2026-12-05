@@ -10,7 +10,25 @@ enum AgentStatus: String, Codable, Equatable {
     case paused
     case permissionNeeded = "permission_needed"
 
-    var title: String {
+    func title(language: AppLanguage) -> String {
+        if language == .english {
+            switch self {
+            case .idle:
+                return "Idle"
+            case .listening:
+                return "Listening"
+            case .thinking:
+                return "Working"
+            case .speaking:
+                return "Speaking"
+            case .error:
+                return "Error"
+            case .paused:
+                return "Microphone paused"
+            case .permissionNeeded:
+                return "Permission needed"
+            }
+        }
         switch self {
         case .idle:
             return "空闲"

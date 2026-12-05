@@ -4,6 +4,7 @@ struct MenuBarView: View {
     @ObservedObject var engine: EngineClient
     let showHUD: () -> Void
     @Environment(\.openWindow) private var openWindow
+    @EnvironmentObject private var language: AppLanguageStore
 
     var body: some View {
         Group {
@@ -18,7 +19,9 @@ struct MenuBarView: View {
                 }
             } label: {
                 Label(
-                    engine.microphoneActive ? "停止录音" : "开始说话",
+                    engine.microphoneActive
+                        ? language.text("停止录音", "Stop recording")
+                        : language.text("开始说话", "Start speaking"),
                     systemImage: engine.microphoneActive ? "stop.fill" : "mic.fill"
                 )
             }
@@ -27,20 +30,28 @@ struct MenuBarView: View {
             Button {
                 engine.pauseMicrophone(seconds: 900)
             } label: {
-                Label("暂停麦克风 15 分钟", systemImage: "pause.circle")
+                Label(
+                    language.text("暂停麦克风 15 分钟", "Pause microphone for 15 minutes"),
+                    systemImage: "pause.circle"
+                )
             }
 
             Button {
                 engine.resumeMicrophone()
             } label: {
-                Label("恢复麦克风", systemImage: "play.circle")
+                Label(
+                    language.text("恢复麦克风", "Resume microphone"),
+                    systemImage: "play.circle"
+                )
             }
 
             Button {
                 engine.toggleMute()
             } label: {
                 Label(
-                    engine.isMuted ? "恢复朗读" : "静音朗读",
+                    engine.isMuted
+                        ? language.text("恢复朗读", "Enable speech")
+                        : language.text("静音朗读", "Mute speech"),
                     systemImage: engine.isMuted ? "speaker.slash.fill" : "speaker.wave.2"
                 )
             }
@@ -48,19 +59,28 @@ struct MenuBarView: View {
             Button {
                 engine.abort()
             } label: {
-                Label("停止当前操作", systemImage: "xmark.circle")
+                Label(
+                    language.text("停止当前操作", "Stop current action"),
+                    systemImage: "xmark.circle"
+                )
             }
 
             Divider()
 
             Button(action: showHUD) {
-                Label("显示 HUD", systemImage: "rectangle.topthird.inset.filled")
+                Label(
+                    language.text("显示 HUD", "Show HUD"),
+                    systemImage: "rectangle.topthird.inset.filled"
+                )
             }
 
             Button {
                 openWindow(id: "history")
             } label: {
-                Label("打开历史", systemImage: "clock.arrow.circlepath")
+                Label(
+                    language.text("打开历史", "Open history"),
+                    systemImage: "clock.arrow.circlepath"
+                )
             }
 
             Button {
@@ -68,8 +88,14 @@ struct MenuBarView: View {
             } label: {
                 Label(
                     engine.autoHideDuringScreenShare
-                        ? "屏幕共享时自动隐藏 HUD"
-                        : "屏幕共享时保留 HUD",
+                        ? language.text(
+                            "屏幕共享时自动隐藏 HUD",
+                            "Auto-hide HUD during screen sharing"
+                        )
+                        : language.text(
+                            "屏幕共享时保留 HUD",
+                            "Keep HUD during screen sharing"
+                        ),
                     systemImage: engine.autoHideDuringScreenShare
                         ? "checkmark.circle.fill"
                         : "circle"
@@ -79,11 +105,17 @@ struct MenuBarView: View {
             Button {
                 engine.restart()
             } label: {
-                Label("重新启动语音引擎", systemImage: "arrow.clockwise")
+                Label(
+                    language.text("重新启动语音引擎", "Restart voice engine"),
+                    systemImage: "arrow.clockwise"
+                )
             }
 
             SettingsLink {
-                Label("设置与权限", systemImage: "gearshape")
+                Label(
+                    language.text("设置与权限", "Settings & Permissions"),
+                    systemImage: "gearshape"
+                )
             }
 
             Divider()
@@ -91,15 +123,15 @@ struct MenuBarView: View {
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
-                Label("退出 DaSheng", systemImage: "power")
+                Label(language.text("退出 DaSheng", "Quit DaSheng"), systemImage: "power")
             }
         }
     }
 
     private var statusText: String {
         if let errorMessage = engine.errorMessage, !errorMessage.isEmpty {
-            return "DaSheng：\(errorMessage)"
+            return "DaSheng: \(errorMessage)"
         }
-        return "DaSheng：\(engine.status.title)"
+        return "DaSheng: \(engine.status.title(language: language.language))"
     }
 }

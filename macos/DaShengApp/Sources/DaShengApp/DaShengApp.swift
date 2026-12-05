@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct DaShengApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var preferences = AppLanguageStore.shared
 
     var body: some Scene {
         MenuBarExtra {
@@ -11,6 +12,8 @@ struct DaShengApp: App {
                 engine: appDelegate.engine,
                 showHUD: appDelegate.showHUD
             )
+            .environmentObject(AppLanguageStore.shared)
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
         } label: {
             Image(
                 systemName: appDelegate.engine.microphoneActive
@@ -23,6 +26,8 @@ struct DaShengApp: App {
 
         Settings {
             SettingsView(engine: appDelegate.engine)
+                .environmentObject(AppLanguageStore.shared)
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
 
         Window("会话历史", id: "history") {
@@ -30,8 +35,21 @@ struct DaShengApp: App {
                 store: appDelegate.engine.historyStore,
                 rerun: appDelegate.engine.rerun
             )
+            .environmentObject(AppLanguageStore.shared)
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
         .defaultSize(width: 720, height: 520)
+    }
+
+    private var dynamicTypeSize: DynamicTypeSize {
+        switch preferences.textSize {
+        case .small:
+            return .small
+        case .standard:
+            return .medium
+        case .large:
+            return .large
+        }
     }
 }
 

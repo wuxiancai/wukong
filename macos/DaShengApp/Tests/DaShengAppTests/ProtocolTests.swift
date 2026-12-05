@@ -38,7 +38,11 @@ final class ProtocolTests: XCTestCase {
     }
 
     func testAgentStatusUsesPresentationLabelsNotOnlyColor() {
-        XCTAssertEqual(AgentStatus.listening.title, "正在聆听")
+        XCTAssertEqual(
+            AgentStatus.listening.title(language: .simplifiedChinese),
+            "正在聆听"
+        )
+        XCTAssertEqual(AgentStatus.listening.title(language: .english), "Listening")
         XCTAssertEqual(AgentStatus.listening.symbol, "mic.fill")
     }
 
@@ -54,9 +58,26 @@ final class ProtocolTests: XCTestCase {
     func testPermissionKindsExposeSettingsURLs() {
         for kind in PermissionKind.allCases {
             XCTAssertNotNil(kind.settingsURL)
-            XCTAssertFalse(kind.title.isEmpty)
-            XCTAssertFalse(kind.purpose.isEmpty)
+            XCTAssertFalse(kind.title(language: .simplifiedChinese).isEmpty)
+            XCTAssertFalse(kind.purpose(language: .english).isEmpty)
         }
+    }
+
+    @MainActor
+    func testLanguageStorePersistsSelection() {
+        let suite = "DaShengTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let store = AppLanguageStore(defaults: defaults)
+        store.language = .english
+        store.textSize = .large
+
+        let restored = AppLanguageStore(defaults: defaults)
+        XCTAssertEqual(restored.language, .english)
+        XCTAssertEqual(restored.textSize, .large)
+        XCTAssertEqual(restored.text("你好", "Hello"), "Hello")
     }
 
     func testHotKeyMapping() throws {

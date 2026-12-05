@@ -14,7 +14,21 @@ enum PermissionKind: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
+    func title(language: AppLanguage) -> String {
+        if language == .english {
+            switch self {
+            case .microphone:
+                return "Microphone"
+            case .accessibility:
+                return "Accessibility"
+            case .screenRecording:
+                return "Screen Recording"
+            case .speechRecognition:
+                return "Speech Recognition"
+            case .automation:
+                return "Automation"
+            }
+        }
         switch self {
         case .microphone:
             return "麦克风"
@@ -29,7 +43,21 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         }
     }
 
-    var purpose: String {
+    func purpose(language: AppLanguage) -> String {
+        if language == .english {
+            switch self {
+            case .microphone:
+                return "Requested on the first recording for local transcription."
+            case .accessibility:
+                return "Requested on the first window, menu, or text action."
+            case .screenRecording:
+                return "Requested on the first current-window read."
+            case .speechRecognition:
+                return "Requested only when local keyword interruption is used."
+            case .automation:
+                return "macOS asks when DaSheng first controls a specific app."
+            }
+        }
         switch self {
         case .microphone:
             return "首次录音时申请，用于本地语音转写。"
@@ -71,7 +99,21 @@ enum PermissionState: String {
     case restricted
     case unavailable
 
-    var title: String {
+    func title(language: AppLanguage) -> String {
+        if language == .english {
+            switch self {
+            case .granted:
+                return "Granted"
+            case .denied:
+                return "Denied"
+            case .notDetermined:
+                return "Request on demand"
+            case .restricted:
+                return "Restricted"
+            case .unavailable:
+                return "Unavailable"
+            }
+        }
         switch self {
         case .granted:
             return "已授权"

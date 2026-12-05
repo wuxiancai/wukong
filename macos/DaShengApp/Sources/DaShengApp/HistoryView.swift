@@ -4,14 +4,20 @@ import SwiftUI
 struct HistoryView: View {
     @ObservedObject var store: HistoryStore
     let rerun: (String) -> Void
+    @EnvironmentObject private var language: AppLanguageStore
 
     var body: some View {
         VStack(spacing: 0) {
             if store.entries.isEmpty {
                 ContentUnavailableView(
-                    "还没有会话",
+                    language.text("还没有会话", "No conversations yet"),
                     systemImage: "clock.arrow.circlepath",
-                    description: Text("完成一次语音或文本输入后会显示在这里。")
+                    description: Text(
+                        language.text(
+                            "完成一次语音或文本输入后会显示在这里。",
+                            "Completed voice or text turns appear here."
+                        )
+                    )
                 )
             } else {
                 List {
@@ -27,11 +33,19 @@ struct HistoryView: View {
             }
             Divider()
             HStack {
-                Text("最多保留最近 100 条，仅存储在本机。")
+                Text(
+                    language.text(
+                        "最多保留最近 100 条，仅存储在本机。",
+                        "Keeps the latest 100 entries locally."
+                    )
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("清空历史", role: .destructive) {
+                Button(
+                    language.text("清空历史", "Clear history"),
+                    role: .destructive
+                ) {
                     store.clear()
                 }
                 .disabled(store.entries.isEmpty)
@@ -52,6 +66,7 @@ private struct HistoryRow: View {
     let copy: () -> Void
     let rerun: () -> Void
     let delete: () -> Void
+    @EnvironmentObject private var language: AppLanguageStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -68,15 +83,22 @@ private struct HistoryRow: View {
                 .font(.system(size: 13))
                 .lineLimit(3)
             HStack(spacing: 14) {
-                Label(entry.intent, systemImage: "tag")
+                Label(
+                    "\(language.text("意图", "Intent")): \(entry.intent)",
+                    systemImage: "tag"
+                )
                 Label(
                     String(format: "%.0f ms", entry.duration * 1000),
                     systemImage: "timer"
                 )
                 Spacer()
-                Button("复制", action: copy)
-                Button("重跑", action: rerun)
-                Button("删除", role: .destructive, action: delete)
+                Button(language.text("复制", "Copy"), action: copy)
+                Button(language.text("重跑", "Rerun"), action: rerun)
+                Button(
+                    language.text("删除", "Delete"),
+                    role: .destructive,
+                    action: delete
+                )
             }
             .font(.caption)
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HUDView: View {
     @ObservedObject var engine: EngineClient
+    @ObservedObject private var language = AppLanguageStore.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -9,10 +10,13 @@ struct HUDView: View {
                 Image(systemName: engine.status.symbol)
                     .foregroundStyle(engine.status.color)
                     .accessibilityHidden(true)
-                Text(engine.status.title)
+                Text(engine.status.title(language: language.language))
                     .font(.headline)
                 if engine.microphoneActive {
-                    Label("麦克风开启", systemImage: "mic.fill")
+                    Label(
+                        language.text("麦克风开启", "Microphone on"),
+                        systemImage: "mic.fill"
+                    )
                         .font(.caption)
                         .foregroundStyle(.blue)
                 }
@@ -40,7 +44,14 @@ struct HUDView: View {
                 .accessibilityLabel(primaryActionTitle)
             }
 
-            Text(engine.transcript.isEmpty ? "按麦克风按钮开始说话" : engine.transcript)
+            Text(
+                engine.transcript.isEmpty
+                    ? language.text(
+                        "按麦克风按钮开始说话",
+                        "Press the microphone button to speak"
+                    )
+                    : engine.transcript
+            )
                 .font(.system(size: 15, weight: .medium))
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,7 +75,10 @@ struct HUDView: View {
             if let confirmation = engine.confirmation {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(
-                        "第 \(confirmation.index) 步需要确认",
+                        language.text(
+                            "第 \(confirmation.index) 步需要确认",
+                            "Step \(confirmation.index) needs confirmation"
+                        ),
                         systemImage: "exclamationmark.shield.fill"
                     )
                     .font(.headline)
@@ -74,10 +88,13 @@ struct HUDView: View {
                         .lineLimit(3)
                     HStack {
                         Spacer()
-                        Button("取消任务", role: .cancel) {
+                        Button(language.text("取消任务", "Cancel task"), role: .cancel) {
                             engine.cancelExecution()
                         }
-                        Button("确认执行", role: .destructive) {
+                        Button(
+                            language.text("确认执行", "Confirm"),
+                            role: .destructive
+                        ) {
                             engine.confirmExecution()
                         }
                         .keyboardShortcut(.defaultAction)
@@ -90,10 +107,13 @@ struct HUDView: View {
 
             if engine.undoAvailable {
                 HStack {
-                    Label("已执行，可撤销", systemImage: "arrow.uturn.backward")
+                    Label(
+                        language.text("已执行，可撤销", "Completed · Undo"),
+                        systemImage: "arrow.uturn.backward"
+                    )
                         .font(.caption)
                     Spacer()
-                    Button("撤销") {
+                    Button(language.text("撤销", "Undo")) {
                         engine.undoLast()
                     }
                     .buttonStyle(.link)
@@ -118,21 +138,34 @@ struct HUDView: View {
                 .stroke(.white.opacity(0.16), lineWidth: 1)
         }
         .padding(1)
+        .environment(\.dynamicTypeSize, dynamicTypeSize)
     }
 
     private var primaryActionTitle: String {
         if engine.microphoneActive {
-            return "停止录音"
+            return language.text("停止录音", "Stop recording")
         }
         if engine.status == .thinking || engine.status == .speaking {
-            return "停止当前操作"
+            return language.text("停止当前操作", "Stop current action")
         }
-        return "开始说话"
+        return language.text("开始说话", "Start speaking")
+    }
+
+    private var dynamicTypeSize: DynamicTypeSize {
+        switch language.textSize {
+        case .small:
+            return .small
+        case .standard:
+            return .medium
+        case .large:
+            return .large
+        }
     }
 }
 
 private struct ActionRow: View {
     let action: HUDAction
+    @ObservedObject private var language = AppLanguageStore.shared
 
     var body: some View {
         HStack(spacing: 8) {
@@ -196,15 +229,15 @@ private struct ActionRow: View {
     private var statusTitle: String {
         switch action.status {
         case "running":
-            return "进行中"
+            return language.text("进行中", "Running")
         case "success":
-            return "成功"
+            return language.text("成功", "Success")
         case "failure":
-            return "失败"
+            return language.text("失败", "Failed")
         case "waiting_confirmation":
-            return "待确认"
+            return language.text("待确认", "Needs confirmation")
         default:
-            return "待执行"
+            return language.text("待执行", "Pending")
         }
     }
 }

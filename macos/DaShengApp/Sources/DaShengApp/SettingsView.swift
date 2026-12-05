@@ -3,25 +3,45 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var engine: EngineClient
     @StateObject private var permissions = PermissionCenter()
+    @EnvironmentObject private var language: AppLanguageStore
 
     var body: some View {
         Form {
-            Section("运行") {
+            Section(language.text("运行", "Runtime")) {
+                Picker(
+                    language.text("界面语言", "Interface Language"),
+                    selection: $language.language
+                ) {
+                    ForEach(AppLanguage.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                Picker(
+                    language.text("字号", "Text Size"),
+                    selection: $language.textSize
+                ) {
+                    ForEach(AppTextSize.allCases) { option in
+                        Text(option.title(language: language.language)).tag(option)
+                    }
+                }
                 Toggle(
-                    "静音朗读",
+                    language.text("静音朗读", "Mute speech"),
                     isOn: Binding(
                         get: { engine.isMuted },
                         set: { _ in engine.toggleMute() }
                     )
                 )
                 Toggle(
-                    "屏幕共享时自动隐藏 HUD",
+                    language.text(
+                        "屏幕共享时自动隐藏 HUD",
+                        "Auto-hide HUD during screen sharing"
+                    ),
                     isOn: Binding(
                         get: { engine.autoHideDuringScreenShare },
                         set: { _ in engine.toggleAutoHideDuringScreenShare() }
                     )
                 )
-                LabeledContent("系统音量") {
+                LabeledContent(language.text("系统音量", "System volume")) {
                     HStack {
                         Slider(
                             value: Binding(
@@ -41,7 +61,7 @@ struct SettingsView: View {
                             .frame(width: 42, alignment: .trailing)
                     }
                 }
-                LabeledContent("语速") {
+                LabeledContent(language.text("语速", "Speech rate")) {
                     HStack {
                         Slider(
                             value: Binding(
@@ -61,21 +81,30 @@ struct SettingsView: View {
                             .frame(width: 42, alignment: .trailing)
                     }
                 }
-                Text("语速偏好已保存；当前 say 核心接口在 T57 完成前仍使用默认语速。")
+                Text(
+                    language.text(
+                        "语速偏好已保存；当前 say 核心接口在 T57 完成前仍使用默认语速。",
+                        "The speech-rate preference is saved. The current say backend keeps the default rate until T57 is complete."
+                    )
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 HStack {
-                    Text("语音引擎")
+                    Text(language.text("语音引擎", "Voice engine"))
                     Spacer()
-                    Text(engine.engineReady ? "已就绪" : "未就绪")
+                    Text(
+                        engine.engineReady
+                            ? language.text("已就绪", "Ready")
+                            : language.text("未就绪", "Not ready")
+                    )
                         .foregroundStyle(engine.engineReady ? .green : .secondary)
-                    Button("重新启动") {
+                    Button(language.text("重新启动", "Restart")) {
                         engine.restart()
                     }
                 }
             }
 
-            Section("权限") {
+            Section(language.text("权限", "Permissions")) {
                 ForEach(PermissionKind.allCases) { kind in
                     PermissionRow(
                         kind: kind,
@@ -86,7 +115,7 @@ struct SettingsView: View {
                 }
                 HStack {
                     Spacer()
-                    Button("重新检测") {
+                    Button(language.text("重新检测", "Check again")) {
                         permissions.refresh()
                     }
                 }
@@ -111,32 +140,37 @@ private struct PermissionRow: View {
     let state: PermissionState
     let request: () -> Void
     let openSettings: () -> Void
+    @EnvironmentObject private var language: AppLanguageStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: state.symbol)
                     .foregroundStyle(state == .granted ? .green : .secondary)
-                Text(kind.title)
+                Text(kind.title(language: language.language))
                     .font(.headline)
                 Spacer()
-                Text(state.title)
+                Text(state.title(language: language.language))
                     .foregroundStyle(.secondary)
                 if state != .granted {
-                    Button("申请") {
+                    Button(language.text("申请", "Request")) {
                         request()
                     }
                 }
-                Button("系统设置") {
+                Button(language.text("系统设置", "System Settings")) {
                     openSettings()
                 }
             }
-            Text(kind.purpose)
+            Text(kind.purpose(language: language.language))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(kind.title)，\(state.title)，\(kind.purpose)")
+        .accessibilityLabel(
+            "\(kind.title(language: language.language)), "
+                + "\(state.title(language: language.language)), "
+                + kind.purpose(language: language.language)
+        )
     }
 }
