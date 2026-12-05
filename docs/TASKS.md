@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t64"></a>
+### T64 建立最小 SwiftUI 外壳与 Python headless 事件桥 · 修改时间 2026-12-06 03:57:11（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TRG-03、FR-PERM-01、FR-PERM-03、FR-UI-01、FR-UI-02、FR-UI-06、NFR-12
+- 完成时间：2026-12-06 03:57:11（Asia/Shanghai）
+- 范围：建立 Swift Package 菜单栏应用、Python 子进程生命周期、NDJSON 协议、headless 录音桥、无焦点 HUD 和最小菜单；保留现有终端模式。
+- 明确不做：不实现完整卡片、历史、权限页和公证；不改现有意图、权限判定和工具执行逻辑。
+- 直接前置：T63
+- 写入路径：`app_engine.py`、`tests/test_app_engine.py`、`Makefile`、`README.md`、`macos/DaShengApp/**`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证结果：Swift Package 编译和 release 构建通过；headless engine 以“现在几点”文本注入完成 `transcript -> assistant_reply` 闭环；应用进程可启动并保持运行。
+- 自动回归：`make test` 通过，Python 273 项测试及 870 个子用例、Swift 3 项测试通过；`py_compile`、USS `check-state.py` 和 `git diff --check` 通过。
+- 现场等待：Computer Use 两次超时，无法自动检查菜单栏和 HUD 画面；真实麦克风录音也需产品负责人实际配合。两项已写入 `WAITING_USER.md`，不阻塞后续代码。
+- Tag：`task-t64-swiftui-engine-bridge`
+- 证据：`app_engine.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、文本注入协议输出。
+
 <a id="t63"></a>
 ### T63 定义 macOS App 架构与 UX 基线 · 修改时间 2026-12-06 03:49:37（Asia/Shanghai）
 
@@ -86,17 +102,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 直接前置：T64
 - 完成条件：HUD 显示后焦点保持 100%；Esc 回到 Idle；全屏与多屏行为报告写入 `reports/hud_spike.md`。
 - Tag：`task-t65-nonactivating-hud`
-
-<a id="t64"></a>
-### T64 建立最小 SwiftUI 外壳与 Python headless 事件桥 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-TRG-03、FR-PERM-01、FR-PERM-03、FR-UI-01、FR-UI-02、FR-UI-06、NFR-12
-- 范围：建立 Swift Package/Xcode 可构建的菜单栏项目、Python 子进程生命周期、NDJSON 事件协议、headless 录音桥和最小 HUD；保留现有终端模式。
-- 明确不做：不实现完整卡片、历史和公证；不改现有意图、权限判定和工具执行逻辑。
-- 直接前置：T63
-- 完成条件：Swift 构建通过；事件协议有自动化测试；进行一次真实录音→转写→回复或明确记录真实设备 `WAITING_USER`。
-- Tag：`task-t64-swiftui-engine-bridge`
 
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）

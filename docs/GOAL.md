@@ -26,16 +26,16 @@
 
 ## 03 当前状态
 
-- 当前任务：T64 建立最小 SwiftUI 外壳与 Python headless 事件桥。
+- 当前任务：T65 完成无焦点 HUD 与 SP-17 验证。
 - 最近完成任务：见 [TASKS.md](TASKS.md)。
-- 最近完整回归：`make test` 通过，266 项测试及 870 个子用例通过。
+- 最近完整回归：`make test` 通过，Python 273 项测试及 870 个子用例、Swift 3 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
-- WAITING_USER：T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
+- WAITING_USER：T64 等待真实麦克风与屏幕显示现场验收；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - BLOCKED：T35 的流式识别改码门槛未通过。
-- 前置：T55 已完成 PRD 覆盖；T63 已完成架构与 UX 基线；T64 依赖已满足。
-- 下一步：实现 Swift Package、NDJSON 协议、Python engine 生命周期和最小可运行菜单栏外壳。
+- 前置：T63 已完成架构与 UX 基线；T64 已完成 SwiftUI/Python 最小闭环。
+- 下一步：实现并验证 SP-17 无焦点 HUD、全屏、多屏、屏幕共享、VoiceOver 和 Esc 行为。
 - 外部账号、真实麦克风和最终干净 Mac 验收在对应任务中保持 `WAITING_USER`，不阻塞本地外壳与构建脚本。
-- 修改时间：2026-12-06 03:49:37（Asia/Shanghai）
+- 修改时间：2026-12-06 03:57:11（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 

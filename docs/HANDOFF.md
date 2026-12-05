@@ -1,14 +1,14 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 03:49:37（Asia/Shanghai）
+最后更新：2026-12-06 03:57:11（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和签名公证分发。
-- T55 已建立完整 PRD 编号映射；T63 已确认 App 架构和 UX 基线。
-- 当前下一任务为 T64：SwiftUI 外壳与 Python headless 事件桥。
+- T55 已建立完整 PRD 编号映射；T63 已确认架构与 UX；T64 已完成最小 SwiftUI/Python 闭环。
+- 当前下一任务为 T65：无焦点 HUD 与 SP-17 验证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，266 项测试及 870 个子用例通过。
+- 最近完整回归：`make test` 通过，Python 273 项测试及 870 个子用例、Swift 3 项测试通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
 - T37 等待真实麦克风命令复测。
@@ -22,6 +22,13 @@
 ```bash
 cd /Users/wuxiancai/Documents/ChatGPT/wukong
 .venv/bin/python main.py
+```
+
+最小 macOS 外壳：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong/macos/DaShengApp
+DASHENG_ENGINE_DISABLE_SPEECH=1 swift run DaShengApp
 ```
 
 连续会话中，每轮按第一次回车开始说话，按第二次回车结束；回复后进入下一轮。说“退出对话”结束程序。录音只用于本地转写，完成后自动清理。

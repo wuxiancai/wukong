@@ -1,6 +1,6 @@
 # DaSheng 语音智能体
 
-DaSheng 的最终目标是 macOS 语音智能体。当前可用能力包括 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径、Accessibility 安全子集、指定 App 的 AppleEvents 切换、当前窗口截图、Vision OCR 脱敏、2–5 步任务编排、屏幕问答和跨 App 安全搬运**，以及 **Top 50 意图的归一化、护栏和识别覆盖**。
+DaSheng 的最终目标是 macOS 语音智能体。当前可用能力包括 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径、Accessibility 安全子集、指定 App 的 AppleEvents 切换、当前窗口截图、Vision OCR 脱敏、2–5 步任务编排、屏幕问答和跨 App 安全搬运**，以及 **Top 50 意图的归一化、护栏和识别覆盖**。macOS 原生外壳已有可运行的最小菜单栏和 HUD，完整界面与分发仍在开发中。
 
 当前版本可以完成麦克风录音、本地 Whisper small 转写、LLM 对话和 macOS `say` 朗读，也支持 3 条音量语音指令。
 
@@ -37,10 +37,28 @@ DaSheng 的最终目标是 macOS 语音智能体。当前可用能力包括 **MV
 - 全屏截图、永久保存截图、表格/代码/链接 OCR、上一个/下一个应用循环切换、Shell 和批量文件操作的执行
 - 唤醒词
 - 语音打断
-- GUI
-- 打包成 `.app`
+- 完整历史、设置和权限引导界面
+- 已签名、已公证的 `.app` 和 DMG
 
 当前范围的唯一入口见 [docs/GOAL.md](docs/GOAL.md)。[docs/MVP-1语音链路.md](docs/MVP-1语音链路.md) 是后续音量增量之前的历史基线。
+
+## macOS 原生外壳（开发版）
+
+完整构建与分发尚未完成。当前可以在项目根目录启动最小 SwiftUI 菜单栏外壳：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong/macos/DaShengApp
+swift run DaShengApp
+```
+
+预期：
+
+- 菜单栏出现 DaSheng 波形图标。
+- 屏幕顶部出现无边框 HUD，显示“空闲”或“正在处理”。
+- HUD 或菜单栏点击麦克风后可以开始/停止录音。
+- Python engine 通过本地 stdin/stdout 事件协议通信，不启动网络服务。
+
+当前 HUD 只显示状态、录音/转写状态和回复摘要；执行卡片、历史、权限页和正式签名版将在后续任务完成。
 
 ## 运行环境
 

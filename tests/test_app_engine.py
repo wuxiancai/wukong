@@ -1,0 +1,71 @@
+import json
+
+import pytest
+
+import app_engine
+
+
+def test_parse_command_accepts_object_with_type_and_id() -> None:
+    command = app_engine.parse_command(
+        '{"id":"c1","type":"submit_text","text":"现在几点"}'
+    )
+
+    assert command.command_type == "submit_text"
+    assert command.request_id == "c1"
+    assert command.payload["text"] == "现在几点"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "[]",
+        "{}",
+        '{"id":"c1"}',
+        '{"id":1,"type":"start_recording"}',
+    ],
+)
+def test_parse_command_rejects_invalid_objects(line: str) -> None:
+    with pytest.raises(ValueError):
+        app_engine.parse_command(line)
+
+
+def test_emit_event_writes_compact_json_line(monkeypatch) -> None:
+    output = []
+
+    class Stream:
+        def write(self, value: str) -> None:
+            output.append(value)
+
+        def flush(self) -> None:
+            return None
+
+    monkeypatch.setattr(app_engine, "EVENT_STREAM", Stream())
+
+    app_engine.emit_event("transcript", text="开个终端", final=True)
+
+    assert json.loads(output[0]) == {
+        "type": "transcript",
+        "text": "开个终端",
+        "final": True,
+    }
+    assert output[0].endswith("\n")
+
+
+def test_configure_resource_paths_uses_app_root(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DASHENG_RESOURCE_ROOT", str(tmp_path))
+
+    app_engine.configure_resource_paths()
+
+    assert app_engine.main.MODEL_PATH == tmp_path / "models" / "whisper"
+    assert (
+        app_engine.main.WHISPER_CLI
+        == tmp_path / "whisper" / "bin" / "whisper-cli"
+    )
+    assert (
+        app_engine.permissions.PERMISSION_HELPER
+        == tmp_path / "helpers" / "dasheng-permissions"
+    )
+    assert (
+        app_engine.barge_in.BARGE_IN_HELPER
+        == tmp_path / "helpers" / "DaShengBargeIn.app"
+    )
