@@ -44,10 +44,29 @@ struct MenuBarView: View {
                 )
             }
 
+            Button {
+                engine.abort()
+            } label: {
+                Label("停止当前操作", systemImage: "xmark.circle")
+            }
+
             Divider()
 
             Button(action: showHUD) {
                 Label("显示 HUD", systemImage: "rectangle.topthird.inset.filled")
+            }
+
+            Button {
+                engine.toggleAutoHideDuringScreenShare()
+            } label: {
+                Label(
+                    engine.autoHideDuringScreenShare
+                        ? "屏幕共享时自动隐藏 HUD"
+                        : "屏幕共享时保留 HUD",
+                    systemImage: engine.autoHideDuringScreenShare
+                        ? "checkmark.circle.fill"
+                        : "circle"
+                )
             }
 
             Button {

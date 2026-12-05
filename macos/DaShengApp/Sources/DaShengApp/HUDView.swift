@@ -20,6 +20,9 @@ struct HUDView: View {
                 Button {
                     if engine.microphoneActive {
                         engine.stopRecording()
+                    } else if engine.status == .thinking
+                        || engine.status == .speaking {
+                        engine.abort()
                     } else {
                         engine.startRecording()
                     }
@@ -27,12 +30,14 @@ struct HUDView: View {
                     Image(
                         systemName: engine.microphoneActive
                             ? "stop.circle.fill"
-                            : "mic.circle.fill"
+                            : engine.status == .thinking || engine.status == .speaking
+                                ? "xmark.circle.fill"
+                                : "mic.circle.fill"
                     )
                 }
                 .buttonStyle(.plain)
-                .help(engine.microphoneActive ? "停止录音" : "开始说话")
-                .accessibilityLabel(engine.microphoneActive ? "停止录音" : "开始说话")
+                .help(primaryActionTitle)
+                .accessibilityLabel(primaryActionTitle)
             }
 
             Text(engine.transcript.isEmpty ? "按麦克风按钮开始说话" : engine.transcript)
@@ -65,5 +70,15 @@ struct HUDView: View {
                 .stroke(.white.opacity(0.16), lineWidth: 1)
         }
         .padding(1)
+    }
+
+    private var primaryActionTitle: String {
+        if engine.microphoneActive {
+            return "停止录音"
+        }
+        if engine.status == .thinking || engine.status == .speaking {
+            return "停止当前操作"
+        }
+        return "开始说话"
     }
 }

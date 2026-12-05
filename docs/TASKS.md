@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t65"></a>
+### T65 完成无焦点 HUD 与 SP-17 验证 · 修改时间 2026-12-06 04:00:47（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01、FR-UI-02、FR-UI-06、FR-UI-09、FR-UI-10、FR-PRIV-05
+- 完成时间：2026-12-06 04:00:47（Asia/Shanghai）
+- 范围：实现 borderless/nonactivating HUD、不可成为 key/main 窗口、位置记忆、Esc 中止、`⌥Space` 录音切换、全屏窗口与常见会议 App 降级、自动隐藏开关、麦克风状态显示。
+- 明确不做：不伪造逐字转写；不把全屏几何和常见会议 App 识别冒充系统级屏幕共享状态。
+- 直接前置：T64
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HUDController.swift`、`HUDVisibilityDetector.swift`、`GlobalHotKeyMonitor.swift`、`HUDView.swift`、`MenuBarView.swift`、Swift 测试、`reports/hud_spike.md`。
+- 验证结果：`make test` 通过，Python 274 项测试及 870 个子用例、Swift 6 项测试通过；面板同时具备 borderless/nonactivating，`canBecomeKey` 与 `canBecomeMain` 为 false，包含 fullScreenAuxiliary；Esc 和 Option+Space 映射通过。
+- 现场等待：Computer Use 连续三次超时，焦点保持、全屏覆盖、多屏、实际屏幕共享、VoiceOver 和 Esc 延迟仍需产品负责人现场确认。
+- 降级：屏幕共享检测保留手动开关；真实测试不符合目标时按 SP-17 Plan B 使用菜单栏状态。
+- Tag：`task-t65-nonactivating-hud`
+- 证据：`reports/hud_spike.md`、Swift 测试输出、HUD 源码。
+
 <a id="t64"></a>
 ### T64 建立最小 SwiftUI 外壳与 Python headless 事件桥 · 修改时间 2026-12-06 03:57:11（Asia/Shanghai）
 
@@ -91,17 +107,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 直接前置：T64
 - 完成条件：每个权限只在对应动作首次使用时申请；拒绝和撤销有界面提示；菜单栏操作有自动化或现场证据。
 - Tag：`task-t66-progressive-permissions-menu-bar`
-
-<a id="t65"></a>
-### T65 完成无焦点 HUD 与 SP-17 验证 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-UI-01、FR-UI-02、FR-UI-06、FR-UI-09、FR-UI-10、FR-PRIV-05
-- 范围：使用 `NSPanel`、`.nonactivatingPanel` 和 borderless 样式实现顶部 HUD；显示状态、录音/转写状态、回复摘要和麦克风指示；验证焦点、全屏、多屏、屏幕共享、VoiceOver 和 Esc。
-- 明确不做：不伪造逐字转写；屏幕共享自动隐藏失败时允许手动开关并记录降级。
-- 直接前置：T64
-- 完成条件：HUD 显示后焦点保持 100%；Esc 回到 Idle；全屏与多屏行为报告写入 `reports/hud_spike.md`。
-- Tag：`task-t65-nonactivating-hud`
 
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）

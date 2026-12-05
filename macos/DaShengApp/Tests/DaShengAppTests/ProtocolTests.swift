@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 @testable import DaShengApp
@@ -29,5 +30,59 @@ final class ProtocolTests: XCTestCase {
     func testAgentStatusUsesPresentationLabelsNotOnlyColor() {
         XCTAssertEqual(AgentStatus.listening.title, "正在聆听")
         XCTAssertEqual(AgentStatus.listening.symbol, "mic.fill")
+    }
+
+    func testAutoHideCanBeDisabled() {
+        XCTAssertFalse(
+            HUDVisibilityDetector.shouldHide(
+                autoHideDuringScreenShare: false,
+                screen: nil
+            )
+        )
+    }
+
+    func testHotKeyMapping() throws {
+        let escape = try XCTUnwrap(
+            NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: "\u{1b}",
+                charactersIgnoringModifiers: "\u{1b}",
+                isARepeat: false,
+                keyCode: 53
+            )
+        )
+        let optionSpace = try XCTUnwrap(
+            NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: [.option],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: " ",
+                charactersIgnoringModifiers: " ",
+                isARepeat: false,
+                keyCode: 49
+            )
+        )
+
+        XCTAssertEqual(HotKeyAction.resolve(event: escape), .abort)
+        XCTAssertEqual(HotKeyAction.resolve(event: optionSpace), .toggleRecording)
+    }
+
+    @MainActor
+    func testHUDPanelIsBorderlessNonactivatingAndNonkey() {
+        let engine = EngineClient()
+        let controller = HUDController(engine: engine)
+
+        XCTAssertTrue(controller.usesNonactivatingStyle)
+        XCTAssertFalse(controller.panel.canBecomeKey)
+        XCTAssertFalse(controller.panel.canBecomeMain)
+        XCTAssertTrue(controller.panel.collectionBehavior.contains(.fullScreenAuxiliary))
     }
 }

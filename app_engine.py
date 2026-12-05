@@ -41,6 +41,10 @@ class EngineCommand:
     payload: dict[str, Any]
 
 
+class EngineAbort(RuntimeError):
+    """当前录音或待执行操作被用户中止。"""
+
+
 def parse_command(line: str) -> EngineCommand:
     """解析一行协议命令，拒绝空行和非对象 JSON。"""
     raw = json.loads(line)
@@ -137,7 +141,12 @@ class HeadlessEngine:
 
     def _dispatch(self, command: EngineCommand) -> bool:
         command_type = command.command_type
-        if command_type in {"start_recording", "stop_recording", "submit_text"}:
+        if command_type in {
+            "start_recording",
+            "stop_recording",
+            "submit_text",
+            "abort",
+        }:
             text = command.payload.get("text")
             if command_type == "submit_text":
                 if not isinstance(text, str) or not text.strip():
@@ -148,6 +157,9 @@ class HeadlessEngine:
                     )
                     return True
                 self._pending_text = text.strip()
+            if command_type == "abort":
+                self._session_state.pending_orchestration = None
+                emit_event("state", value="idle")
             self.commands.put(command)
             return True
 
@@ -221,6 +233,10 @@ class HeadlessEngine:
                 emit_event("state", value="idle")
                 try:
                     keep_running = main.run_voice_turn(self._session_state)
+                except EngineAbort:
+                    emit_event("aborted")
+                    emit_event("state", value="idle")
+                    keep_running = True
                 except Exception as exc:
                     if not self.running:
                         break
@@ -252,6 +268,8 @@ class HeadlessEngine:
                 continue
             if command.command_type == "start_recording":
                 break
+            if command.command_type == "abort":
+                raise EngineAbort("操作已取消")
             if command.command_type == "shutdown":
                 raise RuntimeError("引擎已停止")
 
@@ -280,6 +298,9 @@ class HeadlessEngine:
                     continue
                 if command.command_type in {"stop_recording", "shutdown"}:
                     break
+                if command.command_type == "abort":
+                    emit_event("recording", active=False)
+                    raise EngineAbort("录音已取消")
 
         chunks: list[Any] = []
         while True:

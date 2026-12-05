@@ -10,6 +10,7 @@ final class EngineClient: ObservableObject {
     @Published var errorMessage: String?
     @Published var microphoneActive = false
     @Published var isMuted = false
+    @Published var autoHideDuringScreenShare = true
 
     private var process: Process?
     private var inputPipe: Pipe?
@@ -116,6 +117,12 @@ final class EngineClient: ObservableObject {
         send(type: "stop_recording")
     }
 
+    func abort() {
+        send(type: "abort")
+        microphoneActive = false
+        status = .idle
+    }
+
     func submit(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -127,6 +134,10 @@ final class EngineClient: ObservableObject {
     func toggleMute() {
         isMuted.toggle()
         send(type: "set_muted", value: isMuted)
+    }
+
+    func toggleAutoHideDuringScreenShare() {
+        autoHideDuringScreenShare.toggle()
     }
 
     func pauseMicrophone(seconds: Int?) {

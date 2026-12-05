@@ -27,15 +27,19 @@ struct DaShengApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let engine = EngineClient()
     private var hudController: HUDController?
+    private var hotKeyMonitor: GlobalHotKeyMonitor?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
         hudController = HUDController(engine: engine)
+        hotKeyMonitor = GlobalHotKeyMonitor(engine: engine)
+        hotKeyMonitor?.start()
         engine.start()
         hudController?.show()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        hotKeyMonitor?.stop()
         engine.stop()
     }
 

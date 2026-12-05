@@ -15,6 +15,14 @@ def test_parse_command_accepts_object_with_type_and_id() -> None:
     assert command.payload["text"] == "现在几点"
 
 
+def test_parse_command_accepts_abort() -> None:
+    command = app_engine.parse_command(
+        '{"id":"stop","type":"abort"}'
+    )
+
+    assert command.command_type == "abort"
+
+
 @pytest.mark.parametrize(
     "line",
     [
