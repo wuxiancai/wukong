@@ -60,4 +60,4 @@
 | Minor | `run_voice_turn()` 对 `speech_text` 未再次检查静音状态 | 正常状态迁移难以触发；保留观察 |
 | Minor | “剪贴板里的文字”等自然明确变体尚未覆盖 | 当前不扩展为通用模糊匹配；保留观察 |
 
-当前结论：Critical/Important 已修复并有 RED→GREEN 证据；等待修复后的短文本真实听感复验和最终 annotated tag。
+当前结论：Critical/Important 已修复并有 RED→GREEN 证据；产品负责人完成普通短文本和选项样式短文本修复后复验。T29 可以进入最终 commit 和 annotated tag；两个 Minor 继续保留观察。

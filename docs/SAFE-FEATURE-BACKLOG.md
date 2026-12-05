@@ -1,6 +1,6 @@
 # 安全自动化功能范围
 
-最后更新：2026-12-05 09:41:24（Asia/Shanghai）
+最后更新：2026-12-05 09:46:36（Asia/Shanghai）
 
 ## 判定规则
 
@@ -38,7 +38,7 @@
 | 17 | `text.rewrite.length` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 18 | `text.translate` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 19 | `text.format` | EXCLUDED_TECH | 依赖选区或剪贴板 |
-| 20 | `text.read_aloud` | WAITING_USER | T29 实现完成并通过独立复审修复；等待修复后的短文本真实听感复验 |
+| 20 | `text.read_aloud` | PARTIAL_SAFE | T29 已完成剪贴板、上一条回复和长文本确认，并通过独立复审与安全复验；选中文本、barge-in 和语速调整仍需单独授权 |
 | 21 | `app.open` | WAITING_USER | 产品运行期的 GUI 自动操作需路线决策和人工验收 |
 | 22 | `app.quit` | EXCLUDED_RISK | R2、未保存文档、Apple Events |
 | 23 | `app.switch` | WAITING_USER | 应用聚焦属于 GUI 自动操作，需人工验收 |
@@ -91,4 +91,4 @@
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
 
-当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 已完成已批准的安全子集；`text.read_aloud` 实现和复审修复完成，等待最终真实听感复验；没有剩余 `SAFE_TODO`。
+当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；没有剩余 `SAFE_TODO`。
