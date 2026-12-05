@@ -203,6 +203,7 @@ def transcribe_audio(
             "-of",
             str(output_base),
             "-np",
+            "-nt",
         ],
         capture_output=True,
         text=True,

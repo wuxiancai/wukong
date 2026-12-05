@@ -57,6 +57,7 @@ class TranscriptionTest(unittest.TestCase):
             self.assertEqual(transcript, "你好，世界。")
             self.assertIn("zh", captured_command)
             self.assertIn("-otxt", captured_command)
+            self.assertIn("-nt", captured_command)
             self.assertIn("--prompt", captured_command)
             prompt_index = captured_command.index("--prompt")
             prompt = captured_command[prompt_index + 1]
