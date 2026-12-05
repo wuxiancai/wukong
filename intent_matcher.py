@@ -625,6 +625,59 @@ def _alias_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     return slots
 
 
+def _shell_command(value: str) -> str:
+    return {
+        "gitstatus": "git status",
+        "gitdiff": "git diff",
+        "gitlog": "git log",
+        "npminstall": "npm install",
+        "npmrunbuild": "npm run build",
+        "brewupdate": "brew update",
+        "brewupgrade": "brew upgrade",
+        "gitpull": "git pull",
+        "gitfetch": "git fetch",
+    }.get(value, value)
+
+
+def _file_location(value: str | None) -> str:
+    if not value:
+        return "home"
+    lowered = value.lower()
+    if "下载" in value or "downloads" in lowered:
+        return "downloads"
+    if "桌面" in value or "desktop" in lowered:
+        return "desktop"
+    if "文稿" in value or "文档文件夹" in value:
+        return "documents"
+    return value
+
+
+def _organize_rule(value: str | None) -> str:
+    return {
+        "类型": "by_type",
+        "日期": "by_date",
+        "名称": "by_name",
+    }.get(value or "", "by_type")
+
+
+def _open_folder_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    folder = slots.pop("folder", None)
+    if folder is not None:
+        slots["path"] = _file_location(str(folder))
+        slots["target_type"] = "folder"
+    else:
+        slots["target_type"] = "file"
+    return slots
+
+
+def _trash_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    target = str(slots.get("target", "")).strip()
+    slots["targets"] = [target]
+    slots["scope"] = "folder_contents" if "清空" in normalize_intent_text(raw) else "files"
+    slots["requires_gui_confirmation"] = True
+    return slots
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -1370,6 +1423,95 @@ RULES: list[RuleSpec] = [
         ),
         fixed=(("requires_confirmation", True),),
         postprocess=_alias_slots,
+    ),
+    RuleSpec(
+        "R065",
+        "shell.run",
+        299,
+        r"^(?:跑一下|跑|执行|运行)?"
+        r"(?P<command>gitstatus|gitdiff|gitlog|ls|pwd|date|whoami|df|uptime)$",
+        risk="R2",
+        slots=(_slot("command", "command", _shell_command),),
+        fixed=(("shell_enabled", False), ("read_only", True)),
+    ),
+    RuleSpec(
+        "R066",
+        "shell.run",
+        299,
+        r"^(?:跑一下|跑|执行|运行)?"
+        r"(?P<command>npminstall|npmrunbuild|brewupdate|brewupgrade|"
+        r"gitpull|gitfetch)$",
+        risk="R2",
+        slots=(_slot("command", "command", _shell_command),),
+        fixed=(("shell_enabled", False), ("read_only", False)),
+    ),
+    RuleSpec(
+        "R080",
+        "file.open",
+        195,
+        r"^(?:打开|open)(?P<folder>下载文件夹|下载|桌面|文稿|文档文件夹|"
+        r"应用程序文件夹|访达|finder|downloads|desktop)$"
+        r"|^(?:打开|open)(?!(?:.*菜单))"
+        r"(?!(?:safari|chrome|终端|terminal|xcode|微信|音乐|邮件))"
+        r"(?P<query>(?=.*(?:\.pdf|\.md|\.txt|readme|文件|桌面上的|下载里的)).+)$",
+        slots=(
+            _slot("folder", "folder", str),
+            _slot("query", "query", str),
+        ),
+        fixed=(("target_type", "file"),),
+        postprocess=_open_folder_slots,
+    ),
+    RuleSpec(
+        "A049",
+        "file.organize",
+        480,
+        r"^(?:把)?(?P<location>下载文件夹|下载|桌面|文稿|这些截图|这批文件)?"
+        r"(?:按(?P<rule>类型|日期|名称))?(?:整理|归类|重命名)"
+        r"(?:成(?P<pattern>.+))?$"
+        r"|^(?:整理)(?P<location_alt>下载文件夹|下载|桌面|文稿)$"
+        r"|^(?P<location_batch>这些截图|这批文件)(?:按(?P<rule_alt>类型|日期|名称))?"
+        r"(?:归类|重命名)(?:成(?P<pattern_alt>.+))?$",
+        risk="R2",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("location", "location", _file_location),
+            _slot("rule", "rule", _organize_rule),
+            _slot("pattern", "pattern", str),
+            _slot("location_alt", "location", _file_location),
+            _slot("location_batch", "location", str),
+            _slot("rule_alt", "rule", _organize_rule),
+            _slot("pattern_alt", "pattern", str),
+        ),
+        fixed=(("requires_confirmation", True),),
+    ),
+    RuleSpec(
+        "A050",
+        "file.trash",
+        481,
+        r"^(?:把)?(?P<target>.+?)(?:扔进|扔到|扔|移入)(?:废纸篓|垃圾桶)$"
+        r"|^(?:删掉|删除|清理)(?P<target_after>.+)$"
+        r"|^(?:把)?(?P<target_before>.+?)清空$",
+        risk="R3",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("target", "target", str),
+            _slot("target_after", "target", str),
+            _slot("target_before", "target", str),
+        ),
+        postprocess=_trash_slots,
+    ),
+    RuleSpec(
+        "R079",
+        "file.find",
+        500,
+        r"^(?:找一下|找找|找|搜一下|搜索|搜|find)"
+        r"(?=[^\n]*(?:文件|文件夹|pdf|截图|图片|文档|表格|桌面|下载|文稿|"
+        r"报价单|发票|简历|readme|resume|excel|code))"
+        r"(?P<query>.{1,60})$",
+        risk="R0",
+        slots=(_slot("query", "query", str),),
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))

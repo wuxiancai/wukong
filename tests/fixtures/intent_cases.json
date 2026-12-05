@@ -523,5 +523,80 @@
       {"kind": "negation", "text": "别把整理桌面叫做收拾一下"},
       {"kind": "negation", "text": "不要代码就是 VS Code"}
     ]
+  },
+  {
+    "intent": "shell.run",
+    "positives": [
+      {"text": "跑一下 git status", "slots": {"command": "git status"}},
+      {"text": "npm install", "slots": {"command": "npm install"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才跑 git status 了"},
+      {"kind": "statement", "text": "昨天 npm install 过"},
+      {"kind": "question", "text": "跑 git status 怎么做"},
+      {"kind": "question", "text": "npm install 怎么说"},
+      {"kind": "negation", "text": "别跑 git status"},
+      {"kind": "negation", "text": "不要 npm install"}
+    ]
+  },
+  {
+    "intent": "file.find",
+    "positives": [
+      {"text": "找一下上周的报价单"},
+      {"text": "搜文件名带 invoice 的 PDF"}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才找上周的报价单了"},
+      {"kind": "statement", "text": "昨天搜文件名带 invoice 的 PDF 过"},
+      {"kind": "question", "text": "找上周的报价单怎么做"},
+      {"kind": "question", "text": "搜文件名带 invoice 的 PDF 怎么说"},
+      {"kind": "negation", "text": "别找上周的报价单"},
+      {"kind": "negation", "text": "不要搜文件名带 invoice 的 PDF"}
+    ]
+  },
+  {
+    "intent": "file.open",
+    "positives": [
+      {"text": "打开下载文件夹", "slots": {"path": "downloads", "target_type": "folder"}},
+      {"text": "打开桌面上的 readme", "slots": {"target_type": "file"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开下载文件夹了"},
+      {"kind": "statement", "text": "昨天打开桌面上的 readme 过"},
+      {"kind": "question", "text": "打开下载文件夹怎么做"},
+      {"kind": "question", "text": "打开桌面上的 readme 怎么说"},
+      {"kind": "negation", "text": "别打开下载文件夹"},
+      {"kind": "negation", "text": "不要打开桌面上的 readme"}
+    ]
+  },
+  {
+    "intent": "file.organize",
+    "positives": [
+      {"text": "把下载文件夹按类型整理", "slots": {"location": "downloads", "rule": "by_type"}},
+      {"text": "这些截图按日期归类", "slots": {"location": "这些截图", "rule": "by_date"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把下载文件夹按类型整理了"},
+      {"kind": "statement", "text": "昨天这些截图按日期归类过"},
+      {"kind": "question", "text": "把下载文件夹按类型整理怎么做"},
+      {"kind": "question", "text": "这些截图按日期归类怎么说"},
+      {"kind": "negation", "text": "别把下载文件夹按类型整理"},
+      {"kind": "negation", "text": "不要这些截图按日期归类"}
+    ]
+  },
+  {
+    "intent": "file.trash",
+    "positives": [
+      {"text": "把这个文件扔废纸篓", "slots": {"scope": "files"}},
+      {"text": "删掉这些临时文件", "slots": {"scope": "files"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把这个文件扔废纸篓了"},
+      {"kind": "statement", "text": "昨天删掉这些临时文件过"},
+      {"kind": "question", "text": "把这个文件扔废纸篓怎么做"},
+      {"kind": "question", "text": "删掉这些临时文件怎么说"},
+      {"kind": "negation", "text": "别把这个文件扔废纸篓"},
+      {"kind": "negation", "text": "不要删掉这些临时文件"}
+    ]
   }
 ]
