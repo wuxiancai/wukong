@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 06:32:18（Asia/Shanghai）
+最后更新：2026-12-05 08:52:57（Asia/Shanghai）
 
 ## 当前状态
 
@@ -28,7 +28,7 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T26](TASKS.md#t26) 完成快捷指令只读列表：支持列出和按名称过滤，最多朗读前五项，不执行 Shortcut。
 
-[T27](TASKS.md#t27) 完成第二轮独立复审：修复 Wi-Fi 关闭判断、日期短语、自然周范围和正式 Top 50 说法；当前 62 项回归通过。
+[T28](TASKS.md#t28) 完成连续会话安全子集：程序不再一轮退出，支持静音/恢复朗读、上一回复重播和“退出对话”结束。自动化回归 66 项通过、16 个子用例通过；产品负责人已在真实终端和麦克风环境验收通过。
 
 ## 如何运行
 
@@ -39,7 +39,14 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 python main.py
 ```
 
-按第一次回车后开始说话，按第二次回车结束。录音保存在 `reports/recording.wav`。
+连续会话中，每轮按第一次回车开始说话，按第二次回车结束；回复后回到下一轮。说“退出对话”结束程序。录音保存在 `reports/recording.wav`。
+
+连续会话控制：
+
+- 说“别出声，只显示文字”进入静音模式，终端显示 `[静音模式]`，后续只显示文字。
+- 说“恢复朗读”关闭静音模式。
+- 说“再说一遍”只重播上一条助手回复，不重新执行上一条指令。
+- 说“退出对话”或“结束对话”结束连续会话。
 
 语音控制音量：
 
@@ -64,8 +71,8 @@ python -m pytest
 
 ## 当前等待
 
-11 项等待产品负责人统一处理，见 [WAITING_USER.md](WAITING_USER.md)。当前没有剩余 `SAFE_TODO`；私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
+10 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`session.control` 的连续会话、静音/恢复朗读、重播和退出安全子集已通过 T28；语速、详细程度和朗读中打断仍未授权。私有 API、Accessibility/TCC、私有框架和高风险操作仍按 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 排除。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T27](TASKS.md#t27)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。自动安全开发阶段结束，等待产品负责人明天处理人工项。
+先读 [GOAL.md](GOAL.md)，再查看 [T28](TASKS.md#t28)、[WAITING_USER.md](WAITING_USER.md)、[REVIEW.md](REVIEW.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。下一项需从剩余 10 个等待条目中选择并单独授权。

@@ -1,6 +1,7 @@
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import wave
@@ -83,6 +84,12 @@ class LLMConfig:
     base_url: str
     model: str
     api_key: str
+
+
+@dataclass
+class SessionState:
+    silent_mode: bool = False
+    last_reply: str | None = None
 
 
 def record_audio(output_path: Path) -> Path:
@@ -368,8 +375,122 @@ def get_cli_option(name: str) -> str | None:
     return sys.argv[value_index]
 
 
+def normalize_session_phrase(text: str) -> str:
+    """归一化会话命令，只移除空白和常见标点。"""
+    return re.sub(r"[\s，。！？、,.!?]", "", text)
+
+
+def is_exit_command(text: str) -> bool:
+    """只接受明确的退出短语，避免误伤“退出某应用”等普通文本。"""
+    return normalize_session_phrase(text) in {"退出对话", "结束对话"}
+
+
+def handle_session_command(text: str, state: SessionState) -> tuple[str | None, bool]:
+    """处理会改变当前会话状态的命令，返回回复和是否退出。"""
+    normalized = normalize_session_phrase(text)
+    if is_exit_command(text):
+        return None, True
+    if normalized in {"别出声只显示文字", "进入静音模式"}:
+        state.silent_mode = True
+        return "已进入静音模式，之后只显示文字", False
+    if normalized in {"恢复朗读", "关闭静音模式"}:
+        state.silent_mode = False
+        return "已恢复语音朗读", False
+    if normalized in {"再说一遍", "重复一遍", "刚才说什么"}:
+        return state.last_reply or "还没有可重复的回复", False
+    return None, False
+
+
+def respond(
+    text: str,
+    state: SessionState,
+    *,
+    speaking_label: str,
+    remember: bool = True,
+) -> None:
+    """显示助手回复，并在非静音模式下朗读。"""
+    print(f"助手回复：{text}")
+    if remember:
+        state.last_reply = text
+    if state.silent_mode:
+        print("[静音模式] 跳过语音朗读")
+        return
+    print(speaking_label)
+    speak_text(text)
+
+
+def run_voice_turn(state: SessionState) -> bool:
+    """完成一次录音和回复；返回是否继续连续会话。"""
+    audio_path = record_audio(OUTPUT_PATH)
+    print("正在使用本地 whisper.cpp 转写...")
+    transcript = transcribe_audio(audio_path)
+    print(f"识别结果：{transcript}")
+    was_silent = state.silent_mode
+    session_reply, should_exit = handle_session_command(transcript, state)
+    if should_exit:
+        print("已退出连续会话。")
+        return False
+    if session_reply is not None:
+        print("命中会话控制")
+        if not was_silent and state.silent_mode:
+            print("[静音模式] 已开启")
+        elif was_silent and not state.silent_mode:
+            print("[静音模式] 已关闭")
+        respond(
+            session_reply,
+            state,
+            speaking_label="正在朗读会话提示...",
+            remember=False,
+        )
+        return True
+
+    volume_reply = handle_volume_command(transcript)
+    if volume_reply is not None:
+        print("命中音量快路径")
+        respond(volume_reply, state, speaking_label="正在朗读确认...")
+        return True
+
+    status_reply = handle_status_query(transcript)
+    if status_reply is not None:
+        print("命中系统状态快路径")
+        respond(status_reply, state, speaking_label="正在朗读结果...")
+        return True
+
+    file_reply = handle_file_find(transcript)
+    if file_reply is not None:
+        print("命中文件查找快路径")
+        respond(file_reply, state, speaking_label="正在朗读结果...")
+        return True
+
+    shortcut_reply = handle_shortcut_list(transcript)
+    if shortcut_reply is not None:
+        print("命中快捷指令列表快路径")
+        respond(shortcut_reply, state, speaking_label="正在朗读结果...")
+        return True
+
+    if is_probable_volume_command(transcript):
+        prompt = "我没听清这条音量指令，请再说一次"
+        print("未命中音量快路径：疑似音量指令")
+        respond(prompt, state, speaking_label="正在朗读提示...")
+        return True
+
+    print("进入 LLM 聊天")
+    print("正在请求 LLM 回复...")
+    reply = chat_completion(transcript)
+    respond(reply, state, speaking_label="正在朗读回复...")
+    return True
+
+
+def run_conversation() -> None:
+    """持续处理语音回合，直到用户明确退出。"""
+    print("连续会话已启动。每轮按两次 Enter；说“退出对话”结束。")
+    state = SessionState()
+    while run_voice_turn(state):
+        pass
+
+
 def main() -> None:
-    """打印版本，并完成一次回车控制的录音。"""
+    """打印版本，并处理命令行模式或连续语音会话。"""
     print(f"DaSheng 语音智能体 {VERSION}")
     if "--version" in sys.argv[1:]:
         return
@@ -391,56 +512,7 @@ def main() -> None:
             return
 
         ensure_transcription_ready()
-        audio_path = record_audio(OUTPUT_PATH)
-        print("正在使用本地 whisper.cpp 转写...")
-        transcript = transcribe_audio(audio_path)
-        print(f"识别结果：{transcript}")
-        volume_reply = handle_volume_command(transcript)
-        if volume_reply is not None:
-            print("命中音量快路径")
-            print(f"助手回复：{volume_reply}")
-            print("正在朗读确认...")
-            speak_text(volume_reply)
-            return
-
-        status_reply = handle_status_query(transcript)
-        if status_reply is not None:
-            print("命中系统状态快路径")
-            print(f"助手回复：{status_reply}")
-            print("正在朗读结果...")
-            speak_text(status_reply)
-            return
-
-        file_reply = handle_file_find(transcript)
-        if file_reply is not None:
-            print("命中文件查找快路径")
-            print(f"助手回复：{file_reply}")
-            print("正在朗读结果...")
-            speak_text(file_reply)
-            return
-
-        shortcut_reply = handle_shortcut_list(transcript)
-        if shortcut_reply is not None:
-            print("命中快捷指令列表快路径")
-            print(f"助手回复：{shortcut_reply}")
-            print("正在朗读结果...")
-            speak_text(shortcut_reply)
-            return
-
-        if is_probable_volume_command(transcript):
-            prompt = "我没听清这条音量指令，请再说一次"
-            print("未命中音量快路径：疑似音量指令")
-            print(f"助手回复：{prompt}")
-            print("正在朗读提示...")
-            speak_text(prompt)
-            return
-
-        print("进入 LLM 聊天")
-        print("正在请求 LLM 回复...")
-        reply = chat_completion(transcript)
-        print(f"助手回复：{reply}")
-        print("正在朗读回复...")
-        speak_text(reply)
+        run_conversation()
     except KeyboardInterrupt:
         print("\n已取消操作。")
     except FileNotFoundError as exc:

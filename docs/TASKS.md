@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t28"></a>
+### T28 增加连续会话与输出控制安全子集 · 修改时间 2026-12-05 08:52:57（Asia/Shanghai）
+
+- 状态：PASSED
+- 范围：按产品负责人确认的 `1B 2B 3A`，让程序持续处理“两次 Enter”的语音回合；支持“退出对话/结束对话”、进入静音模式、恢复朗读，以及只重播上一条助手回复的“再说一遍”。静音期间终端显示 `[静音模式]` 并跳过 `say`，但仍执行音量、状态、文件、快捷指令和 LLM 路由。
+- 明确不做：不实现 barge-in、语音打断、朗读中停播、语速调整、详细/简短回复或跨回合上下文；不改变现有快路径行为。`session.control` 本轮只完成已批准的连续会话与输出控制安全子集。
+- 直接前置：T27；产品负责人于 2026-12-05 确认 `1B 2B 3A`。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/TEST-REPORT.md`、`README.md`。
+- 人工依赖：产品负责人需在真实终端和麦克风环境中完成连续两轮以上会话，听取朗读、进入静音、恢复朗读并说“退出对话”结束。
+- 验证入口：`python -m pytest`。
+- 验证：新增退出、静音、恢复朗读和重播分流测试；完整回归 66 项通过、16 个子用例通过。产品负责人在真实终端和麦克风环境按验收清单完成连续会话，回复“通过”；本轮未保存逐项终端原文，验收结论以产品负责人实际回复为准。
+- Tag：`task-t28-session-control`
+- 完成时间：2026-12-05 08:52:57（Asia/Shanghai）
+- 证据：`tests/test_pipeline.py`、`docs/TEST-REPORT.md`、产品负责人 2026-12-05 聊天确认“通过”。
+
 <a id="t27"></a>
 ### T27 复审新增快捷指令与扩展安全项 · 修改时间 2026-12-05 06:32:18（Asia/Shanghai）
 

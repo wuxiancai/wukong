@@ -1,6 +1,6 @@
 # 安全自动化功能范围
 
-最后更新：2026-12-05 06:32:18（Asia/Shanghai）
+最后更新：2026-12-05 08:52:57（Asia/Shanghai）
 
 ## 判定规则
 
@@ -64,7 +64,7 @@
 | 43 | `agent.cross_app_transfer` | EXCLUDED_TECH | Accessibility + 写入其他 App |
 | 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
 | 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
-| 46 | `session.control` | WAITING_USER | 当前单轮程序需先设计连续会话 |
+| 46 | `session.control` | PARTIAL_SAFE | T28 已完成连续会话、静音/恢复朗读、重播和退出；语速、详细程度和朗读中打断仍需单独授权 |
 | 47 | `file.find` | PARTIAL_SAFE | 已完成名称、位置、kind 和时间过滤及前三项摘要；HUD 列表属于排除的 GUI 能力 |
 | 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |
 | 49 | `file.organize` | EXCLUDED_RISK | 批量文件写入和高风险 |
@@ -91,4 +91,4 @@
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
 
-当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；没有剩余 `SAFE_TODO`。
+当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 已完成已批准的连续会话安全子集；没有剩余 `SAFE_TODO`。

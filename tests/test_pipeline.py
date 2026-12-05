@@ -2,12 +2,144 @@ import io
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import main
 
 
 class PipelineTest(unittest.TestCase):
+    def test_exit_command_ends_continuous_session_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "ensure_transcription_ready"),
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="退出对话"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+            patch.object(main.sys, "argv", ["main.py"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.main()
+
+        chat.assert_not_called()
+        speak.assert_not_called()
+        rendered = output.getvalue()
+        self.assertIn("连续会话已启动", rendered)
+        self.assertIn("已退出连续会话", rendered)
+
+    def test_silent_mode_keeps_dialogue_but_stops_speaking(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "ensure_transcription_ready"),
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["你好", "别出声，只显示文字", "现在几点", "退出对话"],
+            ),
+            patch.object(main, "chat_completion", return_value="第一轮回复") as chat,
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(
+                main,
+                "handle_status_query",
+                side_effect=lambda text: (
+                    "现在是 10:00" if text == "现在几点" else None
+                ),
+            ),
+            patch.object(main, "speak_text") as speak,
+            patch.object(main.sys, "argv", ["main.py"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.main()
+
+        chat.assert_called_once_with("你好")
+        speak.assert_called_once_with("第一轮回复")
+        rendered = output.getvalue()
+        self.assertIn("[静音模式] 已开启", rendered)
+        self.assertIn("助手回复：现在是 10:00", rendered)
+        self.assertIn("[静音模式] 跳过语音朗读", rendered)
+
+    def test_repeat_replays_last_reply_without_repeating_command(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "ensure_transcription_ready"),
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["你好", "再说一遍", "退出对话"],
+            ),
+            patch.object(main, "chat_completion", return_value="第一轮回复") as chat,
+            patch.object(main, "handle_volume_command", return_value=None) as volume,
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "speak_text") as speak,
+            patch.object(main.sys, "argv", ["main.py"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.main()
+
+        chat.assert_called_once_with("你好")
+        volume.assert_called_once_with("你好")
+        self.assertEqual(
+            speak.call_args_list,
+            [
+                call("第一轮回复"),
+                call("第一轮回复"),
+            ],
+        )
+        self.assertIn("命中会话控制", output.getvalue())
+
+    def test_restore_speech_turns_silent_mode_off(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "ensure_transcription_ready"),
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=[
+                    "你好",
+                    "别出声，只显示文字",
+                    "恢复朗读",
+                    "再说一遍",
+                    "退出对话",
+                ],
+            ),
+            patch.object(main, "chat_completion", return_value="第一轮回复") as chat,
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "speak_text") as speak,
+            patch.object(main.sys, "argv", ["main.py"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.main()
+
+        chat.assert_called_once_with("你好")
+        self.assertEqual(
+            speak.call_args_list,
+            [
+                call("第一轮回复"),
+                call("已恢复语音朗读"),
+                call("第一轮回复"),
+            ],
+        )
+        self.assertIn("[静音模式] 已关闭", output.getvalue())
+
     def test_volume_command_skips_llm_and_speaks_confirmation(self) -> None:
         audio_path = Path("reports/recording.wav")
         calls: list[str] = []
@@ -30,16 +162,14 @@ class PipelineTest(unittest.TestCase):
 
         output = io.StringIO()
         with (
-            patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", side_effect=fake_record),
             patch.object(main, "transcribe_audio", side_effect=fake_transcribe),
             patch.object(main, "handle_volume_command", side_effect=fake_fastpath),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text", side_effect=fake_speak),
-            patch.object(main.sys, "argv", ["main.py"]),
             redirect_stdout(output),
         ):
-            main.main()
+            main.run_voice_turn(main.SessionState())
 
         self.assertEqual(
             calls,
@@ -56,7 +186,6 @@ class PipelineTest(unittest.TestCase):
         audio_path = Path("reports/recording.wav")
 
         with (
-            patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(
                 main,
@@ -65,11 +194,10 @@ class PipelineTest(unittest.TestCase):
             ),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
-            patch.object(main.sys, "argv", ["main.py"]),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
-                main.main()
+                main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
         speak.assert_called_once_with("我没听清这条音量指令，请再说一次")
@@ -83,7 +211,6 @@ class PipelineTest(unittest.TestCase):
         audio_path = Path("reports/recording.wav")
 
         with (
-            patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="现在几点"),
             patch.object(main, "handle_volume_command", return_value=None),
@@ -95,11 +222,10 @@ class PipelineTest(unittest.TestCase):
             ),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
-            patch.object(main.sys, "argv", ["main.py"]),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
-                main.main()
+                main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
         speak.assert_called_once_with("现在是 09:08")
@@ -112,7 +238,6 @@ class PipelineTest(unittest.TestCase):
         audio_path = Path("reports/recording.wav")
 
         with (
-            patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="找一下 README 文件"),
             patch.object(main, "handle_volume_command", return_value=None),
@@ -125,11 +250,10 @@ class PipelineTest(unittest.TestCase):
             ),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
-            patch.object(main.sys, "argv", ["main.py"]),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
-                main.main()
+                main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
         speak.assert_called_once_with("找到 1 个，第一个是 README.md")
@@ -142,7 +266,6 @@ class PipelineTest(unittest.TestCase):
         audio_path = Path("reports/recording.wav")
 
         with (
-            patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(
                 main,
@@ -158,11 +281,10 @@ class PipelineTest(unittest.TestCase):
             ),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
-            patch.object(main.sys, "argv", ["main.py"]),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
-                main.main()
+                main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
         speak.assert_called_once_with("找到 1 个，第一个是 音量说明.txt")
@@ -173,7 +295,6 @@ class PipelineTest(unittest.TestCase):
         audio_path = Path("reports/recording.wav")
 
         with (
-            patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="我有哪些快捷指令"),
             patch.object(main, "handle_volume_command", return_value=None),
@@ -187,11 +308,10 @@ class PipelineTest(unittest.TestCase):
             ),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
-            patch.object(main.sys, "argv", ["main.py"]),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
-                main.main()
+                main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
         speak.assert_called_once_with("共有 1 个，前五个是 早安流程")
@@ -251,11 +371,6 @@ class PipelineTest(unittest.TestCase):
 
         output = io.StringIO()
         with (
-            patch.object(
-                main,
-                "ensure_transcription_ready",
-                side_effect=lambda: calls.append("ensure"),
-            ),
             patch.object(main, "record_audio", side_effect=fake_record),
             patch.object(main, "transcribe_audio", side_effect=fake_transcribe),
             patch.object(main, "handle_volume_command", side_effect=fake_fastpath),
@@ -265,15 +380,13 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "handle_shortcut_list", return_value=None),
             patch.object(main, "chat_completion", side_effect=fake_chat),
             patch.object(main, "speak_text", side_effect=fake_speak),
-            patch.object(main.sys, "argv", ["main.py"]),
             redirect_stdout(output),
         ):
-            main.main()
+            main.run_voice_turn(main.SessionState())
 
         self.assertEqual(
             calls,
             [
-                "ensure",
                 "record",
                 "transcribe",
                 "fastpath",
