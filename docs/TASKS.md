@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t68"></a>
+### T68 完成 App 资源打包与 ad-hoc 可运行包 · 修改时间 2026-12-06 04:22:33（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PERM-05、NFR-13
+- 完成时间：2026-12-06 04:22:33（Asia/Shanghai）
+- 范围：隔离构建 PyInstaller onedir engine；修复 zhconv 数据、helper 默认路径和运行期写入目录；打包模型、whisper-cli 动态库、权限 helper 和 barge-in helper；生成 Hardened Runtime ad-hoc App。
+- 明确不做：不直接打包当前开发 `.venv`；不提交模型、构建产物和运行时数据。
+- 直接前置：T64、T67
+- 写入路径：`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`macos/DaShengApp/Resources/Info.plist`、`DaSheng.entitlements`、`BargeIn.entitlements`、`app_engine.py`、`reports/app_bundle.md`。
+- 验证结果：包大小约 505 MB；App 与 engine 均为 `adhoc,runtime`；最小 entitlements 下 engine 和 App 可运行；bundled Whisper 用 App 内模型成功转写；无 `/opt/homebrew` 绝对依赖；运行期数据和临时文件写到 Application Support，运行后签名仍有效。
+- 自动回归：`make test` 通过，Python 275 项测试及 870 个子用例、Swift 11 项测试通过；`scripts/verify_macos_app.sh` 通过；`codesign --verify --deep --strict` 通过。
+- 已知限制：ad-hoc 包被 `spctl` 拒绝是预期结果，正式分发需 T69 的 Developer ID 与公证。
+- Tag：`task-t68-app-resource-packaging`
+- 证据：`reports/app_bundle.md`、`.build/macos-app/DaSheng.app`、验证脚本输出。
+
 <a id="t67"></a>
 ### T67 完成执行卡片、历史与设置页 · 修改时间 2026-12-06 04:07:00（Asia/Shanghai）
 
@@ -105,17 +121,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 直接前置：T68；Developer ID Application 证书和 notarytool 凭据属于 `WAITING_USER`。
 - 完成条件：公证通过；`stapler validate` 和 `spctl` 通过；`reports/distribution.md` 完整。
 - Tag：`task-t69-developer-id-notarization`
-
-<a id="t68"></a>
-### T68 完成 App 资源打包与 ad-hoc 可运行包 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-PERM-05、NFR-13
-- 范围：把 Python 引擎、固定版本依赖、whisper-cli 动态库、ggml-small.bin、权限 helper 和语音 helper 放入 App；修复绝对路径；完成 ad-hoc Hardened Runtime 包。
-- 明确不做：不直接打包当前 1.5GB 开发 `.venv`；不提交模型、构建目录或运行时数据。
-- 直接前置：T64；构建用 PyInstaller 或等价 onedir 方案需记录版本。
-- 完成条件：在干净构建目录启动 App；引擎、模型、whisper 和 helper 均来自 App 自身；`codesign --verify --deep --strict` 通过。
-- Tag：`task-t68-app-resource-packaging`
 
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）

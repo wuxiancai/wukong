@@ -17,6 +17,7 @@ reports/*
 !reports/streaming_stop.md
 !reports/hud_spike.md
 !reports/ui_events.md
+!reports/app_bundle.md
 
 # 本地模型与下载附带文件
 /models/*

@@ -1,0 +1,154 @@
+#!/bin/bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD="$ROOT/.build/macos-app"
+PYENV="$ROOT/.build/app-build-venv"
+APP="$BUILD/DaSheng.app"
+CONTENTS="$APP/Contents"
+RESOURCES="$CONTENTS/Resources"
+PYTHON_BIN="/opt/homebrew/opt/python@3.12/bin/python3.12"
+
+if [ ! -x "$PYENV/bin/python" ]; then
+    "$PYTHON_BIN" -m venv "$PYENV"
+fi
+if [ ! -x "$PYENV/bin/pyinstaller" ]; then
+    "$PYENV/bin/python" -m pip install \
+        --disable-pip-version-check \
+        -r "$ROOT/requirements.txt" \
+        pyinstaller==6.16.0
+fi
+
+rm -rf "$BUILD"
+mkdir -p "$CONTENTS/MacOS" "$RESOURCES"
+
+make -C "$ROOT" build-permissions build-barge-in
+
+"$PYENV/bin/pyinstaller" \
+    --noconfirm \
+    --clean \
+    --onedir \
+    --name dasheng-engine \
+    --paths "$ROOT" \
+    --collect-data zhconv \
+    --distpath "$BUILD/pyinstaller-dist" \
+    --workpath "$BUILD/pyinstaller-work" \
+    --specpath "$BUILD/pyinstaller-spec" \
+    "$ROOT/app_engine.py"
+
+swift build -c release \
+    --package-path "$ROOT/macos/DaShengApp"
+
+install -m 755 \
+    "$ROOT/macos/DaShengApp/.build/release/DaShengApp" \
+    "$CONTENTS/MacOS/DaSheng"
+install -m 644 \
+    "$ROOT/macos/DaShengApp/Resources/Info.plist" \
+    "$CONTENTS/Info.plist"
+
+cp -R "$BUILD/pyinstaller-dist/dasheng-engine" "$RESOURCES/engine"
+mkdir -p "$RESOURCES/models/whisper"
+install -m 444 \
+    "$ROOT/models/whisper/ggml-small.bin" \
+    "$RESOURCES/models/whisper/ggml-small.bin"
+
+mkdir -p "$RESOURCES/helpers"
+install -m 755 \
+    "$ROOT/.build/dasheng-permissions" \
+    "$RESOURCES/helpers/dasheng-permissions"
+cp -R \
+    "$ROOT/.build/DaShengBargeIn.app" \
+    "$RESOURCES/helpers/DaShengBargeIn.app"
+
+mkdir -p "$RESOURCES/whisper/bin" "$RESOURCES/whisper/lib"
+install -m 755 /opt/homebrew/bin/whisper-cli "$RESOURCES/whisper/bin/whisper-cli"
+install -m 755 \
+    /opt/homebrew/opt/whisper.cpp/lib/libwhisper.1.9.6.dylib \
+    "$RESOURCES/whisper/lib/libwhisper.1.dylib"
+install -m 755 \
+    /opt/homebrew/opt/ggml/lib/libggml.1.1.1.dylib \
+    "$RESOURCES/whisper/lib/libggml.1.dylib"
+install -m 755 \
+    /opt/homebrew/opt/ggml/lib/libggml-base.1.1.1.dylib \
+    "$RESOURCES/whisper/lib/libggml-base.1.dylib"
+install -m 755 \
+    /opt/homebrew/opt/libomp/lib/libomp.dylib \
+    "$RESOURCES/whisper/lib/libomp.dylib"
+
+install_name_tool \
+    -change /opt/homebrew/opt/ggml/lib/libggml.1.dylib \
+    @executable_path/../lib/libggml.1.dylib \
+    -change /opt/homebrew/opt/ggml/lib/libggml-base.1.dylib \
+    @executable_path/../lib/libggml-base.1.dylib \
+    "$RESOURCES/whisper/bin/whisper-cli"
+install_name_tool \
+    -id @rpath/libwhisper.1.dylib \
+    -change /opt/homebrew/opt/ggml/lib/libggml.1.dylib \
+    @loader_path/libggml.1.dylib \
+    -change /opt/homebrew/opt/ggml/lib/libggml-base.1.dylib \
+    @loader_path/libggml-base.1.dylib \
+    "$RESOURCES/whisper/lib/libwhisper.1.dylib"
+install_name_tool \
+    -id @rpath/libggml.1.dylib \
+    -change @rpath/libggml-base.1.dylib \
+    @loader_path/libggml-base.1.dylib \
+    "$RESOURCES/whisper/lib/libggml.1.dylib"
+install_name_tool \
+    -id @rpath/libggml-base.1.dylib \
+    -change /opt/homebrew/opt/libomp/lib/libomp.dylib \
+    @loader_path/libomp.dylib \
+    "$RESOURCES/whisper/lib/libggml-base.1.dylib"
+install_name_tool \
+    -id @rpath/libomp.dylib \
+    "$RESOURCES/whisper/lib/libomp.dylib"
+
+sign_macho() {
+    local target="$1"
+    local entitlements="${2:-}"
+    if file "$target" | grep -q "Mach-O"; then
+        if [ -n "$entitlements" ]; then
+            codesign --force --options runtime --timestamp=none \
+                --entitlements "$entitlements" --sign - "$target"
+        else
+            codesign --force --options runtime --timestamp=none \
+                --sign - "$target"
+        fi
+    fi
+}
+
+while IFS= read -r -d '' file; do
+    sign_macho "$file"
+done < <(find "$RESOURCES/engine" -type f -print0)
+
+sign_macho \
+    "$RESOURCES/engine/dasheng-engine" \
+    "$ROOT/macos/DaShengApp/Resources/DaSheng.entitlements"
+sign_macho \
+    "$RESOURCES/helpers/dasheng-permissions" \
+    "$ROOT/macos/DaShengApp/Resources/DaSheng.entitlements"
+sign_macho \
+    "$RESOURCES/helpers/DaShengBargeIn.app/Contents/MacOS/dasheng-barge-in" \
+    "$ROOT/macos/DaShengApp/Resources/BargeIn.entitlements"
+codesign --force --options runtime --timestamp=none \
+    --entitlements "$ROOT/macos/DaShengApp/Resources/BargeIn.entitlements" \
+    --sign - "$RESOURCES/helpers/DaShengBargeIn.app"
+
+for file in \
+    "$RESOURCES/whisper/bin/whisper-cli" \
+    "$RESOURCES/whisper/lib/libwhisper.1.dylib" \
+    "$RESOURCES/whisper/lib/libggml.1.dylib" \
+    "$RESOURCES/whisper/lib/libggml-base.1.dylib" \
+    "$RESOURCES/whisper/lib/libomp.dylib"; do
+    sign_macho "$file"
+done
+
+sign_macho \
+    "$CONTENTS/MacOS/DaSheng" \
+    "$ROOT/macos/DaShengApp/Resources/DaSheng.entitlements"
+codesign --force --options runtime --timestamp=none \
+    --entitlements "$ROOT/macos/DaShengApp/Resources/DaSheng.entitlements" \
+    --sign - "$APP"
+
+codesign --verify --deep --strict --verbose=2 "$APP"
+
+printf 'Built: %s\n' "$APP"

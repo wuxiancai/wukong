@@ -36,6 +36,8 @@ _original_speak_text = main.speak_text
 _original_match_intent = main.match_intent
 _original_orchestration_executor = main.orchestration_executor
 _original_existing_action_executor = main.ExistingActionExecutor
+_original_permission_runner_class = permissions.NativePermissionRunner
+_original_append_asr_observation = main.append_asr_observation
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,19 @@ def configure_resource_paths() -> None:
     if not raw_root:
         return
     root = Path(raw_root)
+    configured_data_root = os.getenv("DASHENG_DATA_ROOT", "").strip()
+    data_root = (
+        Path(configured_data_root)
+        if configured_data_root
+        else Path.home() / "Library" / "Application Support" / "DaSheng"
+    )
+    temp_root = data_root / "tmp"
+    temp_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    main.PROJECT_ROOT = temp_root
+    main.ENV_PATH = data_root / ".env"
+    main.ASR_OBSERVATION_PATH = data_root / "asr_observations.jsonl"
+    permissions.PROJECT_ROOT = temp_root
+    barge_in.PROJECT_ROOT = temp_root
     main.MODEL_PATH = root / "models" / "whisper"
     main.WHISPER_CLI = root / "whisper" / "bin" / "whisper-cli"
     permissions.PERMISSION_HELPER = root / "helpers" / "dasheng-permissions"
@@ -85,6 +100,19 @@ def configure_resource_paths() -> None:
         "x-apple.systempreferences:com.apple.preference.security?"
         "Privacy_Accessibility"
     )
+    class AppPermissionRunner(_original_permission_runner_class):
+        def __init__(
+            self,
+            helper: Path | None = None,
+            *,
+            timeout: float = 15,
+        ) -> None:
+            super().__init__(
+                helper or permissions.PERMISSION_HELPER,
+                timeout=timeout,
+            )
+
+    permissions.NativePermissionRunner = AppPermissionRunner
     barge_in.BARGE_IN_APP = root / "helpers" / "DaShengBargeIn.app"
     barge_in.BARGE_IN_HELPER = barge_in.BARGE_IN_APP
 
@@ -149,6 +177,7 @@ class HeadlessEngine:
         main.match_intent = self._match_intent
         main.orchestration_executor = self._orchestration_executor
         main.ExistingActionExecutor = self._existing_action_executor
+        main.append_asr_observation = self._append_asr_observation
         builtins.print = self._silent_print
 
     def _dispatch(self, command: EngineCommand) -> bool:
@@ -510,6 +539,21 @@ class HeadlessEngine:
             reply=self._current_reply,
             intent=self._current_intent,
             duration=max(0.0, time.monotonic() - self._turn_started),
+        )
+
+    def _append_asr_observation(
+        self,
+        raw_transcript: str,
+        correction: Any,
+        match: Any,
+        *,
+        path: Path | None = None,
+    ) -> bool:
+        return _original_append_asr_observation(
+            raw_transcript,
+            correction,
+            match,
+            path=path or main.ASR_OBSERVATION_PATH,
         )
 
     @staticmethod

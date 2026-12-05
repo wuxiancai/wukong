@@ -61,6 +61,25 @@ def test_emit_event_writes_compact_json_line(monkeypatch) -> None:
 
 def test_configure_resource_paths_uses_app_root(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DASHENG_RESOURCE_ROOT", str(tmp_path))
+    monkeypatch.setenv("DASHENG_DATA_ROOT", str(tmp_path / "data"))
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "NativePermissionRunner",
+        app_engine.permissions.NativePermissionRunner,
+    )
+    for module, attribute in [
+        (app_engine.main, "PROJECT_ROOT"),
+        (app_engine.main, "ENV_PATH"),
+        (app_engine.main, "ASR_OBSERVATION_PATH"),
+        (app_engine.main, "MODEL_PATH"),
+        (app_engine.main, "WHISPER_CLI"),
+        (app_engine.permissions, "PROJECT_ROOT"),
+        (app_engine.permissions, "PERMISSION_HELPER"),
+        (app_engine.barge_in, "PROJECT_ROOT"),
+        (app_engine.barge_in, "BARGE_IN_APP"),
+        (app_engine.barge_in, "BARGE_IN_HELPER"),
+    ]:
+        monkeypatch.setattr(module, attribute, getattr(module, attribute))
 
     app_engine.configure_resource_paths()
 
@@ -69,6 +88,9 @@ def test_configure_resource_paths_uses_app_root(monkeypatch, tmp_path) -> None:
         app_engine.main.WHISPER_CLI
         == tmp_path / "whisper" / "bin" / "whisper-cli"
     )
+    assert app_engine.main.PROJECT_ROOT.name == "tmp"
+    assert app_engine.main.PROJECT_ROOT.parent == tmp_path / "data"
+    assert app_engine.main.ASR_OBSERVATION_PATH.name == "asr_observations.jsonl"
     assert (
         app_engine.permissions.PERMISSION_HELPER
         == tmp_path / "helpers" / "dasheng-permissions"
