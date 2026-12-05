@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 10:13:06（Asia/Shanghai）
+最后更新：2026-12-05 10:21:09（Asia/Shanghai）
 
 ## 当前状态
 
@@ -32,7 +32,7 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T29](TASKS.md#t29) 完成剪贴板与上一条回复朗读安全子集。Whisper 中文漂移、提示词回显、`say` 选项注入、异常泄漏和解码异常均已修复；回归 84 项通过、20 个子用例通过，普通短文本、选项样式短文本和 624 字长文本均经产品负责人验收通过。
 
-[T30](TASKS.md#t30) 已按 [Native 实现计划](superpowers/plans/2026-12-05-app-open.md) 完成实现，提交 `525ea4b`。自动回归 96 项通过、38 个子用例通过；真实 Spotlight 已唯一解析 Terminal，当前等待 GUI 激活验收。
+[T30](TASKS.md#t30) 已按 [Native 实现计划](superpowers/plans/2026-12-05-app-open.md) 完成实现，提交 `525ea4b`。首次验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；回归 96 项通过、41 个子用例通过，当前等待修复后 GUI 验收。
 
 ## 如何运行
 
@@ -75,7 +75,7 @@ python -m pytest
 
 ## 当前等待
 
-9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`app.open` 当前只等待 Terminal GUI 验收；其余项仍未解锁。
+9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`app.open` 当前等待修复后的 Terminal GUI 重试；其余项仍未解锁。
 
 ## 恢复入口
 

@@ -57,7 +57,8 @@ MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
 WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
 WHISPER_INITIAL_PROMPT = (
     "以下是普通话的简体中文句子。"
-    "用户可能会说：朗读剪贴板内容、读一下上一条回复、全读、不读。"
+    "用户可能会说：朗读剪贴板内容、读一下上一条回复、全读、不读、"
+    "开个终端、打开 Terminal、打开 Safari。"
 )
 SAY_COMMAND = Path("/usr/bin/say")
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")

@@ -3,7 +3,7 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t30"></a>
-### T30 安全打开应用 · 修改时间 2026-12-05 10:13:06（Asia/Shanghai）
+### T30 安全打开应用 · 修改时间 2026-12-05 10:21:09（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - 范围：按产品负责人选择的方案 A，先用 Spotlight 精确解析唯一已安装 `.app` 路径，再用固定参数 `/usr/bin/open <path>` 打开；支持明确应用名和有限别名，Terminal 为授权验收 App。
@@ -12,7 +12,7 @@
 - 写入路径：`fastpath.py`、`main.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/superpowers/specs/2026-12-05-app-open-design.md`、`docs/superpowers/plans/2026-12-05-app-open.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/TEST-REPORT.md`、`README.md`。
 - 人工依赖：短设计和实现计划已批准，Native 执行；实现完成后由产品负责人实际说“开个终端”并观察 Terminal 激活。
 - 验证入口：`python -m pytest`、真实 `/usr/bin/open` 与 GUI 人工验收。
-- 验证进展：实现提交 `525ea4b`；完整回归 96 项通过、38 个子用例通过；真实 Spotlight 只读解析返回 `/System/Applications/Utilities/Terminal.app`。真实 GUI 打开验收待完成。
+- 验证进展：实现提交 `525ea4b`。首次真实验收发现“终端”被转成“中端”，且“开一个”未命中；已增加应用词汇提示和受限“中端/开一个”变体。完整回归 96 项通过、41 个子用例通过；真实 Spotlight 唯一定位 Terminal，Tingting 生成的“开个终端”经完整 whisper 流程得到“开个终端。”并解析为 Terminal。真实 GUI 打开验收待重试。
 - 当前等待：产品负责人运行程序说“开个终端”，确认 Terminal 激活且无权限弹窗。
 - Tag：`task-t30-app-open`（实现和验收通过后创建）
 - 证据：`docs/superpowers/specs/2026-12-05-app-open-design.md`、`docs/superpowers/plans/2026-12-05-app-open.md`、`tests/test_fastpath.py`、`tests/test_pipeline.py`。

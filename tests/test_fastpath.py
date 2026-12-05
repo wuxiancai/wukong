@@ -578,6 +578,9 @@ class FastpathTest(unittest.TestCase):
             ("启动 Xcode", "Xcode"),
             ("open Chrome", "Google Chrome"),
             ("开个终端", "Terminal"),
+            ("打开一个中端", "Terminal"),
+            ("打开中端", "Terminal"),
+            ("开一个中端", "Terminal"),
             ("帮我打开代码编辑器", "Visual Studio Code"),
             ("把微信开一下", "WeChat"),
         ]

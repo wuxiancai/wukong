@@ -20,6 +20,7 @@ NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
 APP_ALIASES = {
     "终端": "Terminal",
+    "中端": "Terminal",
     "命令行": "Terminal",
     "terminal": "Terminal",
     "文本编辑": "TextEdit",
@@ -177,7 +178,7 @@ def parse_app_open_target(text: str) -> str | None:
     patterns = (
         r"^(?:请|帮我|麻烦)?\s*(?:打开一下|打开|开启|启动|运行|open|launch)"
         r"\s*(?P<app>.+?)(?:\s*这个(?:应用|软件|app))?$",
-        r"^(?:请|帮我|麻烦)?\s*(?:开个|开一下|来一个)"
+        r"^(?:请|帮我|麻烦)?\s*(?:开个|开一下|开一个|来一个)"
         r"\s*(?P<app>.+?)(?:\s*这个(?:应用|软件|app))?$",
         r"^(?:请|帮我|麻烦)?\s*把\s*(?P<app>.+?)\s*"
         r"(?:开一下|打开|启动|运行)$",
@@ -188,6 +189,9 @@ def parse_app_open_target(text: str) -> str | None:
         if match:
             target = match.group("app").strip()
             break
+    if not target:
+        return None
+    target = re.sub(r"^(?:一个|个)\s*", "", target)
     if not target:
         return None
 

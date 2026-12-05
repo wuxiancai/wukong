@@ -63,6 +63,7 @@ class TranscriptionTest(unittest.TestCase):
             prompt = captured_command[prompt_index + 1]
             self.assertIn("简体中文", prompt)
             self.assertIn("朗读剪贴板内容", prompt)
+            self.assertIn("开个终端", prompt)
 
 
 if __name__ == "__main__":
