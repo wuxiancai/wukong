@@ -148,5 +148,80 @@
       {"kind": "negation", "text": "别锁屏"},
       {"kind": "negation", "text": "不要让电脑睡一会儿"}
     ]
+  },
+  {
+    "intent": "sys.media.control",
+    "positives": [
+      {"text": "暂停播放", "slots": {"action": "pause"}},
+      {"text": "下一首", "slots": {"action": "next"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才暂停播放了"},
+      {"kind": "statement", "text": "昨天下一首过"},
+      {"kind": "question", "text": "暂停播放怎么做"},
+      {"kind": "question", "text": "下一首怎么说"},
+      {"kind": "negation", "text": "别暂停播放"},
+      {"kind": "negation", "text": "不要下一首"}
+    ]
+  },
+  {
+    "intent": "sys.status.query",
+    "positives": [
+      {"text": "还剩多少电", "slots": {"target": "battery"}},
+      {"text": "磁盘还剩多少空间", "slots": {"target": "disk"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才问过电量多少了"},
+      {"kind": "statement", "text": "昨天查过磁盘还剩多少空间了"},
+      {"kind": "question", "text": "还剩多少电怎么说"},
+      {"kind": "question", "text": "磁盘还剩多少空间怎么做"},
+      {"kind": "negation", "text": "别查还剩多少电"},
+      {"kind": "negation", "text": "不要查磁盘还剩多少空间"}
+    ]
+  },
+  {
+    "intent": "text.dictate",
+    "positives": [
+      {"text": "帮我写：明天上午十点开会", "slots": {"content": "明天上午十点开会"}},
+      {"text": "输入 hello world", "slots": {"content": "hello world"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才已经口述模式了"},
+      {"kind": "statement", "text": "昨天输入 hello world 过"},
+      {"kind": "question", "text": "开始听写怎么做"},
+      {"kind": "question", "text": "输入 hello world 怎么说"},
+      {"kind": "negation", "text": "别输入 hello world"},
+      {"kind": "negation", "text": "不要开始听写"}
+    ]
+  },
+  {
+    "intent": "text.edit.delete",
+    "positives": [
+      {"text": "删掉上一句", "slots": {"unit": "sentence", "count": 1}},
+      {"text": "退格5个字", "slots": {"unit": "char", "count": 5}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才删掉上一句了"},
+      {"kind": "statement", "text": "昨天退格5个字过"},
+      {"kind": "question", "text": "删掉上一句怎么做"},
+      {"kind": "question", "text": "退格5个字怎么说"},
+      {"kind": "negation", "text": "别删掉上一句"},
+      {"kind": "negation", "text": "不要退格5个字"}
+    ]
+  },
+  {
+    "intent": "text.edit.undo",
+    "positives": [
+      {"text": "撤销", "slots": {"action": "undo"}},
+      {"text": "重做", "slots": {"action": "redo"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才撤销了"},
+      {"kind": "statement", "text": "昨天重做过"},
+      {"kind": "question", "text": "撤销怎么做"},
+      {"kind": "question", "text": "重做怎么说"},
+      {"kind": "negation", "text": "别撤销"},
+      {"kind": "negation", "text": "不要重做"}
+    ]
   }
 ]

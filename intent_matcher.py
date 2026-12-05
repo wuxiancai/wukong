@@ -216,7 +216,7 @@ def normalize_intent_text(text: str) -> str:
         return str(number) if number is not None else match.group(0)
 
     normalized = re.sub(
-        r"(?P<number>[零一二两三四五六七八九十百]{1,3})"
+        r"(?<![上前后下第另])(?P<number>[零一二两三四五六七八九十百]{1,3})"
         r"(?=(?:%|格|档|个|字|词|段|句|分钟|小时|min|h|$))",
         replace_number,
         normalized,
@@ -349,6 +349,64 @@ def _power_action(value: str) -> str:
     if "睡" in value:
         return "sleep"
     return "display_off"
+
+
+def _media_action(value: str) -> str:
+    return "pause" if value in {"暂停", "停止", "pause"} else "play"
+
+
+def _media_track(value: str) -> str:
+    return "next" if value in {"下一首", "下一曲", "换一首", "换个歌", "next"} else "prev"
+
+
+def _status_target(value: str) -> str:
+    if value in {"还剩多少电", "电量多少", "电量还有多少", "电池还剩多少"}:
+        return "battery"
+    if value in {"现在几点", "几点了", "现在什么时间", "whattimeisit"}:
+        return "time"
+    if value in {"今天几号", "今天星期几", "今天周几"}:
+        return "date"
+    if value in {"我连的哪个wifi", "我连的什么wifi"}:
+        return "wifi_ssid"
+    if value in {"本机ip", "ip地址"}:
+        return "ip"
+    if value in {"磁盘还剩多少空间", "磁盘还剩多少"}:
+        return "disk"
+    if value == "当前音量多少":
+        return "volume"
+    if value == "现在亮度多少":
+        return "brightness"
+    if value == "cpu占用多少":
+        return "cpu"
+    raise ValueError(f"unknown status target: {value}")
+
+
+def _delete_unit(value: str) -> str:
+    return {
+        "字": "char",
+        "字符": "char",
+        "词": "word",
+        "段": "paragraph",
+        "段落": "paragraph",
+        "文字": "paragraph",
+    }.get(value, value)
+
+
+def _dictation_punctuation(value: str) -> str:
+    return {
+        "换行": "\n",
+        "回车": "\n",
+        "新段落": "\n\n",
+        "另起一段": "\n\n",
+        "逗号": "，",
+        "句号": "。",
+        "问号": "？",
+        "感叹号": "！",
+        "冒号": "：",
+        "分号": "；",
+        "空格": " ",
+        "制表符": "\t",
+    }[value]
 
 
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
@@ -564,6 +622,117 @@ RULES: list[RuleSpec] = [
         risk="R2",
         slots=(_slot("action", "action", _power_action),),
     ),
+    RuleSpec(
+        "R023",
+        "sys.media.control",
+        90,
+        r"^(?P<action>暂停|继续|播放|停止)(?:播放|音乐|歌曲|视频)?$"
+        r"|^(?P<action_en>play|pause)$",
+        slots=(
+            _slot("action", "action", _media_action),
+            _slot("action_en", "action", _media_action),
+        ),
+    ),
+    RuleSpec(
+        "R024",
+        "sys.media.control",
+        91,
+        r"^(?P<track>下一首|下一曲|换一首|换个歌|上一首|上一曲|前一首|next|previous)$",
+        slots=(_slot("track", "action", _media_track),),
+    ),
+    RuleSpec(
+        "R025",
+        "sys.status.query",
+        100,
+        r"^(?P<target>还剩多少电|电量多少|电量还有多少|电池还剩多少|"
+        r"现在几点|几点了|现在什么时间|今天几号|今天星期几|今天周几|whattimeisit)$",
+        risk="R0",
+        slots=(_slot("target", "target", _status_target),),
+    ),
+    RuleSpec(
+        "R026",
+        "sys.status.query",
+        101,
+        r"^(?P<target>我连的哪个wifi|我连的什么wifi|本机ip|ip地址|"
+        r"磁盘还剩多少空间|磁盘还剩多少|当前音量多少|现在亮度多少|cpu占用多少)$",
+        risk="R0",
+        slots=(_slot("target", "target", _status_target),),
+    ),
+    RuleSpec(
+        "R038",
+        "text.dictate",
+        2,
+        r"^(?P<punctuation>换行|新段落|另起一段|回车|逗号|句号|问号|"
+        r"感叹号|冒号|分号|空格|制表符)$",
+        slots=(_slot("punctuation", "punctuation", _dictation_punctuation),),
+        requires=lambda context: context.get("mode") == "dictate",
+    ),
+    RuleSpec(
+        "R029",
+        "text.dictate",
+        3,
+        r"^(?:退出口述|结束口述|停止听写|结束听写|退出口述模式|停止口述)$",
+        fixed=(("mode", "off"),),
+        exempt=("G-7",),
+    ),
+    RuleSpec(
+        "R028",
+        "text.dictate",
+        4,
+        r"^(?:口述模式|听写模式|开始口述|开始听写|进入口述|开始记录)$",
+        fixed=(("mode", "on"),),
+    ),
+    RuleSpec(
+        "R030",
+        "text.edit.delete",
+        110,
+        r"^(?:删掉|删除|去掉|删了)(?:上一句|前一句|刚才那句|最后一句|刚刚那句)(?:话)?$"
+        r"|^(?:刚才那句|上一句)(?:不要了|删了)$",
+        fixed=(("unit", "sentence"), ("count", 1), ("direction", "back")),
+        exempt=("G-1",),
+    ),
+    RuleSpec(
+        "R031",
+        "text.edit.delete",
+        111,
+        r"^(?:删掉|删除|去掉)(?:最后|上一|前)(?:一)?段(?:落|文字)?$"
+        r"|^(?:把)?(?:最后一段|上一段)(?:删了|删除|删掉)$",
+        fixed=(("unit", "paragraph"), ("count", 1), ("direction", "back")),
+    ),
+    RuleSpec(
+        "R032",
+        "text.edit.delete",
+        112,
+        r"^(?:退格|删除|删掉|去掉)(?P<count>\d{1,2})(?:个)?"
+        r"(?P<unit>字|字符|词)$",
+        slots=(
+            _slot("count", "count", lambda value: _clamp_int(value, 1, 99)),
+            _slot("unit", "unit", _delete_unit),
+        ),
+        fixed=(("direction", "back"),),
+    ),
+    RuleSpec(
+        "R033",
+        "text.edit.delete",
+        113,
+        r"^(?:全部删除|删除全部|清空文本|清空内容|清空输入框|都删了|全删了)$",
+        risk="R2",
+        fixed=(("unit", "all"), ("count", 1), ("direction", "back")),
+    ),
+    RuleSpec(
+        "R034",
+        "text.edit.undo",
+        120,
+        r"^(?:撤销|撤回|回退|退一步|undo)(?:刚才的(?:修改|编辑))?$",
+        fixed=(("action", "undo"), ("count", 1)),
+    ),
+    RuleSpec(
+        "R035",
+        "text.edit.undo",
+        121,
+        r"^(?:重做|重作|redo|恢复刚才的撤销)$",
+        fixed=(("action", "redo"), ("count", 1)),
+    ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
 
@@ -605,6 +774,9 @@ def match_intent(
     if not normalized:
         return None
 
+    if text.rstrip().endswith(("?", "？")) or GUARDS["G-2"].search(normalized):
+        return None
+
     # 口述前缀优先于其他规则，避免正文里的“打开”“删除”等被误识别。
     dictation_pattern = re.compile(
         r"^(?:帮我写|写|帮我输入|输入|记一下|口述|听写)[:：,]?(?P<content>.+)$"
@@ -626,8 +798,19 @@ def match_intent(
 
     if DENY.search(normalized):
         return None
-    if text.rstrip().endswith(("?", "？")):
-        return None
+
+    if context.get("mode") == "dictate":
+        if not _is_dictation_control(normalized):
+            return IntentMatch(
+                intent="text.dictate",
+                slots={"content": text},
+                rid="R027",
+                risk="R1",
+                path="fast",
+                confidence=0.95,
+                reason="G-7 dictate-passthrough",
+                source="80条规则",
+            )
 
     for rule in RULES:
         match = rule.regex.fullmatch(normalized)
@@ -656,6 +839,17 @@ def match_intent(
             source=rule.source,
         )
     return None
+
+
+def _is_dictation_control(normalized: str) -> bool:
+    """口述模式中只放行退出、标点，以及后续最高优先级的停止类命令。"""
+    return bool(
+        re.fullmatch(
+            r"(?:退出口述|结束口述|停止听写|结束听写|退出口述模式|停止口述|"
+            r"换行|新段落|另起一段|回车|逗号|句号|问号|感叹号|冒号|分号|空格|制表符)",
+            normalized,
+        )
+    )
 
 
 def recognized_intent_notice(match: IntentMatch) -> str:

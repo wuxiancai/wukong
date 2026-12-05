@@ -17,7 +17,10 @@ class IntentMatcherTest(unittest.TestCase):
         for case in self.cases:
             for positive in case["positives"]:
                 with self.subTest(intent=case["intent"], text=positive["text"]):
-                    match = intent_matcher.match_intent(positive["text"])
+                    match = intent_matcher.match_intent(
+                        positive["text"],
+                        positive.get("context"),
+                    )
                     self.assertIsNotNone(match)
                     assert match is not None
                     self.assertEqual(match.intent, case["intent"])
@@ -49,6 +52,16 @@ class IntentMatcherTest(unittest.TestCase):
             if rule.intent not in intent_matcher.INTENT_CATALOG
         }
         self.assertEqual(unknown, set())
+
+    def test_dictate_mode_passes_raw_content_without_matching_embedded_command(self) -> None:
+        match = intent_matcher.match_intent(
+            "打开 Safari 然后搜索天气",
+            {"mode": "dictate"},
+        )
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "text.dictate")
+        self.assertEqual(match.slots["content"], "打开 Safari 然后搜索天气")
 
 
 if __name__ == "__main__":
