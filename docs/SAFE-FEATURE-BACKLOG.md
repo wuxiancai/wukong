@@ -2,7 +2,7 @@
 
 最后更新：2026-12-06 00:07:46（Asia/Shanghai）
 
-T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成明确且正在运行 App 的 AppleEvents 切换，T40 已完成当前窗口截图，T41 已完成当前窗口纯文本 OCR 与脱敏。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
+T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子集，T42–T45 已完成 2–5 步本地编排、屏幕总结/解释/问答和跨 App 安全写入。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
 
 ## 判定规则
 
@@ -57,13 +57,13 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | 34 | `shortcut.list` | DONE | 已实现只读列表和前五项摘要；不执行 Shortcut |
 | 35 | `custom.alias.create` | WAITING_USER | 配置持久化和产品交互决策 |
 | 36 | `shell.run` | EXCLUDED_RISK | Shell 白名单仍为安全敏感操作 |
-| 37 | `screen.explain` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
-| 38 | `screen.summarize` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 37 | `screen.explain` | PARTIAL_SAFE | T44 已支持当前窗口脱敏文字解释；选中文本优先和复杂多轮上下文未实现 |
+| 38 | `screen.summarize` | PARTIAL_SAFE | T44 已支持当前窗口短/详细总结；长页面分块摘要未实现 |
 | 39 | `screen.extract` | PARTIAL_SAFE | T41 已支持当前窗口纯文本 OCR 与脱敏；表格、代码、链接和全屏未实现 |
-| 40 | `screen.qa` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 40 | `screen.qa` | PARTIAL_SAFE | T44 已支持当前窗口可溯源问答；复杂多页和长文档未实现 |
 | 41 | `screen.translate` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
-| 42 | `agent.multi_action` | WAITING_USER | SP-14/18，多步风险和确认模型 |
-| 43 | `agent.cross_app_transfer` | EXCLUDED_TECH | Accessibility + 写入其他 App |
+| 42 | `agent.multi_action` | PARTIAL_SAFE | T42/T43 已支持本地 2–5 步计划、校验、重试和逐步高风险确认；不支持步骤明确停止 |
+| 43 | `agent.cross_app_transfer` | PARTIAL_SAFE | T45 已支持选中/窗口来源、变换、高风险确认、激活、写入和回读；真实 App 矩阵未执行 |
 | 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
 | 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
 | 46 | `session.control` | PARTIAL_SAFE | T28 已完成连续会话、静音/恢复朗读、重播和退出；语速、详细程度和朗读中打断仍需单独授权 |
@@ -87,10 +87,10 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | SP-11 | 系统控制 | 音量已完成；时间/日期/电量等只读状态本轮可验证 |
 | SP-12 | Shortcuts / Automation | `WAITING_USER` |
 | SP-13 | 屏幕上下文 | T40/T41 已完成当前窗口捕获、OCR 和脱敏；功能通过，但完整 OCR P95 超 800 ms 目标 |
-| SP-14/18 | 多步与安全确认 | `WAITING_USER` / `EXCLUDED_RISK` |
+| SP-14/18 | 多步与安全确认 | T42–T45 已实现确定性计划、一次澄清、逐步高风险确认和失败停止；LLM 自主规划未采用 |
 
 ## 完成定义
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
 
-当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；T38 已增加 Accessibility 文本、窗口和菜单安全子集；T39–T41 已增加指定 App 切换、当前窗口截图和当前窗口纯文本 OCR；没有剩余 `SAFE_TODO`。
+当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；T38 已增加 Accessibility 文本、窗口和菜单安全子集；T39–T41 已增加指定 App 切换、当前窗口截图和当前窗口纯文本 OCR；T42–T45 已增加多步编排、屏幕问答和跨 App 安全写入；没有剩余 `SAFE_TODO`。

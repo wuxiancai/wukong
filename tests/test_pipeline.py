@@ -62,6 +62,19 @@ class PipelineTest(unittest.TestCase):
                 return_value=ScreenContextResult(handled=False),
             )
         )
+        self.cross_app_executor = self.enterContext(
+            patch.object(
+                main,
+                "CrossAppActionExecutor",
+                return_value=lambda step, shared: StepOutcome.success(
+                    f"{step.description}完成",
+                    data={
+                        "source_text": "来源文本",
+                        "transformed_text": "变换文本",
+                    },
+                ),
+            )
+        )
 
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()
@@ -362,6 +375,42 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("2026年12月20日")
         self.assertIn("命中屏幕理解", output.getvalue())
+
+    def test_cross_app_transfer_plan_requires_delivery_confirmation(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=[
+                    "把选中的内容总结一下放到备忘录新建一条",
+                    "确认执行",
+                ],
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            self.assertIsNotNone(state.pending_orchestration)
+            self.assertIn("跨 App 搬运", first_output.getvalue())
+            self.assertIn("高风险", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("继续多步编排", second_output.getvalue())
+        self.assertIn("任务完成", second_output.getvalue())
+        chat.assert_not_called()
 
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

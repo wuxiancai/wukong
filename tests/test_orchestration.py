@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from orchestration import (
     build_multi_action_plan,
+    build_cross_app_plan,
     continue_plan_session,
     render_plan,
     start_plan_session,
@@ -220,6 +221,66 @@ class MultiActionPlanTest(unittest.TestCase):
 
         self.assertEqual(len(cases), 20)
         self.assertEqual(successful, 20)
+
+    def test_cross_app_plan_and_document_clarification(self) -> None:
+        match = SimpleNamespace(
+            intent="agent.cross_app_transfer",
+            slots={
+                "source": "选中的内容",
+                "transform": "summarize",
+                "destination": "文档",
+                "mode": "new",
+            },
+        )
+        plan = build_cross_app_plan(match)
+        self.assertEqual(
+            [item.intent for item in plan.steps],
+            [
+                "cross_app.read_source",
+                "cross_app.transform",
+                "cross_app.deliver",
+            ],
+        )
+
+        waiting = start_plan_session(
+            plan,
+            lambda item, shared: StepOutcome.success("成功"),
+        )
+        self.assertTrue(waiting.waiting)
+        self.assertIn("目标文档用哪个 App", waiting.message)
+        self.assertIn("TextEdit", waiting.message)
+        self.assertIn("备忘录", waiting.message)
+
+    def test_cross_app_deliver_requires_its_own_confirmation(self) -> None:
+        plan = build_cross_app_plan(
+            SimpleNamespace(
+                intent="agent.cross_app_transfer",
+                slots={
+                    "source": "选中的内容",
+                    "transform": "none",
+                    "destination": "备忘录",
+                    "mode": "new",
+                },
+            )
+        )
+        calls: list[str] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.intent)
+            data = {"source_text": "正文", "transformed_text": "正文"}
+            return StepOutcome.success("成功", data=data)
+
+        waiting = start_plan_session(plan, executor)
+        self.assertTrue(waiting.waiting)
+        self.assertEqual(calls, ["cross_app.read_source"])
+        self.assertIn("高风险", waiting.message)
+
+        done = continue_plan_session(waiting.session, "1", executor)
+        self.assertTrue(done.success)
+        self.assertEqual(
+            calls,
+            ["cross_app.read_source", "cross_app.deliver"],
+        )
 
 
 class ExecutePlanTest(unittest.TestCase):

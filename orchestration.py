@@ -16,6 +16,7 @@ HIGH_RISK_INTENTS = frozenset(
         "file.trash",
         "shortcut.run",
         "agent.cross_app_transfer",
+        "cross_app.deliver",
     }
 )
 
@@ -102,6 +103,7 @@ class PlanExecutionReport:
 class ClarificationOption:
     label: str
     value: str
+    slot_name: str = "app"
 
 
 @dataclass
@@ -209,6 +211,12 @@ def _step_risk(intent: str) -> str:
 
 
 def _describe_step(intent: str, slots: Mapping[str, object]) -> str:
+    if intent == "cross_app.read_source":
+        return f"读取{slots.get('source', '来源文本')}"
+    if intent == "cross_app.transform":
+        return f"变换文本（{slots.get('transform', 'none')}）"
+    if intent == "cross_app.deliver":
+        return f"写入{slots.get('destination', '目标 App')}当前焦点（不发送）"
     from intent_matcher import INTENT_CATALOG
 
     meta = INTENT_CATALOG.get(intent)
@@ -248,6 +256,60 @@ def build_multi_action_plan(intent_match: object) -> TaskPlan:
                 risk=_step_risk(intent),
             )
         )
+    return TaskPlan(tuple(steps))
+
+
+def build_cross_app_plan(intent_match: object) -> TaskPlan:
+    if getattr(intent_match, "intent", None) != "agent.cross_app_transfer":
+        raise ValueError("不是跨 App 搬运意图")
+    slots = getattr(intent_match, "slots", None)
+    if not isinstance(slots, Mapping):
+        raise ValueError("跨 App 搬运槽位无效")
+    source = str(slots.get("source") or slots.get("source_before") or "选中内容")
+    destination = str(
+        slots.get("destination") or slots.get("destination_before") or "文档"
+    )
+    transform = str(slots.get("transform") or "none")
+    mode = str(slots.get("mode") or "new")
+    if mode == "replace":
+        raise ValueError("跨 App 搬运不支持替换原内容")
+
+    steps = [
+        TaskStep(
+            index=1,
+            intent="cross_app.read_source",
+            slots={"source": source},
+            description=f"读取{source}",
+            risk="R0",
+        )
+    ]
+    if transform != "none":
+        transform_name = {
+            "summarize": "总结",
+            "translate": "翻译",
+            "format": "整理",
+        }.get(transform, transform)
+        steps.append(
+            TaskStep(
+                index=len(steps) + 1,
+                intent="cross_app.transform",
+                slots={"transform": transform},
+                description=f"{transform_name}文本",
+                risk="R1",
+            )
+        )
+    steps.append(
+        TaskStep(
+            index=len(steps) + 1,
+            intent="cross_app.deliver",
+            slots={
+                "destination": destination,
+                "mode": mode,
+            },
+            description=f"写入{destination}当前焦点（不发送）",
+            risk="R2",
+        )
+    )
     return TaskPlan(tuple(steps))
 
 
@@ -373,6 +435,32 @@ def start_plan_session(
     max_retries: int = 1,
 ) -> OrchestrationProgress:
     session = OrchestrationSession(plan=plan)
+    document_step = next(
+        (
+            step
+            for step in plan.steps
+            if step.intent == "cross_app.deliver"
+            and step.slots.get("destination") in {"文档", "当前文档"}
+        ),
+        None,
+    )
+    if document_step is not None:
+        session.pending_kind = "clarify"
+        session.pending_step_index = document_step.index
+        session.pending_options = (
+            ClarificationOption("TextEdit", "TextEdit", "destination"),
+            ClarificationOption("备忘录", "Notes", "destination"),
+            ClarificationOption("取消任务", "cancel", "destination"),
+        )
+        plan_text = render_plan(plan)
+        question = "目标文档用哪个 App？"
+        waiting = _render_waiting(session, question)
+        return replace(
+            waiting,
+            message=f"{plan_text}\n{waiting.message}",
+            speech_text=question,
+        )
+
     browser_step = next(
         (
             step
@@ -485,10 +573,10 @@ def continue_plan_session(
         target = updated_steps[step_index - 1]
         updated_steps[step_index - 1] = replace(
             target,
-            slots={**target.slots, "app": option.value},
+            slots={**target.slots, option.slot_name: option.value},
             description=_describe_step(
                 target.intent,
-                {**target.slots, "app": option.value},
+                {**target.slots, option.slot_name: option.value},
             ),
         )
         session.plan = TaskPlan(tuple(updated_steps))

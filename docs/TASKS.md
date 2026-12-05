@@ -2,6 +2,23 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t45"></a>
+### T45 跨 App 搬运与编排验收 · 修改时间 2026-12-06 01:05:02（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:05:02（Asia/Shanghai）
+- 范围：实现选中文本/窗口 OCR 来源、可选 LLM 变换、目标 App 激活、安全可编辑焦点写入与回读校验；输出编排报告。
+- 明确不做：不发送、不退出、不付款、不替换原文、不猜测或坐标点击、不新增 LLM 供应商。
+- 直接前置：T44
+- 写入路径：`cross_app.py`、`orchestration.py`、`orchestration_actions.py`、`main.py`、`permissions.py`、`tests/test_cross_app.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`.gitignore`、`reports/orchestration.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_cross_app.py tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
+- 验证结果：跨 App 计划先读取选中文本或当前窗口 OCR，可选 LLM 总结/翻译/整理，再对高风险写入步骤单独确认；目标 App 必须已安装且正在运行，写入后回读当前焦点校验，未通过则停止。
+- 安全限制：不按 Enter、不发送、不退出、不替换原文；目标无安全可编辑焦点时失败；真实 Notes/微信/Numbers/提醒事项写入未执行，避免污染用户数据。
+- 自动回归：跨 App 6 项、编排 25 项、主链路 48 项通过；`make test` 通过，217 项测试及 860 个子用例通过。
+- 报告：`reports/orchestration.md`
+- Tag：`task-t45-cross-app-transfer`
+- 证据：`reports/orchestration.md`、`tests/test_cross_app.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t44"></a>
 ### T44 屏幕总结、解释与可溯源问答 · 修改时间 2026-12-06 01:02:37（Asia/Shanghai）
 
@@ -49,28 +66,6 @@
 - 自动回归：`tests/test_orchestration.py` 15 项测试、3 个子用例通过；`make test` 通过，190 项测试及 841 个子用例通过。
 - Tag：`task-t42-step-executor`
 - 证据：`tests/test_orchestration.py`、`docs/TEST-REPORT.md`
-
-<a id="t45"></a>
-### T45 跨 App 搬运与编排验收 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：实现选中文本/窗口 OCR 来源、可选 LLM 变换、目标 App 激活、安全可编辑焦点写入与回读校验；输出编排报告。
-- 明确不做：不发送、不退出、不付款、不替换原文、不猜测或坐标点击、不新增 LLM 供应商。
-- 直接前置：T44
-- 写入路径：`orchestration.py`、`main.py`、`permissions.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/orchestration.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
-- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
-- Tag：`task-t45-cross-app-transfer`（完成后创建）
-
-<a id="t43"></a>
-### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：从 `agent.multi_action` 生成 2–5 步计划，顺序执行、展示计划、失败停止、高风险单独确认和最多一次 2–3 选项澄清。
-- 明确不做：超过 5 步、静默跳过、重复澄清、全局确认后连续执行多个高风险步骤。
-- 直接前置：T42
-- 写入路径：`orchestration.py`、`main.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`tests/fixtures/orchestration_cases.json`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
-- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
-- Tag：`task-t43-multi-action`（完成后创建）
 
 <a id="t41"></a>
 ### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-06 00:28:05（Asia/Shanghai）

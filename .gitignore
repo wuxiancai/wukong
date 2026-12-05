@@ -13,6 +13,7 @@ reports/*
 !reports/screencapturekit_spike.md
 !reports/vision_ocr_spike.md
 !reports/permission_matrix.md
+!reports/orchestration.md
 
 # 本地模型与下载附带文件
 /models/*

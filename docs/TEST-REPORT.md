@@ -1,6 +1,19 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:02:37（Asia/Shanghai）
+最后更新：2026-12-06 01:05:02（Asia/Shanghai）
+
+<a id="t45"></a>
+
+## T45 跨 App 搬运与编排验收
+
+- 新增 `cross_app.py`：来源优先读取选中文本；没有选中时回退当前窗口脱敏 OCR；可选总结/翻译/整理；目标 App 必须安装并正在运行。
+- 写入目标 App 前触发高风险步骤确认；激活后写入当前焦点，并回读控件值确认内容存在。回读不一致时失败并可重试一次。
+- 不按 Enter、不发送、不付款、不退出、不替换原文；目标没有安全可编辑焦点时明确失败。
+- “文档”歧义只问一次，提供 TextEdit、备忘录、取消三个选项。
+- 自动测试使用 mock 的 App 激活、写入和回读，没有向真实 Notes/微信/Numbers/提醒事项写入测试数据。
+- `.venv/bin/python -m pytest tests/test_cross_app.py tests/test_orchestration.py tests/test_pipeline.py -q` 通过：31 项跨 App/编排测试、23 个子用例及 48 项主链路测试、14 个子用例通过。
+- `make test` 通过：217 项测试、860 个子用例通过。
+- `reports/orchestration.md` 已输出，包含支持模式、20/20 多步 fixture 数据、失败路径、澄清/确认行为和限制。
 
 <a id="t44"></a>
 

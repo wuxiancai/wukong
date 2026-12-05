@@ -54,11 +54,13 @@ from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
 from orchestration import (
     OrchestrationProgress,
     OrchestrationSession,
+    build_cross_app_plan,
     build_multi_action_plan,
     continue_plan_session,
     start_plan_session,
 )
 from orchestration_actions import ExistingActionExecutor
+from cross_app import CrossAppActionExecutor
 from screen_context import handle_screen_context_command
 from permissions import (
     PermissionCommandResult,
@@ -731,6 +733,12 @@ def present_orchestration(
     speak_text(progress.speech_text)
 
 
+def orchestration_executor(session: OrchestrationSession) -> object:
+    if any(step.intent.startswith("cross_app.") for step in session.plan.steps):
+        return CrossAppActionExecutor(chat_from_system_prompt)
+    return ExistingActionExecutor()
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
@@ -769,7 +777,7 @@ def run_voice_turn(state: SessionState) -> bool:
         progress = continue_plan_session(
             state.pending_orchestration,
             working_transcript,
-            ExistingActionExecutor(),
+            orchestration_executor(state.pending_orchestration),
         )
         present_orchestration(progress, state, label="继续多步编排")
         return True
@@ -892,6 +900,24 @@ def run_voice_turn(state: SessionState) -> bool:
             return True
         progress = start_plan_session(plan, ExistingActionExecutor())
         present_orchestration(progress, state, label="命中多步编排")
+        return True
+
+    if intent_match is not None and intent_match.intent == "agent.cross_app_transfer":
+        try:
+            plan = build_cross_app_plan(intent_match)
+        except ValueError as exc:
+            respond(
+                f"无法执行跨 App 搬运：{exc}",
+                state,
+                speaking_label="正在朗读跨 App 搬运错误...",
+            )
+            return True
+        session = OrchestrationSession(plan=plan)
+        progress = start_plan_session(
+            plan,
+            orchestration_executor(session),
+        )
+        present_orchestration(progress, state, label="命中跨 App 搬运")
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":
