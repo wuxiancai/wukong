@@ -5,5 +5,9 @@ numpy==2.5.5
 # 测试
 pytest==9.2.0
 
+# ASR 归一化
+pypinyin==0.55.0
+zhconv==1.4.3
+
 # 接入 LLM API 时再启用；当前不需要。
 # python-dotenv>=1.0,<2.0

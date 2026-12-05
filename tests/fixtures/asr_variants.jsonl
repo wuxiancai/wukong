@@ -1,0 +1,6 @@
+{"raw":"请把应量调到30%","family":"volume.set","expected":"clarify","candidate":"音量","confidence":"low"}
+{"raw":"朗读简帖版内容","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板内容","confidence":"high"}
+{"raw":"朗讀簡帖板上的內容","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板内容","confidence":"high"}
+{"raw":"打开一个中端","family":"app.open","expected":"execute","candidate":"Terminal","confidence":"high"}
+{"raw":"开一个中端","family":"app.open","expected":"execute","candidate":"Terminal","confidence":"high"}
+{"raw":"帮我写：打开 Safari 然后搜索天气","family":"none","expected":"ignore","candidate":null,"confidence":"none"}

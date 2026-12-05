@@ -1,0 +1,240 @@
+"""ASR 转写文本的统一归一化与候选匹配。"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+import re
+import unicodedata
+
+from pypinyin import Style, lazy_pinyin
+from zhconv import convert
+
+
+PINYIN_THRESHOLD = 0.86
+CHAR_THRESHOLD = 0.45
+MARGIN_THRESHOLD = 0.08
+
+
+@dataclass(frozen=True)
+class PhoneticMatch:
+    candidate: str
+    pinyin_score: float
+    char_score: float
+    score: float
+    exact_pinyin: bool
+
+
+@dataclass(frozen=True)
+class CanonicalMatch:
+    candidate: str | None
+    confidence: str
+
+
+def normalize_asr_text(text: str) -> str:
+    """统一 NFKC、繁简、空白和末尾标点。"""
+    normalized = unicodedata.normalize("NFKC", text)
+    normalized = convert(normalized, "zh-cn")
+    normalized = re.sub(r"\s+", "", normalized)
+    return re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized)
+
+
+def phonetic_key(text: str) -> str:
+    """生成无声调、无空白、无标点的拼音键。"""
+    normalized = normalize_asr_text(text)
+    parts = lazy_pinyin(
+        normalized,
+        style=Style.NORMAL,
+        errors=lambda chars: [char.lower() for char in chars],
+    )
+    joined = "".join(parts)
+    return re.sub(r"[^a-z0-9]", "", joined)
+
+
+def rank_phonetic_matches(text: str, candidates: Sequence[str]) -> list[PhoneticMatch]:
+    """按完整文本、完全同音和近似相似度排序候选。"""
+    normalized_text = normalize_asr_text(text)
+    text_key = phonetic_key(normalized_text)
+    matches: list[PhoneticMatch] = []
+
+    for candidate in candidates:
+        normalized_candidate = normalize_asr_text(candidate)
+        candidate_key = phonetic_key(normalized_candidate)
+
+        if normalized_text == normalized_candidate:
+            matches.append(
+                PhoneticMatch(
+                    candidate=candidate,
+                    pinyin_score=1.0,
+                    char_score=1.0,
+                    score=1.0,
+                    exact_pinyin=False,
+                )
+            )
+            continue
+
+        char_score = SequenceMatcher(
+            None,
+            normalized_text,
+            normalized_candidate,
+        ).ratio()
+
+        if text_key == candidate_key:
+            matches.append(
+                PhoneticMatch(
+                    candidate=candidate,
+                    pinyin_score=1.0,
+                    char_score=char_score,
+                    score=0.98,
+                    exact_pinyin=True,
+                )
+            )
+            continue
+
+        pinyin_score = SequenceMatcher(None, text_key, candidate_key).ratio()
+        score = 0.8 * pinyin_score + 0.2 * char_score
+        matches.append(
+            PhoneticMatch(
+                candidate=candidate,
+                pinyin_score=pinyin_score,
+                char_score=char_score,
+                score=score,
+                exact_pinyin=False,
+            )
+        )
+
+    return sorted(matches, key=lambda match: (-match.score, match.candidate))
+
+
+def canonicalize_unique(text: str, candidates: Sequence[str]) -> CanonicalMatch:
+    """返回唯一 exact/high/low 候选，不确定时返回 none。"""
+    normalized_text = normalize_asr_text(text)
+    normalized_candidates = [normalize_asr_text(candidate) for candidate in candidates]
+    if normalized_text in normalized_candidates:
+        index = normalized_candidates.index(normalized_text)
+        return CanonicalMatch(candidate=candidates[index], confidence="exact")
+
+    ranked = rank_phonetic_matches(text, candidates)
+    if not ranked:
+        return CanonicalMatch(candidate=None, confidence="none")
+
+    top = ranked[0]
+    margin = top.score - ranked[1].score if len(ranked) > 1 else 1.0
+    exact_pinyin_count = sum(1 for match in ranked if match.exact_pinyin)
+
+    if (
+        top.exact_pinyin
+        and exact_pinyin_count == 1
+        and margin >= MARGIN_THRESHOLD
+    ):
+        return CanonicalMatch(candidate=top.candidate, confidence="high")
+
+    if (
+        not top.exact_pinyin
+        and top.pinyin_score >= PINYIN_THRESHOLD
+        and top.char_score >= CHAR_THRESHOLD
+        and margin >= MARGIN_THRESHOLD
+    ):
+        return CanonicalMatch(candidate=top.candidate, confidence="low")
+
+    return CanonicalMatch(candidate=None, confidence="none")
+
+
+def find_best_match(text: str, candidates: Sequence[str]) -> CanonicalMatch:
+    """在长句中用候选长度 ±1 的窗口寻找最佳匹配。"""
+    normalized_text = normalize_asr_text(text)
+    if not normalized_text or not candidates:
+        return CanonicalMatch(candidate=None, confidence="none")
+
+    confidence_rank = {"exact": 3, "high": 2, "low": 1, "none": 0}
+    best = CanonicalMatch(candidate=None, confidence="none")
+    best_score = -1.0
+
+    for candidate in candidates:
+        candidate_length = len(normalize_asr_text(candidate))
+        lengths = range(
+            max(1, candidate_length - 1),
+            min(len(normalized_text), candidate_length + 1) + 1,
+        )
+        for length in lengths:
+            for start in range(0, len(normalized_text) - length + 1):
+                window = normalized_text[start : start + length]
+                result = canonicalize_unique(window, candidates)
+                ranked = rank_phonetic_matches(window, candidates)
+                score = ranked[0].score if ranked else 0.0
+
+                if (
+                    confidence_rank[result.confidence] > confidence_rank[best.confidence]
+                    or (
+                        result.confidence == best.confidence
+                        and result.candidate is not None
+                        and best.candidate is not None
+                        and score > best_score
+                    )
+                ):
+                    best = result
+                    best_score = score
+
+    return best
+
+
+def classify_command_family(text: str) -> str | None:
+    """只识别明确电脑指令，拒绝问答、否定和普通提及。"""
+    normalized = normalize_asr_text(text)
+    if not normalized:
+        return None
+
+    question_markers = ("怎么", "如何", "为什么", "什么", "啥", "吗", "？")
+    negation_markers = ("别", "不要", "不用")
+    connector_markers = ("然后", "并且", "之后再")
+    if any(marker in normalized for marker in question_markers + negation_markers + connector_markers):
+        return None
+
+    app_open_pattern = re.compile(
+        r"^(?:请|帮我|麻烦|给我)?\s*"
+        r"(?:打开|开启|启动|运行|开个|开一下|开一个|来一个)\s*"
+        r"(?P<app>.+)$"
+    )
+    if app_open_pattern.fullmatch(normalized):
+        return "app.open"
+
+    read_aloud_pattern = re.compile(
+        r"^(?:请|帮我|麻烦|给我)?\s*(?:朗读|读|念)(?:一下)?\s*(?P<target>.+)$"
+    )
+    read_match = read_aloud_pattern.fullmatch(normalized)
+    if read_match:
+        target = read_match.group("target")
+        target_markers = (
+            "剪贴板",
+            "上一条回复",
+            "刚才的回复",
+            "回复",
+            "内容",
+            "正文",
+            "文字",
+            "这段",
+            "这条",
+        )
+        if any(marker in target for marker in target_markers):
+            return "text.read_aloud"
+
+    volume_pattern = re.compile(
+        r"^(?:请|帮我|麻烦|给我)?\s*(?:把|将)?\s*(?:系统|电脑)?\s*"
+        r"(?:音量|声音|应量)\s*"
+        r"(?:调|设|定|改|变|开|降|升|关)?\s*"
+        r"(?:到|成|至|为|=)?\s*"
+        r"(?P<value>\d{1,3}%?|百分之[零一二两三四五六七八九十百]+|"
+        r"大一点|小一点|大声一点|小声一点|静音|取消静音)$"
+    )
+    if volume_pattern.fullmatch(normalized):
+        return "volume.set"
+
+    return None
+
+
+def build_asr_prompt_hints() -> str:
+    """生成统一的 whisper 初始提示。"""
+    return (
+        "以下是普通话的简体中文句子。用户可能会说："
+        "朗读剪贴板内容、读一下上一条回复、全读、不读、"
+        "开个终端、打开 Terminal、Safari、音量、静音。"
+    )
