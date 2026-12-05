@@ -102,9 +102,9 @@ T41 Vision OCR 的最终交付是：
 - T34 结果：默认为 macOS `say` 的 Tingting 本机朗读，转写继续使用 Whisper large-v3-turbo，见 [T34](TASKS.md#t34)。
 - 历史 T32：Whisper large-v3-turbo 和 MLX-Audio／Qwen3-TTS 8-bit 链路的验收见 [T32](TASKS.md#t32)。
 - T33 结果：当前链路的 20 轮延迟测量完成，两类路径均超出 SP-07 首声预算，转写耗时最高。详见 [延迟报告](../reports/latency.md)。
-- 当前任务：T31“建立 ASR 真实变体统一处理层”为 `IN_PROGRESS`，T30 现场验收完成后进入收尾。
+- 当前任务：Top 50 `31 browser.search`，开始顺序处理其余等待项。
 - 等待任务：T37“改善 ASR 命令识别率与模式类路由”为 `WAITING_USER`，等待真实麦克风命令集复测。
-- 原任务状态：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`，T30 现场验收已完成，可核查最终实现证据并收尾。
+- T31 结果：统一 ASR 代码、语料和自动回归已经存在，T30 现场验收已完成；真实 Whisper 探针因 `models/whisper` 缺文件无法执行，产品负责人选择本轮跳过模型下载。T31 为 `WAITING_USER`，不创建 tag。
 - 阻塞任务：T35“SP-07 候选方案先行验证”为 `BLOCKED`。预加载确认声通过，现有 ASR 候选未满足门槛。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
 - 历史 MVP-1 已完成：真实录音 5.69 秒；本地转写为“您好 请用一句话介绍你自己”；Qwen 返回非空回复；产品负责人听到 `say` 中文朗读并确认一切正常。
@@ -125,9 +125,9 @@ T41 Vision OCR 的最终交付是：
 - T30 进展：应用解析、Spotlight 唯一路径校验、固定参数打开和主链路分流已实现；首次真实验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；完整回归 96 项通过、41 个子用例通过。
 - T31 进展：[实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，开始由独立代理逐任务实现与审查。
 - 下一步：产品负责人可运行真实语音验收“音量调到30%，静音”“总结这个页面”“把选中的内容总结一下放到备忘录”等固定命令。真实 App 写入前仍会高风险确认。T37 真实麦克风命令集复测继续等待产品负责人；T31/T30 的真实变体与 Terminal GUI 验收不受本轮权限任务影响。
-- WAITING_USER：T37 等待真实麦克风复测，另有 6 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
+- WAITING_USER：T37 等待真实麦克风复测，T31 等待恢复 Whisper 模型；另有 6 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：T35 改码门槛未通过，现有候选存在识别准确性、语音截断或系统版本限制。
-- 修改时间：2026-12-06 01:21:14（Asia/Shanghai）
+- 修改时间：2026-12-06 01:23:13（Asia/Shanghai）
 
 ## 04 唯一指针
 

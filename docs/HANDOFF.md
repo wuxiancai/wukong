@@ -6,6 +6,8 @@
 
 [T30](TASKS.md#t30) 已完成现场 GUI 验收。真实 `开个终端` 唯一解析 `/System/Applications/Utilities/Terminal.app`，返回“已打开 Terminal”；产品负责人通过阻塞弹窗确认“已看到前台”，无额外权限弹窗。下一项是收尾 T31。
 
+[T31](TASKS.md#t31) 的代码、语料和自动回归已存在，但真实 Whisper 探针因 `models/whisper` 缺 `config.json` 与权重无法运行。产品负责人选择本轮跳过模型重新下载，T31 保持 `WAITING_USER`。
+
 [T46](TASKS.md#t46) 已校正等待清单状态：Top 50 仍有 7 项真实待处理，另加 T37 真实麦克风复测；T31 仍 `IN_PROGRESS`，T35 仍 `BLOCKED`。`models/README.md` 删除已由产品负责人确认保留。
 
 [T42](TASKS.md#t42) 已完成编排核心和现有安全单步适配器：结果必须显式校验，可恢复失败最多重试 1 次，仍失败时报告已完成、失败原因和未执行步骤。固定屏幕问答探针连续 3 次返回一致事实。当前下一任务是 T43 多动作计划。
@@ -123,4 +125,4 @@ T37 需要产品负责人在真实麦克风环境复测“打开深色模式”�
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看已完成的 [T45](TASKS.md#t45)、[编排短设计](superpowers/specs/2026-12-06-orchestration-design.md)、[实现计划](superpowers/plans/2026-12-06-orchestration.md) 和 [编排报告](../reports/orchestration.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前 Top 50 `31 browser.search`、[T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[编排报告](../reports/orchestration.md)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
