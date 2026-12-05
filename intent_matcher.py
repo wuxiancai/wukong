@@ -295,6 +295,62 @@ def _mode(value: str) -> str:
     return "toggle"
 
 
+def _switch_state(value: str) -> str:
+    if value in {"打开", "开启", "开", "连上", "on"}:
+        return "on"
+    if value == "重启":
+        return "cycle"
+    return "off"
+
+
+def _focus_duration(value: str | None) -> int | None:
+    if value is None:
+        return None
+    if value.endswith("h"):
+        return int(value[:-1]) * 60
+    return int(value.removesuffix("min"))
+
+
+def _focus_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    duration = slots.pop("duration_text", None)
+    if isinstance(duration, str):
+        slots["duration"] = _focus_duration(duration)
+    return slots
+
+
+def _screenshot_scope(value: str) -> str:
+    if value in {"全屏", "整个屏幕"}:
+        return "full"
+    if value in {"当前窗口", "这个窗口", "窗口"}:
+        return "window"
+    if value in {"区域", "选区", "一部分"}:
+        return "selection"
+    return "full"
+
+
+def _screenshot_destination(slots: dict[str, object], raw: str) -> dict[str, object]:
+    destination = str(slots.pop("destination_text"))
+    if destination in {"剪贴板", "clipboard"}:
+        slots["clipboard"] = True
+        slots["destination"] = "clipboard"
+    else:
+        slots["clipboard"] = False
+        slots["destination"] = {
+            "桌面": "Desktop",
+            "下载": "Downloads",
+            "文稿": "Documents",
+        }[destination]
+    return slots
+
+
+def _power_action(value: str) -> str:
+    if value in {"锁屏", "锁定屏幕", "锁一下", "lock", "lockscreen"}:
+        return "lock"
+    if "睡" in value:
+        return "sleep"
+    return "display_off"
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -428,6 +484,85 @@ RULES: list[RuleSpec] = [
         42,
         r"^(?:换个|切换|换一下|切一下)(?P<mode>主题|模式|外观|风格)$",
         slots=(_slot("mode", "mode", lambda _: "toggle"),),
+    ),
+    RuleSpec(
+        "R016",
+        "sys.network.wifi",
+        50,
+        r"^(?:把|将)?wifi(?P<state_after>打开|开启|开|关掉|关闭|关|断开|连上|重启)$"
+        r"|^(?P<state_before>打开|开启|开|关掉|关闭|关|断开|连上|重启)wifi$"
+        r"|^断网$",
+        slots=(
+            _slot("state_after", "state", _switch_state),
+            _slot("state_before", "state", _switch_state),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "state": "off" if normalize_intent_text(raw) == "断网" else slots["state"],
+        },
+    ),
+    RuleSpec(
+        "R017",
+        "sys.network.bluetooth",
+        51,
+        r"^(?:把|将)?(?:蓝牙|bluetooth)"
+        r"(?P<state_after>打开|开启|开|关掉|关闭|关|重启|on|off)$"
+        r"|^(?P<state_before>打开|开启|开|关掉|关闭|关|重启|on|off)"
+        r"(?:蓝牙|bluetooth)$",
+        slots=(
+            _slot("state_after", "state", _switch_state),
+            _slot("state_before", "state", _switch_state),
+        ),
+    ),
+    RuleSpec(
+        "R019",
+        "sys.focus.set",
+        59,
+        r"^(?:关闭|关掉|取消|退出)(?:勿扰|专注)(?:模式)?$",
+        fixed=(("state", "off"),),
+    ),
+    RuleSpec(
+        "R018",
+        "sys.focus.set",
+        60,
+        r"^(?:打开|开启|启用|进入)?(?:勿扰|专注)(?:模式)?"
+        r"(?P<duration>\d+(?:min|h))?$"
+        r"|^(?:我要(?:写代码|工作|开会)了,?)?别打扰我$",
+        slots=(_slot("duration", "duration_text", str),),
+        fixed=(("state", "on"),),
+        postprocess=_focus_slots,
+        exempt=("G-3",),
+    ),
+    RuleSpec(
+        "R021",
+        "sys.screenshot",
+        69,
+        r"^(?:截|抓|拍)(?:个|张)?(?:图|屏幕)?(?:并)?(?:保存|存|放|复制)"
+        r"(?:到|在)?(?P<destination>桌面|下载|文稿|剪贴板|clipboard)$",
+        slots=(_slot("destination", "destination_text", str),),
+        fixed=(("scope", "full"),),
+        postprocess=_screenshot_destination,
+    ),
+    RuleSpec(
+        "R020",
+        "sys.screenshot",
+        70,
+        r"^(?:截|抓|拍)(?:个|一张|张|一块)?(?:图|屏幕|屏)?"
+        r"(?P<scope>全屏|整个屏幕|当前窗口|这个窗口|窗口|区域|选区|一部分)?$",
+        slots=(_slot("scope", "scope", _screenshot_scope),),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "scope": slots.get("scope", "full"),
+        },
+    ),
+    RuleSpec(
+        "R022",
+        "sys.power",
+        80,
+        r"^(?P<action>锁屏|锁定屏幕|锁一下|睡眠|让电脑睡|让电脑睡一会儿|"
+        r"关掉显示器|关闭显示器|息屏|lock|lockscreen)$",
+        risk="R2",
+        slots=(_slot("action", "action", _power_action),),
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))

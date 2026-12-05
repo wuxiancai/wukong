@@ -73,5 +73,80 @@
       {"kind": "negation", "text": "别打开深色模式"},
       {"kind": "negation", "text": "不要换成浅色主题"}
     ]
+  },
+  {
+    "intent": "sys.network.wifi",
+    "positives": [
+      {"text": "关掉 Wi-Fi", "slots": {"state": "off"}},
+      {"text": "把无线网打开", "slots": {"state": "on"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才关掉 Wi-Fi 了"},
+      {"kind": "statement", "text": "昨天把无线网打开过"},
+      {"kind": "question", "text": "关掉 Wi-Fi 怎么做"},
+      {"kind": "question", "text": "把无线网打开怎么说"},
+      {"kind": "negation", "text": "别关掉 Wi-Fi"},
+      {"kind": "negation", "text": "不要把无线网打开"}
+    ]
+  },
+  {
+    "intent": "sys.network.bluetooth",
+    "positives": [
+      {"text": "打开蓝牙", "slots": {"state": "on"}},
+      {"text": "蓝牙关掉", "slots": {"state": "off"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开蓝牙了"},
+      {"kind": "statement", "text": "昨天蓝牙关掉过"},
+      {"kind": "question", "text": "打开蓝牙怎么做"},
+      {"kind": "question", "text": "蓝牙关掉怎么说"},
+      {"kind": "negation", "text": "别打开蓝牙"},
+      {"kind": "negation", "text": "不要蓝牙关掉"}
+    ]
+  },
+  {
+    "intent": "sys.focus.set",
+    "positives": [
+      {"text": "开启勿扰", "slots": {"state": "on"}},
+      {"text": "专注模式一小时", "slots": {"state": "on", "duration": 60}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才开启勿扰了"},
+      {"kind": "statement", "text": "昨天专注模式一小时过"},
+      {"kind": "question", "text": "开启勿扰怎么做"},
+      {"kind": "question", "text": "专注模式一小时怎么说"},
+      {"kind": "negation", "text": "别开启勿扰"},
+      {"kind": "negation", "text": "不要专注模式一小时"}
+    ]
+  },
+  {
+    "intent": "sys.screenshot",
+    "positives": [
+      {"text": "截个图", "slots": {"scope": "full"}},
+      {"text": "截图复制到剪贴板", "slots": {"clipboard": true}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才截个图了"},
+      {"kind": "statement", "text": "昨天截图复制到剪贴板过"},
+      {"kind": "question", "text": "截个图怎么做"},
+      {"kind": "question", "text": "截图复制到剪贴板怎么说"},
+      {"kind": "negation", "text": "别截个图"},
+      {"kind": "negation", "text": "不要截图复制到剪贴板"}
+    ]
+  },
+  {
+    "intent": "sys.power",
+    "positives": [
+      {"text": "锁屏", "slots": {"action": "lock"}},
+      {"text": "让电脑睡一会儿", "slots": {"action": "sleep"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才锁屏了"},
+      {"kind": "statement", "text": "昨天让电脑睡一会儿过"},
+      {"kind": "question", "text": "锁屏怎么做"},
+      {"kind": "question", "text": "让电脑睡一会儿怎么说"},
+      {"kind": "negation", "text": "别锁屏"},
+      {"kind": "negation", "text": "不要让电脑睡一会儿"}
+    ]
   }
 ]
