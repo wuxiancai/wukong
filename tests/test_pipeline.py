@@ -6,9 +6,10 @@ import wave
 from contextlib import redirect_stdout
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 import main
+from orchestration import StepOutcome
 
 
 class PipelineTest(unittest.TestCase):
@@ -42,6 +43,15 @@ class PipelineTest(unittest.TestCase):
                 main,
                 "handle_vision_command",
                 return_value=main.PermissionCommandResult(handled=False),
+            )
+        )
+        self.action_executor = self.enterContext(
+            patch.object(
+                main,
+                "ExistingActionExecutor",
+                return_value=lambda step, shared: StepOutcome.success(
+                    f"{step.description}完成"
+                ),
             )
         )
 
@@ -210,7 +220,6 @@ class PipelineTest(unittest.TestCase):
         cases = {
             "运行 brew update": "shell.run",
             "启动那个整理桌面的快捷指令": "shortcut.run",
-            "打开终端和 VS Code，左右分屏": "agent.multi_action",
         }
         for transcript, expected_intent in cases.items():
             with self.subTest(transcript=transcript):
@@ -239,6 +248,77 @@ class PipelineTest(unittest.TestCase):
                     f"命中意图识别：{expected_intent}",
                     output.getvalue(),
                 )
+
+    def test_multi_action_executes_plan_without_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="音量调到30%，静音",
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        rendered = output.getvalue()
+        self.assertIn("命中多步编排", rendered)
+        self.assertIn("任务计划（2 步）", rendered)
+        self.assertIn("任务完成：2/2 步全部通过校验", rendered)
+        speak.assert_called_once_with("任务全部完成")
+
+    def test_multi_action_high_risk_step_pauses_and_resumes(self) -> None:
+        executor = Mock(
+            side_effect=lambda step, shared: StepOutcome.success(
+                f"{step.description}完成"
+            )
+        )
+        state = main.SessionState()
+
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["静音、锁屏", "1"],
+            ),
+            patch.object(
+                main,
+                "ExistingActionExecutor",
+                return_value=executor,
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            self.assertIsNotNone(state.pending_orchestration)
+            self.assertIn("第 2 步", first_output.getvalue())
+            self.assertIn("确认执行", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        self.assertIsNone(state.pending_orchestration)
+        self.assertEqual(executor.call_count, 2)
+        self.assertIn("继续多步编排", second_output.getvalue())
+        self.assertIn("任务完成：2/2", second_output.getvalue())
+        chat.assert_not_called()
 
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

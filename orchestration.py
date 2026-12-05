@@ -7,6 +7,17 @@ from typing import Callable, Mapping, Protocol, Sequence
 
 
 MAX_STEPS = 5
+HIGH_RISK_INTENTS = frozenset(
+    {
+        "app.quit",
+        "sys.power",
+        "shell.run",
+        "file.organize",
+        "file.trash",
+        "shortcut.run",
+        "agent.cross_app_transfer",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -87,6 +98,34 @@ class PlanExecutionReport:
     remaining: tuple[TaskStep, ...] = ()
 
 
+@dataclass(frozen=True)
+class ClarificationOption:
+    label: str
+    value: str
+
+
+@dataclass
+class OrchestrationSession:
+    plan: TaskPlan
+    completed: list[StepResult] = field(default_factory=list)
+    cursor: int = 0
+    shared: dict[str, object] = field(default_factory=dict)
+    pending_kind: str | None = None
+    pending_step_index: int | None = None
+    pending_options: tuple[ClarificationOption, ...] = ()
+    clarification_used: bool = False
+    approved_step_index: int | None = None
+
+
+@dataclass(frozen=True)
+class OrchestrationProgress:
+    message: str
+    speech_text: str
+    session: OrchestrationSession | None
+    waiting: bool = False
+    success: bool = False
+
+
 class StepExecutor(Protocol):
     def __call__(
         self,
@@ -152,6 +191,320 @@ def _render_failure(
     )
 
 
+def _step_risk(intent: str) -> str:
+    if intent in {"app.quit", "sys.power", "shell.run", "file.trash"}:
+        return "R3"
+    if intent in HIGH_RISK_INTENTS:
+        return "R2"
+    if intent in {
+        "sys.status.query",
+        "screen.extract",
+        "screen.qa",
+        "screen.summarize",
+        "screen.explain",
+        "text.read_aloud",
+    }:
+        return "R0"
+    return "R1"
+
+
+def _describe_step(intent: str, slots: Mapping[str, object]) -> str:
+    from intent_matcher import INTENT_CATALOG
+
+    meta = INTENT_CATALOG.get(intent)
+    label = meta.name if meta is not None else intent
+    target = slots.get("app") or slots.get("target") or slots.get("mode")
+    return f"{label}（{target}）" if target else label
+
+
+def build_multi_action_plan(intent_match: object) -> TaskPlan:
+    """从现有 intent_matcher 槽位确定性生成计划，不调用 LLM。"""
+    if getattr(intent_match, "intent", None) != "agent.multi_action":
+        raise ValueError("不是多动作意图")
+    slots = getattr(intent_match, "slots", None)
+    raw_steps = slots.get("steps") if isinstance(slots, Mapping) else None
+    if not isinstance(raw_steps, list) or len(raw_steps) < 2:
+        raise ValueError("多动作计划至少需要 2 个已识别步骤")
+    if len(raw_steps) > MAX_STEPS:
+        raise ValueError(f"多动作最多支持 {MAX_STEPS} 步")
+
+    steps: list[TaskStep] = []
+    for index, raw in enumerate(raw_steps, start=1):
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"第 {index} 步格式无效")
+        intent = raw.get("intent")
+        step_slots = raw.get("slots", {})
+        if not isinstance(intent, str) or not intent:
+            raise ValueError(f"第 {index} 步缺少 Intent")
+        if not isinstance(step_slots, Mapping):
+            raise ValueError(f"第 {index} 步槽位格式无效")
+        safe_slots = dict(step_slots)
+        steps.append(
+            TaskStep(
+                index=index,
+                intent=intent,
+                slots=safe_slots,
+                description=_describe_step(intent, safe_slots),
+                risk=_step_risk(intent),
+            )
+        )
+    return TaskPlan(tuple(steps))
+
+
+def render_plan(plan: TaskPlan) -> str:
+    rendered = "；".join(
+        f"{step.index}. {step.description}" for step in plan.steps
+    )
+    return f"任务计划（{len(plan.steps)} 步）：{rendered}"
+
+
+def _render_options(options: Sequence[ClarificationOption]) -> str:
+    return "\n".join(
+        f"{index}. {option.label}"
+        for index, option in enumerate(options, start=1)
+    )
+
+
+def _render_waiting(
+    session: OrchestrationSession,
+    question: str,
+) -> OrchestrationProgress:
+    options = _render_options(session.pending_options)
+    message = f"{question}\n{options}"
+    return OrchestrationProgress(
+        message=message,
+        speech_text=message,
+        session=session,
+        waiting=True,
+    )
+
+
+def _execute_step_with_retry(
+    step: TaskStep,
+    executor: StepExecutor,
+    shared: Mapping[str, object],
+    *,
+    max_retries: int,
+) -> StepResult:
+    last: StepResult | None = None
+    for attempt in range(1, max_retries + 2):
+        try:
+            outcome = executor(step, shared)
+        except Exception:
+            outcome = StepOutcome.failure(
+                "步骤执行出现未预期错误",
+                retryable=True,
+            )
+        if outcome.ok and not outcome.validated:
+            outcome = StepOutcome.failure(
+                "步骤返回成功但结果未通过校验",
+                retryable=outcome.retryable,
+            )
+        last = StepResult(step=step, outcome=outcome, attempts=attempt)
+        if outcome.ok and outcome.validated:
+            return last
+        if not outcome.retryable:
+            return last
+    assert last is not None
+    return last
+
+
+def _advance_session(
+    session: OrchestrationSession,
+    executor: StepExecutor,
+    *,
+    max_retries: int,
+) -> OrchestrationProgress:
+    while session.cursor < len(session.plan.steps):
+        step = session.plan.steps[session.cursor]
+        if step.intent in HIGH_RISK_INTENTS and (
+            session.approved_step_index != step.index
+        ):
+            session.pending_kind = "confirm"
+            session.pending_step_index = step.index
+            session.pending_options = (
+                ClarificationOption("确认执行", "confirm"),
+                ClarificationOption("取消任务", "cancel"),
+            )
+            return _render_waiting(
+                session,
+                f"第 {step.index} 步“{step.description}”属于高风险操作，是否执行？",
+            )
+
+        result = _execute_step_with_retry(
+            step,
+            executor,
+            session.shared,
+            max_retries=max_retries,
+        )
+        session.approved_step_index = None
+        if not (result.outcome.ok and result.outcome.validated):
+            completed = tuple(session.completed)
+            remaining = session.plan.steps[session.cursor + 1 :]
+            session.pending_kind = None
+            session.pending_step_index = None
+            session.pending_options = ()
+            return OrchestrationProgress(
+                message=_render_failure(
+                    session.plan,
+                    completed,
+                    result,
+                    remaining,
+                ),
+                speech_text="任务失败，已停止",
+                session=None,
+            )
+        session.shared.update(result.outcome.data)
+        session.completed.append(result)
+        session.cursor += 1
+
+    return OrchestrationProgress(
+        message=_render_success(session.plan, session.completed),
+        speech_text="任务全部完成",
+        session=None,
+        success=True,
+    )
+
+
+def start_plan_session(
+    plan: TaskPlan,
+    executor: StepExecutor,
+    *,
+    max_retries: int = 1,
+) -> OrchestrationProgress:
+    session = OrchestrationSession(plan=plan)
+    browser_step = next(
+        (
+            step
+            for step in plan.steps
+            if step.intent == "app.open"
+            and step.slots.get("app") == "default_browser"
+        ),
+        None,
+    )
+    if browser_step is not None:
+        session.pending_kind = "clarify"
+        session.pending_step_index = browser_step.index
+        session.pending_options = (
+            ClarificationOption("Google Chrome", "Google Chrome"),
+            ClarificationOption("Safari", "Safari"),
+            ClarificationOption("取消任务", "cancel"),
+        )
+        plan_text = render_plan(plan)
+        question = "你说的浏览器是哪个？"
+        waiting = _render_waiting(session, question)
+        return replace(
+            waiting,
+            message=f"{plan_text}\n{waiting.message}",
+            speech_text=question,
+        )
+
+    plan_text = render_plan(plan)
+    progress = _advance_session(
+        session,
+        executor,
+        max_retries=max_retries,
+    )
+    if not progress.message.startswith("任务计划"):
+        progress = replace(
+            progress,
+            message=f"{plan_text}\n{progress.message}",
+        )
+    return progress
+
+
+def _match_option(
+    text: str,
+    options: Sequence[ClarificationOption],
+) -> ClarificationOption | None:
+    normalized = text.strip().casefold()
+    if normalized in {str(index) for index in range(1, len(options) + 1)}:
+        return options[int(normalized) - 1]
+    for option in options:
+        if normalized == option.label.casefold():
+            return option
+    for option in options:
+        label = option.label.casefold()
+        if label in normalized or normalized in label:
+            return option
+    return None
+
+
+def _stop_session(
+    session: OrchestrationSession,
+    message: str,
+) -> OrchestrationProgress:
+    completed = (
+        "；".join(
+            f"{item.step.index}. {item.step.description}"
+            for item in session.completed
+        )
+        or "无"
+    )
+    return OrchestrationProgress(
+        message=f"{message}。已完成：{completed}；未执行步骤已取消。",
+        speech_text=message,
+        session=None,
+    )
+
+
+def continue_plan_session(
+    session: OrchestrationSession,
+    text: str,
+    executor: StepExecutor,
+    *,
+    max_retries: int = 1,
+) -> OrchestrationProgress:
+    if session.pending_kind is None:
+        raise ValueError("当前没有等待用户输入的编排")
+    option = _match_option(text, session.pending_options)
+    if option is None:
+        return _stop_session(session, "没有获得有效选择，任务已停止")
+
+    if option.value == "cancel":
+        return _stop_session(session, "任务已取消")
+
+    if session.pending_kind == "confirm":
+        if session.pending_step_index is None:
+            return _stop_session(session, "高风险步骤状态无效，任务已停止")
+        session.approved_step_index = session.pending_step_index
+        session.pending_kind = None
+        session.pending_step_index = None
+        session.pending_options = ()
+        return _advance_session(
+            session,
+            executor,
+            max_retries=max_retries,
+        )
+
+    if session.pending_kind == "clarify":
+        if session.clarification_used or session.pending_step_index is None:
+            return _stop_session(session, "澄清次数已达上限，任务已停止")
+        step_index = session.pending_step_index
+        updated_steps = list(session.plan.steps)
+        target = updated_steps[step_index - 1]
+        updated_steps[step_index - 1] = replace(
+            target,
+            slots={**target.slots, "app": option.value},
+            description=_describe_step(
+                target.intent,
+                {**target.slots, "app": option.value},
+            ),
+        )
+        session.plan = TaskPlan(tuple(updated_steps))
+        session.clarification_used = True
+        session.pending_kind = None
+        session.pending_step_index = None
+        session.pending_options = ()
+        return _advance_session(
+            session,
+            executor,
+            max_retries=max_retries,
+        )
+
+    return _stop_session(session, "待处理状态无效，任务已停止")
+
+
 def execute_plan(
     plan: TaskPlan,
     executor: StepExecutor,
@@ -165,30 +518,13 @@ def execute_plan(
     shared: dict[str, object] = {}
     completed: list[StepResult] = []
     for position, step in enumerate(plan.steps):
-        last: StepResult | None = None
-        for attempt in range(1, max_retries + 2):
-            try:
-                outcome = executor(step, shared)
-            except Exception:
-                outcome = StepOutcome.failure(
-                    "步骤执行出现未预期错误",
-                    retryable=True,
-                )
-            if outcome.ok and not outcome.validated:
-                outcome = StepOutcome.failure(
-                    "步骤返回成功但结果未通过校验",
-                    retryable=outcome.retryable,
-                )
-            last = StepResult(step=step, outcome=outcome, attempts=attempt)
-            if outcome.ok and outcome.validated:
-                shared.update(outcome.data)
-                completed.append(last)
-                break
-            if not outcome.retryable:
-                break
-
-        assert last is not None
-        if not (last.outcome.ok and last.outcome.validated):
+        result = _execute_step_with_retry(
+            step,
+            executor,
+            shared,
+            max_retries=max_retries,
+        )
+        if not (result.outcome.ok and result.outcome.validated):
             remaining = plan.steps[position + 1 :]
             return PlanExecutionReport(
                 plan=plan,
@@ -196,13 +532,15 @@ def execute_plan(
                 message=_render_failure(
                     plan,
                     completed,
-                    last,
+                    result,
                     remaining,
                 ),
                 completed=tuple(completed),
-                failed=last,
+                failed=result,
                 remaining=remaining,
             )
+        shared.update(result.outcome.data)
+        completed.append(result)
 
     return PlanExecutionReport(
         plan=plan,

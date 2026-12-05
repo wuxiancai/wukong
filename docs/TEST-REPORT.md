@@ -1,6 +1,21 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 00:56:56（Asia/Shanghai）
+最后更新：2026-12-06 01:00:07（Asia/Shanghai）
+
+<a id="t43"></a>
+
+## T43 多动作计划、澄清与高风险确认
+
+- `tests/fixtures/orchestration_cases.json` 包含 20 条 2–5 步组合，全部由现有 `agent.multi_action` 确定性生成计划；计划步骤与预期一致并全部执行成功，合成成功率 `20/20 = 100%`。
+- 超过 5 步被拒绝；不少于 2 步、连续步骤序号和不支持步骤显式失败均有测试。
+- 任务开始前展示完整计划；每一步使用 `ok + validated` 双条件校验，共享前序结果。
+- 高风险步骤在执行前单独暂停。连续两个高风险步骤会产生两次独立确认，不存在一次性全局确认。
+- 计划失败时停止，不执行后续步骤，并报告已完成、失败原因、重试次数和未执行步骤。
+- `default_browser` 歧义只问一次，提供 Google Chrome、Safari、取消任务 3 个选项；有效选择会更新计划后继续，无效回复直接停止，不再追问。
+- 主链路验证 `音量调到30%，静音` 不调用 LLM；`静音、锁屏` 在执行锁屏前暂停，下一轮回答 `1` 后从原位置继续。
+- `.venv/bin/python -m pytest tests/test_orchestration.py -q` 通过：23 项测试、23 个子用例通过。
+- `.venv/bin/python -m pytest tests/test_pipeline.py -q` 通过：46 项测试、14 个子用例通过。
+- `make test` 通过：200 项测试、860 个子用例通过。
 
 <a id="t42"></a>
 

@@ -51,6 +51,14 @@ from fastpath import (
     is_probable_volume_command,
 )
 from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
+from orchestration import (
+    OrchestrationProgress,
+    OrchestrationSession,
+    build_multi_action_plan,
+    continue_plan_session,
+    start_plan_session,
+)
+from orchestration_actions import ExistingActionExecutor
 from permissions import (
     PermissionCommandResult,
     handle_accessibility_command,
@@ -137,6 +145,7 @@ class SessionState:
     silent_mode: bool = False
     last_reply: str | None = None
     pending_read_text: str | None = None
+    pending_orchestration: OrchestrationSession | None = None
 
 
 @dataclass(frozen=True)
@@ -669,6 +678,24 @@ def respond(
     speak_text(text)
 
 
+def present_orchestration(
+    progress: OrchestrationProgress,
+    state: SessionState,
+    *,
+    label: str,
+) -> None:
+    """显示计划/结果，并保存等待用户确认或澄清的编排。"""
+    print(label)
+    print(f"助手回复：{progress.message}")
+    state.last_reply = progress.message
+    state.pending_orchestration = progress.session
+    if state.silent_mode:
+        print("[静音模式] 跳过语音朗读")
+        return
+    print("正在朗读编排结果...")
+    speak_text(progress.speech_text)
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
@@ -702,6 +729,15 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
     if correction.confidence == "high" and correction.canonical_text != transcript:
         print(f"ASR命令归一：{transcript} -> {correction.canonical_text}")
+
+    if state.pending_orchestration is not None:
+        progress = continue_plan_session(
+            state.pending_orchestration,
+            working_transcript,
+            ExistingActionExecutor(),
+        )
+        present_orchestration(progress, state, label="继续多步编排")
+        return True
 
     read_aloud = handle_read_aloud_command(working_transcript, state)
     if read_aloud.handled:
@@ -788,6 +824,20 @@ def run_voice_turn(state: SessionState) -> bool:
             else:
                 print("正在朗读...")
                 speak_text(vision_result.speech_text)
+        return True
+
+    if intent_match is not None and intent_match.intent == "agent.multi_action":
+        try:
+            plan = build_multi_action_plan(intent_match)
+        except ValueError as exc:
+            respond(
+                f"无法生成任务计划：{exc}",
+                state,
+                speaking_label="正在朗读任务计划错误...",
+            )
+            return True
+        progress = start_plan_session(plan, ExistingActionExecutor())
+        present_orchestration(progress, state, label="命中多步编排")
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

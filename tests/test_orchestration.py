@@ -1,7 +1,14 @@
+import json
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from orchestration import (
+    build_multi_action_plan,
+    continue_plan_session,
+    render_plan,
+    start_plan_session,
     StepOutcome,
     StepRegistry,
     TaskPlan,
@@ -10,6 +17,10 @@ from orchestration import (
 )
 from orchestration_actions import ExistingActionExecutor
 from permissions import PermissionCommandResult
+from intent_matcher import match_intent
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def step(
@@ -41,6 +52,174 @@ class TaskPlanTest(unittest.TestCase):
     def test_rejects_non_contiguous_indices(self) -> None:
         with self.assertRaisesRegex(ValueError, "连续递增"):
             TaskPlan((step(1), step(3)))
+
+
+class MultiActionPlanTest(unittest.TestCase):
+    def test_builds_plan_from_existing_intent_steps(self) -> None:
+        match = SimpleNamespace(
+            intent="agent.multi_action",
+            slots={
+                "steps": [
+                    {"intent": "sys.volume.set", "slots": {"value": 30}},
+                    {"intent": "sys.volume.mute", "slots": {"state": "on"}},
+                ]
+            },
+        )
+
+        plan = build_multi_action_plan(match)
+
+        self.assertEqual(len(plan.steps), 2)
+        self.assertIn("音量", plan.steps[0].description)
+        self.assertIn("任务计划（2 步）", render_plan(plan))
+
+    def test_rejects_more_than_five_steps(self) -> None:
+        match = SimpleNamespace(
+            intent="agent.multi_action",
+            slots={
+                "steps": [
+                    {"intent": "sys.volume.mute", "slots": {"state": "on"}}
+                    for _ in range(6)
+                ]
+            },
+        )
+
+        with self.assertRaisesRegex(ValueError, "最多支持 5 步"):
+            build_multi_action_plan(match)
+
+    def test_simple_plan_runs_to_completion(self) -> None:
+        calls: list[str] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.intent)
+            return StepOutcome.success(f"{item.description}完成")
+
+        plan = TaskPlan(
+            (
+                TaskStep(1, "sys.volume.mute", {"state": "on"}, "静音"),
+                TaskStep(2, "sys.status.query", {"target": "time"}, "查时间"),
+            )
+        )
+        progress = start_plan_session(plan, executor)
+
+        self.assertTrue(progress.success)
+        self.assertIsNone(progress.session)
+        self.assertEqual(calls, ["sys.volume.mute", "sys.status.query"])
+        self.assertIn("任务计划（2 步）", progress.message)
+
+    def test_each_high_risk_step_requires_separate_confirmation(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("成功")
+
+        plan = TaskPlan(
+            (
+                TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),
+                TaskStep(2, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),
+            )
+        )
+        first = start_plan_session(plan, executor)
+        self.assertTrue(first.waiting)
+        self.assertEqual(calls, [])
+        self.assertIn("第 1 步", first.message)
+
+        second = continue_plan_session(first.session, "1", executor)
+        self.assertTrue(second.waiting)
+        self.assertEqual(calls, [1])
+        self.assertIn("第 2 步", second.message)
+
+        done = continue_plan_session(second.session, "确认执行", executor)
+        self.assertTrue(done.success)
+        self.assertEqual(calls, [1, 2])
+
+    def test_high_risk_step_can_be_cancelled(self) -> None:
+        plan = TaskPlan(
+            (TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),)
+        )
+        progress = start_plan_session(
+            plan,
+            lambda item, shared: StepOutcome.success("不应执行"),
+        )
+
+        cancelled = continue_plan_session(progress.session, "2", lambda item, shared: StepOutcome.success("不应执行"))
+
+        self.assertFalse(cancelled.waiting)
+        self.assertIn("任务已取消", cancelled.message)
+
+    def test_browser_ambiguity_asks_one_question_and_updates_plan(self) -> None:
+        calls: list[str] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(str(item.slots.get("app")))
+            return StepOutcome.success("打开成功")
+
+        plan = TaskPlan(
+            (
+                TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器"),
+                TaskStep(2, "app.open", {"app": "Terminal"}, "打开终端"),
+            )
+        )
+        waiting = start_plan_session(plan, executor)
+
+        self.assertTrue(waiting.waiting)
+        self.assertEqual(calls, [])
+        self.assertIn("Google Chrome", waiting.message)
+        self.assertIn("Safari", waiting.message)
+
+        done = continue_plan_session(waiting.session, "Safari", executor)
+
+        self.assertTrue(done.success)
+        self.assertEqual(calls, ["Safari", "Terminal"])
+        self.assertTrue(waiting.session.clarification_used)
+
+    def test_invalid_clarification_stops_without_second_question(self) -> None:
+        plan = TaskPlan(
+            (TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器"),)
+        )
+        waiting = start_plan_session(
+            plan,
+            lambda item, shared: StepOutcome.success("不应执行"),
+        )
+
+        stopped = continue_plan_session(
+            waiting.session,
+            "随便",
+            lambda item, shared: StepOutcome.success("不应执行"),
+        )
+
+        self.assertIsNone(stopped.session)
+        self.assertIn("没有获得有效选择", stopped.message)
+        self.assertNotIn("Google Chrome", stopped.message)
+
+    def test_twenty_plan_fixture_cases_all_build_and_run(self) -> None:
+        cases = json.loads(
+            (PROJECT_ROOT / "tests" / "fixtures" / "orchestration_cases.json")
+            .read_text(encoding="utf-8")
+        )
+        successful = 0
+
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                match = match_intent(case["text"])
+                self.assertIsNotNone(match)
+                self.assertEqual(match.intent, "agent.multi_action")
+                plan = build_multi_action_plan(match)
+                self.assertEqual(
+                    [item.intent for item in plan.steps],
+                    case["expected_intents"],
+                )
+                progress = start_plan_session(
+                    plan,
+                    lambda item, shared: StepOutcome.success(
+                        f"{item.description}完成"
+                    ),
+                )
+                self.assertTrue(progress.success)
+                successful += 1
+
+        self.assertEqual(len(cases), 20)
+        self.assertEqual(successful, 20)
 
 
 class ExecutePlanTest(unittest.TestCase):

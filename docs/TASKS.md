@@ -2,6 +2,23 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t43"></a>
+### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 01:00:07（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:00:07（Asia/Shanghai）
+- 范围：从 `agent.multi_action` 生成 2–5 步计划，顺序执行、展示计划、失败停止、高风险单独确认和最多一次 2–3 选项澄清。
+- 明确不做：超过 5 步、静默跳过、重复澄清、全局确认后连续执行多个高风险步骤。
+- 直接前置：T42
+- 写入路径：`orchestration.py`、`main.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`tests/fixtures/orchestration_cases.json`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
+- 验证结果：20 条 2–5 步计划 fixture 全部命中 `agent.multi_action`、计划步骤与预期一致并执行到完成，合成成功率 `20/20 = 100%`；超过 5 步拒绝。
+- 交互结果：计划执行前展示完整步骤；每个高风险步骤单独暂停确认；取消或无效选项停止；`default_browser` 只问一次 Chrome/Safari/取消，非法回复不再追问。
+- 失败路径：已有计划核心覆盖可恢复失败重试 1 次、持续失败停止并列出已完成/失败/未执行；多动作主链路验证了高风险暂停后跨轮恢复。
+- 自动回归：`tests/test_orchestration.py` 23 项测试、23 个子用例通过；`tests/test_pipeline.py` 46 项测试、14 个子用例通过；`make test` 通过，200 项测试及 860 个子用例通过。
+- Tag：`task-t43-multi-action`
+- 证据：`tests/fixtures/orchestration_cases.json`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t42"></a>
 ### T42 单步执行器、校验与重试 · 修改时间 2026-12-06 00:56:56（Asia/Shanghai）
 

@@ -1,0 +1,102 @@
+[
+  {
+    "id": "multi-001",
+    "text": "音量调到30%，静音",
+    "expected_intents": ["sys.volume.set", "sys.volume.mute"]
+  },
+  {
+    "id": "multi-002",
+    "text": "静音，取消静音",
+    "expected_intents": ["sys.volume.mute", "sys.volume.mute"]
+  },
+  {
+    "id": "multi-003",
+    "text": "音量调到20%，现在几点",
+    "expected_intents": ["sys.volume.set", "sys.status.query"]
+  },
+  {
+    "id": "multi-004",
+    "text": "今天几号，还剩多少电",
+    "expected_intents": ["sys.status.query", "sys.status.query"]
+  },
+  {
+    "id": "multi-005",
+    "text": "磁盘还剩多少空间，本机IP",
+    "expected_intents": ["sys.status.query", "sys.status.query"]
+  },
+  {
+    "id": "multi-006",
+    "text": "我连的哪个Wi-Fi，CPU占用多少",
+    "expected_intents": ["sys.status.query", "sys.status.query"]
+  },
+  {
+    "id": "multi-007",
+    "text": "打开终端，现在几点",
+    "expected_intents": ["app.open", "sys.status.query"]
+  },
+  {
+    "id": "multi-008",
+    "text": "打开备忘录，今天几号",
+    "expected_intents": ["app.open", "sys.status.query"]
+  },
+  {
+    "id": "multi-009",
+    "text": "打开Safari，音量调到40%",
+    "expected_intents": ["app.open", "sys.volume.set"]
+  },
+  {
+    "id": "multi-010",
+    "text": "切到终端，音量调到50%",
+    "expected_intents": ["app.switch", "sys.volume.set"]
+  },
+  {
+    "id": "multi-011",
+    "text": "窗口放左边，当前音量多少",
+    "expected_intents": ["window.tile", "sys.status.query"]
+  },
+  {
+    "id": "multi-012",
+    "text": "最大化，现在几点",
+    "expected_intents": ["window.size", "sys.status.query"]
+  },
+  {
+    "id": "multi-013",
+    "text": "音量调到10%，音量调到20%，音量调到30%",
+    "expected_intents": ["sys.volume.set", "sys.volume.set", "sys.volume.set"]
+  },
+  {
+    "id": "multi-014",
+    "text": "打开终端，打开备忘录，静音",
+    "expected_intents": ["app.open", "app.open", "sys.volume.mute"]
+  },
+  {
+    "id": "multi-015",
+    "text": "音量调到30%，打开终端，现在几点，静音",
+    "expected_intents": ["sys.volume.set", "app.open", "sys.status.query", "sys.volume.mute"]
+  },
+  {
+    "id": "multi-016",
+    "text": "找一下README文件，现在几点",
+    "expected_intents": ["file.find", "sys.status.query"]
+  },
+  {
+    "id": "multi-017",
+    "text": "我有哪些快捷指令，今天几号",
+    "expected_intents": ["shortcut.list", "sys.status.query"]
+  },
+  {
+    "id": "multi-018",
+    "text": "切到访达，静音",
+    "expected_intents": ["app.switch", "sys.volume.mute"]
+  },
+  {
+    "id": "multi-019",
+    "text": "小声一点，当前音量多少",
+    "expected_intents": ["sys.volume.relative", "sys.status.query"]
+  },
+  {
+    "id": "multi-020",
+    "text": "打开终端，最大化，静音，现在几点，当前音量多少",
+    "expected_intents": ["app.open", "window.size", "sys.volume.mute", "sys.status.query", "sys.status.query"]
+  }
+]
