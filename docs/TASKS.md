@@ -2,6 +2,15 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t34"></a>
+### T34 恢复 macOS 本机朗读 · 修改时间 2026-12-05 20:30:44（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-05 20:30:44（Asia/Shanghai）
+- 范围：按产品负责人决定，恢复 macOS `say` 的 Tingting 本机朗读，从项目依赖清单移除 MLX-Audio。继续使用 Whisper large-v3-turbo 转写。
+- 验证入口：`.venv/bin/python main.py --say-text "你好，我是大圣。"`，预期扬声器播放 Tingting 普通话。独立朗读、固定管线与全部回归见 [验收证据](TEST-REPORT.md#t34)。
+- Tag：`task-t34-restore-macos-say`
+
 <a id="t32"></a>
 ### T32 切换本地语音识别与朗读模型 · 修改时间 2026-12-05 19:54:26（Asia/Shanghai）
 

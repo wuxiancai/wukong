@@ -21,7 +21,7 @@ PRD、M0 Spike 清单、Top 50 意图和快路径规则是产品规划或技术�
 - 本地 `mlx-whisper` 转写
 - LLM API 对话
 - macOS `osascript` 系统音量控制
-- MLX-Audio 本地合成语音，`sounddevice` 播放
+- macOS `say` 本地合成并播放朗读
 - 从终端启动，不做图形界面
 
 ## 代码风格

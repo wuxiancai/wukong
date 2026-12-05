@@ -1,10 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-05 19:54:26（Asia/Shanghai）
+最后更新：2026-12-05 20:30:44（Asia/Shanghai）
+
+<a id="t34"></a>
+
+## T34 恢复 macOS 本机朗读
+
+- 正常入口 `.venv/bin/python main.py --say-text "你好，我是大圣。"` 和以 `-f` 开头的测试文本均实际运行，系统 `say` 朗读完成，退出码为 0。
+- 以固定 WAV 输入产品语音回合，真实 Whisper large-v3-turbo 识别“现在几点”，命中本机时间查询，由恢复后的 `say` 播放并清理录音。此次验收覆盖录音结束后的实际链路。
+- `.venv/bin/python -m pytest -q` 共 120 项测试及 73 个子用例通过。朗读回归覆盖 Tingting、标准输入、选项样式文本和错误隐私。`pip check` 通过。
 
 <a id="t32"></a>
 
-## T32 本地语音模型切换
+## 历史 T32 本地语音模型切换
 
 - `.venv/bin/python -m pytest -q`：121 项通过，73 个子用例通过。覆盖本地模型路径、简体中文和英文空格、录音自动清理、CustomVoice 播放参数、bfloat16 兼容、长文分段和朗读错误隐私。
 - `.venv/bin/python -m pip check`：依赖检查通过。项目环境包含 `mlx-whisper 0.4.3` 与 `mlx-audio 0.6.9`。

@@ -6,7 +6,6 @@ import subprocess
 import sys
 import wave
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
@@ -61,8 +60,8 @@ VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
 CHANNELS = 1
 MODEL_PATH = PROJECT_ROOT / "models" / "whisper"
-TTS_MODEL_PATH = PROJECT_ROOT / "models" / "qwen3-tts-0.6b-8bit"
-TTS_VOICE = "Vivian"
+SAY_COMMAND = Path("/usr/bin/say")
+SAY_VOICE = "Tingting"
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
 LONG_READ_THRESHOLD = 500
 READ_ALOUD_CANDIDATES = (
@@ -217,69 +216,31 @@ def transcribe_audio(audio_path: Path, *, model_path: Path = MODEL_PATH) -> str:
     return transcript
 
 
-@lru_cache(maxsize=1)
-def load_tts_model(model_path: Path):
-    """首次朗读时加载本地模型，避免每一轮都重新读权重。"""
-    required_files = (
-        "config.json",
-        "model.safetensors",
-        "speech_tokenizer/config.json",
-        "speech_tokenizer/model.safetensors",
-    )
-    missing = [name for name in required_files if not (model_path / name).is_file()]
-    if not (model_path / "tokenizer.json").is_file() and not all(
-        (model_path / name).is_file() for name in ("vocab.json", "merges.txt")
-    ):
-        missing.append("tokenizer.json 或 vocab.json + merges.txt")
-    if missing:
-        raise RuntimeError(
-            f"本地 Qwen3-TTS 模型目录 {model_path} 缺少：{', '.join(missing)}。"
-            "请提供 MLX-Audio 兼容的 Qwen3-TTS 0.6B CustomVoice 完整模型。"
-        )
-
-    try:
-        from mlx_audio.tts.utils import load_model
-    except ImportError as exc:
-        raise RuntimeError("无法载入 MLX-Audio，请检查项目虚拟环境依赖") from exc
-
-    try:
-        return load_model(model_path)
-    except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
-        raise RuntimeError(f"MLX-Audio 无法加载本地 Qwen3-TTS 模型：{exc}") from exc
-
-
-def speak_text(text: str) -> None:
-    """使用 MLX-Audio 合成语音，并通过系统输出设备播放。"""
+def speak_text(
+    text: str,
+    *,
+    say_command: Path = SAY_COMMAND,
+    voice: str = SAY_VOICE,
+) -> None:
+    """使用 macOS say 和固定中文音色朗读文字。"""
     text = text.strip()
     if not text:
         raise RuntimeError("朗读文本不能为空")
+    if not say_command.is_file() or not os.access(say_command, os.X_OK):
+        raise RuntimeError(f"找不到可执行的 say 命令：{say_command}")
 
-    model = load_tts_model(TTS_MODEL_PATH)
-    from mlx_audio.utils import promote_bfloat16_audio
-
-    # 长文按标点切成短段，避免单次生成到达模型的输出长度上限。
-    chunks = (
-        [text] if len(text) <= LONG_READ_THRESHOLD
-        else re.findall(r".{0,499}[。！？\n]|.{1,500}", text, flags=re.DOTALL)
-    )
     try:
-        for chunk in chunks:
-            if not chunk.strip():
-                continue
-            played = False
-            for result in model.generate_custom_voice(
-                text=chunk, speaker=TTS_VOICE, language="auto"
-            ):
-                audio = promote_bfloat16_audio(result.audio)
-                samples = np.asarray(audio, dtype=np.float32).reshape(-1)
-                if samples.size:
-                    sd.play(samples, result.sample_rate, blocking=True)
-                    played = True
-            if not played:
-                raise RuntimeError("模型未生成音频")
-    except Exception:
-        # 第三方异常可能带有朗读原文，剪贴板内容不得进入输出。
-        raise RuntimeError("MLX-Audio 朗读失败") from None
+        completed = subprocess.run(
+            [str(say_command), "-v", voice, "-f", "-"],
+            input=text,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise RuntimeError("say 朗读失败") from exc
+    if completed.returncode != 0:
+        raise RuntimeError("say 朗读失败")
 
 
 def load_env_file(path: Path) -> None:

@@ -4,7 +4,7 @@
 
 项目代号为 DaSheng。最终目标是 macOS 语音智能体。当前已完成 MVP-1 纯语音聊天，并完成 3 条音量快路径增量。
 
-产品负责人已指定 T32 切换默认语音模型，见下方当前状态。
+当前语音链路采用 Whisper large-v3-turbo 转写和 macOS `say` 本机朗读。
 
 历史 MVP-1 授权范围首先是完成真实模型转写与完整语音验收。真实麦克风、`whisper.cpp` 转写、Qwen 回复和 `say` 朗读均已完成，产品负责人确认一切正常；MVP-1 功能验收通过。
 
@@ -40,7 +40,8 @@
 
 ## 03 当前状态
 
-- T32 结果：本地转写已切换到 Whisper large-v3-turbo，默认朗读已切换到 MLX-Audio 和 Qwen3-TTS 0.6B CustomVoice 8-bit。真实录音、转写、状态查询、播放和退出已通过，见 [T32](TASKS.md#t32)。
+- T34 结果：默认为 macOS `say` 的 Tingting 本机朗读，转写继续使用 Whisper large-v3-turbo，见 [T34](TASKS.md#t34)。
+- 历史 T32：Whisper large-v3-turbo 和 MLX-Audio／Qwen3-TTS 8-bit 链路的验收见 [T32](TASKS.md#t32)。
 - 当前任务：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`。T30 实现完成后等待共用 T31 的 Terminal GUI 重验。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
 - 历史 MVP-1 已完成：真实录音 5.69 秒；本地转写为“您好 请用一句话介绍你自己”；Qwen 返回非空回复；产品负责人听到 `say` 中文朗读并确认一切正常。
@@ -63,13 +64,13 @@
 - 下一步：继续 T31 的真实语音变体和 T30 的 Terminal GUI 重验，见各自任务记录。
 - WAITING_USER：T30 等待 Terminal GUI 重验，另有 9 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：无。
-- 修改时间：2026-12-05 19:54:26（Asia/Shanghai）
+- 修改时间：2026-12-05 20:30:44（Asia/Shanghai）
 
 ## 04 唯一指针
 
 - 当前任务：[docs/TASKS.md#t31](TASKS.md#t31)
-- 最近完成任务：[docs/TASKS.md#t32](TASKS.md#t32)
-- 上一项完成任务：[docs/TASKS.md#t29](TASKS.md#t29)
+- 最近完成任务：[docs/TASKS.md#t34](TASKS.md#t34)
+- 上一项完成任务：[docs/TASKS.md#t32](TASKS.md#t32)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)
 - 安全范围：[docs/SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)

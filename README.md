@@ -2,7 +2,7 @@
 
 DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询和 3 条音量快路径**。
 
-当前版本可以完成麦克风录音、本地 Whisper large-v3-turbo 转写、LLM 对话和 MLX-Audio 朗读，也支持 3 条音量语音指令。
+当前版本可以完成麦克风录音、本地 Whisper large-v3-turbo 转写、LLM 对话和 macOS `say` 朗读，也支持 3 条音量语音指令。
 
 ## 当前范围
 
@@ -11,9 +11,9 @@ DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯�
 ```text
 终端启动 -> 连续会话 -> 麦克风录音 -> 本地 Whisper large-v3-turbo 转写
 -> 3 条音量快路径
-   命中 -> osascript 执行 -> MLX-Audio 朗读确认
+   命中 -> osascript 执行 -> macOS `say` 朗读确认
    疑似音量指令未命中 -> 提示重说，不调用 LLM
-   普通文本 -> LLM API 回复 -> MLX-Audio 朗读 -> 等待下一轮
+   普通文本 -> LLM API 回复 -> macOS `say` 朗读 -> 等待下一轮
 ```
 
 当前明确不做：
@@ -44,14 +44,9 @@ python3 -m venv .venv
 
 程序启动时会自动使用项目里的 `.venv`，不需要每次手动激活。
 
-本地模型文件放置如下。使用模型仓库的完整目录结构，子目录内的配置和权重保持成套。
+语音识别模型放在 `models/whisper/`，包含 `config.json` 和 `weights.safetensors`。[Whisper large-v3-turbo 的 MLX 格式](https://huggingface.co/mlx-community/whisper-large-v3-turbo)
 
-| 用途 | 路径 | 模型来源 |
-| --- | --- | --- |
-| 语音识别 | `models/whisper/` | [MLX 格式的 Whisper large-v3-turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo)，包含 `config.json` 和 `weights.safetensors` |
-| 语音朗读 | `models/qwen3-tts-0.6b-8bit/` | [MLX Community 的 Qwen3-TTS 0.6B CustomVoice 8-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit)，包含根目录配置、权重与 tokenizer 文件，以及 `speech_tokenizer/` 内的配置和权重 |
-
-两个模型均从指定目录读取。朗读首次使用时加载模型，同一会话后续朗读复用模型。默认音色为 Vivian，由模型自动选择语言。
+朗读使用 macOS 自带的 `say`，默认中文音色为 Tingting。
 
 ## 运行
 
@@ -171,7 +166,7 @@ DaSheng 语音智能体 0.1.0
 
 只读文件查找支持“找一下 README 文件”“搜索下载文件夹里的 PDF”“找一下上周的报价单”“找一下昨天的代码”等表达。支持 PDF、图片、文档、代码类型，以及今天、昨天、最近 N 天、上周时间过滤。命中时显示“命中文件查找快路径”，最多朗读前三项；不会打开、移动、重命名或删除文件。
 
-普通文本会在终端显示“进入 LLM 聊天”，再请求 LLM 回复并使用 MLX-Audio 朗读。
+普通文本会在终端显示“进入 LLM 聊天”，再请求 LLM 回复并使用 macOS `say` 朗读。
 
 如果 macOS 第一次弹出麦克风权限请求，需要允许终端或 Python 使用麦克风。若没有声音或提示没有输入设备，打开“系统设置 → 隐私与安全性 → 麦克风”，允许当前终端应用访问麦克风后重新运行。
 
@@ -181,7 +176,7 @@ DaSheng 语音智能体 0.1.0
 python main.py --say-text "你好，我是大圣。"
 ```
 
-模型加载后应该听到 Vivian 音色说“你好，我是大圣”。该命令也可独立检查本地 TTS 模型文件是否齐全。
+应该听到 Tingting 音色说“你好，我是大圣”。
 
 如果不启动麦克风，只检查 Python 环境和版本，执行：
 
@@ -222,7 +217,7 @@ python -m pytest
 
 ## 当前状态
 
-默认本地语音链路使用 Whisper large-v3-turbo 转写，以及 MLX-Audio 配合 Qwen3-TTS 0.6B CustomVoice 8-bit 朗读。麦克风转写、系统时间查询与扬声器朗读已实测通过。
+默认本地语音链路使用 Whisper large-v3-turbo 转写，并用 macOS `say` 的 Tingting 音色在本机朗读。
 
 历史 MVP-1 验收记录见 [测试报告](docs/TEST-REPORT.md#历史验收)。
 

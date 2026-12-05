@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 19:54:26（Asia/Shanghai）
+最后更新：2026-12-05 20:30:44（Asia/Shanghai）
 
 ## 当前状态
 
@@ -36,7 +36,7 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T31](TASKS.md#t31) 的方案 B、短设计和 Subagent-driven [实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，当前按独立实现/审查代理逐任务执行。
 
-[T32](TASKS.md#t32) 已验收本地 Whisper large-v3-turbo 与 MLX-Audio 8-bit 朗读。模型路径和运行命令见 [README](../README.md#运行环境)。
+[T34](TASKS.md#t34) 已恢复 macOS `say` 的 Tingting 本机朗读。当前转写模型和运行命令见 [README](../README.md#运行环境)。历史 Qwen TTS 验收见 [T32](TASKS.md#t32)。
 
 ## 如何运行
 
