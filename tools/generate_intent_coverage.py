@@ -24,6 +24,10 @@ EXECUTION_LABELS = {
 }
 
 
+def slots_match(actual: dict[str, object], expected: dict[str, object]) -> bool:
+    return all(actual.get(key) == value for key, value in expected.items())
+
+
 def main() -> None:
     cases = {
         case["intent"]: case
@@ -52,6 +56,7 @@ def main() -> None:
         positives_ok = all(
             (match := match_intent(item["text"])) is not None
             and match.intent == intent
+            and slots_match(match.slots, item.get("slots", {}))
             for item in case["positives"]
         )
         negatives_ok = all(

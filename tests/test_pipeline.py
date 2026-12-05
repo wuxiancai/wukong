@@ -86,7 +86,7 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.run_voice_turn(main.SessionState())
 
-        app_open.assert_called_once_with(transcript)
+        app_open.assert_not_called()
         chat.assert_not_called()
         speak.assert_called_once()
         self.assertIn("命中意图识别：text.dictate", output.getvalue())
@@ -97,7 +97,7 @@ class PipelineTest(unittest.TestCase):
         with (
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="打开深色模式"),
-            patch.object(main, "handle_app_open", return_value=None),
+            patch.object(main, "handle_app_open", return_value=None) as app_open,
             patch.object(main, "handle_volume_command", return_value=None),
             patch.object(main, "handle_status_query", return_value=None),
             patch.object(main, "handle_file_find", return_value=None),
@@ -110,6 +110,7 @@ class PipelineTest(unittest.TestCase):
                 main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
+        app_open.assert_not_called()
         speak.assert_called_once_with(
             "已识别意图：外观模式；该能力当前只完成识别，尚未接入执行"
         )
@@ -117,13 +118,47 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("命中意图识别：sys.appearance.toggle", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
 
+    def test_recognized_non_app_intents_skip_broad_app_fastpath(self) -> None:
+        cases = {
+            "运行 brew update": "shell.run",
+            "启动那个整理桌面的快捷指令": "shortcut.run",
+            "打开终端和 VS Code，左右分屏": "agent.multi_action",
+        }
+        for transcript, expected_intent in cases.items():
+            with self.subTest(transcript=transcript):
+                with (
+                    patch.object(
+                        main,
+                        "record_audio",
+                        return_value=Path("reports/recording.wav"),
+                    ),
+                    patch.object(main, "transcribe_audio", return_value=transcript),
+                    patch.object(main, "handle_app_open") as app_open,
+                    patch.object(main, "handle_volume_command", return_value=None),
+                    patch.object(main, "handle_status_query", return_value=None),
+                    patch.object(main, "handle_file_find", return_value=None),
+                    patch.object(main, "handle_shortcut_list", return_value=None),
+                    patch.object(main, "chat_completion") as chat,
+                    patch.object(main, "speak_text"),
+                ):
+                    output = io.StringIO()
+                    with redirect_stdout(output):
+                        main.run_voice_turn(main.SessionState())
+
+                app_open.assert_not_called()
+                chat.assert_not_called()
+                self.assertIn(
+                    f"命中意图识别：{expected_intent}",
+                    output.getvalue(),
+                )
+
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 
         with (
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="执行 sudo rm -rf ~"),
-            patch.object(main, "handle_app_open", return_value=None),
+            patch.object(main, "handle_app_open", return_value=None) as app_open,
             patch.object(main, "handle_volume_command", return_value=None),
             patch.object(main, "handle_status_query", return_value=None),
             patch.object(main, "handle_file_find", return_value=None),
@@ -136,6 +171,7 @@ class PipelineTest(unittest.TestCase):
                 main.run_voice_turn(main.SessionState())
 
         chat.assert_not_called()
+        app_open.assert_not_called()
         speak.assert_called_once_with("这条指令触发安全红线，已拒绝执行")
         self.assertIn("命中永久拒绝护栏", output.getvalue())
         self.assertNotIn("进入 LLM 聊天", output.getvalue())

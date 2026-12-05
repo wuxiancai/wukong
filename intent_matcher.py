@@ -508,6 +508,7 @@ INTENT_APP_ALIASES = {
     "safari": "Safari",
     "chrome": "Google Chrome",
     "xcode": "Xcode",
+    "slack": "Slack",
 }
 
 
@@ -747,6 +748,26 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
     steps: list[dict[str, object]] = []
     risks: list[str] = []
     for part in parts:
+        quit_match = re.fullmatch(
+            r"(?:退出|关闭|关掉)(?P<first>.+?)和(?P<second>.+)",
+            part,
+        )
+        if quit_match:
+            steps.extend(
+                {
+                    "intent": "app.quit",
+                    "slots": {
+                        "app": _app_name(name),
+                        "force": False,
+                    },
+                }
+                for name in (
+                    quit_match.group("first"),
+                    quit_match.group("second"),
+                )
+            )
+            risks.extend(("R2", "R2"))
+            continue
         match = match_intent(part)
         if match is None or match.intent == "agent.multi_action":
             continue
@@ -1999,6 +2020,15 @@ def _rule_guard_reason(normalized: str, rule: RuleSpec) -> str | None:
     return None
 
 
+def guard_reason(text: str) -> str | None:
+    """返回命中的全局护栏 ID，供诊断和定向回归使用。"""
+    normalized = normalize_intent_text(text)
+    for guard_id, pattern in GUARDS.items():
+        if pattern.search(normalized):
+            return guard_id
+    return None
+
+
 def _build_slots(rule: RuleSpec, match: re.Match[str], raw: str) -> dict[str, object]:
     slots = dict(rule.fixed)
     for slot_spec in rule.slots:
@@ -2027,9 +2057,6 @@ def match_intent(
     if not normalized:
         return None
 
-    if text.rstrip().endswith(("?", "？")):
-        return None
-
     if DENY.search(normalized):
         return IntentMatch(
             intent="blocked",
@@ -2041,6 +2068,9 @@ def match_intent(
             reason="permanent-redline",
             source="永久拒绝护栏",
         )
+
+    if text.rstrip().endswith(("?", "？")):
+        return None
 
     # 口述前缀优先于其他规则，避免正文里的“打开”“删除”等被误识别。
     dictation_pattern = re.compile(

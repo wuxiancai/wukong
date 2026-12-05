@@ -607,11 +607,23 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    app_reply = handle_app_open(transcript)
-    if app_reply is not None:
-        print("命中应用打开快路径")
-        respond(app_reply, state, speaking_label="正在朗读结果...")
+    intent_match = match_intent(transcript)
+    if intent_match is not None and intent_match.intent == "blocked":
+        print("命中永久拒绝护栏")
+        respond(
+            recognized_intent_notice(intent_match),
+            state,
+            speaking_label="正在朗读识别结果...",
+        )
         return True
+
+    # 只有未识别或明确为 app.open 时才进入宽泛应用解析，避免吞掉其他意图。
+    if intent_match is None or intent_match.intent == "app.open":
+        app_reply = handle_app_open(transcript)
+        if app_reply is not None:
+            print("命中应用打开快路径")
+            respond(app_reply, state, speaking_label="正在朗读结果...")
+            return True
 
     volume_reply = handle_volume_command(transcript)
     if volume_reply is not None:
@@ -637,16 +649,12 @@ def run_voice_turn(state: SessionState) -> bool:
         respond(shortcut_reply, state, speaking_label="正在朗读结果...")
         return True
 
-    intent_match = match_intent(transcript)
     if intent_match is not None:
-        if intent_match.intent == "blocked":
-            print("命中永久拒绝护栏")
-        else:
-            print(
-                "命中意图识别："
-                f"{intent_match.intent} [{intent_match.rid} "
-                f"{intent_match.risk} {intent_match.path}]"
-            )
+        print(
+            "命中意图识别："
+            f"{intent_match.intent} [{intent_match.rid} "
+            f"{intent_match.risk} {intent_match.path}]"
+        )
         reply = recognized_intent_notice(intent_match)
         respond(reply, state, speaking_label="正在朗读识别结果...")
         return True
