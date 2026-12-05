@@ -598,5 +598,80 @@
       {"kind": "negation", "text": "别把这个文件扔废纸篓"},
       {"kind": "negation", "text": "不要删掉这些临时文件"}
     ]
+  },
+  {
+    "intent": "screen.explain",
+    "positives": [
+      {"text": "这个报错什么意思", "slots": {"focus": "报错"}},
+      {"text": "这个词啥意思", "slots": {"focus": "词"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才问这个报错什么意思了"},
+      {"kind": "statement", "text": "昨天这个词啥意思过"},
+      {"kind": "question", "text": "这个报错什么意思怎么说"},
+      {"kind": "question", "text": "这个词啥意思怎么做"},
+      {"kind": "negation", "text": "别解释这个报错什么意思"},
+      {"kind": "negation", "text": "不要解释这个词啥意思"}
+    ]
+  },
+  {
+    "intent": "screen.summarize",
+    "positives": [
+      {"text": "总结一下这个页面", "slots": {"scope": "page"}},
+      {"text": "这屏讲了啥", "slots": {"scope": "window"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才总结这个页面了"},
+      {"kind": "statement", "text": "昨天这屏讲了啥过"},
+      {"kind": "question", "text": "总结这个页面怎么说"},
+      {"kind": "question", "text": "这屏讲了啥怎么做"},
+      {"kind": "negation", "text": "别总结这个页面"},
+      {"kind": "negation", "text": "不要总结这屏"}
+    ]
+  },
+  {
+    "intent": "screen.extract",
+    "positives": [
+      {"text": "提取选中的文字", "slots": {"type": "text"}},
+      {"text": "复制屏幕上的表格", "slots": {"type": "table"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才提取选中的文字了"},
+      {"kind": "statement", "text": "昨天复制屏幕上的表格过"},
+      {"kind": "question", "text": "提取选中的文字怎么做"},
+      {"kind": "question", "text": "复制屏幕上的表格怎么说"},
+      {"kind": "negation", "text": "别提取选中的文字"},
+      {"kind": "negation", "text": "不要复制屏幕上的表格"}
+    ]
+  },
+  {
+    "intent": "screen.qa",
+    "positives": [
+      {"text": "这页里提到的截止时间是哪天"},
+      {"text": "当前文档一共几个章节"}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才问这页里提到的截止时间了"},
+      {"kind": "statement", "text": "昨天问当前文档几个章节过"},
+      {"kind": "question", "text": "这页里提到的截止时间是哪天怎么说"},
+      {"kind": "question", "text": "当前文档一共几个章节怎么做"},
+      {"kind": "negation", "text": "别问这页里提到的截止时间"},
+      {"kind": "negation", "text": "不要问当前文档几个章节"}
+    ]
+  },
+  {
+    "intent": "screen.translate",
+    "positives": [
+      {"text": "把这页翻成中文", "slots": {"target_lang": "zh", "scope": "page"}},
+      {"text": "翻译当前窗口", "slots": {"target_lang": "zh", "scope": "window"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把这页翻成中文了"},
+      {"kind": "statement", "text": "昨天翻译当前窗口过"},
+      {"kind": "question", "text": "把这页翻成中文怎么做"},
+      {"kind": "question", "text": "翻译当前窗口怎么说"},
+      {"kind": "negation", "text": "别把这页翻成中文"},
+      {"kind": "negation", "text": "不要翻译当前窗口"}
+    ]
   }
 ]

@@ -194,7 +194,7 @@ def normalize_intent_text(text: str) -> str:
     """按规则文档顺序归一化；最终去掉空白以便全句正则匹配。"""
     normalized = normalize_asr_text(text).lower()
     normalized = unicodedata.normalize("NFKC", normalized)
-    normalized = re.sub(r"^(?:嗯+|呃+|那个|这个)[\s,，。.…]*", "", normalized)
+    normalized = re.sub(r"^(?:嗯+|呃+)[\s,，。.…]*", "", normalized)
 
     def replace_percent(match: re.Match[str]) -> str:
         number = chinese_number_to_int(match.group("number"))
@@ -676,6 +676,24 @@ def _trash_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     slots["scope"] = "folder_contents" if "清空" in normalize_intent_text(raw) else "files"
     slots["requires_gui_confirmation"] = True
     return slots
+
+
+def _screen_scope(value: str | None) -> str:
+    if value and ("选中" in value or "这段" in value):
+        return "selection"
+    if value and ("页面" in value or "这页" in value or "文档" in value):
+        return "page"
+    return "window"
+
+
+def _extract_type(value: str) -> str:
+    if value in {"表格"}:
+        return "table"
+    if value in {"代码"}:
+        return "code"
+    if value in {"链接"}:
+        return "link"
+    return "text"
 
 
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
@@ -1513,6 +1531,102 @@ RULES: list[RuleSpec] = [
         risk="R0",
         slots=(_slot("query", "query", str),),
     ),
+    RuleSpec(
+        "R071",
+        "screen.explain",
+        410,
+        r"^(?:这个|这段|屏幕上这个|当前这个)"
+        r"(?P<object>报错|错误|函数|词|代码|提示)?"
+        r"(?:是什么意思|什么意思|啥意思|是干嘛的|怎么解决)$",
+        risk="R0",
+        path="escalate",
+        slots=(_slot("object", "focus", str),),
+        fixed=(("question", None),),
+        exempt=("G-2",),
+    ),
+    RuleSpec(
+        "R072",
+        "screen.summarize",
+        411,
+        r"^(?:总结|概括|归纳)(?:一下)?"
+        r"(?P<scope>这个页面|这屏|当前文档|选中内容|选中的)"
+        r"(?:讲了啥|讲了什么|的内容)?$",
+        risk="R0",
+        path="escalate",
+        slots=(_slot("scope", "scope", _screen_scope),),
+    ),
+    RuleSpec(
+        "A038",
+        "screen.summarize",
+        412,
+        r"^(?P<scope>这屏|这个页面|当前文档|选中内容|选中的)"
+        r"(?:讲了啥|讲了什么|的内容)$",
+        risk="R0",
+        path="escalate",
+        source="Top50补充",
+        slots=(_slot("scope", "scope", _screen_scope),),
+    ),
+    RuleSpec(
+        "R069",
+        "screen.extract",
+        400,
+        r"^(?:提取|复制|抓取)(?:一下)?"
+        r"(?:(?P<scope>选中的?|当前窗口|屏幕上)(?:的)?)?"
+        r"(?P<type>文字|文本|表格|代码|链接|内容)$"
+        r"|^(?:把)?(?P<source>图里的文字|屏幕上的表格|这段代码|这个页面的链接)"
+        r"(?:都)?(?:提出来|抓出来|复制)$"
+        r"|^ocr(?P<scope_ocr>这块区域|当前窗口|屏幕)?$",
+        risk="R0",
+        path="escalate",
+        slots=(
+            _slot("scope", "scope", _screen_scope),
+            _slot("type", "type", _extract_type),
+            _slot("source", "source", str),
+            _slot("scope_ocr", "scope", _screen_scope),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "scope": slots.get("scope", "window"),
+            "type": slots.get("type", "text"),
+        },
+    ),
+    RuleSpec(
+        "A040",
+        "screen.qa",
+        413,
+        r"^(?P<question>(?:这页里|当前文档|这个表格|屏幕上|这份合同).+)$",
+        risk="R0",
+        path="escalate",
+        source="Top50补充",
+        slots=(_slot("question", "question", str),),
+        fixed=(("scope", "window"),),
+    ),
+    RuleSpec(
+        "A041",
+        "screen.translate",
+        414,
+        r"^(?:把)?(?P<scope>这页|当前窗口|屏幕|选中的这段)"
+        r"(?:翻译|翻)(?:成|一下)?"
+        r"(?P<language>中文|英文|日文|english|chinese|japanese)?$"
+        r"|^(?:翻译|翻)(?P<scope_after>这页|当前窗口|屏幕|选中的这段)"
+        r"(?:成)?(?P<language_after>中文|英文|日文|english|chinese|japanese)?$"
+        r"|^屏幕上的英文看不懂$"
+        r"|^translatethisscreen$",
+        risk="R0",
+        path="escalate",
+        source="Top50补充",
+        slots=(
+            _slot("scope", "scope", _screen_scope),
+            _slot("language", "target_lang", _translation_language),
+            _slot("scope_after", "scope", _screen_scope),
+            _slot("language_after", "target_lang", _translation_language),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "scope": slots.get("scope", "window"),
+            "target_lang": slots.get("target_lang", "zh"),
+        },
+    ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
 
@@ -1554,7 +1668,7 @@ def match_intent(
     if not normalized:
         return None
 
-    if text.rstrip().endswith(("?", "？")) or GUARDS["G-2"].search(normalized):
+    if text.rstrip().endswith(("?", "？")):
         return None
 
     # 口述前缀优先于其他规则，避免正文里的“打开”“删除”等被误识别。
@@ -1565,6 +1679,8 @@ def match_intent(
         unicodedata.normalize("NFKC", text).strip().lower()
     )
     if dictation_match:
+        if GUARDS["G-2"].search(normalized):
+            return None
         return IntentMatch(
             intent="text.dictate",
             slots={"content": dictation_match.group("content").strip()},
