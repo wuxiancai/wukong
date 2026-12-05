@@ -87,6 +87,7 @@ T41 Vision OCR 的最终交付是：
 
 ## 03 当前状态
 
+- T46 结果：等待清单 Top 50 数量校正为 7 项，移除已完成能力的过期处理建议；`models/README.md` 删除已由产品负责人确认保留。
 - T45 结果：跨 App 安全搬运已完成，支持选中文本/窗口 OCR 来源、可选 LLM 变换、高风险确认、目标 App 激活、写入和回读校验；不发送、不退出、不替换。真实用户 App 写入未执行，自动测试使用隔离依赖验证。完整回归 217 项、860 个子用例通过，见 [编排报告](../reports/orchestration.md)。
 - T44 结果：当前窗口总结、解释和可溯源问答已接入；只发送脱敏 OCR 文本，固定 `temperature=0`，空屏幕直接返回“没找到”。固定输入连续 3 次事实一致；完整回归 208 项、860 个子用例通过。
 - T43 结果：多动作计划、展示、顺序执行、失败停止、高风险逐步确认和一次澄清已完成。20 条 2–5 步 fixture 全部计划正确并执行成功，合成成功率 20/20；完整回归 200 项、860 个子用例通过。
@@ -123,9 +124,9 @@ T41 Vision OCR 的最终交付是：
 - T30 进展：应用解析、Spotlight 唯一路径校验、固定参数打开和主链路分流已实现；首次真实验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；完整回归 96 项通过、41 个子用例通过。
 - T31 进展：[实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，开始由独立代理逐任务实现与审查。
 - 下一步：产品负责人可运行真实语音验收“音量调到30%，静音”“总结这个页面”“把选中的内容总结一下放到备忘录”等固定命令。真实 App 写入前仍会高风险确认。T37 真实麦克风命令集复测继续等待产品负责人；T31/T30 的真实变体与 Terminal GUI 验收不受本轮权限任务影响。
-- WAITING_USER：T30 等待 Terminal GUI 重验，另有 8 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
+- WAITING_USER：T30 等待 Terminal GUI 重验，另有 7 项 Top 50 能力（其中 21 即 T30），见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：T35 改码门槛未通过，现有候选存在识别准确性、语音截断或系统版本限制。
-- 修改时间：2026-12-06 01:05:02（Asia/Shanghai）
+- 修改时间：2026-12-06 01:12:40（Asia/Shanghai）
 
 ## 04 唯一指针
 
@@ -142,8 +143,8 @@ T41 Vision OCR 的最终交付是：
 - 等待复测任务：[docs/TASKS.md#t37](TASKS.md#t37)
 - 原任务：[docs/TASKS.md#t31](TASKS.md#t31)
 - 阻塞任务：[docs/TASKS.md#t35](TASKS.md#t35)
-- 最近完成任务：[docs/TASKS.md#t45](TASKS.md#t45)
-- 上一项完成任务：[docs/TASKS.md#t44](TASKS.md#t44)
+- 最近完成任务：[docs/TASKS.md#t46](TASKS.md#t46)
+- 上一项完成任务：[docs/TASKS.md#t45](TASKS.md#t45)
 - 意图覆盖：[reports/coverage.md](../reports/coverage.md)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)

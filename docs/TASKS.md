@@ -2,6 +2,19 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t46"></a>
+### T46 校正等待清单与模型目录状态 · 修改时间 2026-12-06 01:12:40（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:12:40（Asia/Shanghai）
+- 范围：校正 GOAL 中 Top 50 等待项数量与 WAITING_USER 后续处理建议；按产品负责人确认保留 `models/README.md` 删除。
+- 明确不做：不修改产品代码、不改变任何 WAITING_USER 的解锁条件。
+- 直接前置：产品负责人确认 `models/README.md` 删除正确，并询问 WAITING_USER 是否全部完成。
+- 写入路径：`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`models/README.md`。
+- 验证入口：`python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`、`git diff --check`。
+- 验证结果：GOAL 的 Top 50 等待项由错误的 8 项校正为 7 项；后续处理建议移除已完成的 23、42，保留真实待处理的 Top 50 21、31、33、35、44、45、48。
+- Tag：`task-t46-waiting-status-audit`
+
 <a id="t45"></a>
 ### T45 跨 App 搬运与编排验收 · 修改时间 2026-12-06 01:05:02（Asia/Shanghai）
 
