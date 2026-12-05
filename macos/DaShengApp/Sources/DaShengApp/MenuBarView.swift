@@ -75,6 +75,10 @@ struct MenuBarView: View {
                 Label("重新启动语音引擎", systemImage: "arrow.clockwise")
             }
 
+            SettingsLink {
+                Label("设置与权限", systemImage: "gearshape")
+            }
+
             Divider()
 
             Button {

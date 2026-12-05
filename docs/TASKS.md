@@ -6,6 +6,21 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t66"></a>
+### T66 完成渐进权限页与菜单栏基础交互 · 修改时间 2026-12-06 04:02:22（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03、FR-UI-06、FR-UI-08
+- 完成时间：2026-12-06 04:02:22（Asia/Shanghai）
+- 范围：权限自检、逐项申请、系统设置深链、撤销感知；菜单栏开始/停止、暂停/恢复麦克风、静音、停止当前操作、自动隐藏开关、设置入口和最近状态。
+- 明确不做：不在启动时请求全部权限；不缓存权限状态冒充实时结果；不自动更改系统隐私设置。
+- 直接前置：T64
+- 写入路径：`PermissionCenter.swift`、`SettingsView.swift`、`MenuBarView.swift`、`DaShengApp.swift`、Swift 测试。
+- 验证结果：Swift 8 项测试通过；权限状态检查覆盖麦克风、Accessibility、屏幕录制、Speech Recognition 和 Automation；启动只读状态，不触发授权；每项提供按需申请和系统设置入口。
+- 现场等待：授权弹窗、系统设置深链和真实权限撤销需要产品负责人操作，已列入 `WAITING_USER.md`。
+- Tag：`task-t66-progressive-permissions-menu-bar`
+- 证据：Swift 测试输出、`PermissionCenter.swift`、`SettingsView.swift`、`MenuBarView.swift`。
+
 <a id="t65"></a>
 ### T65 完成无焦点 HUD 与 SP-17 验证 · 修改时间 2026-12-06 04:00:47（Asia/Shanghai）
 
@@ -96,17 +111,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 直接前置：T65、T66
 - 完成条件：卡片状态与真实执行一致；确认按钮与语音确认共用现有安全边界；历史和设置持久化有回归。
 - Tag：`task-t67-action-history-settings`
-
-<a id="t66"></a>
-### T66 完成渐进权限页与菜单栏基础交互 · 修改时间 2026-12-06 03:48:23（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03、FR-UI-06、FR-UI-08
-- 范围：权限自检、逐项申请、系统设置深链、撤销感知；菜单栏提供开始/停止、暂停麦克风、静音、最近状态和设置入口。
-- 明确不做：不在启动时请求全部权限；不缓存权限状态冒充实时结果。
-- 直接前置：T64
-- 完成条件：每个权限只在对应动作首次使用时申请；拒绝和撤销有界面提示；菜单栏操作有自动化或现场证据。
-- Tag：`task-t66-progressive-permissions-menu-bar`
 
 <a id="t62"></a>
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）

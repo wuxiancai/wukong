@@ -20,6 +20,10 @@ struct DaShengApp: App {
             .accessibilityLabel("DaSheng 语音智能体")
         }
         .menuBarExtraStyle(.menu)
+
+        Settings {
+            SettingsView(engine: appDelegate.engine)
+        }
     }
 }
 

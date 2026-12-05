@@ -41,6 +41,14 @@ final class ProtocolTests: XCTestCase {
         )
     }
 
+    func testPermissionKindsExposeSettingsURLs() {
+        for kind in PermissionKind.allCases {
+            XCTAssertNotNil(kind.settingsURL)
+            XCTAssertFalse(kind.title.isEmpty)
+            XCTAssertFalse(kind.purpose.isEmpty)
+        }
+    }
+
     func testHotKeyMapping() throws {
         let escape = try XCTUnwrap(
             NSEvent.keyEvent(
@@ -84,5 +92,16 @@ final class ProtocolTests: XCTestCase {
         XCTAssertFalse(controller.panel.canBecomeKey)
         XCTAssertFalse(controller.panel.canBecomeMain)
         XCTAssertTrue(controller.panel.collectionBehavior.contains(.fullScreenAuxiliary))
+    }
+
+    @MainActor
+    func testPermissionCenterChecksAllPermissionKinds() {
+        let center = PermissionCenter()
+        center.refresh()
+
+        XCTAssertEqual(
+            Set(center.states.keys),
+            Set(PermissionKind.allCases)
+        )
     }
 }
