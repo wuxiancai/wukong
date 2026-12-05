@@ -153,6 +153,30 @@ class PipelineTest(unittest.TestCase):
         rendered = output.getvalue()
         self.assertIn("ASR候选纠正：打开深色模式（低置信）", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
+        self.asr_log.assert_called_once()
+
+    def test_private_chat_is_not_written_to_asr_log(self) -> None:
+        transcript = "这是我和家人的私人对话"
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value=transcript),
+            patch.object(main, "handle_app_open", return_value=None),
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion", return_value="私人回复"),
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        self.asr_log.assert_not_called()
 
     def test_recognized_non_app_intents_skip_broad_app_fastpath(self) -> None:
         cases = {
@@ -994,7 +1018,7 @@ class ASRObservationTest(unittest.TestCase):
             correction = main.correct_command_text("打开生声模式")
             match = main.match_intent(correction.canonical_text)
 
-            main.append_asr_observation(
+            recorded = main.append_asr_observation(
                 "打开生声模式",
                 correction,
                 match,
@@ -1016,6 +1040,54 @@ class ASRObservationTest(unittest.TestCase):
         self.assertEqual(record["intent"], "sys.appearance.toggle")
         self.assertNotIn("audio", record)
         self.assertEqual(permissions, 0o600)
+        self.assertTrue(recorded)
+
+    def test_sensitive_or_dictated_asr_is_not_logged(self) -> None:
+        cases = (
+            "输入密码 abc123",
+            "我的 API key 是 sk-super-secret",
+            "这是我和家人的私人对话",
+            "帮我写：打开生声模式",
+        )
+        for transcript in cases:
+            with self.subTest(transcript=transcript), tempfile.TemporaryDirectory() as temp_dir:
+                log_path = Path(temp_dir) / "asr_observations.jsonl"
+                correction = main.correct_command_text(transcript)
+                match = main.match_intent(correction.canonical_text)
+
+                recorded = main.append_asr_observation(
+                    transcript,
+                    correction,
+                    match,
+                    path=log_path,
+                )
+
+                self.assertFalse(recorded)
+                self.assertFalse(log_path.exists())
+
+    def test_permission_failure_happens_before_transcript_write(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            log_path = Path(temp_dir) / "asr_observations.jsonl"
+            correction = main.correct_command_text("打开深色模式")
+            match = main.match_intent(correction.canonical_text)
+
+            with (
+                patch.object(
+                    main.os,
+                    "fchmod",
+                    side_effect=OSError("permission denied"),
+                ),
+                self.assertRaises(OSError),
+            ):
+                main.append_asr_observation(
+                    "打开深色模式",
+                    correction,
+                    match,
+                    path=log_path,
+                )
+
+            self.assertTrue(log_path.exists())
+            self.assertEqual(log_path.read_text(encoding="utf-8"), "")
 
 
 if __name__ == "__main__":

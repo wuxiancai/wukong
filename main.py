@@ -82,6 +82,19 @@ CLIPBOARD_READ_CANDIDATES = frozenset(
 COMMON_COMMAND_CLARIFICATION = "我没听清这条电脑指令，请再说一次完整名称"
 ENV_PATH = PROJECT_ROOT / ".env"
 ASR_OBSERVATION_PATH = PROJECT_ROOT / "reports" / "asr_observations.jsonl"
+SENSITIVE_ASR_PATTERN = re.compile(
+    r"(?:密码|口令|密钥|验证码|银行卡|身份证|护照|私人对话|"
+    r"api\s*key|password|credential|secret|token)",
+    re.IGNORECASE,
+)
+PRIVATE_ASR_INTENTS = frozenset(
+    {
+        "text.dictate",
+        "screen.qa",
+        "screen.translate",
+        "agent.cross_app_transfer",
+    }
+)
 LLM_PROVIDER_PRESETS = {
     "qwen": (
         "https://maas.qianwenaiapi.com/compatible-mode/v1",
@@ -125,14 +138,34 @@ class ReadAloudResult:
     speech_text: str | None = None
 
 
+def should_record_asr_observation(
+    raw_transcript: str,
+    correction: CommandCorrection,
+    match: IntentMatch | None,
+) -> bool:
+    """只记录命令类转写，跳过私聊、凭据、口述和敏感内容。"""
+    normalized = normalize_asr_text(raw_transcript).lower()
+    if SENSITIVE_ASR_PATTERN.search(normalized):
+        return False
+    if match is not None and match.intent == "blocked":
+        return False
+    if match is not None and match.intent in PRIVATE_ASR_INTENTS:
+        return False
+    if match is not None or correction.confidence in {"exact", "high", "low"}:
+        return True
+    return classify_command_family(raw_transcript) is not None
+
+
 def append_asr_observation(
     raw_transcript: str,
     correction: CommandCorrection,
     match: IntentMatch | None,
     *,
     path: Path = ASR_OBSERVATION_PATH,
-) -> None:
+) -> bool:
     """追加一行本地 ASR 观测，不保存音频或剪贴板正文。"""
+    if not should_record_asr_observation(raw_transcript, correction, match):
+        return False
     payload: dict[str, object] = {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "raw_transcript": raw_transcript,
@@ -147,12 +180,25 @@ def append_asr_observation(
         "path": match.path if match is not None else None,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_APPEND
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    descriptor = os.open(path, flags, 0o600)
     try:
-        path.chmod(0o600)
-    except OSError:
-        pass
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "a", encoding="utf-8") as stream:
+            descriptor = -1
+            stream.write(
+                json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n"
+            )
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    return True
 
 
 def record_audio(output_path: Path) -> Path:
@@ -627,10 +673,11 @@ def run_voice_turn(state: SessionState) -> bool:
         else transcript
     )
     intent_match = match_intent(working_transcript)
-    try:
-        append_asr_observation(transcript, correction, intent_match)
-    except OSError:
-        print("ASR 观测日志写入失败，不影响本轮")
+    if should_record_asr_observation(transcript, correction, intent_match):
+        try:
+            append_asr_observation(transcript, correction, intent_match)
+        except OSError:
+            print("ASR 观测日志写入失败，不影响本轮")
 
     if correction.confidence == "low":
         print(

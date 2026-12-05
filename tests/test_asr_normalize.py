@@ -146,6 +146,8 @@ class AsrNormalizeTest(unittest.TestCase):
         for raw in (
             "如果打开生声模式的话",
             "你觉得生声模式好看吗",
+            "帮我写：打开生声模式",
+            "帮我写：换成亮色模式",
             "打开保护模式",
             "生声模式",
         ):

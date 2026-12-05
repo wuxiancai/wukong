@@ -58,7 +58,8 @@ MODE_COMMAND_PATTERN = re.compile(
 )
 COMMAND_GUARD_PATTERN = re.compile(
     r"^(?:如果|要是|假如|假设|万一|别|不要|不用|怎么|如何|为什么|"
-    r"你觉得|是不是|对不对|好不好)"
+    r"你觉得|是不是|对不对|好不好|我朋友|我同事|我老板|他说|她说|"
+    r"请重复|重复这句话|帮我写|帮我输入|记一下|输入|口述|听写)"
     r"|(?:的话|吗)$"
 )
 ASR_PROMPT_COMMANDS = (
@@ -233,7 +234,7 @@ def correct_command_text(text: str) -> CommandCorrection:
     if not normalized:
         return CommandCorrection(text, "", None, "none", "empty")
     if COMMAND_GUARD_PATTERN.search(normalized):
-        return CommandCorrection(text, normalized, None, "none", "guard")
+        return CommandCorrection(text, text, None, "none", "guard")
 
     match = MODE_COMMAND_PATTERN.fullmatch(normalized)
     if match is None:
