@@ -12,7 +12,7 @@
 
 **Approval:** 产品负责人于 2026-12-05 批准计划，选择 Native 执行。
 
-**Status:** Task 1 完成并提交为 `ef94959`；Task 2 真实验收依次发现中文 ASR 漂移和提示词回显，已完成提示词、`-nt` 与命令变体修复；等待重新进行真实听感验收。
+**Status:** Task 1 完成并提交为 `ef94959`；Task 2 已修复中文 ASR 漂移和提示词回显，短文本真实验收通过；等待长文本“不读/全读”验收。
 
 ## Global Constraints
 
@@ -257,7 +257,7 @@ git commit -m "feat: 增加剪贴板朗读"
 - Consumes: Task 1 implementation and automated evidence.
 - Produces: T29 `PASSED` evidence, updated current capability docs and `task-t29-read-aloud` annotated tag.
 
-- [ ] **Step 1: Run the real short-text acceptance**
+- [x] **Step 1: Run the real short-text acceptance**
 
 Product owner copies a non-sensitive short text, runs `python main.py`, says “朗读剪贴板内容”，and confirms the spoken text matches while the terminal does not print the body.
 

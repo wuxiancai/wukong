@@ -3,7 +3,7 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t29"></a>
-### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:24:19（Asia/Shanghai）
+### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:30:34（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - 范围：按产品负责人选择的方案 A，支持明确命令读取并朗读剪贴板文本，支持重播上一条助手回复；剪贴板超过 500 字时先询问，确认“全读”后朗读，“不读”则丢弃。剪贴板正文不打印、不写文件、不写日志、不发送给 LLM。
@@ -12,8 +12,8 @@
 - 写入路径：`main.py`、`tests/test_pipeline.py`、`docs/superpowers/specs/2026-12-05-read-aloud-design.md`、`docs/superpowers/plans/2026-12-05-read-aloud.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/TEST-REPORT.md`、`README.md`。
 - 人工依赖：产品负责人需现场试听短文本、长文本确认和取消。
 - 验证入口：`python -m pytest`、真实 `say` 朗读与人工听感。
-- 验证进展：实现提交 `ef94959`。真实验收首次发现 ASR 将“剪贴板”漂移成“简贴版/简帖板”并输出繁体；修复后又发现 whisper 默认时间戳模式会把提示词回显。现已增加简体中文领域提示、`-nt` 和受限繁体/近似字归一化。完整回归 81 项通过、20 个子用例通过；应用完整命令重转写同一真实录音得到“朗读剪贴板内容。”。真实人工听感待重验。
-- 当前等待：按验收清单运行真实短文本和超过 500 字的长文本测试。
+- 验证进展：实现提交 `ef94959`。真实验收首次发现 ASR 将“剪贴板”漂移成“简贴版/简帖板”并输出繁体；修复后又发现 whisper 默认时间戳模式会把提示词回显。现已增加简体中文领域提示、`-nt` 和受限繁体/近似字归一化。完整回归 81 项通过、20 个子用例通过；应用完整命令重转写同一真实录音得到“朗读剪贴板内容。”。产品负责人已确认最新短文本复测通过。
+- 当前等待：在真实终端完成超过 500 字的长文本“不读/全读”听感验收。
 - Tag：`task-t29-read-aloud`（实现和验收通过后创建）
 - 证据：`docs/superpowers/specs/2026-12-05-read-aloud-design.md`、`docs/superpowers/plans/2026-12-05-read-aloud.md`、`tests/test_pipeline.py`、`tests/test_transcription.py`、`docs/LESSONS.md`。
 
