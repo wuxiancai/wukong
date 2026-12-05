@@ -10,6 +10,10 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-05-read-aloud-design.md`
 
+**Approval:** 产品负责人于 2026-12-05 批准计划，选择 Native 执行。
+
+**Status:** Task 1 完成并提交为 `ef94959`；Task 2 等待真实听感验收。
+
 ## Global Constraints
 
 - 只接受明确来源：“剪贴板”和“上一条回复”；不得猜测“这段”“选中的”或窗口内容。
@@ -52,7 +56,7 @@ class ReadAloudResult:
 
 `message` 只允许包含状态、字数、确认问题或上一条助手回复；`speech_text` 可以是剪贴板正文，但 `run_voice_turn()` 不得打印它。
 
-- [ ] **Step 1: Write failing tests for short clipboard, privacy and previous reply**
+- [x] **Step 1: Write failing tests for short clipboard, privacy and previous reply**
 
 Add tests with these exact assertions:
 
@@ -72,7 +76,7 @@ def test_previous_reply_read_replays_without_llm():
     # chat_completion is not called
 ```
 
-- [ ] **Step 2: Run focused tests to verify RED**
+- [x] **Step 2: Run focused tests to verify RED**
 
 Run:
 
@@ -83,7 +87,7 @@ python -m pytest tests/test_pipeline.py -k "short_clipboard or previous_reply_re
 
 Expected: FAIL because the read-aloud handler does not exist and the commands currently enter LLM.
 
-- [ ] **Step 3: Add `ReadAloudResult`, `PBPASTE_COMMAND`, `LONG_READ_THRESHOLD` and `SessionState.pending_read_text`**
+- [x] **Step 3: Add `ReadAloudResult`, `PBPASTE_COMMAND`, `LONG_READ_THRESHOLD` and `SessionState.pending_read_text`**
 
 Implement `read_clipboard_text()` with:
 
@@ -98,7 +102,7 @@ subprocess.run(
 
 Return `stdout.strip()`. On process failure or `OSError`, raise only `RuntimeError("读取剪贴板失败")`; do not include clipboard contents.
 
-- [ ] **Step 4: Implement explicit command normalization and short/previous routing**
+- [x] **Step 4: Implement explicit command normalization and short/previous routing**
 
 Accept explicit variants:
 
@@ -114,13 +118,13 @@ Accept explicit variants:
 
 `run_voice_turn()` must call this handler after clearing pending state semantics and before `handle_session_command()` and all other fast paths. Print only `ReadAloudResult.message`, then call `speak_text(result.speech_text)` when present and not silent.
 
-- [ ] **Step 5: Run the two focused tests to verify GREEN**
+- [x] **Step 5: Run the two focused tests to verify GREEN**
 
 Run the same focused command.
 
 Expected: `2 passed`.
 
-- [ ] **Step 6: Write failing tests for long-text confirmation, cancel and stale-state clearing**
+- [x] **Step 6: Write failing tests for long-text confirmation, cancel and stale-state clearing**
 
 Add tests with these exact assertions:
 
@@ -140,7 +144,7 @@ def test_unrelated_command_discards_pending_clipboard():
     # pending_read_text becomes None before status routing
 ```
 
-- [ ] **Step 7: Run long-text tests to verify RED**
+- [x] **Step 7: Run long-text tests to verify RED**
 
 Run:
 
@@ -150,7 +154,7 @@ python -m pytest tests/test_pipeline.py -k "long_clipboard or cancel_discards or
 
 Expected: FAIL because confirmation state is not implemented.
 
-- [ ] **Step 8: Implement long-text confirmation**
+- [x] **Step 8: Implement long-text confirmation**
 
 When `len(text) > LONG_READ_THRESHOLD`, save the text in `state.pending_read_text`, return a message containing the exact character count and `内容较长，要全读吗？`, and do not include the body in `speech_text`.
 
@@ -160,7 +164,7 @@ At the start of every read-aloud handling call:
 - `不读` returns `已取消朗读`, speaks that message, then clears pending state.
 - Any other input clears pending state before normal routing.
 
-- [ ] **Step 9: Run long-text tests and full regression**
+- [x] **Step 9: Run long-text tests and full regression**
 
 Run:
 
@@ -171,7 +175,7 @@ python -m pytest -q
 
 Expected: focused tests pass and the full suite has no failures.
 
-- [ ] **Step 10: Write failing edge-case tests for silent mode, empty clipboard, read failure and no previous reply**
+- [x] **Step 10: Write failing edge-case tests for silent mode, empty clipboard, read failure and no previous reply**
 
 Add tests with these exact assertions:
 
@@ -196,7 +200,7 @@ def test_previous_reply_read_without_history_returns_clear_message():
     # speak receives "还没有可朗读的上一条回复"
 ```
 
-- [ ] **Step 11: Run edge-case tests to verify RED**
+- [x] **Step 11: Run edge-case tests to verify RED**
 
 Run:
 
@@ -206,7 +210,7 @@ python -m pytest tests/test_pipeline.py -k "silent_mode_does_not_read or empty_c
 
 Expected: FAIL for the missing branches.
 
-- [ ] **Step 12: Implement the four edge branches and `pbpaste` command test**
+- [x] **Step 12: Implement the four edge branches and `pbpaste` command test**
 
 Add a unit test asserting `read_clipboard_text()` invokes exactly:
 
@@ -216,7 +220,7 @@ Add a unit test asserting `read_clipboard_text()` invokes exactly:
 
 and returns stripped stdout. A non-zero return code must raise `RuntimeError("读取剪贴板失败")`. Implement the branches named by the failed tests without changing unrelated routing.
 
-- [ ] **Step 13: Run focused tests, full regression, syntax and diff checks**
+- [x] **Step 13: Run focused tests, full regression, syntax and diff checks**
 
 Run:
 
@@ -229,7 +233,7 @@ git diff --check
 
 Expected: all pass; no clipboard text appears in test output; no formatting errors.
 
-- [ ] **Step 14: Commit the implementation**
+- [x] **Step 14: Commit the implementation**
 
 ```bash
 git add main.py tests/test_pipeline.py

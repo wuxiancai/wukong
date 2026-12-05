@@ -3,18 +3,19 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t29"></a>
-### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:02:32（Asia/Shanghai）
+### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:11:34（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - 范围：按产品负责人选择的方案 A，支持明确命令读取并朗读剪贴板文本，支持重播上一条助手回复；剪贴板超过 500 字时先询问，确认“全读”后朗读，“不读”则丢弃。剪贴板正文不打印、不写文件、不写日志、不发送给 LLM。
 - 明确不做：不读取选中文本或窗口内容，不引入 Accessibility/TCC，不支持无法确定来源的指代，不实现 barge-in、停播或语速调整。
 - 直接前置：T28；产品负责人于 2026-12-05 选择方案 A。
 - 写入路径：`main.py`、`tests/test_pipeline.py`、`docs/superpowers/specs/2026-12-05-read-aloud-design.md`、`docs/superpowers/plans/2026-12-05-read-aloud.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/TEST-REPORT.md`、`README.md`。
-- 人工依赖：产品负责人已批准短设计；需确认实现计划和执行方式后才能写代码。实现完成后需现场试听短文本、长文本确认和取消。
+- 人工依赖：产品负责人需现场试听短文本、长文本确认和取消。
 - 验证入口：`python -m pytest`、真实 `say` 朗读与人工听感。
-- 当前等待：确认 [实现计划](superpowers/plans/2026-12-05-read-aloud.md) 并选择执行方式。
+- 验证进展：实现提交 `ef94959`；完整回归 78 项通过、16 个子用例通过。短剪贴板、长文本确认/取消、静音、空剪贴板、读取失败和无历史回复均有自动回归。真实听感待完成。
+- 当前等待：按验收清单运行真实短文本和超过 500 字的长文本测试。
 - Tag：`task-t29-read-aloud`（实现和验收通过后创建）
-- 证据：`docs/superpowers/specs/2026-12-05-read-aloud-design.md`、`docs/superpowers/plans/2026-12-05-read-aloud.md`。
+- 证据：`docs/superpowers/specs/2026-12-05-read-aloud-design.md`、`docs/superpowers/plans/2026-12-05-read-aloud.md`、`tests/test_pipeline.py`。
 
 <a id="t28"></a>
 ### T28 增加连续会话与输出控制安全子集 · 修改时间 2026-12-05 08:52:57（Asia/Shanghai）
