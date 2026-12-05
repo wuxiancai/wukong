@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-05 10:30:08（Asia/Shanghai）
+最后更新：2026-12-05 10:35:05（Asia/Shanghai）
 
 以下剩余 9 项需要真实听感、GUI 观察、权限配置、产品决策或安全确认。自动开发已跳过，必须逐项取得授权。
 
@@ -37,4 +37,4 @@
 
 | 任务 | 事项 | 解锁条件 |
 |---|---|---|
-| T31 | ASR 真实变体统一处理，新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3` | 批准 [ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md) |
+| T31 | ASR 真实变体统一处理，新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3` | 确认 [ASR 归一化实现计划](superpowers/plans/2026-12-05-asr-normalization.md)并选择执行方式 |

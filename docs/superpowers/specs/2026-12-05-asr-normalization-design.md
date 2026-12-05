@@ -1,8 +1,8 @@
 # ASR 真实变体统一处理短设计
 
-最后更新：2026-12-05 10:30:08（Asia/Shanghai）
+最后更新：2026-12-05 10:35:05（Asia/Shanghai）
 
-状态：等待产品负责人批准
+状态：已由产品负责人于 2026-12-05 批准
 
 ## 意图与原因
 
@@ -101,7 +101,7 @@ none
 
 1. `normalize_asr_text()` 执行 NFKC、去首尾空白、繁转简和空白规范化。
 2. 完整文本命中候选：`exact`。
-3. 无声调拼音完全相同，候选唯一且领先第二名：`high`，允许执行 R0/R1 动作。
+3. 无声调拼音完全相同，候选唯一且领先第二名：`high`，允许执行 R0/R1 动作；该分支允许汉字不同，不要求字符相似度达到近似阈值。
 4. 拼音或字符相似度高但非完全相同：`low`，只允许要求用户复述，不执行。
 5. 无候选或最高两个候选差距不足：`none`，不执行。
 6. 拼音与字符相似度使用 Python 标准库 `difflib.SequenceMatcher`；不新增模糊检索库。
@@ -109,12 +109,12 @@ none
 首批阈值：
 
 ```text
-拼音相似度 >= 0.88
-字符相似度 >= 0.72
+近似拼音相似度 >= 0.86
+近似字符相似度 >= 0.45
 最高与第二候选分差 >= 0.08
 ```
 
-阈值作为单一模块常量；真实语料证明不合适时统一调整，不在业务模块另设阈值。
+完全同音分支使用拼音 key 相等判定，不经过近似阈值。阈值作为单一模块常量；真实语料证明不合适时统一调整，不在业务模块另设阈值。
 
 ## 业务接入
 
@@ -148,12 +148,12 @@ none
 新增 `tests/fixtures/asr_variants.jsonl`。首批必须包含：
 
 ```json
-{"raw":"请把应量调到30%","family":"volume.set","expected":"clarify","candidate":"音量"}
-{"raw":"朗读简帖版内容","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板内容"}
-{"raw":"朗讀簡帖板上的內容","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板内容"}
-{"raw":"打开一个中端","family":"app.open","expected":"execute","candidate":"Terminal"}
-{"raw":"开一个中端","family":"app.open","expected":"execute","candidate":"Terminal"}
-{"raw":"帮我写：打开 Safari 然后搜索天气","family":"none","expected":"ignore","candidate":null}
+{"raw":"请把应量调到30%","family":"volume.set","expected":"clarify","candidate":"音量","confidence":"low"}
+{"raw":"朗读简帖版内容","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板内容","confidence":"high"}
+{"raw":"朗讀簡帖板上的內容","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板内容","confidence":"high"}
+{"raw":"打开一个中端","family":"app.open","expected":"execute","candidate":"Terminal","confidence":"high"}
+{"raw":"开一个中端","family":"app.open","expected":"execute","candidate":"Terminal","confidence":"high"}
+{"raw":"帮我写：打开 Safari 然后搜索天气","family":"none","expected":"ignore","candidate":null,"confidence":"none"}
 ```
 
 规则：
