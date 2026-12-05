@@ -9,6 +9,68 @@ import main
 
 
 class PipelineTest(unittest.TestCase):
+    def test_app_open_skips_other_routes_and_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="开个终端"),
+            patch.object(
+                main,
+                "handle_app_open",
+                return_value="已打开 Terminal",
+            ) as app_open,
+            patch.object(main, "handle_volume_command") as volume,
+            patch.object(main, "is_probable_volume_command") as probable_volume,
+            patch.object(main, "handle_status_query") as status,
+            patch.object(main, "handle_file_find") as file_find,
+            patch.object(main, "handle_shortcut_list") as shortcuts,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        app_open.assert_called_once_with("开个终端")
+        volume.assert_not_called()
+        probable_volume.assert_not_called()
+        status.assert_not_called()
+        file_find.assert_not_called()
+        shortcuts.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已打开 Terminal")
+        rendered = output.getvalue()
+        self.assertIn("命中应用打开快路径", rendered)
+        self.assertIn("助手回复：已打开 Terminal", rendered)
+        self.assertNotIn("kMDItem", rendered)
+
+    def test_app_open_negative_continues_to_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        transcript = "帮我写：打开 Safari 然后搜索天气"
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value=transcript),
+            patch.object(main, "handle_app_open", return_value=None) as app_open,
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "is_probable_volume_command", return_value=False),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(
+                main,
+                "chat_completion",
+                return_value="只处理文字内容",
+            ) as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        app_open.assert_called_once_with(transcript)
+        chat.assert_called_once_with(transcript)
+
     def test_read_clipboard_text_uses_pbpaste_and_trims_output(self) -> None:
         with patch.object(
             main.subprocess,

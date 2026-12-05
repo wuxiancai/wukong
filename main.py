@@ -41,6 +41,7 @@ except ModuleNotFoundError as exc:
     ) from None
 
 from fastpath import (
+    handle_app_open,
     handle_file_find,
     handle_shortcut_list,
     handle_status_query,
@@ -598,6 +599,12 @@ def run_voice_turn(state: SessionState) -> bool:
             speaking_label="正在朗读会话提示...",
             remember=False,
         )
+        return True
+
+    app_reply = handle_app_open(transcript)
+    if app_reply is not None:
+        print("命中应用打开快路径")
+        respond(app_reply, state, speaking_label="正在朗读结果...")
         return True
 
     volume_reply = handle_volume_command(transcript)

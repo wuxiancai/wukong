@@ -1,4 +1,5 @@
 import subprocess
+import tempfile
 import unittest
 from datetime import datetime
 from types import SimpleNamespace
@@ -570,6 +571,220 @@ class FastpathTest(unittest.TestCase):
                 "文件查找失败：找不到系统命令",
             ):
                 fastpath.handle_file_find("找一下 README 文件")
+
+    def test_app_open_parser_accepts_explicit_alias_commands(self) -> None:
+        cases = [
+            ("打开 Safari", "Safari"),
+            ("启动 Xcode", "Xcode"),
+            ("open Chrome", "Google Chrome"),
+            ("开个终端", "Terminal"),
+            ("帮我打开代码编辑器", "Visual Studio Code"),
+            ("把微信开一下", "WeChat"),
+        ]
+
+        for utterance, expected in cases:
+            with self.subTest(utterance=utterance):
+                self.assertEqual(fastpath.parse_app_open_target(utterance), expected)
+
+    def test_app_open_parser_ignores_dictation_urls_files_and_folders(self) -> None:
+        utterances = [
+            "帮我写：打开 Safari 然后搜索天气",
+            "打开 github.com",
+            "打开下载文件夹",
+            "打开 report.pdf",
+            "打开当前窗口",
+        ]
+
+        for utterance in utterances:
+            with self.subTest(utterance=utterance):
+                self.assertIsNone(fastpath.parse_app_open_target(utterance))
+
+    def test_app_open_resolve_uses_exact_spotlight_query(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_path = fastpath.Path(temp_dir) / "Terminal.app"
+            app_path.mkdir()
+
+            with patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    [],
+                    0,
+                    f"{app_path}\n",
+                    "",
+                ),
+            ) as run:
+                result = fastpath.resolve_app_path("Terminal")
+
+        self.assertEqual(
+            result,
+            fastpath.AppResolution(path=app_path, match_count=1),
+        )
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "/usr/bin/mdfind",
+                "kMDItemContentType == 'com.apple.application-bundle' && "
+                "kMDItemFSName == 'Terminal.app'cd",
+            ],
+        )
+
+    def test_app_open_resolve_deduplicates_identical_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_path = fastpath.Path(temp_dir) / "Terminal.app"
+            app_path.mkdir()
+
+            with patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    [],
+                    0,
+                    f"{app_path}\n{app_path}\n",
+                    "",
+                ),
+            ):
+                result = fastpath.resolve_app_path("Terminal")
+
+        self.assertEqual(
+            result,
+            fastpath.AppResolution(path=app_path, match_count=1),
+        )
+
+    def test_app_open_resolve_distinguishes_empty_and_ambiguous(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ):
+            empty = fastpath.resolve_app_path("Missing")
+        self.assertEqual(empty, fastpath.AppResolution(path=None, match_count=0))
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = fastpath.Path(temp_dir)
+            first = root / "A" / "Terminal.app"
+            second = root / "B" / "Terminal.app"
+            first.mkdir(parents=True)
+            second.mkdir(parents=True)
+
+            with patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    [],
+                    0,
+                    f"{first}\n{second}\n",
+                    "",
+                ),
+            ):
+                ambiguous = fastpath.resolve_app_path("Terminal")
+
+        self.assertEqual(
+            ambiguous,
+            fastpath.AppResolution(path=None, match_count=2),
+        )
+
+    def test_app_open_resolve_rejects_unsafe_names_without_running(self) -> None:
+        unsafe_names = [
+            "-f",
+            "Folder/Terminal",
+            "Folder\\Terminal",
+            '\"Terminal\"',
+            "'Terminal'",
+            "*",
+            "Terminal?",
+        ]
+
+        with patch("fastpath.subprocess.run") as run:
+            for app_name in unsafe_names:
+                with self.subTest(app_name=app_name):
+                    self.assertEqual(
+                        fastpath.resolve_app_path(app_name),
+                        fastpath.AppResolution(path=None, match_count=0),
+                    )
+        run.assert_not_called()
+
+    def test_app_open_execute_uses_fixed_path_argument(self) -> None:
+        app_path = fastpath.Path("/System/Applications/Utilities/Terminal.app")
+
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.open_app_path(app_path)
+
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/bin/open", str(app_path)],
+        )
+
+    def test_app_open_handler_returns_success(self) -> None:
+        app_path = fastpath.Path("/System/Applications/Utilities/Terminal.app")
+        with (
+            patch.object(
+                fastpath,
+                "resolve_app_path",
+                return_value=fastpath.AppResolution(path=app_path, match_count=1),
+            ),
+            patch.object(fastpath, "open_app_path") as open_app,
+        ):
+            reply = fastpath.handle_app_open("开个终端")
+
+        self.assertEqual(reply, "已打开 Terminal")
+        open_app.assert_called_once_with(
+            app_path,
+            open_command=fastpath.OPEN,
+        )
+
+    def test_app_open_handler_distinguishes_missing_and_ambiguous(self) -> None:
+        with patch.object(
+            fastpath,
+            "resolve_app_path",
+            return_value=fastpath.AppResolution(path=None, match_count=0),
+        ):
+            self.assertEqual(
+                fastpath.handle_app_open("打开 Missing"),
+                "没有找到 Missing，可能未安装",
+            )
+
+        with (
+            patch.object(
+                fastpath,
+                "resolve_app_path",
+                return_value=fastpath.AppResolution(path=None, match_count=2),
+            ),
+            patch.object(fastpath, "open_app_path") as open_app,
+        ):
+            self.assertEqual(
+                fastpath.handle_app_open("打开 Terminal"),
+                "找到多个 Terminal 应用，暂未打开",
+            )
+        open_app.assert_not_called()
+
+    def test_app_open_handler_maps_lookup_and_open_failures(self) -> None:
+        with patch.object(
+            fastpath,
+            "resolve_app_path",
+            side_effect=RuntimeError("应用查找失败：mdfind failed"),
+        ):
+            self.assertEqual(
+                fastpath.handle_app_open("打开 Terminal"),
+                "查找应用失败，请稍后重试",
+            )
+
+        app_path = fastpath.Path("/System/Applications/Utilities/Terminal.app")
+        with (
+            patch.object(
+                fastpath,
+                "resolve_app_path",
+                return_value=fastpath.AppResolution(path=app_path, match_count=1),
+            ),
+            patch.object(
+                fastpath,
+                "open_app_path",
+                side_effect=RuntimeError("open failed"),
+            ),
+        ):
+            self.assertEqual(
+                fastpath.handle_app_open("打开 Terminal"),
+                "打开 Terminal 失败",
+            )
 
 
 if __name__ == "__main__":

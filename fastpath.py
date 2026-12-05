@@ -10,6 +10,7 @@ import unicodedata
 
 
 OSASCRIPT = Path("/usr/bin/osascript")
+OPEN = Path("/usr/bin/open")
 PMSET = Path("/usr/bin/pmset")
 ROUTE = Path("/sbin/route")
 IPCONFIG = Path("/usr/sbin/ipconfig")
@@ -17,6 +18,33 @@ TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
 NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
+APP_ALIASES = {
+    "终端": "Terminal",
+    "命令行": "Terminal",
+    "terminal": "Terminal",
+    "文本编辑": "TextEdit",
+    "textedit": "TextEdit",
+    "备忘录": "Notes",
+    "笔记": "Notes",
+    "notes": "Notes",
+    "访达": "Finder",
+    "finder": "Finder",
+    "代码": "Visual Studio Code",
+    "代码编辑器": "Visual Studio Code",
+    "编辑器": "Visual Studio Code",
+    "visual studio code": "Visual Studio Code",
+    "safari": "Safari",
+    "chrome": "Google Chrome",
+    "谷歌浏览器": "Google Chrome",
+    "google chrome": "Google Chrome",
+    "xcode": "Xcode",
+    "微信": "WeChat",
+    "wechat": "WeChat",
+    "音乐": "Music",
+    "music": "Music",
+    "邮件": "Mail",
+    "mail": "Mail",
+}
 CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -75,6 +103,12 @@ class FileSearch:
     time_range: str | None = None
 
 
+@dataclass(frozen=True)
+class AppResolution:
+    path: Path | None
+    match_count: int
+
+
 def chinese_number_to_int(value: str) -> int | None:
     if value.isdigit():
         return int(value)
@@ -130,6 +164,129 @@ def normalize_text(text: str) -> str:
 
     normalized = re.sub(r"\s+", "", normalized)
     return re.sub(r"[。.!！?？~～,，]+$", "", normalized)
+
+
+def parse_app_open_target(text: str) -> str | None:
+    """解析明确的应用打开命令，拒绝网址、文件和文件夹目标。"""
+    normalized = unicodedata.normalize("NFKC", text).strip()
+    normalized = re.sub(r"\s+", " ", normalized)
+    normalized = re.sub(r"[。.!！?？~～,，]+$", "", normalized)
+    if not normalized:
+        return None
+
+    patterns = (
+        r"^(?:请|帮我|麻烦)?\s*(?:打开一下|打开|开启|启动|运行|open|launch)"
+        r"\s*(?P<app>.+?)(?:\s*这个(?:应用|软件|app))?$",
+        r"^(?:请|帮我|麻烦)?\s*(?:开个|开一下|来一个)"
+        r"\s*(?P<app>.+?)(?:\s*这个(?:应用|软件|app))?$",
+        r"^(?:请|帮我|麻烦)?\s*把\s*(?P<app>.+?)\s*"
+        r"(?:开一下|打开|启动|运行)$",
+    )
+    target = None
+    for pattern in patterns:
+        match = re.fullmatch(pattern, normalized, flags=re.IGNORECASE)
+        if match:
+            target = match.group("app").strip()
+            break
+    if not target:
+        return None
+
+    lowered = target.casefold()
+    if re.search(
+        r"https?://|www\.|[/\\\"']|"
+        r"\b[a-z0-9-]+\.(?:com|cn|org|net|io|dev|ai|co|me|top|xyz)\b|"
+        r"\.(?:pdf|txt|md|docx?|xlsx?|pptx?|png|jpe?g|gif|app)$|"
+        r"(?:文件夹|文件|窗口|标签页?)$",
+        lowered,
+    ):
+        return None
+    return APP_ALIASES.get(lowered, target)
+
+
+def resolve_app_path(
+    app_name: str,
+    *,
+    mdfind_command: Path = MDFIND,
+) -> AppResolution:
+    """只接受唯一、绝对且存在的 .app 路径。"""
+    normalized = unicodedata.normalize("NFKC", app_name).strip()
+    if normalized.casefold().endswith(".app"):
+        normalized = normalized[:-4].rstrip()
+    if (
+        not re.fullmatch(r"[\w .+#_-]{1,80}", normalized)
+        or normalized.startswith("-")
+    ):
+        return AppResolution(path=None, match_count=0)
+
+    query = (
+        "kMDItemContentType == 'com.apple.application-bundle' && "
+        f"kMDItemFSName == '{normalized}.app'cd"
+    )
+    output = run_readonly_command(
+        [str(mdfind_command), query],
+        failure_prefix="应用查找失败",
+    )
+    paths = {
+        Path(line.strip())
+        for line in output.splitlines()
+        if line.strip()
+    }
+    valid_paths = {
+        path
+        for path in paths
+        if path.is_absolute() and path.suffix.casefold() == ".app" and path.is_dir()
+    }
+    if len(valid_paths) == 1:
+        return AppResolution(path=next(iter(valid_paths)), match_count=1)
+    return AppResolution(path=None, match_count=len(valid_paths))
+
+
+def open_app_path(app_path: Path, *, open_command: Path = OPEN) -> None:
+    """只打开已解析的绝对 .app 路径。"""
+    try:
+        completed = subprocess.run(
+            [str(open_command), str(app_path)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("打开应用失败") from exc
+    except OSError as exc:
+        raise RuntimeError("打开应用失败") from exc
+    if completed.returncode != 0:
+        raise RuntimeError("打开应用失败")
+
+
+def handle_app_open(
+    text: str,
+    *,
+    mdfind_command: Path = MDFIND,
+    open_command: Path = OPEN,
+) -> str | None:
+    """解析明确应用名，并仅在唯一真实路径时打开。"""
+    app_name = parse_app_open_target(text)
+    if app_name is None:
+        return None
+
+    try:
+        resolution = resolve_app_path(
+            app_name,
+            mdfind_command=mdfind_command,
+        )
+    except RuntimeError:
+        return "查找应用失败，请稍后重试"
+    if resolution.match_count == 0:
+        return f"没有找到 {app_name}，可能未安装"
+    if resolution.match_count > 1 or resolution.path is None:
+        return f"找到多个 {app_name} 应用，暂未打开"
+
+    try:
+        open_app_path(resolution.path, open_command=open_command)
+    except RuntimeError:
+        return f"打开 {app_name} 失败"
+    return f"已打开 {app_name}"
 
 
 def is_guarded(text: str) -> bool:
