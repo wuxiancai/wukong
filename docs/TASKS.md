@@ -2,6 +2,16 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t33"></a>
+### T33 实测快路径和 LLM 语音延迟 · 修改时间 2026-12-05 20:46:19（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-05 20:46:19（Asia/Shanghai）
+- 范围：独立探针验证当前 macOS `say` 链路，共 20 轮固定语句。复用上次同句的 17 个 ASR 样本，补测剩余 3 个；两类后续阶段均实测。产品代码无变更。
+- 验收：快路径和 LLM 路径分别给出 P50、P95、最大值；性能判定和优化建议见 [延迟报告](../reports/latency.md)。
+- 验证入口：`HF_HUB_OFFLINE=1 .venv/bin/python bench.py`。运行后输出逐轮计时和两类稳态统计。
+- Tag：`task-t33-speech-latency-benchmark`
+
 <a id="t34"></a>
 ### T34 恢复 macOS 本机朗读 · 修改时间 2026-12-05 20:30:44（Asia/Shanghai）
 

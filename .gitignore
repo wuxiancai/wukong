@@ -5,6 +5,7 @@
 *.wav
 reports/*
 !reports/volume_spike.md
+!reports/latency.md
 
 # 本地模型与下载附带文件
 /models/*

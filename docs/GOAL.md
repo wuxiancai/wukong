@@ -42,6 +42,7 @@
 
 - T34 结果：默认为 macOS `say` 的 Tingting 本机朗读，转写继续使用 Whisper large-v3-turbo，见 [T34](TASKS.md#t34)。
 - 历史 T32：Whisper large-v3-turbo 和 MLX-Audio／Qwen3-TTS 8-bit 链路的验收见 [T32](TASKS.md#t32)。
+- T33 结果：当前链路的 20 轮延迟测量完成，两类路径均超出 SP-07 首声预算，转写耗时最高。详见 [延迟报告](../reports/latency.md)。
 - 当前任务：T31“ASR 真实变体统一处理”为 `IN_PROGRESS`。T30 实现完成后等待共用 T31 的 Terminal GUI 重验。
 - 前置任务：T09、T10、T12、T13 均已完成，T14 依赖满足；T15 无前置；T16 依赖 T15 已完成。
 - 历史 MVP-1 已完成：真实录音 5.69 秒；本地转写为“您好 请用一句话介绍你自己”；Qwen 返回非空回复；产品负责人听到 `say` 中文朗读并确认一切正常。
@@ -61,16 +62,16 @@
 - T29 结果：剪贴板朗读、上一条回复、长文本确认/取消、静音和错误边界已实现；ASR 漂移与提示词回显已修复；独立复审发现并修复 `say` 选项注入、错误泄漏和解码异常。完整回归 84 项通过、20 个子用例通过；普通短文本、选项样式短文本和 624 字长文本均真实验收通过。
 - T30 进展：应用解析、Spotlight 唯一路径校验、固定参数打开和主链路分流已实现；首次真实验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；完整回归 96 项通过、41 个子用例通过。
 - T31 进展：[实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 已批准，开始由独立代理逐任务实现与审查。
-- 下一步：继续 T31 的真实语音变体和 T30 的 Terminal GUI 重验，见各自任务记录。
+- 下一步：继续 T31 的真实语音变体与 T30 的 Terminal GUI 重验。
 - WAITING_USER：T30 等待 Terminal GUI 重验，另有 9 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：无。
-- 修改时间：2026-12-05 20:30:44（Asia/Shanghai）
+- 修改时间：2026-12-05 20:46:19（Asia/Shanghai）
 
 ## 04 唯一指针
 
 - 当前任务：[docs/TASKS.md#t31](TASKS.md#t31)
-- 最近完成任务：[docs/TASKS.md#t34](TASKS.md#t34)
-- 上一项完成任务：[docs/TASKS.md#t32](TASKS.md#t32)
+- 最近完成任务：[docs/TASKS.md#t33](TASKS.md#t33)
+- 上一项完成任务：[docs/TASKS.md#t34](TASKS.md#t34)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)
 - 安全范围：[docs/SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)
