@@ -15,6 +15,9 @@ PERMISSION_HELPER = PROJECT_ROOT / ".build" / "dasheng-permissions"
 PERMISSION_SETTINGS_URL = (
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 )
+AUTOMATION_SETTINGS_URL = (
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
+)
 
 
 class CommandRunner(Protocol):
@@ -146,6 +149,23 @@ def accessibility_message(error: PermissionUnavailable) -> str:
     return "辅助功能操作失败，请检查窗口或选中文本后重试"
 
 
+def automation_message(error: PermissionUnavailable) -> str:
+    if error.code == "AUTOMATION_PERMISSION_MISSING":
+        return (
+            "需要自动化权限才能切换这个 App。"
+            "请在系统设置 → 隐私与安全性 → 自动化中允许当前终端后重试"
+        )
+    if error.code == "AUTOMATION_PERMISSION_DENIED":
+        return "自动化权限已被拒绝，请在系统设置的“自动化”中重新允许"
+    if error.code == "AUTOMATION_TARGET_NOT_RUNNING":
+        return "目标 App 当前未运行，请先打开它"
+    if error.code == "AUTOMATION_INVALID_APP":
+        return "没有找到可切换的目标 App"
+    if error.code == "TIMEOUT":
+        return "自动化操作等待授权超时，请检查系统弹窗后重试"
+    return "App 切换失败，请检查自动化权限后重试"
+
+
 def frontmost_window_info(
     runner: CommandRunner | None = None,
 ) -> dict[str, object]:
@@ -233,11 +253,34 @@ def invoke_menu(
     runner.run(arguments)
 
 
+def automation_status(
+    app_path: Path,
+    *,
+    runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    return runner.run(["automation-status", "--app-path", str(app_path)])
+
+
+def activate_running_app(
+    app_path: Path,
+    *,
+    runner: CommandRunner | None = None,
+    prompt: bool = True,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["automation-activate", "--app-path", str(app_path)]
+    if prompt:
+        arguments.append("--prompt")
+    return runner.run(arguments)
+
+
 @dataclass(frozen=True)
 class PermissionCommandResult:
     handled: bool
     message: str | None = None
     speech_text: str | None = None
+    kind: str | None = None
 
 
 def _intent_value(match: object | None, name: str) -> object | None:
@@ -267,11 +310,13 @@ def handle_accessibility_command(
                     handled=True,
                     message="当前没有选中的文本",
                     speech_text="当前没有选中的文本",
+                    kind="accessibility",
                 )
             return PermissionCommandResult(
                 handled=True,
                 message=f"正在朗读选中的 {len(selected)} 个字符。",
                 speech_text=selected,
+                kind="accessibility",
             )
 
         if intent == "text.dictate":
@@ -281,12 +326,14 @@ def handle_accessibility_command(
                     handled=True,
                     message="没有可写入的文字",
                     speech_text="没有可写入的文字",
+                    kind="accessibility",
                 )
             write_selected_text(content, runner=runner)
             return PermissionCommandResult(
                 handled=True,
                 message="已写入当前选中位置",
                 speech_text="已写入当前选中位置",
+                kind="accessibility",
             )
 
         if intent == "window.tile":
@@ -296,6 +343,7 @@ def handle_accessibility_command(
                 handled=True,
                 message="已调整当前窗口位置",
                 speech_text="已调整当前窗口位置",
+                kind="accessibility",
             )
 
         if intent == "window.size":
@@ -305,6 +353,7 @@ def handle_accessibility_command(
                 handled=True,
                 message="已调整当前窗口大小",
                 speech_text="已调整当前窗口大小",
+                kind="accessibility",
             )
 
         if intent == "app.menu_invoke":
@@ -314,6 +363,7 @@ def handle_accessibility_command(
                 handled=True,
                 message="已调用指定菜单项",
                 speech_text="已调用指定菜单项",
+                kind="accessibility",
             )
     except PermissionUnavailable as exc:
         message = accessibility_message(exc)
@@ -321,8 +371,67 @@ def handle_accessibility_command(
             handled=True,
             message=message,
             speech_text=message,
+            kind="accessibility",
         )
     return PermissionCommandResult(handled=False)
+
+
+def handle_automation_command(
+    intent_match: object | None,
+    *,
+    runner: CommandRunner | None = None,
+) -> PermissionCommandResult:
+    if _intent_value(intent_match, "intent") != "app.switch":
+        return PermissionCommandResult(handled=False)
+    app_name = _slot(intent_match, "app")
+    if not isinstance(app_name, str) or not app_name or app_name == "previous_window":
+        return PermissionCommandResult(handled=False)
+
+    from fastpath import resolve_app_path
+
+    try:
+        resolution = resolve_app_path(app_name)
+    except RuntimeError:
+        return PermissionCommandResult(
+            handled=True,
+            message="查找目标 App 失败，请稍后重试",
+            speech_text="查找目标 App 失败，请稍后重试",
+            kind="automation",
+        )
+    if resolution.match_count == 0 or resolution.path is None:
+        message = f"没有找到 {app_name}，可能未安装"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="automation",
+        )
+    if resolution.match_count > 1:
+        message = f"找到多个 {app_name} 应用，暂未切换"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="automation",
+        )
+
+    try:
+        activate_running_app(resolution.path, runner=runner)
+    except PermissionUnavailable as exc:
+        message = automation_message(exc)
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="automation",
+        )
+    message = f"已切换到 {app_name}"
+    return PermissionCommandResult(
+        handled=True,
+        message=message,
+        speech_text=message,
+        kind="automation",
+    )
 
 
 REDACTIONS = (

@@ -2,6 +2,19 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t39"></a>
+### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-06 00:11:36（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：预检并渐进申请指定 App 的 Automation 权限，用无副作用 AppleEvent 激活目标 App；spike 通过后接入 `app.switch`。
+- 明确不做：不退出 App、不发送消息、不删除或付款；不修改现有意图分类。
+- 直接前置：T38
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`spikes/permission_spike.py`、`tests/test_permissions.py`、`.gitignore`、`reports/appleevents_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python spikes/permission_spike.py automation`、`.venv/bin/python spikes/permission_spike.py automation --prompt`、`make test`。
+- 当前进展：已实现无弹窗 Finder 预检、PID 目标描述、`misc/actv` 激活事件、错误码和单元回归；19 项权限定向测试通过。
+- 当前等待：Finder 当前为 `requires_consent`（`-1744`）。需要产品负责人在 macOS 自动化授权弹窗出现时选择“允许”，随后运行带 `--prompt` 的完整激活 spike。
+- Tag：`task-t39-appleevents`（完成后创建）
+
 <a id="t38"></a>
 ### T38 Accessibility 窗口、选中文本与菜单能力 · 修改时间 2026-12-06 00:07:46（Asia/Shanghai）
 
@@ -36,15 +49,6 @@
 - 明确不做：默认全屏捕获、后台录屏、保存永久截图或修改窗口内容。
 - 直接前置：T39
 - Tag：`task-t40-screencapturekit`（完成后创建）
-
-<a id="t39"></a>
-### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-05 23:47:12（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：预检并渐进申请指定 App 的 Automation 权限，用无副作用 AppleEvent 激活目标 App；spike 通过后接入 `app.switch`。
-- 明确不做：不退出 App、不发送消息、不删除或付款；不修改现有意图分类。
-- 直接前置：T38
-- Tag：`task-t39-appleevents`（完成后创建）
 
 <a id="t37"></a>
 ### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）

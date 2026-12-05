@@ -1,6 +1,17 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 00:07:46（Asia/Shanghai）
+最后更新：2026-12-06 00:11:36（Asia/Shanghai）
+
+<a id="t39"></a>
+
+## T39 AppleEvents Automation 预检
+
+- 2026-12-06 00:11:19（Asia/Shanghai），`.venv/bin/python spikes/permission_spike.py automation` 对 Finder 做无弹窗预检。Finder 正在运行，`AEDeterminePermissionToAutomateTarget(..., askUserIfNeeded=false)` 返回 `-1744`，即 `requires_consent`。
+- 本轮没有触发 macOS 授权弹窗，也没有向 Finder 发送 `misc/actv` 事件；因此尚未证明首次授权、授权后激活和撤销场景。
+- 已实现目标 PID 描述、权限预检、仅激活事件、目标未运行保护、稳定错误码和中文降级。未使用 AppleScript 或 System Events。
+- `.venv/bin/python -m pytest tests/test_permissions.py -q` 通过：19 项测试。
+- `make test` 通过：162 项测试、838 个子用例通过。
+- 等待产品负责人在场运行 `.venv/bin/python spikes/permission_spike.py automation --prompt`，在 macOS 弹窗选择“允许”；随后必须补做激活成功、后续静默授权和撤销后降级验证。
 
 <a id="t38"></a>
 

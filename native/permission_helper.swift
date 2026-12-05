@@ -213,6 +213,166 @@ func commandStatus() -> [String: Any] {
     ]
 }
 
+struct AutomationTarget {
+    let application: NSRunningApplication
+    let bundleIdentifier: String
+    let address: NSAppleEventDescriptor
+}
+
+func runningAutomationTarget(appPath: String) throws -> AutomationTarget {
+    let url = URL(fileURLWithPath: appPath, isDirectory: true)
+    guard url.pathExtension.lowercased() == "app", url.isFileURL else {
+        throw JSONError(code: "AUTOMATION_INVALID_APP", message: "目标不是有效的 App 路径")
+    }
+    guard let bundle = Bundle(url: url), let bundleIdentifier = bundle.bundleIdentifier else {
+        throw JSONError(code: "AUTOMATION_INVALID_APP", message: "无法读取目标 App 标识")
+    }
+    guard let application = NSRunningApplication
+        .runningApplications(withBundleIdentifier: bundleIdentifier)
+        .first(where: { !$0.isTerminated })
+    else {
+        throw JSONError(
+            code: "AUTOMATION_TARGET_NOT_RUNNING",
+            message: "目标 App 当前未运行"
+        )
+    }
+    return AutomationTarget(
+        application: application,
+        bundleIdentifier: bundleIdentifier,
+        address: NSAppleEventDescriptor(processIdentifier: application.processIdentifier)
+    )
+}
+
+func automationPermissionStatus(
+    target: NSAppleEventDescriptor,
+    prompt: Bool
+) throws -> OSStatus {
+    guard let address = target.aeDesc else {
+        throw JSONError(code: "AUTOMATION_INVALID_TARGET", message: "无法创建目标 App 地址")
+    }
+    return AEDeterminePermissionToAutomateTarget(
+        address,
+        AEEventClass(kAEMiscStandards),
+        AEEventID(kAEActivate),
+        prompt
+    )
+}
+
+func automationState(_ status: OSStatus) -> String {
+    switch status {
+    case noErr:
+        return "allowed"
+    case OSStatus(errAEEventWouldRequireUserConsent):
+        return "requires_consent"
+    case OSStatus(errAEEventNotPermitted):
+        return "denied"
+    case OSStatus(procNotFound):
+        return "not_running"
+    default:
+        return "error"
+    }
+}
+
+func requireAutomationPermission(
+    target: NSAppleEventDescriptor,
+    prompt: Bool
+) throws {
+    let status = try automationPermissionStatus(target: target, prompt: prompt)
+    switch status {
+    case noErr:
+        return
+    case OSStatus(errAEEventWouldRequireUserConsent):
+        throw JSONError(
+            code: "AUTOMATION_PERMISSION_MISSING",
+            message: "需要 Automation 权限才能控制目标 App"
+        )
+    case OSStatus(errAEEventNotPermitted):
+        throw JSONError(
+            code: "AUTOMATION_PERMISSION_DENIED",
+            message: "Automation 权限已被拒绝"
+        )
+    case OSStatus(procNotFound):
+        throw JSONError(code: "AUTOMATION_TARGET_NOT_RUNNING", message: "目标 App 当前未运行")
+    default:
+        throw JSONError(
+            code: "AUTOMATION_CHECK_FAILED",
+            message: "检查 Automation 权限失败（\(status)）"
+        )
+    }
+}
+
+func commandAutomationStatus(_ arguments: [String]) throws -> [String: Any] {
+    let appPath = requiredArgument("--app-path", in: arguments)
+    do {
+        let target = try runningAutomationTarget(appPath: appPath)
+        let status = try automationPermissionStatus(target: target.address, prompt: false)
+        return [
+            "ok": true,
+            "running": true,
+            "bundle_id": target.bundleIdentifier,
+            "permission": automationState(status),
+            "status": Int(status)
+        ]
+    } catch let error as JSONError where error.code == "AUTOMATION_TARGET_NOT_RUNNING" {
+        return [
+            "ok": true,
+            "running": false,
+            "permission": "not_running",
+            "status": Int(procNotFound)
+        ]
+    }
+}
+
+func waitForFrontmost(_ processIdentifier: pid_t, timeout: TimeInterval = 1) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == processIdentifier {
+            return true
+        }
+        Thread.sleep(forTimeInterval: 0.03)
+    }
+    return NSWorkspace.shared.frontmostApplication?.processIdentifier == processIdentifier
+}
+
+func commandAutomationActivate(_ arguments: [String]) throws -> [String: Any] {
+    let appPath = requiredArgument("--app-path", in: arguments)
+    let prompt = arguments.contains("--prompt")
+    let target = try runningAutomationTarget(appPath: appPath)
+    try requireAutomationPermission(target: target.address, prompt: prompt)
+
+    let event = NSAppleEventDescriptor(
+        eventClass: AEEventClass(kAEMiscStandards),
+        eventID: AEEventID(kAEActivate),
+        targetDescriptor: target.address,
+        returnID: AEReturnID(kAutoGenerateReturnID),
+        transactionID: AETransactionID(kAnyTransactionID)
+    )
+    do {
+        _ = try event.sendEvent(options: [.waitForReply, .canInteract], timeout: 10)
+    } catch {
+        throw JSONError(code: "AUTOMATION_SEND_FAILED", message: "目标 App 没有接受激活事件")
+    }
+
+    let active = waitForFrontmost(target.application.processIdentifier)
+    return [
+        "ok": true,
+        "bundle_id": target.bundleIdentifier,
+        "pid": Int(target.application.processIdentifier),
+        "app": target.application.localizedName ?? "",
+        "active": active
+    ]
+}
+
+func commandAutomationFrontmost() -> [String: Any] {
+    let application = NSWorkspace.shared.frontmostApplication
+    return [
+        "ok": true,
+        "bundle_id": application?.bundleIdentifier ?? "",
+        "pid": Int(application?.processIdentifier ?? 0),
+        "app": application?.localizedName ?? ""
+    ]
+}
+
 func commandWindows(_ arguments: [String]) -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
@@ -626,6 +786,12 @@ struct PermissionHelper {
             switch command {
             case "status":
                 response = commandStatus()
+            case "automation-status":
+                response = try commandAutomationStatus(arguments)
+            case "automation-activate":
+                response = try commandAutomationActivate(arguments)
+            case "automation-frontmost":
+                response = commandAutomationFrontmost()
             case "ax-windows":
                 response = commandWindows(arguments)
             case "ax-focused":

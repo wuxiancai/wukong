@@ -2,11 +2,13 @@ import unittest
 from unittest.mock import ANY, Mock, patch
 
 import main
+from fastpath import AppResolution
 from intent_matcher import IntentMatch
 from permissions import (
     NativePermissionRunner,
     PermissionUnavailable,
     handle_accessibility_command,
+    handle_automation_command,
     redact_sensitive_text,
 )
 
@@ -230,6 +232,84 @@ class AccessibilityPermissionTest(unittest.TestCase):
 
         chat.assert_not_called()
         speak.assert_called_once_with("需要辅助功能权限")
+
+    def test_automation_switch_resolves_running_app_and_activates(self) -> None:
+        runner = FakeRunner()
+        app_path = main.PROJECT_ROOT / "tests" / "fixtures" / "Finder.app"
+
+        with patch(
+            "fastpath.resolve_app_path",
+            return_value=AppResolution(path=app_path, match_count=1),
+        ):
+            result = handle_automation_command(
+                match("app.switch", app="Finder"),
+                runner=runner,
+            )
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.kind, "automation")
+        self.assertEqual(result.message, "已切换到 Finder")
+        self.assertIn(
+            [
+                "automation-activate",
+                "--app-path",
+                str(app_path),
+                "--prompt",
+            ],
+            runner.calls,
+        )
+
+    def test_automation_permission_missing_degrades(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "automation",
+                "code": "AUTOMATION_PERMISSION_MISSING",
+                "message": "需要 Automation 权限",
+            }
+        )
+        app_path = main.PROJECT_ROOT / "tests" / "fixtures" / "Finder.app"
+
+        with patch(
+            "fastpath.resolve_app_path",
+            return_value=AppResolution(path=app_path, match_count=1),
+        ):
+            result = handle_automation_command(
+                match("app.switch", app="Finder"),
+                runner=runner,
+            )
+
+        self.assertTrue(result.handled)
+        self.assertIn("自动化", result.message or "")
+        self.assertIn("系统设置", result.message or "")
+
+    def test_automation_target_not_running_degrades(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "automation",
+                "code": "AUTOMATION_TARGET_NOT_RUNNING",
+                "message": "目标 App 当前未运行",
+            }
+        )
+        app_path = main.PROJECT_ROOT / "tests" / "fixtures" / "Finder.app"
+
+        with patch(
+            "fastpath.resolve_app_path",
+            return_value=AppResolution(path=app_path, match_count=1),
+        ):
+            result = handle_automation_command(
+                match("app.switch", app="Finder"),
+                runner=runner,
+            )
+
+        self.assertEqual(result.message, "目标 App 当前未运行，请先打开它")
+
+    def test_automation_direction_is_not_handled(self) -> None:
+        result = handle_automation_command(
+            match("app.switch", direction="next"),
+            runner=FakeRunner(),
+        )
+
+        self.assertFalse(result.handled)
 
     def test_selected_text_is_not_intercepted_by_clipboard_read_aloud(self) -> None:
         with (

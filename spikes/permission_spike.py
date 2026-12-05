@@ -20,6 +20,8 @@ if str(ROOT) not in sys.path:
 
 from permissions import (
     NativePermissionRunner,
+    activate_running_app,
+    automation_status,
     invoke_menu,
     permission_status,
     read_focused_value,
@@ -29,6 +31,7 @@ from permissions import (
 
 
 AX_FIXTURE = ROOT / ".build" / "dasheng-ax-fixture"
+FINDER_APP = Path("/System/Library/CoreServices/Finder.app")
 T = TypeVar("T")
 
 
@@ -174,12 +177,58 @@ def run_accessibility_spike() -> dict[str, object]:
                 process.wait(timeout=3)
 
 
+def run_automation_spike(*, prompt: bool) -> dict[str, object]:
+    runner = NativePermissionRunner()
+    frontmost_before = runner.run(["automation-frontmost"])
+    status = automation_status(FINDER_APP, runner=runner)
+    result: dict[str, object] = {
+        "ok": True,
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S %Z"),
+        "target_app": str(FINDER_APP),
+        "preflight": status,
+        "frontmost_before": frontmost_before,
+    }
+    permission = status.get("permission")
+    if permission != "allowed" and not prompt:
+        result["activation_attempted"] = False
+        result["next_action"] = "需要用户在场时使用 --prompt 触发系统授权"
+        return result
+
+    started = time.perf_counter()
+    activated = activate_running_app(FINDER_APP, runner=runner, prompt=prompt)
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    time.sleep(0.2)
+    frontmost_after = runner.run(["automation-frontmost"])
+    result.update(
+        {
+            "activation_attempted": True,
+            "activated": activated,
+            "frontmost_after": frontmost_after,
+            "activation_ms": round(elapsed_ms, 2),
+            "frontmost_changed": (
+                frontmost_after.get("bundle_id")
+                != frontmost_before.get("bundle_id")
+            ),
+        }
+    )
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("permission", choices=["accessibility"])
+    parser.add_argument("permission", choices=["accessibility", "automation"])
+    parser.add_argument("--prompt", action="store_true")
     args = parser.parse_args()
     if args.permission == "accessibility":
         print(json.dumps(run_accessibility_spike(), ensure_ascii=False, indent=2))
+    elif args.permission == "automation":
+        print(
+            json.dumps(
+                run_automation_spike(prompt=args.prompt),
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
 
 
 if __name__ == "__main__":
