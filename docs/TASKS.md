@@ -2,6 +2,17 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t35"></a>
+### T35 SP-07 候选方案先行验证 · 修改时间 2026-12-05 21:48:04（Asia/Shanghai）
+
+- 状态：BLOCKED
+- 范围：先用独立探针验证本地流式转写与预加载确认声。组件探针达标后继续做组合验证；整链路达到 SP-07 要求后才进入产品代码修改。
+- 写入路径：`spikes/sp07_confirmation_probe.py`、`spikes/sp07_asr_probe.py`、`spikes/sp07_apple_asr_probe.swift`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 产品决定：已批准在隔离的探针目录安装 sherpa-onnx 并下载中英双语 Zipformer 权重。测试录音留在本机。
+- 验证结果：预加载确认声 20/20 轮满足 100 毫秒。Zipformer 在干净合成语料仍有截断、错字和超预算；项目已有 Qwen3-ASR 首个结果约 1.04 秒；Apple SpeechAnalyzer 读音更准，但亚秒策略仍会截断长停顿，且 API 要求 macOS 26。详见 [探针记录](TEST-REPORT.md#t35)。
+- 阻塞：当前候选没有满足原定 SP-07 设计和 macOS 14 的 D1 验收条件，因此尚未进入产品实现。下一轮需验证 macOS 14 兼容的本地流式识别，或由产品负责人批准调整系统基线。
+- 验证入口：`.venv/bin/python spikes/sp07_confirmation_probe.py`、`PYTHONPATH=reports/sp07-runtime/packages .venv/bin/python spikes/sp07_asr_probe.py --energy-end --threshold .45 --flush-ms 640`、`.venv/bin/python spikes/sp07_asr_probe.py --apple .38`。
+
 <a id="t33"></a>
 ### T33 实测快路径和 LLM 语音延迟 · 修改时间 2026-12-05 20:46:19（Asia/Shanghai）
 

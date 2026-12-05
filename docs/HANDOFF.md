@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 20:46:19（Asia/Shanghai）
+最后更新：2026-12-05 21:47:38（Asia/Shanghai）
 
 ## 当前状态
 
@@ -39,6 +39,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T34](TASKS.md#t34) 已恢复 macOS `say` 的 Tingting 本机朗读。当前转写模型和运行命令见 [README](../README.md#运行环境)。历史 Qwen TTS 验收见 [T32](TASKS.md#t32)。
 
 [T33](TASKS.md#t33) 已完成当前链路的延迟测量。结果、测量限制和复测命令见 [延迟报告](../reports/latency.md)。
+
+[T35](TASKS.md#t35) 已完成本轮独立探针。整链路改码门槛仍未通过，现有产品代码可继续使用。候选取舍和复测命令见 [测试报告](TEST-REPORT.md#t35)。
 
 ## 如何运行
 
@@ -85,4 +87,4 @@ python -m pytest
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看当前任务 [T31](TASKS.md#t31)、[ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[实现计划](superpowers/plans/2026-12-05-asr-normalization.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前任务 [T35](TASKS.md#t35)。原任务入口为 [T31](TASKS.md#t31)、[ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[实现计划](superpowers/plans/2026-12-05-asr-normalization.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
