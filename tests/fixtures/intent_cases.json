@@ -373,5 +373,80 @@
       {"kind": "negation", "text": "别最大化"},
       {"kind": "negation", "text": "不要全屏显示"}
     ]
+  },
+  {
+    "intent": "window.move_display",
+    "positives": [
+      {"text": "移到另一个屏幕", "slots": {"target": "next"}},
+      {"text": "放到主显示器", "slots": {"target": "main"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才移到另一个屏幕了"},
+      {"kind": "statement", "text": "昨天放到主显示器过"},
+      {"kind": "question", "text": "移到另一个屏幕怎么做"},
+      {"kind": "question", "text": "放到主显示器怎么说"},
+      {"kind": "negation", "text": "别移到另一个屏幕"},
+      {"kind": "negation", "text": "不要放到主显示器"}
+    ]
+  },
+  {
+    "intent": "window.layout_multi",
+    "positives": [
+      {"text": "左边放代码，右边放浏览器", "slots": {"apps": ["Visual Studio Code", "default_browser"]}},
+      {"text": "终端和编辑器左右分屏", "slots": {"apps": ["Terminal", "Visual Studio Code"]}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才左边放代码右边放浏览器了"},
+      {"kind": "statement", "text": "昨天终端和编辑器左右分屏过"},
+      {"kind": "question", "text": "左边放代码右边放浏览器怎么做"},
+      {"kind": "question", "text": "终端和编辑器左右分屏怎么说"},
+      {"kind": "negation", "text": "别左边放代码右边放浏览器"},
+      {"kind": "negation", "text": "不要终端和编辑器左右分屏"}
+    ]
+  },
+  {
+    "intent": "tab.manage",
+    "positives": [
+      {"text": "新建标签页", "slots": {"action": "new"}},
+      {"text": "关闭其他标签页", "slots": {"action": "close_others"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才新建标签页了"},
+      {"kind": "statement", "text": "昨天关闭其他标签页过"},
+      {"kind": "question", "text": "新建标签页怎么做"},
+      {"kind": "question", "text": "关闭其他标签页怎么说"},
+      {"kind": "negation", "text": "别新建标签页"},
+      {"kind": "negation", "text": "不要关闭其他标签页"}
+    ]
+  },
+  {
+    "intent": "tab.navigate",
+    "positives": [
+      {"text": "下一个标签", "slots": {"direction": "next"}},
+      {"text": "切到第3个标签", "slots": {"index": 3}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才下一个标签了"},
+      {"kind": "statement", "text": "昨天切到第3个标签过"},
+      {"kind": "question", "text": "下一个标签怎么做"},
+      {"kind": "question", "text": "切到第3个标签怎么说"},
+      {"kind": "negation", "text": "别下一个标签"},
+      {"kind": "negation", "text": "不要切到第3个标签"}
+    ]
+  },
+  {
+    "intent": "app.menu_invoke",
+    "positives": [
+      {"text": "帮我点导出 PDF", "slots": {"menu_path": "导出pdf"}},
+      {"text": "打开文件菜单里的保存", "slots": {"menu_path": "文件/保存"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才点导出 PDF 了"},
+      {"kind": "statement", "text": "昨天打开文件菜单里的保存过"},
+      {"kind": "question", "text": "点导出 PDF 怎么做"},
+      {"kind": "question", "text": "打开文件菜单里的保存怎么说"},
+      {"kind": "negation", "text": "别点导出 PDF"},
+      {"kind": "negation", "text": "不要打开文件菜单里的保存"}
+    ]
   }
 ]

@@ -554,6 +554,44 @@ def _window_size_action(value: str) -> str:
     return "restore"
 
 
+def _display_target(value: str) -> str:
+    if value in {"主显示器", "主屏"}:
+        return "main"
+    if value in {"外接屏", "右边那块屏", "第二块屏"}:
+        return "next"
+    return "next"
+
+
+def _layout_app(value: str) -> str:
+    cleaned = re.sub(r"^(?:把|将)?", "", value.strip())
+    return _app_name(cleaned)
+
+
+def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    names: list[str] = []
+    for key in ("left", "right", "first", "second", "top", "bottom"):
+        value = slots.get(key)
+        if isinstance(value, str):
+            names.append(_layout_app(value))
+    slots["apps"] = names
+    slots["layout"] = "side_by_side" if len(names) == 2 else "grid"
+    return slots
+
+
+def _tab_direction(value: str) -> str:
+    return "next" if "下" in value else "prev"
+
+
+def _menu_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    menu = slots.pop("menu", "")
+    item = slots.get("item", "")
+    if menu:
+        slots["menu_path"] = f"{menu}/{item}"
+    else:
+        slots["menu_path"] = str(item)
+    return slots
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -1014,7 +1052,8 @@ RULES: list[RuleSpec] = [
         "R041",
         "app.quit",
         210,
-        r"^(?:退出|关闭|关掉|关了|quit|close)"
+        r"^(?!(?:.*标签页?$|.*窗口$))"
+        r"(?:退出|关闭|关掉|关了|quit|close)"
         r"(?P<app_after>[\w\u4e00-\u9fff .+#_-]{1,30})"
         r"(?:这个(?:应用|软件))?$"
         r"|^(?:把)?(?P<app_before>[\w\u4e00-\u9fff .+#_-]{1,30})"
@@ -1030,7 +1069,8 @@ RULES: list[RuleSpec] = [
         "R043",
         "app.switch",
         220,
-        r"^(?:切到|切换到|回到|跳到|switchto|goto)"
+        r"^(?!(?:.*标签页?$|.*窗口$))"
+        r"(?:切到|切换到|回到|跳到|switchto|goto)"
         r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})$",
         slots=(_slot("app", "app", _app_name),),
     ),
@@ -1079,6 +1119,102 @@ RULES: list[RuleSpec] = [
         241,
         r"^(?P<action>全屏|全屏显示|进入全屏|退出全屏|fullscreen)$",
         slots=(_slot("action", "action", _window_size_action),),
+    ),
+    RuleSpec(
+        "R049",
+        "window.move_display",
+        250,
+        r"^(?:把)?(?:窗口)?(?:移|挪|放|换)(?:到|去)?"
+        r"(?P<target>另一个屏幕|另一块屏|下个显示器|主显示器|主屏|"
+        r"外接屏|右边那块屏|第二块屏)$",
+        slots=(_slot("target", "target", _display_target),),
+    ),
+    RuleSpec(
+        "A027",
+        "window.layout_multi",
+        258,
+        r"^左边放(?P<left>.+?),右边放(?P<right>.+?)(?:左右分屏)?$"
+        r"|^(?P<first>.+?)和(?P<second>.+?)(?:左右分屏|并排|平铺)$"
+        r"|^上面(?P<top>.+?)下面(?P<bottom>.+?)$",
+        source="Top50补充",
+        slots=(
+            _slot("left", "left", str),
+            _slot("right", "right", str),
+            _slot("first", "first", str),
+            _slot("second", "second", str),
+            _slot("top", "top", str),
+            _slot("bottom", "bottom", str),
+        ),
+        postprocess=_layout_slots,
+    ),
+    RuleSpec(
+        "R052",
+        "tab.manage",
+        259,
+        r"^(?:关闭|关掉)(?:其他|其它|别的)(?:所有)?标签页?$",
+        risk="R2",
+        fixed=(("action", "close_others"),),
+    ),
+    RuleSpec(
+        "R050",
+        "tab.manage",
+        260,
+        r"^(?:新建|新开|开一个|添加)(?:一个)?标签页?$|^newtab$",
+        fixed=(("action", "new"),),
+    ),
+    RuleSpec(
+        "R051",
+        "tab.manage",
+        261,
+        r"^(?:关闭|关掉|关了)(?:这个|当前)?标签页?$",
+        fixed=(("action", "close"),),
+    ),
+    RuleSpec(
+        "R053",
+        "tab.manage",
+        262,
+        r"^(?:恢复|重新打开)(?:刚(?:才|刚)?关(?:的|掉的)?)(?:那个)?标签页?$",
+        fixed=(("action", "reopen"),),
+    ),
+    RuleSpec(
+        "R055",
+        "tab.navigate",
+        269,
+        r"^(?:切到|切换到|跳到|打开)?第(?P<index>\d{1,2})(?:个)?标签页?$",
+        slots=(_slot("index", "index", lambda value: _clamp_int(value, 1, 99)),),
+    ),
+    RuleSpec(
+        "R054",
+        "tab.navigate",
+        270,
+        r"^(?P<direction>下一个|上一个|前一个)标签页?$"
+        r"|^(?:切|换)(?:到)?(?P<direction_alt>下一个|上一个)标签页?$"
+        r"|^nexttab$",
+        slots=(
+            _slot("direction", "direction", _tab_direction),
+            _slot("direction_alt", "direction", _tab_direction),
+        ),
+        postprocess=lambda slots, raw: {
+            **slots,
+            "direction": "next" if normalize_intent_text(raw) == "nexttab" else slots["direction"],
+        },
+    ),
+    RuleSpec(
+        "A030",
+        "app.menu_invoke",
+        198,
+        r"^(?:点击|点一下|点|触发)(?P<item>.+)$"
+        r"|^打开(?P<menu>.+?)菜单(?:里的|中的)(?P<item_after>.+)$"
+        r"|^(?:选择|选|点)(?P<menu_alt>.+?)里的(?P<item_alt>.+)$",
+        source="Top50补充",
+        slots=(
+            _slot("item", "item", str),
+            _slot("menu", "menu", str),
+            _slot("item_after", "item", str),
+            _slot("menu_alt", "menu", str),
+            _slot("item_alt", "item", str),
+        ),
+        postprocess=_menu_slots,
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
