@@ -1,6 +1,19 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-05 21:47:38（Asia/Shanghai）
+最后更新：2026-12-05 22:57:09（Asia/Shanghai）
+
+<a id="t36"></a>
+
+## T36 Top 50 意图识别与覆盖
+
+- 2026-12-05 22:48:34（Asia/Shanghai），`.venv/bin/python -m pytest tests/test_intent_matcher.py -q` 通过：11 项测试、730 个子用例通过。
+- 每条意图均有 2 个正例、2 个陈述负例、2 个疑问负例和 2 个否定负例；50 项合计 100 个正例、300 个负例。
+- Top 50 清单中的 254 条明确说法全部命中预期意图；该检查已固化为自动测试。
+- `.venv/bin/python -m pytest -q` 通过：135 项测试、806 个子用例通过。原有音量、状态、朗读、应用和文件回归全部通过。
+- `.venv/bin/python main.py --classify-text "打开深色模式"` 返回 `sys.appearance.toggle`、`R013`、`R1` 和 `mode=dark`，未执行外观切换。
+- 254 条文档示例预热后重复 100 轮，单条匹配 P50 0.139 ms、P95 0.144 ms、最大 0.149 ms，满足规则文档 P50 ≤30 ms 目标。
+- `reports/coverage.md` 由 `.venv/bin/python tools/generate_intent_coverage.py` 生成；`COMPLETE` 根据 fixture、负例和 254 条文档示例实时计算，不是硬编码。
+- 独立审查经过两轮修复后最终无 Critical、Important 或 Minor；永久拒绝的问号变体、真实主链路 App 快路径顺序、G-1 至 G-6 和官方多动作槽位均已复审确认。
 
 <a id="t35"></a>
 

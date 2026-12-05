@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 21:47:38（Asia/Shanghai）
+最后更新：2026-12-05 22:57:09（Asia/Shanghai）
 
 ## 当前状态
 
@@ -42,6 +42,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 
 [T35](TASKS.md#t35) 已完成本轮独立探针。整链路改码门槛仍未通过，现有产品代码可继续使用。候选取舍和复测命令见 [测试报告](TEST-REPORT.md#t35)。
 
+[T36](TASKS.md#t36) 已完成 Top 50 全部意图识别覆盖。50 项均有 2 个正例和陈述、疑问、否定各 2 个负例；清单中的 254 条明确说法全部命中预期意图。未接入执行的意图在主链路只显示和朗读“仅完成识别”，永久拒绝表达进入独立 `blocked` 分支，不调用 LLM。逐项状态见 [reports/coverage.md](../reports/coverage.md)。
+
 ## 如何运行
 
 完整语音聊天：
@@ -59,6 +61,14 @@ python main.py
 - 说“恢复朗读”关闭静音模式。
 - 说“再说一遍”只重播上一条助手回复，不重新执行上一条指令。
 - 说“退出对话”或“结束对话”结束连续会话。
+
+验证单句意图识别：
+
+```bash
+python main.py --classify-text "打开深色模式"
+```
+
+终端应输出 `sys.appearance.toggle`、`R013`、`R1` 和 `mode=dark`，不执行外观切换。
 
 语音控制音量：
 
@@ -83,8 +93,8 @@ python -m pytest
 
 ## 当前等待
 
-9 项 Top 50 能力等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。T31 正在实现，完成后统一重验 T30 Terminal。
+Top 50 识别本身已完成；尚未接入执行的能力仍按 [WAITING_USER.md](WAITING_USER.md) 和 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) 处理。T31 仍在实现，完成后统一重验 T30 Terminal。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看当前任务 [T35](TASKS.md#t35)。原任务入口为 [T31](TASKS.md#t31)、[ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[实现计划](superpowers/plans/2026-12-05-asr-normalization.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前任务 [T31](TASKS.md#t31) 和阻塞任务 [T35](TASKS.md#t35)。意图任务入口为 [T36](TASKS.md#t36) 与 [coverage.md](../reports/coverage.md)；其他原任务入口为 [ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[实现计划](superpowers/plans/2026-12-05-asr-normalization.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。

@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t36"></a>
+### T36 补齐 Top 50 意图识别与覆盖 · 修改时间 2026-12-05 22:57:09（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-05 22:57:09（Asia/Shanghai）
+- 范围：按产品负责人批准的推荐方案，完成 Top 50 全部意图的归一化、护栏、匹配、槽位、风险与路径识别；执行顺序为 `L1 → L2 → L3 → L4 → L7 → L5 → L6`。80 条规则缺失或仅部分的 Top 50 意图按清单示例补充“仅识别、不直接执行”规则。
+- 明确不做：不给尚未批准的意图新增系统执行能力；不修改已实现音量、状态、朗读、应用和文件执行的既有安全逻辑；不加入 Top 50 之外的意图。
+- 产品决定：2026-12-05 产品负责人确认推荐方案，并要求完成 50 项意图。
+- 写入路径：`intent_matcher.py`、`main.py`、`tests/test_intent_matcher.py`、`tests/fixtures/intent_cases.json`、`tests/test_pipeline.py`、`tools/generate_intent_coverage.py`、`reports/coverage.md`、`.gitignore`、`README.md`、`docs/快路径 80 条规则.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/REVIEW.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_intent_matcher.py -q`、`.venv/bin/python -m pytest -q`、`.venv/bin/python main.py --classify-text "打开深色模式"`、`.venv/bin/python tools/generate_intent_coverage.py`。
+- 实现提交：10 个批次依次为 `f24bae8`、`5fc7750`、`39c17c0`、`6370cde`、`b295e94`、`e4b4d8a`、`67ac3b7`、`c986f00`、`5b77454`、`ce58343`；主链路与覆盖集成为 `fe12de9`，两轮审查修复为 `6bae6e3`、`5b58453`，最终别名为 `ea78de5`。
+- 验证结果：意图 fixture 为 50 项、100 个正例、300 个负例；每条意图有 2 个正例，陈述、疑问、否定负例各 2 个。Top 50 文档的 254 条明确说法全部命中预期意图。当前完整回归 135 项通过、806 个子用例通过；254 条文档示例稳态匹配 P50 0.139 ms、P95 0.144 ms。
+- 独立审查：第一轮发现 3 个 Important 和 2 个 Minor，第二轮发现 2 个 Important 和 2 个 Minor，均已修复；最终复审未发现 Critical、Important 或 Minor。
+- 人工依赖：无真实设备操作。
+- Tag：`task-t36-top50-intent-coverage`（最终提交验证后创建）
+
 <a id="t35"></a>
 ### T35 SP-07 候选方案先行验证 · 修改时间 2026-12-05 21:48:04（Asia/Shanghai）
 
