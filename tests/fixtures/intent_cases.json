@@ -298,5 +298,80 @@
       {"kind": "negation", "text": "别读一下选中的"},
       {"kind": "negation", "text": "不要朗读剪贴板内容"}
     ]
+  },
+  {
+    "intent": "app.open",
+    "positives": [
+      {"text": "开个终端", "slots": {"app": "Terminal"}},
+      {"text": "帮我打开代码编辑器", "slots": {"app": "Visual Studio Code"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才开个终端了"},
+      {"kind": "statement", "text": "昨天打开代码编辑器过"},
+      {"kind": "question", "text": "开个终端怎么做"},
+      {"kind": "question", "text": "打开代码编辑器怎么说"},
+      {"kind": "negation", "text": "别开个终端"},
+      {"kind": "negation", "text": "不要打开代码编辑器"}
+    ]
+  },
+  {
+    "intent": "app.quit",
+    "positives": [
+      {"text": "退出 Chrome", "slots": {"app": "Google Chrome"}},
+      {"text": "把音乐关掉", "slots": {"app": "Music"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才退出 Chrome 了"},
+      {"kind": "statement", "text": "昨天把音乐关掉过"},
+      {"kind": "question", "text": "退出 Chrome 怎么做"},
+      {"kind": "question", "text": "把音乐关掉怎么说"},
+      {"kind": "negation", "text": "别退出 Chrome"},
+      {"kind": "negation", "text": "不要把音乐关掉"}
+    ]
+  },
+  {
+    "intent": "app.switch",
+    "positives": [
+      {"text": "切到终端", "slots": {"app": "Terminal"}},
+      {"text": "下一个应用", "slots": {"direction": "next"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才切到终端了"},
+      {"kind": "statement", "text": "昨天下一个应用过"},
+      {"kind": "question", "text": "切到终端怎么做"},
+      {"kind": "question", "text": "下一个应用怎么说"},
+      {"kind": "negation", "text": "别切到终端"},
+      {"kind": "negation", "text": "不要下一个应用"}
+    ]
+  },
+  {
+    "intent": "window.tile",
+    "positives": [
+      {"text": "窗口放左边", "slots": {"position": "left"}},
+      {"text": "把这个丢到右上角", "slots": {"position": "tr"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才窗口放左边了"},
+      {"kind": "statement", "text": "昨天把这个丢到右上角过"},
+      {"kind": "question", "text": "窗口放左边怎么做"},
+      {"kind": "question", "text": "把这个丢到右上角怎么说"},
+      {"kind": "negation", "text": "别窗口放左边"},
+      {"kind": "negation", "text": "不要把这个丢到右上角"}
+    ]
+  },
+  {
+    "intent": "window.size",
+    "positives": [
+      {"text": "最大化", "slots": {"action": "maximize"}},
+      {"text": "全屏显示", "slots": {"action": "fullscreen"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才最大化了"},
+      {"kind": "statement", "text": "昨天全屏显示过"},
+      {"kind": "question", "text": "最大化怎么做"},
+      {"kind": "question", "text": "全屏显示怎么说"},
+      {"kind": "negation", "text": "别最大化"},
+      {"kind": "negation", "text": "不要全屏显示"}
+    ]
   }
 ]

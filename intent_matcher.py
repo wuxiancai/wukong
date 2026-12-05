@@ -487,6 +487,73 @@ def _read_speed(value: str) -> str:
     return "slower" if "慢" in value else "faster"
 
 
+INTENT_APP_ALIASES = {
+    "终端": "Terminal",
+    "命令行": "Terminal",
+    "terminal": "Terminal",
+    "浏览器": "default_browser",
+    "编辑器": "Visual Studio Code",
+    "代码": "Visual Studio Code",
+    "代码编辑器": "Visual Studio Code",
+    "音乐": "Music",
+    "邮件": "Mail",
+    "备忘录": "Notes",
+    "微信": "WeChat",
+    "飞书": "Lark",
+    "访达": "Finder",
+    "safari": "Safari",
+    "chrome": "Google Chrome",
+    "xcode": "Xcode",
+}
+
+
+def _app_name(value: str) -> str:
+    normalized = value.strip()
+    return INTENT_APP_ALIASES.get(normalized.casefold(), normalized)
+
+
+def _app_direction(value: str) -> str:
+    return "next" if "下" in value else "prev"
+
+
+def _window_position(value: str) -> str:
+    return {
+        "左边": "left",
+        "左": "left",
+        "左侧": "left",
+        "左半屏": "left",
+        "左分屏": "left",
+        "右边": "right",
+        "右": "right",
+        "右侧": "right",
+        "右半屏": "right",
+        "右分屏": "right",
+        "上面": "top",
+        "上": "top",
+        "下面": "bottom",
+        "下": "bottom",
+        "左上": "tl",
+        "右上": "tr",
+        "左下": "bl",
+        "右下": "br",
+        "中间": "center",
+        "中央": "center",
+        "居中": "center",
+    }[value]
+
+
+def _window_size_action(value: str) -> str:
+    if value in {"最大化", "maximize"}:
+        return "maximize"
+    if value in {"最小化", "把窗口收起来", "收起窗口", "minimize"}:
+        return "minimize"
+    if value in {"退出全屏"}:
+        return "restore"
+    if value in {"全屏", "全屏显示", "进入全屏", "fullscreen"}:
+        return "fullscreen"
+    return "restore"
+
+
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
     return SlotSpec(group, slot, converter)
 
@@ -913,6 +980,105 @@ RULES: list[RuleSpec] = [
             _slot("speed", "speed", _read_speed),
             _slot("speed_before", "speed", _read_speed),
         ),
+    ),
+    RuleSpec(
+        "R040",
+        "app.open",
+        199,
+        r"^(?:开个|开|来一个|打开一下)"
+        r"(?P<app>终端|浏览器|编辑器|代码|音乐|邮件|备忘录|微信|飞书|访达)$",
+        slots=(_slot("app", "app", _app_name),),
+    ),
+    RuleSpec(
+        "R039",
+        "app.open",
+        200,
+        r"^(?:打开|开启|启动|运行|open|launch)"
+        r"(?!(?:https?://|www\.|.*\.(?:com|cn|org|net|io|dev|ai|co|me|top|xyz)|"
+        r".*(?:文件夹|标签页|窗口)$))"
+        r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})"
+        r"(?:这个(?:应用|软件|app))?$",
+        slots=(_slot("app", "app", _app_name),),
+    ),
+    RuleSpec(
+        "R042",
+        "app.quit",
+        209,
+        r"^(?:强制(?:退出|关闭)|forcequit|kill)"
+        r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})$",
+        risk="R2",
+        slots=(_slot("app", "app", _app_name),),
+        fixed=(("force", True),),
+    ),
+    RuleSpec(
+        "R041",
+        "app.quit",
+        210,
+        r"^(?:退出|关闭|关掉|关了|quit|close)"
+        r"(?P<app_after>[\w\u4e00-\u9fff .+#_-]{1,30})"
+        r"(?:这个(?:应用|软件))?$"
+        r"|^(?:把)?(?P<app_before>[\w\u4e00-\u9fff .+#_-]{1,30})"
+        r"(?:关掉|关闭|退出)$",
+        risk="R2",
+        slots=(
+            _slot("app_after", "app", _app_name),
+            _slot("app_before", "app", _app_name),
+        ),
+        fixed=(("force", False),),
+    ),
+    RuleSpec(
+        "R043",
+        "app.switch",
+        220,
+        r"^(?:切到|切换到|回到|跳到|switchto|goto)"
+        r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})$",
+        slots=(_slot("app", "app", _app_name),),
+    ),
+    RuleSpec(
+        "R044",
+        "app.switch",
+        221,
+        r"^(?P<direction>下一个|上一个)(?:应用|程序|app)$"
+        r"|^切换到?(?P<direction_alt>下一个|上一个)(?:应用|窗口)$",
+        slots=(
+            _slot("direction", "direction", _app_direction),
+            _slot("direction_alt", "direction", _app_direction),
+        ),
+    ),
+    RuleSpec(
+        "R045",
+        "window.tile",
+        230,
+        r"^(?:把)?(?:这个)?窗口(?:放|挪|移|靠)(?:到|去)?"
+        r"(?P<position>左边|右边|左侧|右侧|左半屏|右半屏|上面|下面|左|右)$"
+        r"|^(?P<position_alt>左半屏|右半屏|左分屏|右分屏)$",
+        slots=(
+            _slot("position", "position", _window_position),
+            _slot("position_alt", "position", _window_position),
+        ),
+    ),
+    RuleSpec(
+        "R046",
+        "window.tile",
+        231,
+        r"^(?:把)?(?:这个(?:窗口)?)?(?:丢|放|挪|移)?(?:到)?"
+        r"(?P<position>左上|右上|左下|右下|中间|中央|居中)(?:角|显示)?$",
+        slots=(_slot("position", "position", _window_position),),
+    ),
+    RuleSpec(
+        "R047",
+        "window.size",
+        240,
+        r"^(?P<action>最大化|最小化|还原窗口|恢复窗口|把窗口收起来|"
+        r"收起窗口|maximize|minimize)$",
+        slots=(_slot("action", "action", _window_size_action),),
+    ),
+    RuleSpec(
+        "R048",
+        "window.size",
+        241,
+        r"^(?P<action>全屏|全屏显示|进入全屏|退出全屏|fullscreen)$",
+        slots=(_slot("action", "action", _window_size_action),),
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
