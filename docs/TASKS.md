@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t53"></a>
+### T53 清理等待清单中的已完成项 · 修改时间 2026-12-06 02:15:29（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 02:15:29（Asia/Shanghai）
+- 范围：把 `docs/WAITING_USER.md` 收敛为真正的待处理清单；删除已完成能力表、重复后续建议和过期完成描述，并同步当前等待项数量。
+- 明确不做：不修改产品代码、不改变任何等待项的解锁条件、不删除历史任务记录。
+- 直接前置：产品负责人要求已完成能力直接删除，不能继续混在 `WAITING_USER` 文档中。
+- 写入路径：`docs/WAITING_USER.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make test`、`python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`、`git diff --check`。
+- 验证结果：等待清单仅保留 T37、Top 50 `agent.stop` 和 T31；已完成能力统一由 `TASKS.md` 承载。GOAL 中过期的“另有 6 项 Top 50 能力”已校正。
+- 自动回归：`make test` 通过，264 项测试及 870 个子用例通过；`check-state.py docs` 与 `git diff --check` 通过。
+- Tag：`task-t53-waiting-list-cleanup`
+- 证据：`docs/WAITING_USER.md`、`make test` 输出、USS `check-state.py` 输出。
+
 <a id="t52"></a>
 ### T52 安全打开文件与文件夹 · 修改时间 2026-12-06 02:07:14（Asia/Shanghai）
 
@@ -109,7 +124,7 @@
 - 写入路径：`requirements.txt`、`asr_normalize.py`、`fastpath.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_transcription.py`、`tests/fixtures/asr_variants.jsonl`、`AGENTS.md`、`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
 - 验证入口：完整 corpus、`python -m pytest`、真实 whisper 变体探针、T30 Terminal 复验。
 - 当前进展：统一归一化代码、语料和自动回归已经存在；T30 现场验收已完成。
-- 当前等待：`models/whisper` 缺少 `config.json` 和 `weights.safetensors`，真实 Whisper 三句探针无法运行。产品负责人于 2026-12-06 选择本轮跳过模型重新下载，因此 T31 保持未完成。
+- 当前等待：`models/whisper` 缺少 `config.json` 和 `weights.safetensors`，真实 Whisper 三句探针无法运行。产品负责人正在自行恢复 Whisper large-v3-turbo；执行代理不得下载、覆盖或清理该模型目录。
 - Tag：`task-t31-asr-normalization`（恢复模型并通过真实验收后创建）
 - 证据：`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`、产品负责人 2026-12-06 弹窗选择“跳过 T31”。
 

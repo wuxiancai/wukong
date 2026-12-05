@@ -1,12 +1,14 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 02:07:14（Asia/Shanghai）
+最后更新：2026-12-06 02:15:29（Asia/Shanghai）
 
 ## 当前状态
 
+[T53](TASKS.md#t53) 已清理等待清单：`docs/WAITING_USER.md` 只保留 T37、Top 50 `agent.stop` 和 T31，已完成能力不再混排；GOAL 的等待项数量已同步。完整回归 264 项、870 个子用例通过。
+
 [T30](TASKS.md#t30) 已完成现场 GUI 验收。真实 `开个终端` 唯一解析 `/System/Applications/Utilities/Terminal.app`，返回“已打开 Terminal”；产品负责人通过阻塞弹窗确认“已看到前台”，无额外权限弹窗。下一项是收尾 T31。
 
-[T31](TASKS.md#t31) 的代码、语料和自动回归已存在，但真实 Whisper 探针因 `models/whisper` 缺 `config.json` 与权重无法运行。产品负责人选择本轮跳过模型重新下载，T31 保持 `WAITING_USER`。
+[T31](TASKS.md#t31) 的代码、语料和自动回归已存在，但真实 Whisper 探针因 `models/whisper` 缺 `config.json` 与权重无法运行。产品负责人正在自行恢复 Whisper large-v3-turbo，执行代理不得下载、覆盖或清理该目录；T31 保持 `WAITING_USER`。
 
 [T47](TASKS.md#t47) 已完成浏览器搜索：默认系统浏览器 + Google，显式百度/必应和安全 HTTP(S) URL；产品负责人现场确认搜索结果页打开。下一项是 Top 50 `33 shortcut.run`。
 
@@ -19,8 +21,6 @@
 [T51](TASKS.md#t51) 已实现流式 ASR 接口、Whisper 分块后端、Apple Speech 本地监听和 `say` 终止。真实一次成功但延迟约 21 秒，后续两轮 30 秒未稳定命中，因此保持 `WAITING_USER`，不创建 tag。下一项是 Top 50 `48 file.open`。
 
 [T52](TASKS.md#t52) 已完成安全文件打开：白名单文件夹、用户目录内显式路径和唯一搜索结果；README 现场打开通过。除 T37 外，原等待清单中可完成项已处理；正式剩余 T31（模型）与 T51（实时识别性能）。
-
-[T46](TASKS.md#t46) 已校正等待清单状态：Top 50 仍有 7 项真实待处理，另加 T37 真实麦克风复测；T31 仍 `IN_PROGRESS`，T35 仍 `BLOCKED`。`models/README.md` 删除已由产品负责人确认保留。
 
 [T42](TASKS.md#t42) 已完成编排核心和现有安全单步适配器：结果必须显式校验，可恢复失败最多重试 1 次，仍失败时报告已完成、失败原因和未执行步骤。固定屏幕问答探针连续 3 次返回一致事实。当前下一任务是 T43 多动作计划。
 

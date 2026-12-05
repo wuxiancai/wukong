@@ -1,6 +1,16 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 02:07:14（Asia/Shanghai）
+最后更新：2026-12-06 02:15:29（Asia/Shanghai）
+
+<a id="t53"></a>
+
+## T53 清理等待清单中的已完成项
+
+- `docs/WAITING_USER.md` 删除全部已完成能力表和重复后续建议，只保留 T37、Top 50 `agent.stop` 与 T31。
+- 已完成能力继续由 `docs/TASKS.md` 的 `PASSED` 记录承载，不再混入等待清单。
+- `docs/GOAL.md` 同步校正过期的 Top 50 等待项数量。
+- `make test` 通过：264 项测试、870 个子用例通过。
+- USS `check-state.py docs` 和 `git diff --check` 通过。
 
 <a id="t52"></a>
 
