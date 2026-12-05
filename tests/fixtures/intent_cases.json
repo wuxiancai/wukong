@@ -1,0 +1,77 @@
+[
+  {
+    "intent": "sys.volume.set",
+    "positives": [
+      {"text": "音量调到30%", "slots": {"value": 30}},
+      {"text": "把声音设成一半", "slots": {"value": 50}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我昨天把音量调到30%了"},
+      {"kind": "statement", "text": "刚才已经把声音开到最大了"},
+      {"kind": "question", "text": "音量调到30%怎么说"},
+      {"kind": "question", "text": "把声音设成一半怎么做"},
+      {"kind": "negation", "text": "别把音量调到30%"},
+      {"kind": "negation", "text": "不要声音开到最大"}
+    ]
+  },
+  {
+    "intent": "sys.volume.relative",
+    "positives": [
+      {"text": "大声一点", "slots": {"direction": "up", "step": 10}},
+      {"text": "声音降低20%", "slots": {"direction": "down", "step": 20}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把音量调大了"},
+      {"kind": "statement", "text": "昨天声音降低20%了"},
+      {"kind": "question", "text": "大声一点怎么说"},
+      {"kind": "question", "text": "声音降低20%怎么做"},
+      {"kind": "negation", "text": "别大声一点"},
+      {"kind": "negation", "text": "不要声音降低20%"}
+    ]
+  },
+  {
+    "intent": "sys.volume.mute",
+    "positives": [
+      {"text": "静音", "slots": {"state": "on"}},
+      {"text": "取消静音", "slots": {"state": "off"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才已经静音了"},
+      {"kind": "statement", "text": "昨天取消静音了"},
+      {"kind": "question", "text": "静音怎么说"},
+      {"kind": "question", "text": "取消静音怎么做"},
+      {"kind": "negation", "text": "别静音"},
+      {"kind": "negation", "text": "不要取消静音"}
+    ]
+  },
+  {
+    "intent": "sys.brightness.set",
+    "positives": [
+      {"text": "亮度调到80%", "slots": {"value": 80}},
+      {"text": "屏幕亮一点", "slots": {"direction": "up", "step": 15}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我昨天把亮度调到80%了"},
+      {"kind": "statement", "text": "刚才屏幕亮一点了"},
+      {"kind": "question", "text": "亮度调到80%怎么说"},
+      {"kind": "question", "text": "屏幕亮一点怎么做"},
+      {"kind": "negation", "text": "别把亮度调到80%"},
+      {"kind": "negation", "text": "不要屏幕亮一点"}
+    ]
+  },
+  {
+    "intent": "sys.appearance.toggle",
+    "positives": [
+      {"text": "打开深色模式", "slots": {"mode": "dark"}},
+      {"text": "换成浅色主题", "slots": {"mode": "light"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开深色模式了"},
+      {"kind": "statement", "text": "昨天换成浅色主题了"},
+      {"kind": "question", "text": "打开深色模式怎么做"},
+      {"kind": "question", "text": "换成浅色主题怎么说"},
+      {"kind": "negation", "text": "别打开深色模式"},
+      {"kind": "negation", "text": "不要换成浅色主题"}
+    ]
+  }
+]

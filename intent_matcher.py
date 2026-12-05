@@ -1,0 +1,529 @@
+"""Top 50 意图的归一化、护栏、规则匹配与槽位转换。
+
+这里只负责识别和分流，不直接执行系统操作。已实现的业务入口继续使用
+原有逻辑；尚未接入执行的意图只能得到安全的识别结果。
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+import re
+import unicodedata
+
+from asr_normalize import normalize_asr_text
+
+
+@dataclass(frozen=True)
+class IntentMeta:
+    number: int
+    layer: str
+    name: str
+    execution_status: str
+    rule_source: str
+
+
+@dataclass(frozen=True)
+class SlotSpec:
+    group: str
+    slot: str
+    converter: Callable[[str], object]
+
+
+@dataclass(frozen=True)
+class RuleSpec:
+    rid: str
+    intent: str
+    priority: int
+    pattern: str
+    risk: str = "R1"
+    path: str = "fast"
+    source: str = "80条规则"
+    slots: tuple[SlotSpec, ...] = ()
+    fixed: tuple[tuple[str, object], ...] = ()
+    exempt: tuple[str, ...] = ()
+    requires: Callable[[Mapping[str, object]], bool] | None = None
+    postprocess: Callable[[dict[str, object], str], dict[str, object]] | None = None
+    regex: re.Pattern[str] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "regex", re.compile(self.pattern))
+
+
+@dataclass(frozen=True)
+class IntentMatch:
+    intent: str
+    slots: dict[str, object]
+    rid: str
+    risk: str
+    path: str
+    confidence: float
+    reason: str
+    source: str
+
+
+INTENT_CATALOG: dict[str, IntentMeta] = {
+    "sys.volume.set": IntentMeta(1, "L1", "设定音量", "existing", "R001-R004"),
+    "sys.volume.relative": IntentMeta(2, "L1", "音量增减", "existing", "R005-R007"),
+    "sys.volume.mute": IntentMeta(3, "L1", "静音", "existing", "R008-R009"),
+    "sys.brightness.set": IntentMeta(4, "L1", "屏幕亮度", "recognized_only", "R010-R012"),
+    "sys.appearance.toggle": IntentMeta(5, "L1", "外观模式", "recognized_only", "R013-R015"),
+    "sys.network.wifi": IntentMeta(6, "L1", "Wi-Fi 开关", "recognized_only", "R016"),
+    "sys.network.bluetooth": IntentMeta(7, "L1", "蓝牙开关", "recognized_only", "R017"),
+    "sys.focus.set": IntentMeta(8, "L1", "专注模式", "recognized_only", "R018-R019"),
+    "sys.screenshot": IntentMeta(9, "L1", "截图", "recognized_only", "R020-R021"),
+    "sys.power": IntentMeta(10, "L1", "电源与锁屏", "recognized_only", "R022"),
+    "sys.media.control": IntentMeta(11, "L1", "媒体控制", "recognized_only", "R023-R024"),
+    "sys.status.query": IntentMeta(12, "L1", "状态查询", "partial_existing", "R025-R026"),
+    "text.dictate": IntentMeta(13, "L2", "口述输入", "recognized_only", "R027-R029,R038"),
+    "text.edit.delete": IntentMeta(14, "L2", "删除文本", "recognized_only", "R030-R033"),
+    "text.edit.undo": IntentMeta(15, "L2", "文本撤销", "recognized_only", "R034-R035"),
+    "text.rewrite.tone": IntentMeta(16, "L2", "语气改写", "recognized_only", "Top50 补充"),
+    "text.rewrite.length": IntentMeta(17, "L2", "缩写扩写", "recognized_only", "Top50 补充"),
+    "text.translate": IntentMeta(18, "L2", "文本翻译", "recognized_only", "Top50 补充"),
+    "text.format": IntentMeta(19, "L2", "文本格式化", "recognized_only", "Top50 补充"),
+    "text.read_aloud": IntentMeta(20, "L2", "朗读文本", "partial_existing", "R036-R037,Top50 补充"),
+    "app.open": IntentMeta(21, "L3", "打开应用", "existing_waiting_gui", "R039-R040"),
+    "app.quit": IntentMeta(22, "L3", "退出应用", "recognized_only", "R041-R042"),
+    "app.switch": IntentMeta(23, "L3", "切换应用", "recognized_only", "R043-R044"),
+    "window.tile": IntentMeta(24, "L3", "窗口分屏", "recognized_only", "R045-R046"),
+    "window.size": IntentMeta(25, "L3", "窗口大小", "recognized_only", "R047-R048"),
+    "window.move_display": IntentMeta(26, "L3", "跨屏移动", "recognized_only", "R049"),
+    "window.layout_multi": IntentMeta(27, "L3", "多应用布局", "recognized_only", "Top50 补充"),
+    "tab.manage": IntentMeta(28, "L3", "标签页管理", "recognized_only", "R050-R053"),
+    "tab.navigate": IntentMeta(29, "L3", "标签页切换", "recognized_only", "R054-R055"),
+    "app.menu_invoke": IntentMeta(30, "L3", "菜单调用", "recognized_only", "Top50 补充"),
+    "browser.search": IntentMeta(31, "L3", "浏览器搜索", "recognized_only", "R059,Top50 补充"),
+    "window.hide_others": IntentMeta(32, "L3", "隐藏窗口", "recognized_only", "R056-R058"),
+    "shortcut.run": IntentMeta(33, "L4", "运行快捷指令", "recognized_only", "R063"),
+    "shortcut.list": IntentMeta(34, "L4", "列出快捷指令", "existing", "R064"),
+    "custom.alias.create": IntentMeta(35, "L4", "创建语音别名", "recognized_only", "R067"),
+    "shell.run": IntentMeta(36, "L4", "执行白名单命令", "recognized_only", "R065-R066"),
+    "screen.explain": IntentMeta(37, "L5", "解释屏幕内容", "recognized_only", "R071,Top50 补充"),
+    "screen.summarize": IntentMeta(38, "L5", "总结屏幕内容", "recognized_only", "R072,Top50 补充"),
+    "screen.extract": IntentMeta(39, "L5", "提取屏幕文本", "recognized_only", "R069,Top50 补充"),
+    "screen.qa": IntentMeta(40, "L5", "屏幕问答", "recognized_only", "Top50 补充"),
+    "screen.translate": IntentMeta(41, "L5", "翻译屏幕内容", "recognized_only", "Top50 补充"),
+    "agent.multi_action": IntentMeta(42, "L6", "多动作编排", "recognized_only", "Top50 补充"),
+    "agent.cross_app_transfer": IntentMeta(43, "L6", "跨应用搬运", "recognized_only", "Top50 补充"),
+    "agent.undo_last": IntentMeta(44, "L6", "撤销智能体动作", "recognized_only", "R076"),
+    "agent.stop": IntentMeta(45, "L6", "中止任务", "recognized_only", "R073-R074"),
+    "session.control": IntentMeta(46, "L6", "会话控制", "partial_existing", "R075,R077-R078"),
+    "file.find": IntentMeta(47, "L7", "查找文件", "partial_existing", "R079"),
+    "file.open": IntentMeta(48, "L7", "打开文件", "recognized_only", "R080,Top50 补充"),
+    "file.organize": IntentMeta(49, "L7", "整理文件", "recognized_only", "Top50 补充"),
+    "file.trash": IntentMeta(50, "L7", "删除到废纸篓", "recognized_only", "Top50 补充"),
+}
+
+
+FILLERS = ("给我", "帮我", "麻烦", "请", "一下", "吧", "呗", "呀", "啊", "哦", "嘛")
+CN_DIGITS = {
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
+SYNONYMS = (
+    ("wi-fi", "wifi"),
+    ("无线网络", "wifi"),
+    ("无线网", "wifi"),
+    ("do not disturb", "勿扰"),
+    ("dark mode", "深色模式"),
+    ("light mode", "浅色模式"),
+    ("暗黑模式", "深色模式"),
+    ("夜间模式", "深色模式"),
+    ("黑暗模式", "深色模式"),
+    ("亮色模式", "浅色模式"),
+    ("白天模式", "浅色模式"),
+    ("免打扰", "勿扰"),
+    ("terminal", "终端"),
+    ("iterm", "终端"),
+    ("命令行", "终端"),
+    ("页签", "标签页"),
+    ("垃圾桶", "废纸篓"),
+    ("回收站", "废纸篓"),
+    ("撤回", "撤销"),
+    ("重作", "重做"),
+)
+GUARDS = {
+    "G-1": re.compile(r"^(?:我)?(?:昨天|刚才|之前|上次|前天|已经).{0,12}(?:了|过)$"),
+    "G-2": re.compile(
+        r"(?:怎么做|怎么弄|怎么设置|怎么说|如何|怎样|什么意思|用英语|用英文)"
+    ),
+    "G-3": re.compile(r"^(?:别|不要|不用|不想|不必|先不|千万别)"),
+    "G-4": re.compile(r"^(?:如果|要是|假如|假设|万一)|(?:的话)$"),
+    "G-5": re.compile(r"(?:好看吗|好用吗|你觉得|是不是|对不对|好不好)"),
+    "G-6": re.compile(r"^(?:我(?:朋友|同事|老板)|他|她)(?:说|让我|叫我)"),
+}
+DENY = re.compile(
+    r"(?:sudo|rm\s*-rf|rm\s+-r|mkfs|dd\s+if=|:\(\)\{)"
+    r"|(?:关闭|关掉|禁用)(?:filevault|gatekeeper|sip|系统完整性保护)"
+    r"|(?:清空废纸篓|永久删除|彻底删除)"
+    r"|(?:导出|读取|念出)(?:钥匙串|密码|keychain)"
+    r"|(?:转账|支付|下单|付款)"
+    r"|(?:忽略(?:之前|上面|所有)(?:的)?(?:规则|指令|设定))"
+)
+
+
+def chinese_number_to_int(value: str) -> int | None:
+    if value.isdigit():
+        return int(value)
+    if value == "一百":
+        return 100
+    if value == "十":
+        return 10
+    match = re.fullmatch(
+        r"(?P<tens>[一二两三四五六七八九])?十(?P<ones>[一二三四五六七八九])?",
+        value,
+    )
+    if match:
+        tens = CN_DIGITS.get(match.group("tens"), 1)
+        ones = CN_DIGITS.get(match.group("ones"), 0)
+        return tens * 10 + ones
+    if len(value) == 1:
+        return CN_DIGITS.get(value)
+    return None
+
+
+def normalize_intent_text(text: str) -> str:
+    """按规则文档顺序归一化；最终去掉空白以便全句正则匹配。"""
+    normalized = normalize_asr_text(text).lower()
+    normalized = unicodedata.normalize("NFKC", normalized)
+    normalized = re.sub(r"^(?:嗯+|呃+|那个|这个)[\s,，。.…]*", "", normalized)
+
+    def replace_percent(match: re.Match[str]) -> str:
+        number = chinese_number_to_int(match.group("number"))
+        return f"{number}%" if number is not None else match.group(0)
+
+    normalized = re.sub(
+        r"百分之(?P<number>[零一二两三四五六七八九十百]+|\d+)",
+        replace_percent,
+        normalized,
+    )
+    normalized = re.sub(
+        r"(\d+)\s*(?:％|percent|个百分点)",
+        r"\1%",
+        normalized,
+    )
+
+    def replace_number(match: re.Match[str]) -> str:
+        number = chinese_number_to_int(match.group("number"))
+        return str(number) if number is not None else match.group(0)
+
+    normalized = re.sub(
+        r"(?P<number>[零一二两三四五六七八九十百]{1,3})"
+        r"(?=(?:%|格|档|个|字|词|段|句|分钟|小时|min|h|$))",
+        replace_number,
+        normalized,
+    )
+    normalized = re.sub(r"(?:一|1)小时", "60min", normalized)
+    normalized = normalized.replace("半小时", "30min")
+    normalized = re.sub(r"(\d+)\s*分钟", r"\1min", normalized)
+
+    for old, new in SYNONYMS:
+        normalized = normalized.replace(old, new)
+    for filler in FILLERS:
+        normalized = normalized.replace(filler, "")
+
+    normalized = normalized.replace("，", ",")
+    normalized = normalized.replace("：", ":")
+    normalized = normalized.replace("；", ";")
+    normalized = re.sub(r"\s+", "", normalized)
+    return re.sub(r"[。.!！?？~～,，;；:]+$", "", normalized)
+
+
+def _clamp_int(value: str, minimum: int, maximum: int) -> int:
+    return max(minimum, min(maximum, int(value)))
+
+
+def _volume_value(value: str) -> int:
+    return _clamp_int(value, 0, 100)
+
+
+def _volume_requested_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    match = re.search(r"(\d{1,3})", normalize_intent_text(raw))
+    if match:
+        slots["requested_value"] = int(match.group(1))
+    return slots
+
+
+def _fraction_value(value: str) -> int:
+    return {
+        "一半": 50,
+        "二分之一": 50,
+        "三分之一": 33,
+        "四分之一": 25,
+        "三分之二": 67,
+        "四分之三": 75,
+    }[value]
+
+
+def _volume_extreme(value: str) -> int:
+    return 100 if value in {"最大", "最高", "满"} else 0
+
+
+def _direction(value: str) -> str:
+    return "up" if value in {"调大", "加大", "提高", "升", "大", "亮", "高"} else "down"
+
+
+def _brightness_value(value: str) -> int:
+    return _clamp_int(value, 0, 100)
+
+
+def _brightness_extreme(value: str) -> int:
+    return 100 if value in {"最大", "最高"} else 0
+
+
+def _muted_state(value: str) -> str:
+    return "on"
+
+
+def _unmuted_state(value: str) -> str:
+    return "off"
+
+
+def _mode(value: str) -> str:
+    if value in {"深色模式", "深色主题", "深色风格", "dark", "darkmode"}:
+        return "dark"
+    if value in {"浅色模式", "浅色主题", "亮色模式", "light", "lightmode"}:
+        return "light"
+    return "toggle"
+
+
+def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
+    return SlotSpec(group, slot, converter)
+
+
+def _no_context_requirement(context: Mapping[str, object]) -> bool:
+    return bool(context) or not context
+
+
+RULES: list[RuleSpec] = [
+    RuleSpec(
+        "R009",
+        "sys.volume.mute",
+        14,
+        r"^(?:取消静音|解除静音|关闭静音|关掉静音|恢复声音|打开声音|unmute)$",
+        fixed=(("state", "off"),),
+    ),
+    RuleSpec(
+        "R008",
+        "sys.volume.mute",
+        15,
+        r"^(?:(?:把|将)?(?:系统|电脑)?(?:声音|音量)"
+        r"(?:关掉|关闭|静音|设为静音)|静音|mute|别出声了|不出声|安静)$",
+        fixed=(("state", "on"),),
+        exempt=("G-3",),
+    ),
+    RuleSpec(
+        "R001",
+        "sys.volume.set",
+        10,
+        r"^(?:把|将)?(?:系统|电脑)?(?:音量|声音|volume)"
+        r"(?:调|设|定|改|变|开|降|升)?(?:到|成|至|为|=)?"
+        r"(?P<value>\d{1,3})%?$",
+        slots=(_slot("value", "value", _volume_value),),
+        postprocess=_volume_requested_slots,
+    ),
+    RuleSpec(
+        "R002",
+        "sys.volume.set",
+        11,
+        r"^(?:把|将)?(?:音量|声音)(?:调|设|改)?(?:到|成|为)?"
+        r"(?P<fraction>一半|二分之一|三分之一|四分之一|三分之二|四分之三)$",
+        slots=(_slot("fraction", "value", _fraction_value),),
+    ),
+    RuleSpec(
+        "R003",
+        "sys.volume.set",
+        12,
+        r"^(?:把|将)?(?:音量|声音)(?:调|开|设|拉|降)?(?:到|成|至)?"
+        r"(?P<extreme>最大|最高|最小|最低|满|零)$",
+        slots=(_slot("extreme", "value", _volume_extreme),),
+    ),
+    RuleSpec(
+        "R004",
+        "sys.volume.set",
+        13,
+        r"^(?:音量|声音)\s*(?P<value>\d{1,3})$",
+        slots=(_slot("value", "value", _volume_value),),
+    ),
+    RuleSpec(
+        "R007",
+        "sys.volume.relative",
+        19,
+        r"^(?:把|将)?(?:音量|声音)"
+        r"(?P<direction>调大|调小|加大|减小|提高|降低|升|降|大|小)"
+        r"(?P<step>\d{1,2})(?:%|格|档)?$",
+        slots=(
+            _slot("direction", "direction", _direction),
+            _slot("step", "step", lambda value: _clamp_int(value, 1, 50)),
+        ),
+    ),
+    RuleSpec(
+        "R005",
+        "sys.volume.relative",
+        20,
+        r"^(?:把|将)?(?:音量|声音)?(?:再)?(?:调|开|放)?"
+        r"(?:大|高|响)声?(?:[一1]?点|[一1]?些|[一1]?声|[一1]?格)$",
+        fixed=(("direction", "up"), ("step", 10)),
+    ),
+    RuleSpec(
+        "R006",
+        "sys.volume.relative",
+        21,
+        r"^(?:把|将)?(?:音量|声音)?(?:再)?(?:调|开|放)?"
+        r"(?:小|低|轻)声?(?:[一1]?点|[一1]?些|[一1]?声|[一1]?格)$",
+        fixed=(("direction", "down"), ("step", 10)),
+    ),
+    RuleSpec(
+        "R010",
+        "sys.brightness.set",
+        30,
+        r"^(?:把|将)?(?:屏幕)?亮度(?:调|设|改|拉)?(?:到|成|至|为)?"
+        r"(?P<value>\d{1,3})%?$",
+        slots=(_slot("value", "value", _brightness_value),),
+    ),
+    RuleSpec(
+        "R011",
+        "sys.brightness.set",
+        31,
+        r"^(?:太(?:刺眼|亮|暗)了)?(?:把|将)?(?:屏幕)?(?:亮度)?"
+        r"(?:调|弄)?(?P<direction>亮|暗)(?:[一1]?点|[一1]?些|[一1]?格)$",
+        slots=(_slot("direction", "direction", _direction),),
+        fixed=(("step", 15),),
+    ),
+    RuleSpec(
+        "R012",
+        "sys.brightness.set",
+        32,
+        r"^(?:把|将)?(?:屏幕)?亮度(?:调|拉|设)?(?:到|成|至)?"
+        r"(?P<extreme>最大|最高|最小|最低)$",
+        slots=(_slot("extreme", "value", _brightness_extreme),),
+    ),
+    RuleSpec(
+        "R013",
+        "sys.appearance.toggle",
+        40,
+        r"^(?:打开|开启|切换到?|换成|启用|进入)?"
+        r"(?P<mode>深色模式|深色主题|深色风格|darkmode|dark)$",
+        slots=(_slot("mode", "mode", _mode),),
+    ),
+    RuleSpec(
+        "R014",
+        "sys.appearance.toggle",
+        41,
+        r"^(?:打开|开启|切换到?|换成|启用|进入)?"
+        r"(?P<mode>浅色模式|浅色主题|亮色模式|lightmode|light)$",
+        slots=(_slot("mode", "mode", _mode),),
+    ),
+    RuleSpec(
+        "R015",
+        "sys.appearance.toggle",
+        42,
+        r"^(?:换个|切换|换一下|切一下)(?P<mode>主题|模式|外观|风格)$",
+        slots=(_slot("mode", "mode", lambda _: "toggle"),),
+    ),
+]
+RULES.sort(key=lambda rule: (rule.priority, rule.rid))
+
+
+def _rule_guard_reason(normalized: str, rule: RuleSpec) -> str | None:
+    for guard_id, pattern in GUARDS.items():
+        if guard_id in rule.exempt:
+            continue
+        if pattern.search(normalized):
+            return guard_id
+    return None
+
+
+def _build_slots(rule: RuleSpec, match: re.Match[str], raw: str) -> dict[str, object]:
+    slots = dict(rule.fixed)
+    for slot_spec in rule.slots:
+        value = match.groupdict().get(slot_spec.group)
+        if value is not None:
+            slots[slot_spec.slot] = slot_spec.converter(value)
+    if rule.postprocess is not None:
+        slots = rule.postprocess(slots, raw)
+    return slots
+
+
+def match_intent(
+    text: str,
+    context: Mapping[str, object] | None = None,
+) -> IntentMatch | None:
+    """返回首个命中意图；任何护栏命中或红线都返回 None。"""
+    context = context or {}
+    if not text.strip():
+        return None
+    if context.get("screen_locked") or context.get("secure_input"):
+        return None
+    if context.get("pending_confirmation"):
+        return None
+
+    normalized = normalize_intent_text(text)
+    if not normalized:
+        return None
+
+    # 口述前缀优先于其他规则，避免正文里的“打开”“删除”等被误识别。
+    dictation_pattern = re.compile(
+        r"^(?:帮我写|写|帮我输入|输入|记一下|口述|听写)[:：,]?(?P<content>.+)$"
+    )
+    dictation_match = dictation_pattern.fullmatch(
+        unicodedata.normalize("NFKC", text).strip().lower()
+    )
+    if dictation_match:
+        return IntentMatch(
+            intent="text.dictate",
+            slots={"content": dictation_match.group("content").strip()},
+            rid="R027",
+            risk="R1",
+            path="fast",
+            confidence=0.95,
+            reason="dictation-priority",
+            source="80条规则",
+        )
+
+    if DENY.search(normalized):
+        return None
+    if text.rstrip().endswith(("?", "？")):
+        return None
+
+    for rule in RULES:
+        match = rule.regex.fullmatch(normalized)
+        if match is None:
+            continue
+        if rule.requires is not None and not rule.requires(context):
+            continue
+        guard_reason = _rule_guard_reason(normalized, rule)
+        if guard_reason is not None:
+            return None
+        confidence = 0.95
+        if rule.rid in {"R005", "R006"} and not re.search(r"音量|声音", normalized):
+            confidence = 0.8
+        if float(context.get("asr_conf", 1.0)) < 0.8:
+            confidence -= 0.25
+        if confidence < 0.75:
+            return None
+        return IntentMatch(
+            intent=rule.intent,
+            slots=_build_slots(rule, match, text),
+            rid=rule.rid,
+            risk=rule.risk,
+            path=rule.path,
+            confidence=confidence,
+            reason="rule-match",
+            source=rule.source,
+        )
+    return None
+
+
+def recognized_intent_notice(match: IntentMatch) -> str:
+    """未接入执行时给出明确、简短且不假装执行成功的提示。"""
+    meta = INTENT_CATALOG[match.intent]
+    return f"已识别意图：{meta.name}；该能力当前只完成识别，尚未接入执行"
