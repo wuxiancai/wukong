@@ -53,6 +53,14 @@ class PipelineTest(unittest.TestCase):
         ):
             main.read_clipboard_text()
 
+    def test_read_clipboard_text_turns_decode_error_into_generic_failure(self) -> None:
+        decode_error = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid")
+        with (
+            patch.object(main.subprocess, "run", side_effect=decode_error),
+            self.assertRaisesRegex(RuntimeError, "^读取剪贴板失败$"),
+        ):
+            main.read_clipboard_text()
+
     def test_read_clipboard_accepts_common_asr_variants(self) -> None:
         variants = [
             "朗读一下简贴版商的内容",
@@ -94,6 +102,7 @@ class PipelineTest(unittest.TestCase):
     def test_short_clipboard_read_is_spoken_without_exposing_body(self) -> None:
         audio_path = Path("reports/recording.wav")
         clipboard_text = "这是剪贴板测试正文"
+        state = main.SessionState(last_reply="既有回复")
 
         with (
             patch.object(main, "record_audio", return_value=audio_path),
@@ -118,13 +127,14 @@ class PipelineTest(unittest.TestCase):
         ):
             output = io.StringIO()
             with redirect_stdout(output):
-                main.run_voice_turn(main.SessionState())
+                main.run_voice_turn(state)
 
         chat.assert_not_called()
         speak.assert_called_once_with(clipboard_text)
         rendered = output.getvalue()
         self.assertIn("剪贴板共 9 个字符", rendered)
         self.assertNotIn(clipboard_text, rendered)
+        self.assertEqual(state.last_reply, "既有回复")
 
     def test_previous_reply_read_replays_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -133,11 +143,11 @@ class PipelineTest(unittest.TestCase):
         with (
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="读一下上一条回复"),
-            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "handle_volume_command", return_value=None) as volume,
             patch.object(main, "is_probable_volume_command", return_value=False),
-            patch.object(main, "handle_status_query", return_value=None),
-            patch.object(main, "handle_file_find", return_value=None),
-            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "handle_status_query", return_value=None) as status,
+            patch.object(main, "handle_file_find", return_value=None) as file_find,
+            patch.object(main, "handle_shortcut_list", return_value=None) as shortcuts,
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
         ):
@@ -146,11 +156,15 @@ class PipelineTest(unittest.TestCase):
 
         chat.assert_not_called()
         speak.assert_called_once_with("上一条助手回复")
+        volume.assert_not_called()
+        status.assert_not_called()
+        file_find.assert_not_called()
+        shortcuts.assert_not_called()
 
     def test_long_clipboard_waits_for_full_read_confirmation(self) -> None:
         audio_path = Path("reports/recording.wav")
         clipboard_text = "长" * 501
-        state = main.SessionState()
+        state = main.SessionState(last_reply="既有回复")
 
         with (
             patch.object(main, "record_audio", return_value=audio_path),
@@ -175,11 +189,12 @@ class PipelineTest(unittest.TestCase):
             [call(prompt), call(clipboard_text)],
         )
         self.assertIsNone(state.pending_read_text)
+        self.assertEqual(state.last_reply, "既有回复")
 
     def test_cancel_discards_pending_clipboard(self) -> None:
         audio_path = Path("reports/recording.wav")
         clipboard_text = "长" * 501
-        state = main.SessionState()
+        state = main.SessionState(last_reply="既有回复")
 
         with (
             patch.object(main, "record_audio", return_value=audio_path),
@@ -198,6 +213,7 @@ class PipelineTest(unittest.TestCase):
         self.assertNotIn(call(clipboard_text), speak.call_args_list)
         self.assertIn(call("已取消朗读"), speak.call_args_list)
         self.assertIsNone(state.pending_read_text)
+        self.assertEqual(state.last_reply, "既有回复")
 
     def test_unrelated_command_discards_pending_clipboard(self) -> None:
         audio_path = Path("reports/recording.wav")

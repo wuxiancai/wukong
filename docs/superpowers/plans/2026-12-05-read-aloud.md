@@ -12,7 +12,7 @@
 
 **Approval:** 产品负责人于 2026-12-05 批准计划，选择 Native 执行。
 
-**Status:** 完成。Task 1 实现通过；Task 2 修复中文 ASR 漂移和提示词回显，短文本与 624 字长文本“不读/全读”均真实验收通过。
+**Status:** 独立复审发现 `say` 选项注入与异常泄漏，已修复并完成 84 项回归；等待修复后的短文本真实听感复验和最终 tag。
 
 ## Global Constraints
 
@@ -257,23 +257,23 @@ git commit -m "feat: 增加剪贴板朗读"
 - Consumes: Task 1 implementation and automated evidence.
 - Produces: T29 `PASSED` evidence, updated current capability docs and `task-t29-read-aloud` annotated tag.
 
-- [x] **Step 1: Run the real short-text acceptance**
+- [ ] **Step 1: Run the real short-text acceptance**
 
 Product owner copies a non-sensitive short text, runs `python main.py`, says “朗读剪贴板内容”，and confirms the spoken text matches while the terminal does not print the body.
 
-- [x] **Step 2: Run the real long-text acceptance**
+- [ ] **Step 2: Run the real long-text acceptance**
 
 Product owner copies a non-sensitive text longer than 500 characters, verifies no immediate read, then tests “不读” and “全读”.
 
-- [x] **Step 3: Record actual acceptance evidence**
+- [ ] **Step 3: Record actual acceptance evidence**
 
 Update `docs/TEST-REPORT.md` with the exact command, environment, observed result categories and any missing evidence. Do not copy the clipboard body into the report.
 
-- [x] **Step 4: Update task and current-state documents**
+- [ ] **Step 4: Update task and current-state documents**
 
 Mark T29 `PASSED` with actual time, result, evidence and tag. Update `GOAL.md`, `HANDOFF.md`, `README.md`, `WAITING_USER.md` and `SAFE-FEATURE-BACKLOG.md` to describe the safe subset only.
 
-- [x] **Step 5: Run final verification**
+- [ ] **Step 5: Run final verification**
 
 ```bash
 source .venv/bin/activate
@@ -285,7 +285,7 @@ git diff --check
 
 Expected: full regression passes, state check has no output and diff check has no errors.
 
-- [x] **Step 6: Commit documents and create annotated tag**
+- [ ] **Step 6: Commit documents and create annotated tag**
 
 ```bash
 git add README.md docs

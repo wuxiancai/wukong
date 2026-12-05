@@ -1,6 +1,6 @@
 # 安全范围独立审查
 
-最后更新：2026-12-05 06:32:18（Asia/Shanghai）
+最后更新：2026-12-05 09:41:24（Asia/Shanghai）
 
 ## 第一轮审查
 
@@ -42,3 +42,22 @@
 ## 结论
 
 两轮审查均未发现 Critical。所有 Important 已修复；当前无剩余的、不依赖私有 API/TCC/高风险验证的完整功能项。保留一个 Minor 观察：`mdfind` 结果仍先完整收集再摘要。
+
+## T29 第三轮审查
+
+- 基线：`afe7909..9c15e75`
+- 范围：T29 剪贴板/上一条回复朗读、长文本确认、ASR 提示与命令归一化
+- 方式：独立 subagent 只读审查；未编辑或提交文件
+
+| 严重度 | 问题 | 处理 |
+|---|---|---|
+| Critical | 剪贴板正文作为 `say` 命令行参数，`-f/-o` 开头会被当作选项 | 改为 `say -v <voice> -f -`，正文只通过 stdin；新增选项样式正文回归和真实 `say` AIFF 输出探针 |
+| Important | `say` 失败时把子进程 stdout/stderr 拼进异常，可能泄漏正文 | 改为通用 `say 朗读失败`，新增 canary 不泄漏测试 |
+| Important | 隐私测试未锁定 `last_reply` 和上一动作不执行 | 增加 sentinel、动作处理器负向调用和剪贴板正文不覆盖测试 |
+| Important | `pbpaste` 解码异常会越过中文提示 | 捕获 `UnicodeError` 并映射为“读取剪贴板失败” |
+| Important | 验收报告把可覆盖的临时录音当作永久证据 | 标记临时产物已被覆盖，不作为可复核磁盘证据 |
+| Important | 审查时尚无最终 tag | 复审修复后的真实听感通过后，在最终 commit 创建 `task-t29-read-aloud` |
+| Minor | `run_voice_turn()` 对 `speech_text` 未再次检查静音状态 | 正常状态迁移难以触发；保留观察 |
+| Minor | “剪贴板里的文字”等自然明确变体尚未覆盖 | 当前不扩展为通用模糊匹配；保留观察 |
+
+当前结论：Critical/Important 已修复并有 RED→GREEN 证据；等待修复后的短文本真实听感复验和最终 annotated tag。

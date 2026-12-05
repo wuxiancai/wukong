@@ -234,15 +234,18 @@ def speak_text(
     if not say_command.is_file() or not os.access(say_command, os.X_OK):
         raise RuntimeError(f"找不到可执行的 say 命令：{say_command}")
 
-    completed = subprocess.run(
-        [str(say_command), "-v", voice, text],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        completed = subprocess.run(
+            [str(say_command), "-v", voice, "-f", "-"],
+            input=text,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise RuntimeError("say 朗读失败") from exc
     if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout).strip()
-        raise RuntimeError(f"say 朗读失败：{detail}")
+        raise RuntimeError("say 朗读失败")
 
 
 def load_env_file(path: Path) -> None:
@@ -438,7 +441,7 @@ def read_clipboard_text(*, pbpaste_command: Path = PBPASTE_COMMAND) -> str:
             text=True,
             check=False,
         )
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise RuntimeError("读取剪贴板失败") from exc
     if completed.returncode != 0:
         raise RuntimeError("读取剪贴板失败")
