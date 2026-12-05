@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t44"></a>
+### T44 屏幕总结、解释与可溯源问答 · 修改时间 2026-12-06 01:02:37（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:02:37（Asia/Shanghai）
+- 范围：复用当前窗口捕获/OCR/脱敏，接入 `screen.summarize`、`screen.explain`、`screen.qa`，使用现有 LLM 和固定低温 prompt。
+- 明确不做：不上传未脱敏文本、不保存屏幕原文、不允许找不到时推测、不新增供应商。
+- 直接前置：T43
+- 写入路径：`screen_context.py`、`main.py`、`permissions.py`、`tests/test_screen_context.py`、`tests/test_llm.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_screen_context.py tests/test_pipeline.py tests/test_llm.py -q`、`make test`。
+- 验证结果：总结、解释和问答均只使用 `read_current_window_text()` 返回的脱敏文本；上下文超过 12000 字截断；空屏幕不调用 LLM，直接返回“没找到”；权限和 LLM 失败均明确降级。
+- LLM 稳定性：同一脱敏屏幕文本和问题连续调用现有服务商 3 次，均返回“2026年12月20日”；实现固定 `temperature=0`。
+- 自动回归：定向测试 59 项、14 个子用例通过；`make test` 通过，208 项测试及 860 个子用例通过。
+- Tag：`task-t44-screen-context`
+- 证据：`tests/test_screen_context.py`、`tests/test_llm.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
+
 <a id="t43"></a>
 ### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 01:00:07（Asia/Shanghai）
 
@@ -44,17 +60,6 @@
 - 写入路径：`orchestration.py`、`main.py`、`permissions.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/orchestration.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
 - 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
 - Tag：`task-t45-cross-app-transfer`（完成后创建）
-
-<a id="t44"></a>
-### T44 屏幕总结、解释与可溯源问答 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：复用当前窗口捕获/OCR/脱敏，接入 `screen.summarize`、`screen.explain`、`screen.qa`，使用现有 LLM 和固定低温 prompt。
-- 明确不做：不上传未脱敏文本、不保存屏幕原文、不允许找不到时推测、不新增供应商。
-- 直接前置：T43
-- 写入路径：`orchestration.py`、`main.py`、`permissions.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
-- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`。
-- Tag：`task-t44-screen-context`（完成后创建）
 
 <a id="t43"></a>
 ### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 00:54:05（Asia/Shanghai）

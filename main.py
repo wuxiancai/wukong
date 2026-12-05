@@ -59,6 +59,7 @@ from orchestration import (
     start_plan_session,
 )
 from orchestration_actions import ExistingActionExecutor
+from screen_context import handle_screen_context_command
 from permissions import (
     PermissionCommandResult,
     handle_accessibility_command,
@@ -456,6 +457,40 @@ def chat_completion(text: str, config: LLMConfig | None = None) -> str:
     return content.strip()
 
 
+def chat_from_system_prompt(
+    system_prompt: str,
+    user_text: str,
+    config: LLMConfig | None = None,
+) -> str:
+    """使用固定低温配置回答已有本地上下文，不新增供应商。"""
+    system_prompt = system_prompt.strip()
+    user_text = user_text.strip()
+    if not system_prompt or not user_text:
+        raise RuntimeError("LLM 上下文不能为空")
+    config = config or get_llm_config()
+    result = request_json(
+        "POST",
+        f"{config.base_url}/chat/completions",
+        api_key=config.api_key,
+        payload={
+            "model": config.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_text},
+            ],
+            "temperature": 0,
+            "stream": False,
+        },
+    )
+    try:
+        content = result["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("LLM API 返回了空回复")
+    return content.strip()
+
+
 def classify_text(text: str) -> dict[str, object]:
     """供命令行验收 Top 50 意图识别，不执行命中的系统操作。"""
     correction = correct_command_text(text)
@@ -824,6 +859,25 @@ def run_voice_turn(state: SessionState) -> bool:
             else:
                 print("正在朗读...")
                 speak_text(vision_result.speech_text)
+        return True
+
+    screen_context_result = handle_screen_context_command(
+        intent_match,
+        chat_from_system_prompt,
+    )
+    if screen_context_result.handled:
+        print("命中屏幕理解")
+        if screen_context_result.message is not None:
+            print(f"助手回复：{screen_context_result.message}")
+        state.last_reply = (
+            screen_context_result.message or screen_context_result.speech_text
+        )
+        if screen_context_result.speech_text is not None:
+            if state.silent_mode:
+                print("[静音模式] 跳过语音朗读")
+            else:
+                print("正在朗读屏幕理解结果...")
+                speak_text(screen_context_result.speech_text)
         return True
 
     if intent_match is not None and intent_match.intent == "agent.multi_action":

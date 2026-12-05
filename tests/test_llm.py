@@ -93,6 +93,35 @@ class LLMTest(unittest.TestCase):
         self.assertEqual(payload["messages"][1]["content"], "你好")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
 
+    def test_context_completion_uses_temperature_zero(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        captured_request = None
+
+        def fake_urlopen(request: object, timeout: int) -> FakeResponse:
+            nonlocal captured_request
+            captured_request = request
+            return FakeResponse(
+                {"choices": [{"message": {"content": "2026年12月20日"}}]}
+            )
+
+        with patch("main.urlopen", side_effect=fake_urlopen):
+            reply = main.chat_from_system_prompt(
+                "只依据屏幕文字回答。",
+                "屏幕文字：截止日期 2026-12-20",
+                config,
+            )
+
+        self.assertEqual(reply, "2026年12月20日")
+        payload = json.loads(captured_request.data.decode("utf-8"))
+        self.assertEqual(payload["temperature"], 0)
+        self.assertEqual(payload["messages"][0]["content"], "只依据屏幕文字回答。")
+        self.assertIn("2026-12-20", payload["messages"][1]["content"])
+
     def test_list_models_returns_sorted_ids(self) -> None:
         config = main.LLMConfig(
             provider="qwen",

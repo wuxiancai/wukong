@@ -1,6 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:00:07（Asia/Shanghai）
+最后更新：2026-12-06 01:02:37（Asia/Shanghai）
+
+<a id="t44"></a>
+
+## T44 屏幕总结、解释与可溯源问答
+
+- 新增 `screen_context.py`，只接收 `read_current_window_text()` 的脱敏文本；屏幕原文不写入会话状态、日志或报告。
+- 固定 system prompt 要求只能依据屏幕文字回答、找不到只回答“没找到”、禁止推测；上下文超过 12000 字时截断并明确标注。
+- `screen.summarize`、`screen.explain`、`screen.qa` 已接入现有 LLM，请求固定 `temperature=0`，未引入供应商。
+- 空屏幕不调用 LLM；屏幕权限失败、OCR 失败和 LLM 失败均返回明确中文提示。
+- 稳定性探针：同一脱敏屏幕文本和问题连续请求 3 次，均返回“2026年12月20日”。
+- `.venv/bin/python -m pytest tests/test_screen_context.py tests/test_pipeline.py tests/test_llm.py -q` 通过：59 项测试、14 个子用例通过。
+- `make test` 通过：208 项测试、860 个子用例通过。
 
 <a id="t43"></a>
 

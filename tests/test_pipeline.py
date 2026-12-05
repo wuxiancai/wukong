@@ -10,6 +10,7 @@ from unittest.mock import Mock, call, patch
 
 import main
 from orchestration import StepOutcome
+from screen_context import ScreenContextResult
 
 
 class PipelineTest(unittest.TestCase):
@@ -52,6 +53,13 @@ class PipelineTest(unittest.TestCase):
                 return_value=lambda step, shared: StepOutcome.success(
                     f"{step.description}完成"
                 ),
+            )
+        )
+        self.screen_context_command = self.enterContext(
+            patch.object(
+                main,
+                "handle_screen_context_command",
+                return_value=ScreenContextResult(handled=False),
             )
         )
 
@@ -319,6 +327,41 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("继续多步编排", second_output.getvalue())
         self.assertIn("任务完成：2/2", second_output.getvalue())
         chat.assert_not_called()
+
+    def test_screen_qa_uses_screen_context_without_generic_chat(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="这页里提到的截止时间是哪天",
+            ),
+            patch.object(
+                main,
+                "handle_screen_context_command",
+                return_value=ScreenContextResult(
+                    handled=True,
+                    message="屏幕回答：2026年12月20日",
+                    speech_text="2026年12月20日",
+                    succeeded=True,
+                    kind="screen_context",
+                ),
+            ) as screen_context,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        screen_context.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("2026年12月20日")
+        self.assertIn("命中屏幕理解", output.getvalue())
 
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

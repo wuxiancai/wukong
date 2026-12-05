@@ -381,6 +381,12 @@ class PermissionCommandResult:
     succeeded: bool = True
 
 
+@dataclass(frozen=True)
+class ScreenText:
+    label: str
+    text: str
+
+
 def _intent_value(match: object | None, name: str) -> object | None:
     if match is None:
         return None
@@ -596,6 +602,26 @@ def handle_screen_capture_command(
     )
 
 
+def read_current_window_text(
+    *,
+    runner: CommandRunner | None = None,
+) -> ScreenText:
+    """读取当前窗口文字并只在返回前暴露脱敏结果。"""
+    runner = runner or NativePermissionRunner()
+    with TemporaryDirectory(prefix="dasheng-ocr-", dir=PROJECT_ROOT) as temp_dir:
+        output_path = Path(temp_dir) / "window.png"
+        window = capture_window_info(runner=runner)
+        label = str(window.get("title") or window.get("app") or "当前窗口")
+        print(f"正在读取 {label}")
+        result = capture_window_ocr(output_path, runner=runner)
+        raw_text = result.get("text")
+        if not isinstance(raw_text, str):
+            raise RuntimeError("OCR 返回格式错误")
+
+    redacted = redact_sensitive_text(raw_text).strip()
+    return ScreenText(label=label, text=redacted)
+
+
 def handle_vision_command(
     intent_match: object | None,
     *,
@@ -615,42 +641,32 @@ def handle_vision_command(
             succeeded=False,
         )
 
-    runner = runner or NativePermissionRunner()
-    with TemporaryDirectory(prefix="dasheng-ocr-", dir=PROJECT_ROOT) as temp_dir:
-        output_path = Path(temp_dir) / "window.png"
-        try:
-            window = capture_window_info(runner=runner)
-            label = str(window.get("title") or window.get("app") or "当前窗口")
-            print(f"正在读取 {label}")
-            result = capture_window_ocr(output_path, runner=runner)
-            raw_text = result.get("text")
-            if not isinstance(raw_text, str):
-                raise RuntimeError("OCR 返回格式错误")
-        except PermissionUnavailable as exc:
-            message = (
-                vision_message(exc)
-                if exc.permission == "vision"
-                else screen_capture_message(exc)
-            )
-            return PermissionCommandResult(
-                handled=True,
-                message=message,
-                speech_text=message,
-                kind="vision_ocr",
-                succeeded=False,
-            )
-        except (OSError, RuntimeError):
-            message = "读取当前窗口文字失败，请稍后重试"
-            return PermissionCommandResult(
-                handled=True,
-                message=message,
-                speech_text=message,
-                kind="vision_ocr",
-                succeeded=False,
-            )
+    try:
+        screen = read_current_window_text(runner=runner)
+    except PermissionUnavailable as exc:
+        message = (
+            vision_message(exc)
+            if exc.permission == "vision"
+            else screen_capture_message(exc)
+        )
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="vision_ocr",
+            succeeded=False,
+        )
+    except (OSError, RuntimeError):
+        message = "读取当前窗口文字失败，请稍后重试"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="vision_ocr",
+            succeeded=False,
+        )
 
-    redacted = redact_sensitive_text(raw_text).strip()
-    if not redacted:
+    if not screen.text:
         message = "当前窗口没有识别到文字"
         return PermissionCommandResult(
             handled=True,
@@ -659,12 +675,16 @@ def handle_vision_command(
             kind="vision_ocr",
             succeeded=False,
         )
-    preview = redacted if len(redacted) <= 2000 else f"{redacted[:2000]}\n[内容已截断]"
+    preview = (
+        screen.text
+        if len(screen.text) <= 2000
+        else f"{screen.text[:2000]}\n[内容已截断]"
+    )
     message = f"当前窗口文字（已脱敏）：\n{preview}"
     return PermissionCommandResult(
         handled=True,
         message=message,
-        speech_text=f"已提取当前窗口文字，共 {len(redacted)} 个字符",
+        speech_text=f"已提取当前窗口文字，共 {len(screen.text)} 个字符",
         kind="vision_ocr",
     )
 
