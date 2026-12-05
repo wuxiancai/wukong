@@ -68,7 +68,7 @@ T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子�
 | 45 | `agent.stop` | WAITING_USER | T51 已有流式接口和本地监听；TTS 共存时实时命中率/延迟未达标 |
 | 46 | `session.control` | PARTIAL_SAFE | T28 已完成连续会话、静音/恢复朗读、重播和退出；语速、详细程度和朗读中打断仍需单独授权 |
 | 47 | `file.find` | PARTIAL_SAFE | 已完成名称、位置、kind 和时间过滤及前三项摘要；HUD 列表属于排除的 GUI 能力 |
-| 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |
+| 48 | `file.open` | PARTIAL_SAFE | T52 已支持白名单文件夹、用户目录内唯一文件和显式路径；指定 App 打开未实现 |
 | 49 | `file.organize` | EXCLUDED_RISK | 批量文件写入和高风险 |
 | 50 | `file.trash` | EXCLUDED_RISK | 删除到废纸篓，R3 |
 

@@ -49,6 +49,7 @@ from fastpath import (
     handle_app_open,
     handle_browser_search,
     handle_file_find,
+    handle_file_open,
     handle_shortcut_list,
     handle_status_query,
     handle_volume_command,
@@ -1090,6 +1091,12 @@ def run_voice_turn(state: SessionState) -> bool:
     if browser_reply is not None:
         print("命中浏览器搜索快路径")
         respond(browser_reply, state, speaking_label="正在朗读结果...")
+        return True
+
+    file_open_reply = handle_file_open(intent_match, working_transcript)
+    if file_open_reply is not None:
+        print("命中文件打开快路径")
+        respond(file_open_reply, state, speaking_label="正在朗读结果...")
         return True
 
     # 只有未识别或明确为 app.open 时才进入宽泛应用解析，避免吞掉其他意图。

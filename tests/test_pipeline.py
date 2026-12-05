@@ -164,6 +164,35 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once_with("已在 Google 搜索")
         self.assertIn("命中浏览器搜索快路径", output.getvalue())
 
+    def test_file_open_skips_llm_and_reports_opened_target(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="打开下载文件夹",
+            ),
+            patch.object(
+                main,
+                "handle_file_open",
+                return_value="已打开 Downloads",
+            ) as file_open,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        file_open.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已打开 Downloads")
+        self.assertIn("命中文件打开快路径", output.getvalue())
+
     def test_dictation_prefix_takes_priority_over_app_open_and_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
         transcript = "帮我写：打开 Safari 然后搜索天气"

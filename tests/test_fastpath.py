@@ -2,6 +2,7 @@ import subprocess
 import tempfile
 import unittest
 from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -1113,6 +1114,90 @@ class FastpathTest(unittest.TestCase):
         self.assertIsNone(
             fastpath.handle_shortcut_run(
                 SimpleNamespace(intent="shortcut.list", slots={})
+            )
+        )
+
+    def test_file_open_whitelisted_folder_uses_absolute_path(self) -> None:
+        match = SimpleNamespace(
+            intent="file.open",
+            slots={"target_type": "folder", "path": "downloads"},
+        )
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_file_open(match, "打开下载文件夹")
+
+        self.assertEqual(reply, "已打开 Downloads")
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/bin/open", str(Path.home() / "Downloads")],
+        )
+
+    def test_file_open_direct_path_uses_default_app(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path.home()) as temp_dir:
+            target = Path(temp_dir) / "sample.md"
+            target.write_text("sample", encoding="utf-8")
+            match = SimpleNamespace(
+                intent="file.open",
+                slots={"target_type": "file", "query": "sample.md"},
+            )
+            with patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run:
+                reply = fastpath.handle_file_open(
+                    match,
+                    f"打开 {target}",
+                )
+
+        self.assertEqual(reply, "已打开 sample.md")
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/bin/open", str(target.resolve())],
+        )
+
+    def test_file_open_rejects_paths_outside_allowed_roots(self) -> None:
+        match = SimpleNamespace(
+            intent="file.open",
+            slots={"target_type": "file", "query": "/etc/passwd"},
+        )
+
+        reply = fastpath.handle_file_open(match, "打开 /etc/passwd")
+
+        self.assertEqual(reply, "打开文件失败，请检查路径或默认 App")
+
+    def test_file_open_requires_unique_search_result(self) -> None:
+        match = SimpleNamespace(
+            intent="file.open",
+            slots={"target_type": "file", "query": "README 文件"},
+        )
+        with patch(
+            "fastpath.run_readonly_command",
+            return_value="/Users/wuxiancai/a/README.md\n/Users/wuxiancai/b/README.md\n",
+        ), patch(
+            "fastpath.resolve_open_path",
+            side_effect=lambda path: path,
+        ):
+            reply = fastpath.handle_file_open(match, "打开 README 文件")
+
+        self.assertEqual(reply, "找到多个匹配文件，请说出完整路径")
+
+    def test_file_open_no_result_is_explicit(self) -> None:
+        match = SimpleNamespace(
+            intent="file.open",
+            slots={"target_type": "file", "query": "不存在文件"},
+        )
+        with patch("fastpath.run_readonly_command", return_value=""):
+            reply = fastpath.handle_file_open(match, "打开不存在文件")
+
+        self.assertEqual(reply, "没有找到要打开的文件")
+
+    def test_file_open_ignores_other_intents(self) -> None:
+        self.assertIsNone(
+            fastpath.handle_file_open(
+                SimpleNamespace(intent="file.find", slots={}),
+                "找一下 README",
             )
         )
 

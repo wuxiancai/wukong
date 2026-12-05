@@ -37,6 +37,14 @@ SEARCH_ENGINE_LABELS = {
     "baidu": "百度",
 }
 DEFAULT_SEARCH_ENGINE = "google"
+FILE_OPEN_ROOTS = (Path.home(), Path("/Applications"))
+FOLDER_TARGETS = {
+    "downloads": Path.home() / "Downloads",
+    "desktop": Path.home() / "Desktop",
+    "documents": Path.home() / "Documents",
+    "applications": Path("/Applications"),
+    "finder": Path("/System/Library/CoreServices/Finder.app"),
+}
 APP_ALIASES = {
     "终端": "Terminal",
     "命令行": "Terminal",
@@ -467,6 +475,120 @@ def handle_browser_search(
         return "浏览器搜索失败，请稍后重试"
     label = SEARCH_ENGINE_LABELS.get(engine, SEARCH_ENGINE_LABELS[DEFAULT_SEARCH_ENGINE])
     return f"已在 {label} 搜索"
+
+
+def resolve_open_path(path: Path) -> Path:
+    """解析并限制在用户目录或 Applications 下的存在路径。"""
+    try:
+        resolved = path.expanduser().resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise RuntimeError("目标不存在") from exc
+    if not any(
+        resolved == root or root in resolved.parents
+        for root in FILE_OPEN_ROOTS
+    ):
+        raise RuntimeError("目标路径不在允许范围")
+    if not (resolved.is_file() or resolved.is_dir()):
+        raise RuntimeError("目标类型不支持")
+    return resolved
+
+
+def open_local_path(path: Path, *, open_command: Path = OPEN) -> None:
+    resolved = resolve_open_path(path)
+    try:
+        completed = subprocess.run(
+            [str(open_command), str(resolved)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("打开文件失败") from exc
+    except OSError as exc:
+        raise RuntimeError("打开文件失败") from exc
+    if completed.returncode != 0:
+        raise RuntimeError("打开文件失败")
+
+
+def _direct_open_path(text: str) -> Path | None:
+    normalized = unicodedata.normalize("NFKC", text).strip()
+    normalized = re.sub(r"^(?:打开|open)\s*", "", normalized, flags=re.IGNORECASE)
+    normalized = normalized.strip("『」「\"'‘’“” ")
+    if not normalized.startswith("/"):
+        return None
+    return Path(normalized)
+
+
+def _find_unique_open_path(query: str) -> tuple[Path | None, int]:
+    term = re.sub(
+        r"(?:文件|文件夹|文档)$",
+        "",
+        normalize_text(query),
+    ).strip()
+    if not term or term in {"刚才找到的", "刚才那个", "刚才的"}:
+        return None, 0
+    output = run_readonly_command(
+        [
+            str(MDFIND),
+            "-onlyin",
+            str(Path.home()),
+            "-name",
+            term,
+        ],
+        failure_prefix="文件查找失败",
+    )
+    candidates: set[Path] = set()
+    for line in output.splitlines():
+        raw = line.strip()
+        if not raw:
+            continue
+        path = Path(raw)
+        try:
+            resolved = resolve_open_path(path)
+        except RuntimeError:
+            continue
+        candidates.add(resolved)
+    if len(candidates) == 1:
+        return next(iter(candidates)), 1
+    return None, len(candidates)
+
+
+def handle_file_open(
+    intent_match: object | None,
+    text: str,
+    *,
+    open_command: Path = OPEN,
+) -> str | None:
+    if getattr(intent_match, "intent", None) != "file.open":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    if not isinstance(slots, dict):
+        return "文件打开参数无效"
+    if slots.get("app"):
+        return "暂不支持指定 App 打开文件"
+
+    if slots.get("target_type") == "folder":
+        target = FOLDER_TARGETS.get(str(slots.get("path") or ""))
+        if target is None:
+            return "不支持的文件夹目标"
+    else:
+        target = _direct_open_path(text)
+        if target is None:
+            query = slots.get("query")
+            if not isinstance(query, str) or not query.strip():
+                return "请说出要打开的完整文件路径"
+            target, count = _find_unique_open_path(query)
+            if target is None:
+                if count > 1:
+                    return "找到多个匹配文件，请说出完整路径"
+                return "没有找到要打开的文件"
+
+    try:
+        open_local_path(target, open_command=open_command)
+    except RuntimeError:
+        return "打开文件失败，请检查路径或默认 App"
+    return f"已打开 {target.name}"
 
 
 def is_guarded(text: str) -> bool:

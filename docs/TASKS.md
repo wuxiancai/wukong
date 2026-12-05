@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t52"></a>
+### T52 安全打开文件与文件夹 · 修改时间 2026-12-06 02:07:14（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 02:07:14（Asia/Shanghai）
+- 范围：实现 Top 50 `48 file.open`；打开白名单文件夹或唯一、存在且位于用户目录内的文件/文件夹。
+- 明确不做：不打开不存在的路径、不猜测多个搜索结果、不执行文件、不移动/删除/修改文件，不使用 shell 拼接。
+- 直接前置：T47；产品负责人要求完成剩余文件打开项。
+- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_fastpath.py tests/test_pipeline.py -q`、`make test`、真实打开项目 README。
+- 验证结果：白名单文件夹解析为绝对路径；显式路径只允许 `/Users/wuxiancai` 或 `/Applications` 下存在文件/文件夹；搜索结果必须唯一；多个结果、路径不存在和越界路径明确拒绝。
+- 现场验收：真实打开 `/Users/wuxiancai/Documents/ChatGPT/wukong/README.md`，产品负责人确认默认 App 或 Finder 已打开。
+- 自动回归：定向测试 133 项、54 个子用例通过；`make test` 通过，264 项测试及 870 个子用例通过。
+- Tag：`task-t52-file-open`
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、产品负责人 2026-12-06 弹窗选择“已打开”。
+
 <a id="t51"></a>
 ### T51 流式中止与朗读中打断 · 修改时间 2026-12-06 02:03:16（Asia/Shanghai）
 

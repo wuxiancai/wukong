@@ -94,6 +94,7 @@ T41 Vision OCR 的最终交付是：
 - T49 结果：持久化语音别名已完成。产品负责人确认“测试时间 → 现在几点”，真实 `.dasheng/aliases.json` 权限为 `0600` 且可重新加载解析。完整回归 240 项、870 个子用例通过。
 - T50 结果：编排动作撤销安全子集已完成；真实音量从 56 调到 37 后逆序恢复为 56/未静音，窗口 frame 恢复由同一机制覆盖。完整回归 249 项、870 个子用例通过。
 - T51 进展：流式 ASR 接口、Whisper 分块后端、Apple Speech 本地监听和 `say` 终止已实现；一次真实检测成功但延迟约 21 秒，后续两轮未稳定命中。实时打断保持 `WAITING_USER`。
+- T52 结果：安全文件打开已完成，白名单文件夹和用户目录内唯一文件/文件夹可打开；越界、缺失和歧义路径拒绝。README 现场验收通过。完整回归 264 项、870 个子用例通过。
 - T45 结果：跨 App 安全搬运已完成，支持选中文本/窗口 OCR 来源、可选 LLM 变换、高风险确认、目标 App 激活、写入和回读校验；不发送、不退出、不替换。真实用户 App 写入未执行，自动测试使用隔离依赖验证。完整回归 217 项、860 个子用例通过，见 [编排报告](../reports/orchestration.md)。
 - T44 结果：当前窗口总结、解释和可溯源问答已接入；只发送脱敏 OCR 文本，固定 `temperature=0`，空屏幕直接返回“没找到”。固定输入连续 3 次事实一致；完整回归 208 项、860 个子用例通过。
 - T43 结果：多动作计划、展示、顺序执行、失败停止、高风险逐步确认和一次澄清已完成。20 条 2–5 步 fixture 全部计划正确并执行成功，合成成功率 20/20；完整回归 200 项、860 个子用例通过。
@@ -107,7 +108,7 @@ T41 Vision OCR 的最终交付是：
 - T34 结果：默认为 macOS `say` 的 Tingting 本机朗读，转写继续使用 Whisper large-v3-turbo，见 [T34](TASKS.md#t34)。
 - 历史 T32：Whisper large-v3-turbo 和 MLX-Audio／Qwen3-TTS 8-bit 链路的验收见 [T32](TASKS.md#t32)。
 - T33 结果：当前链路的 20 轮延迟测量完成，两类路径均超出 SP-07 首声预算，转写耗时最高。详见 [延迟报告](../reports/latency.md)。
-- 当前任务：Top 50 `48 file.open`，开始独立文件打开功能。
+- 当前任务：无；原等待清单中除 T37 外，可完成项已处理，剩余 T31/T51 需要外部模型或实时识别性能突破。
 - 等待任务：T37“改善 ASR 命令识别率与模式类路由”为 `WAITING_USER`，等待真实麦克风命令集复测。
 - T31 结果：统一 ASR 代码、语料和自动回归已经存在，T30 现场验收已完成；真实 Whisper 探针因 `models/whisper` 缺文件无法执行，产品负责人选择本轮跳过模型下载。T31 为 `WAITING_USER`，不创建 tag。
 - 阻塞任务：T35“SP-07 候选方案先行验证”为 `BLOCKED`。预加载确认声通过，现有 ASR 候选未满足门槛。
@@ -132,7 +133,7 @@ T41 Vision OCR 的最终交付是：
 - 下一步：产品负责人可运行真实语音验收“音量调到30%，静音”“总结这个页面”“把选中的内容总结一下放到备忘录”等固定命令。真实 App 写入前仍会高风险确认。T37 真实麦克风命令集复测继续等待产品负责人；T31/T30 的真实变体与 Terminal GUI 验收不受本轮权限任务影响。
 - WAITING_USER：T37 等待真实麦克风复测，T31 等待恢复 Whisper 模型；另有 6 项 Top 50 能力，见 [docs/WAITING_USER.md](WAITING_USER.md)。
 - BLOCKED：T35 改码门槛未通过，现有候选存在识别准确性、语音截断或系统版本限制。
-- 修改时间：2026-12-06 02:03:16（Asia/Shanghai）
+- 修改时间：2026-12-06 02:07:14（Asia/Shanghai）
 
 ## 04 唯一指针
 
@@ -150,8 +151,8 @@ T41 Vision OCR 的最终交付是：
 - 等待复测任务：[docs/TASKS.md#t37](TASKS.md#t37)
 - 原任务：[docs/TASKS.md#t31](TASKS.md#t31)
 - 阻塞任务：[docs/TASKS.md#t35](TASKS.md#t35)
-- 最近完成任务：[docs/TASKS.md#t50](TASKS.md#t50)
-- 上一项完成任务：[docs/TASKS.md#t49](TASKS.md#t49)
+- 最近完成任务：[docs/TASKS.md#t52](TASKS.md#t52)
+- 上一项完成任务：[docs/TASKS.md#t50](TASKS.md#t50)
 - 意图覆盖：[reports/coverage.md](../reports/coverage.md)
 - 等待处理：[docs/WAITING_USER.md](WAITING_USER.md)
 - 安全审查：[docs/REVIEW.md](REVIEW.md)

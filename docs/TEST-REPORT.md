@@ -1,6 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 02:03:16（Asia/Shanghai）
+最后更新：2026-12-06 02:07:14（Asia/Shanghai）
+
+<a id="t52"></a>
+
+## T52 安全打开文件与文件夹
+
+- 新增 `handle_file_open()`：下载、桌面、文稿、Applications 和 Finder 使用固定白名单目录。
+- 显式路径只允许 `/Users/wuxiancai` 与 `/Applications` 内存在文件/文件夹；`resolve(strict=True)` 后再次检查真实路径边界。
+- 自然语言文件搜索使用 Spotlight，只接受唯一结果；多个结果、空结果和越界结果均不执行。
+- 使用固定 argv `/usr/bin/open <absolute-path>`，不接受 shell 拼接，不修改或删除文件。
+- 现场验收真实打开 `/Users/wuxiancai/Documents/ChatGPT/wukong/README.md`，产品负责人确认默认 App 或 Finder 已打开。
+- `.venv/bin/python -m pytest tests/test_fastpath.py tests/test_pipeline.py -q` 通过：133 项测试、54 个子用例通过。
+- `make test` 通过：264 项测试、870 个子用例通过。
 
 <a id="t51"></a>
 
