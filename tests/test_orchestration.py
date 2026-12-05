@@ -108,6 +108,34 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertEqual(calls, ["sys.volume.mute", "sys.status.query"])
         self.assertIn("任务计划（2 步）", progress.message)
 
+    def test_plan_progress_collects_validated_undo_snapshots(self) -> None:
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            return StepOutcome.success(
+                "成功",
+                data={
+                    "undo_snapshot": {
+                        "kind": "volume",
+                        "volume": item.index,
+                        "muted": False,
+                    }
+                },
+            )
+
+        progress = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(1, "sys.volume.set", {}, "步骤1"),
+                    TaskStep(2, "sys.volume.set", {}, "步骤2"),
+                )
+            ),
+            executor,
+        )
+
+        self.assertTrue(progress.success)
+        self.assertEqual(len(progress.undo_snapshots), 2)
+        self.assertEqual(progress.undo_snapshots[0]["volume"], 1)
+        self.assertEqual(progress.undo_snapshots[1]["volume"], 2)
+
     def test_each_high_risk_step_requires_separate_confirmation(self) -> None:
         calls: list[int] = []
 
@@ -408,15 +436,22 @@ class ExistingActionExecutorTest(unittest.TestCase):
             description="设置音量",
         )
 
-        with patch(
-            "orchestration_actions.handle_volume_command",
-            return_value="音量 30%",
-        ) as volume:
+        with (
+            patch(
+                "orchestration_actions.read_output_audio_state",
+                return_value=(50, False),
+            ),
+            patch(
+                "orchestration_actions.handle_volume_command",
+                return_value="音量 30%",
+            ) as volume,
+        ):
             outcome = executor(item, {})
 
         self.assertTrue(outcome.ok)
         self.assertTrue(outcome.validated)
         self.assertEqual(outcome.message, "音量 30%")
+        self.assertEqual(outcome.data["undo_snapshot"]["volume"], 50)
         volume.assert_called_once_with("音量调到30%")
 
     def test_app_open_failure_is_explicit(self) -> None:

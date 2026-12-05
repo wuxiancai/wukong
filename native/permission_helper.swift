@@ -813,6 +813,30 @@ func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
     ]
 }
 
+func commandSetWindowFrame(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let x = Double(requiredArgument("--x", in: arguments)) ?? 0
+    let y = Double(requiredArgument("--y", in: arguments)) ?? 0
+    let width = Double(requiredArgument("--width", in: arguments)) ?? 0
+    let height = Double(requiredArgument("--height", in: arguments)) ?? 0
+    guard width >= 100, height >= 100 else {
+        throw JSONError(code: "AX_INVALID_FRAME", message: "窗口尺寸无效")
+    }
+    let window = try firstWindow(pid: pid)
+    try setPoint(
+        window,
+        kAXPositionAttribute as String,
+        CGPoint(x: x, y: y)
+    )
+    try setSize(
+        window,
+        kAXSizeAttribute as String,
+        CGSize(width: width, height: height)
+    )
+    return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+}
+
 func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
@@ -1051,6 +1075,8 @@ struct PermissionHelper {
                 response = try commandWriteSelected(arguments)
             case "ax-arrange-window":
                 response = try commandArrangeWindow(arguments)
+            case "ax-set-frame":
+                response = try commandSetWindowFrame(arguments)
             case "ax-resize-window":
                 response = try commandResizeWindow(arguments)
             case "ax-menu-titles":

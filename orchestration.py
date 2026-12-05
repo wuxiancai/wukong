@@ -118,6 +118,7 @@ class OrchestrationSession:
     pending_options: tuple[ClarificationOption, ...] = ()
     clarification_used: bool = False
     approved_step_index: int | None = None
+    undo_snapshots: list[Mapping[str, object]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,7 @@ class OrchestrationProgress:
     session: OrchestrationSession | None
     waiting: bool = False
     success: bool = False
+    undo_snapshots: tuple[Mapping[str, object], ...] = ()
 
 
 class StepExecutor(Protocol):
@@ -339,6 +341,7 @@ def _render_waiting(
         speech_text=message,
         session=session,
         waiting=True,
+        undo_snapshots=tuple(session.undo_snapshots),
     )
 
 
@@ -416,7 +419,11 @@ def _advance_session(
                 ),
                 speech_text="任务失败，已停止",
                 session=None,
+                undo_snapshots=tuple(session.undo_snapshots),
             )
+        undo_snapshot = result.outcome.data.get("undo_snapshot")
+        if isinstance(undo_snapshot, Mapping):
+            session.undo_snapshots.append(dict(undo_snapshot))
         session.shared.update(result.outcome.data)
         session.completed.append(result)
         session.cursor += 1
@@ -426,6 +433,7 @@ def _advance_session(
         speech_text="任务全部完成",
         session=None,
         success=True,
+        undo_snapshots=tuple(session.undo_snapshots),
     )
 
 
@@ -534,6 +542,7 @@ def _stop_session(
         message=f"{message}。已完成：{completed}；未执行步骤已取消。",
         speech_text=message,
         session=None,
+            undo_snapshots=tuple(session.undo_snapshots),
     )
 
 

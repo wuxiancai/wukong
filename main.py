@@ -67,6 +67,7 @@ from orchestration import (
 from orchestration_actions import ExistingActionExecutor
 from cross_app import CrossAppActionExecutor
 from screen_context import handle_screen_context_command
+from undo import UndoRecord, undo_last
 from permissions import (
     PermissionCommandResult,
     handle_accessibility_command,
@@ -154,6 +155,7 @@ class SessionState:
     last_reply: str | None = None
     pending_read_text: str | None = None
     pending_orchestration: OrchestrationSession | None = None
+    last_undo: UndoRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -731,6 +733,11 @@ def present_orchestration(
     print(f"助手回复：{progress.message}")
     state.last_reply = progress.message
     state.pending_orchestration = progress.session
+    if progress.undo_snapshots:
+        state.last_undo = UndoRecord(
+            label="最近编排",
+            snapshots=progress.undo_snapshots,
+        )
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
         return
@@ -989,6 +996,13 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         progress = start_plan_session(plan, ExistingActionExecutor())
         present_orchestration(progress, state, label="命中语音别名创建")
+        return True
+
+    if intent_match is not None and intent_match.intent == "agent.undo_last":
+        result = undo_last(state.last_undo)
+        if result.success:
+            state.last_undo = None
+        respond(result.message, state, speaking_label="正在朗读撤销结果...")
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

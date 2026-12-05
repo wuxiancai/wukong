@@ -551,6 +551,26 @@ def read_current_volume() -> int:
     return max(0, min(100, int(match.group(1))))
 
 
+def read_output_audio_state() -> tuple[int, bool]:
+    output = run_osascript("get volume settings")
+    volume_match = re.search(r"output volume:\s*(-?\d+)", output)
+    muted_match = re.search(r"output muted:\s*(true|false)", output, re.IGNORECASE)
+    if not volume_match or not muted_match:
+        raise RuntimeError("音量操作失败：读取不到完整输出状态")
+    return (
+        max(0, min(100, int(volume_match.group(1)))),
+        muted_match.group(1).casefold() == "true",
+    )
+
+
+def restore_output_audio_state(volume: int, muted: bool) -> None:
+    volume = max(0, min(100, int(volume)))
+    run_osascript(f"set volume output volume {volume}")
+    run_osascript(
+        f"set volume output muted {'true' if muted else 'false'}"
+    )
+
+
 def run_readonly_command(command: list[str], *, failure_prefix: str) -> str:
     try:
         completed = subprocess.run(

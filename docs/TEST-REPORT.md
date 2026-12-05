@@ -1,6 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:36:19（Asia/Shanghai）
+最后更新：2026-12-06 01:41:46（Asia/Shanghai）
+
+<a id="t50"></a>
+
+## T50 撤销最近编排动作
+
+- 编排步骤成功后仅在结果校验通过时收集 `undo_snapshot`；会话等待、成功或失败都会保留已完成步骤的快照。
+- 首版支持音量/静音和窗口 frame。恢复按逆序执行，每个快照最多尝试 2 次，并重新读取状态校验。
+- 不支持快照的动作不进入撤销队列；无可用记录时明确返回“还没有可撤销的智能体动作”。
+- 真实系统验证：原输出状态 `volume=56, muted=false`，编排到 37 后执行撤销，最终恢复为 `volume=56, muted=false`。
+- 窗口 frame 恢复路径使用 `ax-set-frame` 并回读坐标/尺寸；当前通过 mock 单元测试验证。
+- `.venv/bin/python -m pytest tests/test_undo.py tests/test_orchestration.py tests/test_pipeline.py -q` 通过：88 项测试、36 个子用例通过。
+- `make test` 通过：249 项测试、870 个子用例通过。
 
 <a id="t49"></a>
 

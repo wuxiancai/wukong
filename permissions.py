@@ -196,9 +196,14 @@ def vision_message(error: PermissionUnavailable) -> str:
 
 def frontmost_window_info(
     runner: CommandRunner | None = None,
+    *,
+    pid: int | None = None,
 ) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
-    return runner.run(["ax-windows"])
+    arguments = ["ax-windows"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    return runner.run(arguments)
 
 
 def read_selected_text(
@@ -257,6 +262,33 @@ def arrange_front_window(
     if pid is not None:
         arguments.extend(["--pid", str(pid)])
     runner.run(arguments)
+
+
+def set_window_frame(
+    *,
+    pid: int,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    runner: CommandRunner | None = None,
+) -> None:
+    runner = runner or NativePermissionRunner()
+    runner.run(
+        [
+            "ax-set-frame",
+            "--pid",
+            str(pid),
+            "--x",
+            str(x),
+            "--y",
+            str(y),
+            "--width",
+            str(width),
+            "--height",
+            str(height),
+        ]
+    )
 
 
 def resize_front_window(

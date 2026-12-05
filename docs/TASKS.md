@@ -2,6 +2,23 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t50"></a>
+### T50 撤销最近编排动作 · 修改时间 2026-12-06 01:41:46（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:41:46（Asia/Shanghai）
+- 范围：实现 Top 50 `44 agent.undo_last` 安全子集；记录音量/静音和窗口 frame 的前状态，按逆序恢复并校验。
+- 明确不做：不撤销 App 打开、网页搜索、文本写入、文件操作、跨 App 搬运或不可逆动作。
+- 直接前置：T49；产品负责人于 2026-12-06 选择仅音量和窗口状态。
+- 写入路径：`undo.py`、`orchestration.py`、`orchestration_actions.py`、`fastpath.py`、`permissions.py`、`native/permission_helper.swift`、`main.py`、`tests/test_undo.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_undo.py tests/test_orchestration.py tests/test_pipeline.py -q`、`make test`、真实撤销音量变化。
+- 验证结果：编排会话收集已校验步骤的 `undo_snapshot`；撤销按逆序恢复，每个快照失败重试 1 次并校验最终状态。支持音量/静音和窗口 frame。
+- 真实验收：原输出状态 `volume=56, muted=false`；调到 `37` 后执行撤销，最终恢复 `volume=56, muted=false`。
+- 自动回归：定向测试 88 项、36 个子用例通过；`make test` 通过，249 项测试及 870 个子用例通过。
+- 限制：App 打开、网页搜索、文本写入、文件操作和跨 App 搬运不生成撤销快照。
+- Tag：`task-t50-undo-last`
+- 证据：`tests/test_undo.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、真实音量恢复输出。
+
 <a id="t49"></a>
 ### T49 创建持久化语音别名 · 修改时间 2026-12-06 01:36:19（Asia/Shanghai）
 

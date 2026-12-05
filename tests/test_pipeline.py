@@ -11,6 +11,7 @@ from unittest.mock import Mock, call, patch
 import main
 from orchestration import StepOutcome
 from screen_context import ScreenContextResult
+from undo import UndoRecord, UndoResult
 
 
 class PipelineTest(unittest.TestCase):
@@ -542,6 +543,85 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("现在是 10:00")
         self.assertIn("命中语音别名：时间口令 -> 现在几点", output.getvalue())
+
+    def test_multi_action_persists_undo_snapshots_in_session(self) -> None:
+        executor = Mock(
+            side_effect=lambda step, shared: StepOutcome.success(
+                f"{step.description}完成",
+                data={
+                    "undo_snapshot": {
+                        "kind": "volume",
+                        "volume": 50,
+                        "muted": False,
+                    }
+                },
+            )
+        )
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="音量调到30%，静音",
+            ),
+            patch.object(
+                main,
+                "ExistingActionExecutor",
+                return_value=executor,
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertIsNotNone(state.last_undo)
+        self.assertEqual(len(state.last_undo.snapshots), 2)
+        chat.assert_not_called()
+
+    def test_undo_last_restores_and_clears_session_record(self) -> None:
+        state = main.SessionState(
+            last_undo=UndoRecord(
+                "测试",
+                ({"kind": "volume", "volume": 50, "muted": False},),
+            )
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="撤销刚才的操作",
+            ),
+            patch.object(
+                main,
+                "undo_last",
+                return_value=UndoResult(
+                    True,
+                    "已按逆序恢复 1 个动作：音量",
+                    ("音量",),
+                ),
+            ) as undo,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(state)
+
+        undo.assert_called_once_with(state.last_undo if state.last_undo else unittest.mock.ANY)
+        self.assertIsNone(state.last_undo)
+        chat.assert_not_called()
+        speak.assert_called_once_with("已按逆序恢复 1 个动作：音量")
 
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

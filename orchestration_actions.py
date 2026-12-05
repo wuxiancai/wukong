@@ -12,6 +12,7 @@ from fastpath import (
     handle_shortcut_run,
     handle_status_query,
     handle_volume_command,
+    read_output_audio_state,
 )
 from intent_matcher import IntentMatch
 from orchestration import StepOutcome, TaskStep
@@ -20,6 +21,7 @@ from permissions import (
     handle_automation_command,
     handle_screen_capture_command,
     handle_vision_command,
+    frontmost_window_info,
 )
 
 
@@ -129,10 +131,24 @@ class ExistingActionExecutor:
         text = _volume_text(step)
         if text is None:
             return StepOutcome.failure("音量步骤参数不完整")
+        try:
+            volume, muted = read_output_audio_state()
+        except RuntimeError:
+            return StepOutcome.failure("无法记录音量撤销状态")
         reply = handle_volume_command(text)
         if not isinstance(reply, str):
             return StepOutcome.failure("音量步骤没有返回结果", retryable=True)
-        return StepOutcome.success(reply, data={"reply": reply})
+        return StepOutcome.success(
+            reply,
+            data={
+                "reply": reply,
+                "undo_snapshot": {
+                    "kind": "volume",
+                    "volume": volume,
+                    "muted": muted,
+                },
+            },
+        )
 
     def _status(
         self,
@@ -176,8 +192,30 @@ class ExistingActionExecutor:
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
+        undo_snapshot: dict[str, object] | None = None
+        if step.intent in {"window.tile", "window.size"}:
+            try:
+                info = frontmost_window_info()
+                windows = info.get("windows")
+                if isinstance(windows, list) and windows and isinstance(windows[0], dict):
+                    window = windows[0]
+                    undo_snapshot = {
+                        "kind": "window",
+                        "pid": int(info["pid"]),
+                        "x": int(window["x"]),
+                        "y": int(window["y"]),
+                        "width": int(window["width"]),
+                        "height": int(window["height"]),
+                    }
+            except (KeyError, TypeError, ValueError, RuntimeError):
+                undo_snapshot = None
+            if undo_snapshot is None:
+                return StepOutcome.failure("无法记录窗口撤销状态")
+
         result = handle_accessibility_command("", _intent_match(step))
         data: dict[str, object] = {}
+        if undo_snapshot is not None:
+            data["undo_snapshot"] = undo_snapshot
         speech_text = getattr(result, "speech_text", None)
         if step.intent == "text.read_aloud" and isinstance(speech_text, str):
             data["source_text"] = speech_text

@@ -64,7 +64,7 @@ T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子�
 | 41 | `screen.translate` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
 | 42 | `agent.multi_action` | PARTIAL_SAFE | T42/T43 已支持本地 2–5 步计划、校验、重试和逐步高风险确认；不支持步骤明确停止 |
 | 43 | `agent.cross_app_transfer` | PARTIAL_SAFE | T45 已支持选中/窗口来源、变换、高风险确认、激活、写入和回读；真实 App 矩阵未执行 |
-| 44 | `agent.undo_last` | WAITING_USER | 需要撤销栈和跨动作状态设计 |
+| 44 | `agent.undo_last` | PARTIAL_SAFE | T50 已支持音量/静音和窗口 frame 逆序撤销；其他动作无快照 |
 | 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
 | 46 | `session.control` | PARTIAL_SAFE | T28 已完成连续会话、静音/恢复朗读、重播和退出；语速、详细程度和朗读中打断仍需单独授权 |
 | 47 | `file.find` | PARTIAL_SAFE | 已完成名称、位置、kind 和时间过滤及前三项摘要；HUD 列表属于排除的 GUI 能力 |
