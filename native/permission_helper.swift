@@ -4,6 +4,7 @@ import Carbon
 import CoreGraphics
 import Foundation
 import ScreenCaptureKit
+import Vision
 
 let axFullScreenAttribute = "AXFullScreen"
 
@@ -378,6 +379,73 @@ func commandReleasePasteboard(_ arguments: [String]) throws -> [String: Any] {
     let pasteboard = NSPasteboard(name: NSPasteboard.Name(name))
     pasteboard.releaseGlobally()
     return ["ok": true, "released": name]
+}
+
+func commandOCRImage(_ arguments: [String]) throws -> [String: Any] {
+    let inputPath = requiredArgument("--input", in: arguments)
+    let inputURL = URL(fileURLWithPath: inputPath)
+    guard FileManager.default.fileExists(atPath: inputURL.path) else {
+        throw JSONError(code: "VISION_IMAGE_NOT_FOUND", message: "OCR 图片不存在")
+    }
+
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = arguments.contains("--fast") ? .fast : .accurate
+    request.usesLanguageCorrection = true
+    request.recognitionLanguages = ["zh-Hans", "en-US"]
+
+    let started = Date()
+    do {
+        try VNImageRequestHandler(url: inputURL).perform([request])
+    } catch {
+        throw JSONError(code: "VISION_RECOGNITION_FAILED", message: "Vision OCR 执行失败")
+    }
+
+    let observations = (request.results ?? []).sorted {
+        if abs($0.boundingBox.midY - $1.boundingBox.midY) > 0.01 {
+            return $0.boundingBox.midY > $1.boundingBox.midY
+        }
+        return $0.boundingBox.minX < $1.boundingBox.minX
+    }
+    var lines: [String] = []
+    var blocks: [[String: Any]] = []
+    for observation in observations {
+        guard let candidate = observation.topCandidates(1).first else {
+            continue
+        }
+        lines.append(candidate.string)
+        blocks.append([
+            "text": candidate.string,
+            "confidence": round(Double(candidate.confidence) * 1000) / 1000,
+            "x": round(Double(observation.boundingBox.minX) * 1000) / 1000,
+            "y": round(Double(observation.boundingBox.minY) * 1000) / 1000,
+            "width": round(Double(observation.boundingBox.width) * 1000) / 1000,
+            "height": round(Double(observation.boundingBox.height) * 1000) / 1000
+        ])
+    }
+    return [
+        "ok": true,
+        "text": lines.joined(separator: "\n"),
+        "line_count": lines.count,
+        "blocks": blocks,
+        "ocr_ms": round(Date().timeIntervalSince(started) * 1000 * 100) / 100
+    ]
+}
+
+func commandCaptureOCR(_ arguments: [String]) async throws -> [String: Any] {
+    let captured = try await commandCaptureWindow(arguments)
+    let outputPath = requiredArgument("--output", in: arguments)
+    var ocrArguments = ["--input", outputPath]
+    if arguments.contains("--fast") {
+        ocrArguments.append("--fast")
+    }
+    let recognized = try commandOCRImage(ocrArguments)
+    var result = recognized
+    result["window"] = captured["window"]
+    result["width"] = captured["width"]
+    result["height"] = captured["height"]
+    result["png_bytes"] = captured["bytes"]
+    result["capture_ms"] = captured["capture_ms"]
+    return result
 }
 
 struct AutomationTarget {
@@ -961,6 +1029,10 @@ struct PermissionHelper {
                 response = try commandCopyImageToClipboard(arguments)
             case "screen-release-pasteboard":
                 response = try commandReleasePasteboard(arguments)
+            case "ocr-image":
+                response = try commandOCRImage(arguments)
+            case "screen-capture-ocr":
+                response = try await commandCaptureOCR(arguments)
             case "automation-status":
                 response = try commandAutomationStatus(arguments)
             case "automation-activate":

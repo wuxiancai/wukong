@@ -1,8 +1,8 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-06 00:24:27（Asia/Shanghai）
+最后更新：2026-12-06 00:28:05（Asia/Shanghai）
 
-T36 已完成 Top 50 全部意图的识别、护栏和正负例覆盖；T38 已完成 Accessibility 固定夹具 spike 和窗口、选中文本、菜单安全子集；T39 已完成 Finder Automation 授权和指定 App 切换；T40 已完成当前窗口截图到剪贴板。本文列出的执行能力仍需权限、GUI、真实设备或产品决策。识别成功不等于执行授权；未接入执行的意图会在语音会话中明确提示“只完成识别”。
+T36 已完成 Top 50 全部意图的识别、护栏和正负例覆盖；T38 已完成 Accessibility 固定夹具 spike 和窗口、选中文本、菜单安全子集；T39 已完成 Finder Automation 授权和指定 App 切换；T40 已完成当前窗口截图到剪贴板；T41 已完成当前窗口纯文本 OCR 与脱敏。本文列出的执行能力仍需权限、GUI、真实设备或产品决策。识别成功不等于执行授权；未接入执行的意图会在语音会话中明确提示“只完成识别”。
 
 ## T37 ASR 真实麦克风复测
 
@@ -46,6 +46,7 @@ python main.py
 | 20 | `text.read_aloud` | T29 已完成剪贴板、上一条回复和长文本确认；T38 已完成选中文本读取；barge-in 和语速调整仍未授权 |
 | 23 | `app.switch` | T39 已完成明确且正在运行 App 的 AppleEvents 切换；上一个/下一个应用循环仍未实现 |
 | 09 | `sys.screenshot` | T40 已完成当前窗口截图到剪贴板；全屏、区域和永久保存仍未实现 |
+| 39 | `screen.extract` | T41 已完成当前窗口纯文本 OCR 与脱敏；表格、代码、链接、全屏和性能目标仍未完成 |
 
 ## 后续处理建议
 
@@ -55,7 +56,7 @@ python main.py
 
 ## 明确排除项
 
-私有 API、屏幕录制、网络/蓝牙切换、电源、Shell、批量文件写入和删除类能力不在等待清单中；Accessibility 已按 T38 授权完成安全子集，Top 20 App 覆盖与性能目标仍属于后续验证；详细原因见 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)。
+私有 API、网络/蓝牙切换、电源、Shell、批量文件写入和删除类能力不在等待清单中；Accessibility、Automation、屏幕录制和 OCR 已按 T38–T41 授权完成安全子集，Top 20 App 覆盖与性能目标仍属于后续验证；详细原因见 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)。
 
 ## 非 Top 50 设计等待
 

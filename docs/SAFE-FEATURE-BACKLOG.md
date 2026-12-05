@@ -2,7 +2,7 @@
 
 最后更新：2026-12-06 00:07:46（Asia/Shanghai）
 
-T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成明确且正在运行 App 的 AppleEvents 切换，T40 已完成当前窗口截图。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
+T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成明确且正在运行 App 的 AppleEvents 切换，T40 已完成当前窗口截图，T41 已完成当前窗口纯文本 OCR 与脱敏。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
 
 ## 判定规则
 
@@ -59,7 +59,7 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | 36 | `shell.run` | EXCLUDED_RISK | Shell 白名单仍为安全敏感操作 |
 | 37 | `screen.explain` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
 | 38 | `screen.summarize` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
-| 39 | `screen.extract` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
+| 39 | `screen.extract` | PARTIAL_SAFE | T41 已支持当前窗口纯文本 OCR 与脱敏；表格、代码、链接和全屏未实现 |
 | 40 | `screen.qa` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
 | 41 | `screen.translate` | EXCLUDED_TECH | Accessibility / ScreenCaptureKit TCC |
 | 42 | `agent.multi_action` | WAITING_USER | SP-14/18，多步风险和确认模型 |
@@ -86,11 +86,11 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | SP-08/09/10 | AX、文本、窗口 | T38 固定夹具可行性通过；Top 20 App 矩阵和 150 ms 性能底线未完成 |
 | SP-11 | 系统控制 | 音量已完成；时间/日期/电量等只读状态本轮可验证 |
 | SP-12 | Shortcuts / Automation | `WAITING_USER` |
-| SP-13 | 屏幕上下文 | T40 已完成当前窗口捕获；OCR、脱敏与总耗时等待 T41 |
+| SP-13 | 屏幕上下文 | T40/T41 已完成当前窗口捕获、OCR 和脱敏；功能通过，但完整 OCR P95 超 800 ms 目标 |
 | SP-14/18 | 多步与安全确认 | `WAITING_USER` / `EXCLUDED_RISK` |
 
 ## 完成定义
 
 当 R025、R026、R079 均实现、测试并在真实 macOS 环境验证后，本轮“可安全自动化功能”完成。所有 `WAITING_USER` 与排除项必须继续保留在本文档，不能标记为已完成。
 
-当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；T38 已增加 Accessibility 文本、窗口和菜单安全子集；没有剩余 `SAFE_TODO`。
+当前状态：R025、R026 安全只读子集已完成；R079 已完成名称、位置、kind、时间与结果限制，HUD 属于排除的 GUI 能力；`session.control` 与 `text.read_aloud` 均已完成已批准的安全子集；T38 已增加 Accessibility 文本、窗口和菜单安全子集；T39–T41 已增加指定 App 切换、当前窗口截图和当前窗口纯文本 OCR；没有剩余 `SAFE_TODO`。

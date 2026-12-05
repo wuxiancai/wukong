@@ -184,6 +184,16 @@ def screen_capture_message(error: PermissionUnavailable) -> str:
     return "读取当前窗口失败，请检查屏幕录制权限后重试"
 
 
+def vision_message(error: PermissionUnavailable) -> str:
+    if error.code == "VISION_IMAGE_NOT_FOUND":
+        return "OCR 图片不存在，请重新读取窗口"
+    if error.code == "VISION_RECOGNITION_FAILED":
+        return "文字识别失败，请稍后重试"
+    if error.code == "TIMEOUT":
+        return "文字识别超时，请稍后重试"
+    return "文字识别失败，请稍后重试"
+
+
 def frontmost_window_info(
     runner: CommandRunner | None = None,
 ) -> dict[str, object]:
@@ -335,6 +345,31 @@ def copy_image_to_clipboard(
 ) -> None:
     runner = runner or NativePermissionRunner()
     runner.run(["screen-copy-image", "--input", str(input_path)])
+
+
+def ocr_image(
+    input_path: Path,
+    *,
+    runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    return runner.run(["ocr-image", "--input", str(input_path)])
+
+
+def capture_window_ocr(
+    output_path: Path,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+    prompt: bool = True,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["screen-capture-ocr", "--output", str(output_path)]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    if prompt:
+        arguments.append("--prompt")
+    return runner.run(arguments)
 
 
 @dataclass(frozen=True)
@@ -547,6 +582,75 @@ def handle_screen_capture_command(
         message=message,
         speech_text=message,
         kind="screen_capture",
+    )
+
+
+def handle_vision_command(
+    intent_match: object | None,
+    *,
+    runner: CommandRunner | None = None,
+) -> PermissionCommandResult:
+    if _intent_value(intent_match, "intent") != "screen.extract":
+        return PermissionCommandResult(handled=False)
+    if _slot(intent_match, "scope") != "window":
+        return PermissionCommandResult(handled=False)
+    if _slot(intent_match, "type") != "text":
+        message = "当前只支持提取当前窗口的纯文本"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="vision_ocr",
+        )
+
+    runner = runner or NativePermissionRunner()
+    with TemporaryDirectory(prefix="dasheng-ocr-", dir=PROJECT_ROOT) as temp_dir:
+        output_path = Path(temp_dir) / "window.png"
+        try:
+            window = capture_window_info(runner=runner)
+            label = str(window.get("title") or window.get("app") or "当前窗口")
+            print(f"正在读取 {label}")
+            result = capture_window_ocr(output_path, runner=runner)
+            raw_text = result.get("text")
+            if not isinstance(raw_text, str):
+                raise RuntimeError("OCR 返回格式错误")
+        except PermissionUnavailable as exc:
+            message = (
+                vision_message(exc)
+                if exc.permission == "vision"
+                else screen_capture_message(exc)
+            )
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
+                kind="vision_ocr",
+            )
+        except (OSError, RuntimeError):
+            message = "读取当前窗口文字失败，请稍后重试"
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
+                kind="vision_ocr",
+            )
+
+    redacted = redact_sensitive_text(raw_text).strip()
+    if not redacted:
+        message = "当前窗口没有识别到文字"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="vision_ocr",
+        )
+    preview = redacted if len(redacted) <= 2000 else f"{redacted[:2000]}\n[内容已截断]"
+    message = f"当前窗口文字（已脱敏）：\n{preview}"
+    return PermissionCommandResult(
+        handled=True,
+        message=message,
+        speech_text=f"已提取当前窗口文字，共 {len(redacted)} 个字符",
+        kind="vision_ocr",
     )
 
 

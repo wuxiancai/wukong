@@ -13,7 +13,7 @@ $(PERMISSION_HELPER): native/permission_helper.swift
 	@mkdir -p $(BUILD_DIR)
 	$(SWIFT_COMPILER) -O -parse-as-library -target $(SWIFT_TARGET) \
 		-framework AppKit -framework ApplicationServices -framework Carbon \
-		-framework CoreGraphics -framework ScreenCaptureKit \
+		-framework CoreGraphics -framework ScreenCaptureKit -framework Vision \
 		native/permission_helper.swift -o $(PERMISSION_HELPER)
 
 $(AX_FIXTURE): native/accessibility_fixture.swift

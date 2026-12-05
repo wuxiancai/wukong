@@ -13,6 +13,7 @@ from permissions import (
     handle_accessibility_command,
     handle_automation_command,
     handle_screen_capture_command,
+    handle_vision_command,
     redact_sensitive_text,
 )
 
@@ -70,6 +71,21 @@ class FakeRunner:
             output_path.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
             self.output_paths.append(output_path)
             return {"ok": True, "bytes": output_path.stat().st_size}
+        if list(arguments)[:1] in (["screen-capture-ocr"], ["ocr-image"]):
+            input_or_output = (
+                "--output" if "screen-capture-ocr" in arguments else "--input"
+            )
+            path_index = list(arguments).index(input_or_output) + 1
+            image_path = Path(list(arguments)[path_index])
+            if input_or_output == "--output":
+                image_path.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
+                self.output_paths.append(image_path)
+            return {
+                "ok": True,
+                "text": "屏幕文字识别测试\n密码: fake-secret-value",
+                "line_count": 2,
+                "blocks": [],
+            }
         return {"ok": True}
 
 
@@ -429,6 +445,94 @@ class AccessibilityPermissionTest(unittest.TestCase):
 
         self.assertFalse(result.handled)
 
+    def test_window_ocr_redacts_before_display_and_cleans_temp_file(self) -> None:
+        runner = FakeRunner()
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = handle_vision_command(
+                match("screen.extract", scope="window", type="text"),
+                runner=runner,
+            )
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.kind, "vision_ocr")
+        self.assertIn("屏幕文字识别测试", result.message or "")
+        self.assertIn("[已脱敏]", result.message or "")
+        self.assertNotIn("fake-secret-value", result.message or "")
+        self.assertIn("正在读取 测试窗口", output.getvalue())
+        self.assertEqual(len(runner.output_paths), 1)
+        self.assertFalse(runner.output_paths[0].exists())
+        self.assertIn(
+            ["screen-capture-ocr", "--output", str(runner.output_paths[0]), "--prompt"],
+            runner.calls,
+        )
+
+    def test_window_ocr_screen_permission_missing_degrades(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "screen_capture",
+                "code": "SCREEN_CAPTURE_PERMISSION_MISSING",
+                "message": "需要屏幕录制权限",
+            }
+        )
+
+        result = handle_vision_command(
+            match("screen.extract", scope="window", type="text"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("屏幕录制", result.message or "")
+
+    def test_window_ocr_vision_failure_degrades(self) -> None:
+        runner = Mock()
+        runner.run.side_effect = [
+            {
+                "ok": True,
+                "window": {"title": "测试窗口", "app": "Fixture"},
+            },
+            PermissionUnavailable(
+                "vision",
+                "VISION_RECOGNITION_FAILED",
+                "Vision OCR 执行失败",
+            ),
+        ]
+
+        result = handle_vision_command(
+            match("screen.extract", scope="window", type="text"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("文字识别失败", result.message or "")
+
+    def test_ocr_non_text_type_is_not_expanded(self) -> None:
+        result = handle_vision_command(
+            match("screen.extract", scope="window", type="table"),
+            runner=FakeRunner(),
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("纯文本", result.message or "")
+
+    def test_ocr_no_text_returns_explicit_message(self) -> None:
+        runner = Mock()
+        runner.run.side_effect = [
+            {
+                "ok": True,
+                "window": {"title": "测试窗口", "app": "Fixture"},
+            },
+            {"ok": True, "text": "", "line_count": 0, "blocks": []},
+        ]
+
+        result = handle_vision_command(
+            match("screen.extract", scope="window", type="text"),
+            runner=runner,
+        )
+
+        self.assertEqual(result.message, "当前窗口没有识别到文字")
+
     def test_selected_text_is_not_intercepted_by_clipboard_read_aloud(self) -> None:
         with (
             patch.object(
@@ -532,6 +636,49 @@ class AccessibilityPermissionTest(unittest.TestCase):
         screen_capture.assert_called_once()
         chat.assert_not_called()
         speak.assert_called_once_with("已截取当前窗口并复制到剪贴板")
+
+    def test_pipeline_window_ocr_uses_vision_route_before_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=main.PROJECT_ROOT / "reports" / "recording.wav",
+            ),
+            patch.object(main, "transcribe_audio", return_value="提取当前窗口的文字"),
+            patch.object(
+                main,
+                "handle_accessibility_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            ),
+            patch.object(
+                main,
+                "handle_automation_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            ),
+            patch.object(
+                main,
+                "handle_screen_capture_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            ),
+            patch.object(
+                main,
+                "handle_vision_command",
+                return_value=main.PermissionCommandResult(
+                    handled=True,
+                    message="当前窗口文字（已脱敏）：\n测试文字",
+                    speech_text="已提取当前窗口文字，共 4 个字符",
+                    kind="vision_ocr",
+                ),
+            ) as vision,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with patch("sys.stdout"):
+                main.run_voice_turn(main.SessionState())
+
+        vision.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已提取当前窗口文字，共 4 个字符")
 
 
 class NativePermissionRunnerTest(unittest.TestCase):

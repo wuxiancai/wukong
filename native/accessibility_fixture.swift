@@ -23,11 +23,16 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
         window.title = "DaSheng AX Fixture"
 
         let textView = NSTextView(frame: window.contentView?.bounds ?? .zero)
-        textView.string = "Accessibility fixture selected text"
+        let fixtureText = """
+        DaSheng OCR 2026
+        屏幕文字识别测试
+        Accessibility fixture selected text
+        """
+        textView.string = fixtureText
         textView.isEditable = true
         textView.isSelectable = true
         textView.font = .systemFont(ofSize: 18)
-        textView.setSelectedRange(NSRange(location: 24, length: 8))
+        textView.setSelectedRange((fixtureText as NSString).range(of: "fixture"))
         textView.autoresizingMask = [.width, .height]
         window.contentView = textView
 

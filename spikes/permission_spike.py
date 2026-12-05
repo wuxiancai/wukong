@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import math
 from pathlib import Path
@@ -24,6 +25,7 @@ from permissions import (
     automation_status,
     capture_window_image,
     capture_window_info,
+    capture_window_ocr,
     invoke_menu,
     permission_status,
     read_focused_value,
@@ -310,11 +312,111 @@ def run_screen_capture_spike() -> dict[str, object]:
     return result
 
 
+def run_vision_ocr_spike() -> dict[str, object]:
+    if not AX_FIXTURE.is_file():
+        raise RuntimeError("窗口夹具未构建，请先运行 make build-permissions")
+
+    expected_lines = [
+        "DaSheng OCR 2026",
+        "屏幕文字识别测试",
+        "Accessibility fixture selected text",
+    ]
+    runner = NativePermissionRunner()
+    temp_handle = tempfile.TemporaryDirectory(prefix="dasheng-vision-spike-")
+    temp = Path(temp_handle.name)
+    process: subprocess.Popen[str] | None = None
+    try:
+        pid_path = temp / "pid"
+        event_path = temp / "event"
+        process = subprocess.Popen(
+            [
+                str(AX_FIXTURE),
+                "--pid-file",
+                str(pid_path),
+                "--event-file",
+                str(event_path),
+                "--hold-seconds",
+                "60",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        wait_for_file(pid_path)
+        pid = int(pid_path.read_text(encoding="utf-8").strip())
+        window = capture_window_info(runner=runner, pid=pid)
+        label = str(window.get("title") or window.get("app") or "当前窗口")
+        print(f"正在读取 {label}", file=sys.stderr)
+
+        samples: list[float] = []
+        results: list[dict[str, object]] = []
+        for index in range(3):
+            output_path = temp / f"window-{index}.png"
+            started = time.perf_counter()
+            result = capture_window_ocr(
+                output_path,
+                runner=runner,
+                pid=pid,
+            )
+            samples.append((time.perf_counter() - started) * 1000)
+            results.append(result)
+
+        raw_text = str(results[-1].get("text") or "")
+        recognized_lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+        line_scores = []
+        for expected in expected_lines:
+            line_scores.append(
+                max(
+                    (
+                        difflib.SequenceMatcher(
+                            None,
+                            expected.casefold(),
+                            actual.casefold(),
+                        ).ratio()
+                        for actual in recognized_lines
+                    ),
+                    default=0.0,
+                )
+            )
+        ordered = sorted(samples)
+        result = {
+            "ok": True,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S %Z"),
+            "window": window,
+            "expected_lines": expected_lines,
+            "recognized_text": raw_text,
+            "recognized_lines": recognized_lines,
+            "required_line_scores": [round(score, 4) for score in line_scores],
+            "content_accuracy": round(sum(line_scores) / len(line_scores), 4),
+            "ocr_timing_ms": {
+                "rounds": len(samples),
+                "p50_ms": round(ordered[1], 2),
+                "p95_ms": round(ordered[-1], 2),
+                "max_ms": round(ordered[-1], 2),
+            },
+            "native_capture_ms": [
+                result.get("capture_ms") for result in results
+            ],
+            "native_ocr_ms": [result.get("ocr_ms") for result in results],
+        }
+    finally:
+        if process is not None:
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3)
+        temp_handle.cleanup()
+    result["temp_deleted"] = not temp.exists()
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "permission",
-        choices=["accessibility", "automation", "screen-capture"],
+        choices=["accessibility", "automation", "screen-capture", "vision-ocr"],
     )
     parser.add_argument("--prompt", action="store_true")
     args = parser.parse_args()
@@ -330,6 +432,8 @@ def main() -> None:
         )
     elif args.permission == "screen-capture":
         print(json.dumps(run_screen_capture_spike(), ensure_ascii=False, indent=2))
+    elif args.permission == "vision-ocr":
+        print(json.dumps(run_vision_ocr_spike(), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

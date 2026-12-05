@@ -1,6 +1,21 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 00:24:27（Asia/Shanghai）
+最后更新：2026-12-06 00:28:05（Asia/Shanghai）
+
+<a id="t41"></a>
+
+## T41 Vision OCR、脱敏与权限矩阵
+
+- 2026-12-06 00:28:05（Asia/Shanghai），`.venv/bin/python spikes/permission_spike.py vision-ocr` 对固定窗口中英文内容执行三轮“ScreenCaptureKit 捕获 + Vision OCR”。
+- 要求识别的 3 行文本全部匹配，内容准确率 `100%`；额外识别出窗口标题，大小写出现 `DaSheng → Dasheng`，不影响要求内容。
+- 原生窗口捕获 `677.03–821.85 ms`，原生 Vision OCR `745.71–1229.54 ms`，Python 到 helper 完整往返 P50 `2118.22 ms`、P95 `2483.81 ms`；临时图片目录删除通过。
+- `screen.extract` 的 `scope=window`、`type=text` 已接入：先打印“正在读取 X”，再捕获、OCR、脱敏；原始文本不直接打印，结果不调用 LLM。
+- 脱敏回归覆盖密码、银行卡号、身份证号、API Key 和私钥；包含敏感值的 OCR 假结果在展示前被替换为脱敏标记。
+- 非纯文本、全屏、读取中屏幕权限撤销、Vision 执行失败和无文字均有明确中文降级。
+- `.venv/bin/python -m pytest tests/test_permissions.py tests/test_pipeline.py -q` 通过：76 项测试、15 个子用例通过。
+- `make test` 通过：175 项测试、838 个子用例通过。
+- `reports/permission_matrix.md` 已输出，覆盖四类权限、申请时机、缺失/撤销降级、安全边界和证据入口。
+- 性能限制：完整 OCR 往返 P95 明显超过 SP-13 的 800 ms 目标；真实网页、PDF、复杂背景和 Retina 多屏矩阵尚未验证。
 
 <a id="t40"></a>
 

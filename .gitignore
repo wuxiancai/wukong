@@ -11,6 +11,8 @@ reports/*
 !reports/accessibility_spike.md
 !reports/appleevents_spike.md
 !reports/screencapturekit_spike.md
+!reports/vision_ocr_spike.md
+!reports/permission_matrix.md
 
 # 本地模型与下载附带文件
 /models/*

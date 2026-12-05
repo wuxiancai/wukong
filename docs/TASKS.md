@@ -2,6 +2,25 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t41"></a>
+### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-06 00:28:05（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 00:28:05（Asia/Shanghai）
+- 范围：验证 Vision OCR 当前窗口与本地图片；接入脱敏后的窗口文字提取；输出完整权限矩阵。
+- 明确不做：不新增独立 OCR 权限；不上传未脱敏内容；不扩展意图规则。
+- 直接前置：T40
+- 写入路径：`native/permission_helper.swift`、`native/accessibility_fixture.swift`、`permissions.py`、`main.py`、`spikes/permission_spike.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`Makefile`、`.gitignore`、`README.md`、`reports/vision_ocr_spike.md`、`reports/permission_matrix.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python spikes/permission_spike.py vision-ocr`、`make test`。
+- 验证结果：固定窗口三轮 OCR 的 3 条要求文本全部正确，内容准确率 `100%`；原生捕获 `677.03–821.85 ms`，原生 OCR `745.71–1229.54 ms`，完整往返 P50 `2118.22 ms`、P95 `2483.81 ms`；临时图片删除通过。
+- 主流程：`screen.extract` 当前窗口纯文本已接入；先打印“正在读取 X”，原始 OCR 只在内存中流转，展示前统一脱敏；超过 2000 字截断展示，语音只报字符总数；不调用 LLM。
+- 安全边界：密码、银行卡号、身份证号、API Key 和私钥有脱敏回归；非纯文本、全屏和未脱敏上云均不接管。
+- 自动回归：`make test` 通过，175 项测试及 838 个子用例通过。覆盖屏幕权限缺失、Vision 失败、读取中撤销、无文字、非纯文本、脱敏、临时清理、定向 OCR 和主链路分流。
+- 验证限制：完整 OCR 往返 P95 明显高于 SP-13 的 800 ms 目标；只验证一个固定中英文印刷体夹具，真实 App、复杂背景、Retina 多屏和表格/代码识别未覆盖。
+- 权限矩阵：`reports/permission_matrix.md`
+- Tag：`task-t41-vision-ocr`
+- 证据：`reports/vision_ocr_spike.md`、`reports/permission_matrix.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`
+
 <a id="t40"></a>
 ### T40 ScreenCaptureKit 当前窗口截图与内容读取 · 修改时间 2026-12-06 00:24:27（Asia/Shanghai）
 
@@ -53,15 +72,6 @@
 - 验证限制：独立 Swift helper 进程往返 P95 为 155.61–450.18 ms，未达到 SP-08 的 150 ms 底线；Top 20 App × 6 能力矩阵尚未执行。当前仅证明 API 与项目夹具可行，不宣称完成全 App 覆盖。
 - Tag：`task-t38-accessibility`
 - 证据：`reports/accessibility_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`、`docs/superpowers/specs/2026-12-05-system-permissions-design.md`、`docs/superpowers/plans/2026-12-05-system-permissions.md`
-
-<a id="t41"></a>
-### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-05 23:47:12（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：验证 Vision OCR 当前窗口与本地图片；接入脱敏后的窗口文字提取；输出完整权限矩阵。
-- 明确不做：不新增独立 OCR 权限；不上传未脱敏内容；不扩展意图规则。
-- 直接前置：T40
-- Tag：`task-t41-vision-ocr`（完成后创建）
 
 <a id="t37"></a>
 ### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）
