@@ -54,6 +54,7 @@ from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
 from permissions import (
     PermissionCommandResult,
     handle_accessibility_command,
+    handle_automation_command,
     permission_status,
 )
 from asr_normalize import (
@@ -741,6 +742,20 @@ def run_voice_turn(state: SessionState) -> bool:
             else:
                 print("正在朗读...")
                 speak_text(permission_result.speech_text)
+        return True
+
+    automation_result = handle_automation_command(intent_match)
+    if automation_result.handled:
+        print("命中 AppleEvents 快路径")
+        if automation_result.message is not None:
+            print(f"助手回复：{automation_result.message}")
+        state.last_reply = automation_result.message or automation_result.speech_text
+        if automation_result.speech_text is not None:
+            if state.silent_mode:
+                print("[静音模式] 跳过语音朗读")
+            else:
+                print("正在朗读...")
+                speak_text(automation_result.speech_text)
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

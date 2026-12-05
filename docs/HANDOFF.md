@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 00:11:36（Asia/Shanghai）
+最后更新：2026-12-06 00:18:17（Asia/Shanghai）
 
 ## 当前状态
 
@@ -8,7 +8,7 @@
 
 T38 的限制已明确记录：独立 Swift helper 进程往返 P95 为 155.61–450.18 ms，未达到 SP-08 的 150 ms 底线；Top 20 App × 6 能力矩阵尚未执行。当前不宣称完成全 App 覆盖。下一任务是 [T39](TASKS.md#t39) AppleEvents Automation。
 
-[T39](TASKS.md#t39) 已实现无弹窗 Finder Automation 预检、PID 目标描述和 `misc/actv` 激活事件。当前 Finder 返回 `requires_consent`（`-1744`），尚未发送事件。等待产品负责人在场完成 macOS 自动化授权，然后运行 `.venv/bin/python spikes/permission_spike.py automation --prompt`。报告见 [appleevents_spike.md](../reports/appleevents_spike.md)。
+[T39](TASKS.md#t39) 已完成 Finder Automation 首次授权和后续静默激活。首次包含授权交互耗时 `6710.69 ms`，后续激活 `183.47 ms`；`app.switch` 已接入 AppleEvents，目标未运行、权限拒绝和撤销后下一次调用均有中文降级。报告见 [appleevents_spike.md](../reports/appleevents_spike.md)。下一任务是 [T40](TASKS.md#t40) ScreenCaptureKit。
 
 历史 MVP-1 已由 [T14](TASKS.md#t14) 完成真实麦克风端到端验收：录音、`whisper.cpp` 中文转写、Qwen 回复和 `say` 朗读均正常，产品负责人已确认。
 
@@ -105,4 +105,4 @@ T37 需要产品负责人在真实麦克风环境复测“打开深色模式”�
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看等待授权的 [T39](TASKS.md#t39) 与 [系统权限分阶段实现计划](superpowers/plans/2026-12-05-system-permissions.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前任务 [T40](TASKS.md#t40) 与 [系统权限分阶段实现计划](superpowers/plans/2026-12-05-system-permissions.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。

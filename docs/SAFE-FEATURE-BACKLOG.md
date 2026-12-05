@@ -2,7 +2,7 @@
 
 最后更新：2026-12-06 00:07:46（Asia/Shanghai）
 
-T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成 AppleEvents 无弹窗预检但等待 Finder 自动化授权。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
+T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成明确且正在运行 App 的 AppleEvents 切换。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
 
 ## 判定规则
 
@@ -43,7 +43,7 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | 20 | `text.read_aloud` | PARTIAL_SAFE | T29 已完成剪贴板、上一条回复和长文本确认；T38 已接入选中文本读取；barge-in 和语速调整仍未实现 |
 | 21 | `app.open` | WAITING_USER | T30 实现和自动回归完成；等待 Terminal GUI 验收 |
 | 22 | `app.quit` | EXCLUDED_RISK | R2、未保存文档、Apple Events |
-| 23 | `app.switch` | WAITING_USER | T39 已实现 Finder 预检与仅激活事件；等待 macOS Automation 授权、真实激活和撤销验收 |
+| 23 | `app.switch` | PARTIAL_SAFE | T39 已支持明确且正在运行 App 的 Automation 激活；上一个/下一个应用循环未实现 |
 | 24 | `window.tile` | PARTIAL_SAFE | T38 已支持当前前台窗口左右、上下、四角和居中；Top 20 App 覆盖矩阵未完成 |
 | 25 | `window.size` | PARTIAL_SAFE | T38 已支持最大化、最小化、还原和全屏切换；Top 20 App 覆盖矩阵未完成 |
 | 26 | `window.move_display` | EXCLUDED_TECH | Accessibility |

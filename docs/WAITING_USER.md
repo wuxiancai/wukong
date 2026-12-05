@@ -1,8 +1,8 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-06 00:11:36（Asia/Shanghai）
+最后更新：2026-12-06 00:18:17（Asia/Shanghai）
 
-T36 已完成 Top 50 全部意图的识别、护栏和正负例覆盖；T38 已完成 Accessibility 固定夹具 spike 和窗口、选中文本、菜单安全子集。本文列出的执行能力仍需权限、GUI、真实设备或产品决策。识别成功不等于执行授权；未接入执行的意图会在语音会话中明确提示“只完成识别”。
+T36 已完成 Top 50 全部意图的识别、护栏和正负例覆盖；T38 已完成 Accessibility 固定夹具 spike 和窗口、选中文本、菜单安全子集；T39 已完成 Finder Automation 授权和指定 App 切换。本文列出的执行能力仍需权限、GUI、真实设备或产品决策。识别成功不等于执行授权；未接入执行的意图会在语音会话中明确提示“只完成识别”。
 
 ## T37 ASR 真实麦克风复测
 
@@ -25,30 +25,11 @@ python main.py
 - “生声模式”显示 `ASR候选纠正：打开深色模式（低置信）`，要求重复，不尝试打开 App，不调用 LLM。
 - `tail -n 20 reports/asr_observations.jsonl` 只出现命令记录；密码、密钥、普通私聊、口述和引用语句不应出现。
 
-## T39 Finder Automation 授权
-
-AppleEvents helper 已通过无弹窗预检，Finder 当前返回 `requires_consent`（`-1744`）。需要产品负责人在场执行：
-
-```bash
-cd /Users/wuxiancai/Documents/ChatGPT/wukong
-.venv/bin/python spikes/permission_spike.py automation --prompt
-```
-
-macOS 出现“当前终端想要控制 Finder”或同类自动化授权弹窗时，请选择“允许”。预期随后输出：
-
-- `permission: allowed`
-- `activation_attempted: true`
-- `active: true`
-- 前台 App 变为 Finder
-
-在该授权完成并复核后续静默调用、撤销降级前，T39 保持 `WAITING_USER`，不会把 `app.switch` 接入主流程。
-
-以下剩余 9 项需要真实听感、GUI 观察、权限配置、产品决策或安全确认。自动开发已跳过，必须逐项取得授权。
+以下剩余 8 项需要真实听感、GUI 观察、权限配置、产品决策或安全确认。自动开发已跳过，必须逐项取得授权。
 
 | Top 50 | 能力 | 需要用户处理的事项 | 解锁条件 |
 |---:|---|---|---|
 | 21 | `app.open` | T30 实现与自动回归完成；需实际说“开个终端”并观察 Terminal 激活 | Terminal GUI 验收通过 |
-| 23 | `app.switch` | AppleEvents 预检已实现；等待 Finder 自动化授权和真实激活验收 | T39 Automation 授权及撤销测试通过 |
 | 31 | `browser.search` | 确认默认浏览器行为和人工验收方式 | 人工打开测试 URL |
 | 33 | `shortcut.run` | 准备测试 Shortcut 并完成 SP-12 权限验证 | 指定 Shortcut，确认自动化权限 |
 | 35 | `custom.alias.create` | 确认别名持久化格式、冲突规则和交互 | 产品决策完成 |
@@ -63,6 +44,7 @@ macOS 出现“当前终端想要控制 Finder”或同类自动化授权弹窗�
 |---:|---|---|
 | 46 | `session.control` | T28 已完成连续会话、静音/恢复朗读、上一回复重播和退出安全子集；语速、详细程度和朗读中打断仍未授权 |
 | 20 | `text.read_aloud` | T29 已完成剪贴板、上一条回复和长文本确认；T38 已完成选中文本读取；barge-in 和语速调整仍未授权 |
+| 23 | `app.switch` | T39 已完成明确且正在运行 App 的 AppleEvents 切换；上一个/下一个应用循环仍未实现 |
 
 ## 后续处理建议
 

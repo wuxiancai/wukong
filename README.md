@@ -1,6 +1,6 @@
 # DaSheng 语音智能体
 
-DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径和 Accessibility 安全子集**，并完成 **Top 50 意图的归一化、护栏和识别覆盖**。
+DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径、Accessibility 安全子集和指定 App 的 AppleEvents 切换**，并完成 **Top 50 意图的归一化、护栏和识别覆盖**。
 
 当前版本可以完成麦克风录音、本地 Whisper large-v3-turbo 转写、LLM 对话和 macOS `say` 朗读，也支持 3 条音量语音指令。
 
@@ -15,6 +15,8 @@ DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯�
    疑似音量指令未命中 -> 提示重说，不调用 LLM
 -> Accessibility 权限指令
    窗口、选中文本、菜单 -> 项目内 Swift helper -> 系统权限检查与执行
+-> AppleEvents 权限指令
+   切换明确且正在运行的 App -> Automation 预检 -> Finder 激活事件
 -> Top 50 意图识别
    已接入执行的意图 -> 原有安全入口
    尚未接入执行的意图 -> 朗读“仅完成识别”提示，不执行
@@ -23,8 +25,8 @@ DaSheng 的最终目标是 macOS 语音智能体。当前已完成 **MVP-1 纯�
 
 当前明确不做：
 
-- 音量设置、相对音量、静音和 T38 Accessibility 子集之外的其他系统控制执行
-- 屏幕读取、App 切换、Shell 和批量文件操作的执行
+- 音量设置、相对音量、静音、T38 Accessibility 子集和指定 App 切换之外的其他系统控制执行
+- 屏幕读取、上一个/下一个应用循环切换、Shell 和批量文件操作的执行
 - 唤醒词
 - 语音打断
 - GUI
@@ -98,6 +100,46 @@ python spikes/permission_spike.py accessibility
 ```
 
 命令会启动一个项目内测试窗口，验证窗口 frame、选中文本、菜单和全屏操作，结束后自动关闭。结果和限制见 [Accessibility spike 报告](reports/accessibility_spike.md)。
+
+## AppleEvents Automation
+
+“切到访达”“切换到终端”这类明确目标会通过 AppleEvents 激活已经在运行的 App。目标未运行时只提示先打开，不会擅自启动。
+
+第一次切换某个 App 时，macOS 可能显示自动化授权弹窗。允许后，同一个 App 的后续切换不再弹窗：
+
+```bash
+python main.py
+```
+
+听到提示后说：
+
+```text
+切到访达
+```
+
+预期终端显示“命中 AppleEvents 快路径”和“已切换到 Finder”。
+
+如果权限被拒绝或撤销，终端会提示：
+
+```text
+系统设置 → 隐私与安全性 → 自动化
+```
+
+允许当前终端后重试。程序每次切换都重新检查权限，不缓存授权状态。
+
+独立验证：
+
+```bash
+python spikes/permission_spike.py automation
+```
+
+已授权时只做无弹窗 Finder 激活；尚未授权时使用：
+
+```bash
+python spikes/permission_spike.py automation --prompt
+```
+
+结果见 [AppleEvents spike 报告](reports/appleevents_spike.md)。
 
 ## 运行
 
@@ -301,6 +343,6 @@ python -m pytest
 
 历史 MVP-1 验收记录见 [测试报告](docs/TEST-REPORT.md#历史验收)。
 
-当前已支持连续会话、静音/恢复朗读、上一回复重播、明确退出、剪贴板上一条回复朗读、长文本确认、选中文本读取、窗口分屏与大小、安全菜单调用、音量快路径、路由提示、疑似漏命中澄清、只读系统状态查询（含 Wi-Fi SSID）、只读文件查找和快捷指令只读列表。Top 50 意图已全部具备识别、护栏和正负例覆盖，但未接入执行的意图只会安全提示。后续执行能力需要另立任务，不自动扩展到 App 切换、屏幕读取、barge-in、朗读中停播、语速调整、Shell、文件写入或高风险系统控制。
+当前已支持连续会话、静音/恢复朗读、上一回复重播、明确退出、剪贴板上一条回复朗读、长文本确认、选中文本读取、窗口分屏与大小、安全菜单调用、明确且正在运行的 App 切换、音量快路径、路由提示、疑似漏命中澄清、只读系统状态查询（含 Wi-Fi SSID）、只读文件查找和快捷指令只读列表。Top 50 意图已全部具备识别、护栏和正负例覆盖，但未接入执行的意图只会安全提示。后续执行能力需要另立任务，不自动扩展到屏幕读取、应用循环切换、barge-in、朗读中停播、语速调整、Shell、文件写入或高风险系统控制。
 
 Top 50 实现状态和每项测试数量见 [reports/coverage.md](reports/coverage.md)。

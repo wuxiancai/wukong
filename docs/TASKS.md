@@ -3,17 +3,21 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t39"></a>
-### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-06 00:11:36（Asia/Shanghai）
+### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-06 00:18:17（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
+- 完成时间：2026-12-06 00:18:17（Asia/Shanghai）
 - 范围：预检并渐进申请指定 App 的 Automation 权限，用无副作用 AppleEvent 激活目标 App；spike 通过后接入 `app.switch`。
 - 明确不做：不退出 App、不发送消息、不删除或付款；不修改现有意图分类。
 - 直接前置：T38
-- 写入路径：`native/permission_helper.swift`、`permissions.py`、`spikes/permission_spike.py`、`tests/test_permissions.py`、`.gitignore`、`reports/appleevents_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`spikes/permission_spike.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`.gitignore`、`README.md`、`reports/appleevents_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
 - 验证入口：`.venv/bin/python spikes/permission_spike.py automation`、`.venv/bin/python spikes/permission_spike.py automation --prompt`、`make test`。
-- 当前进展：已实现无弹窗 Finder 预检、PID 目标描述、`misc/actv` 激活事件、错误码和单元回归；19 项权限定向测试通过。
-- 当前等待：Finder 当前为 `requires_consent`（`-1744`）。需要产品负责人在 macOS 自动化授权弹窗出现时选择“允许”，随后运行带 `--prompt` 的完整激活 spike。
-- Tag：`task-t39-appleevents`（完成后创建）
+- 验证结果：Finder 首次预检返回 `requires_consent`；产品负责人完成授权后，首次无副作用激活成功且前台 App 变为 Finder，包含授权交互耗时 `6710.69 ms`。后续预检返回 `allowed`，无弹窗激活耗时 `183.47 ms`。
+- 主流程：`app.switch` 已接入 AppleEvents；目标未运行时不自动启动，上一个/下一个应用循环仍只做识别。真实意图 `切到访达` 返回“已切换到 Finder”，不进入 LLM。
+- 自动回归：`tests/test_permissions.py` 21 项通过；`make test` 通过，164 项测试及 838 个子用例通过。覆盖权限缺失、目标未运行、首次成功后撤销、方向切换不接管和主链路分流。
+- 权限撤销：真实 TCC 关闭属于用户安全设置变更，本轮未自动操作；回归验证每次调用重新检查权限，下一次返回拒绝时立即中文降级。
+- Tag：`task-t39-appleevents`
+- 证据：`reports/appleevents_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`
 
 <a id="t38"></a>
 ### T38 Accessibility 窗口、选中文本与菜单能力 · 修改时间 2026-12-06 00:07:46（Asia/Shanghai）

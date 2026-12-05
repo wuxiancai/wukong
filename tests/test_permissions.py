@@ -303,6 +303,35 @@ class AccessibilityPermissionTest(unittest.TestCase):
 
         self.assertEqual(result.message, "目标 App 当前未运行，请先打开它")
 
+    def test_automation_revocation_is_detected_on_next_operation(self) -> None:
+        app_path = main.PROJECT_ROOT / "tests" / "fixtures" / "Finder.app"
+        runner = Mock()
+        runner.run.side_effect = [
+            {"ok": True},
+            PermissionUnavailable(
+                "automation",
+                "AUTOMATION_PERMISSION_DENIED",
+                "Automation 权限已被拒绝",
+            ),
+        ]
+
+        with patch(
+            "fastpath.resolve_app_path",
+            return_value=AppResolution(path=app_path, match_count=1),
+        ):
+            first = handle_automation_command(
+                match("app.switch", app="Finder"),
+                runner=runner,
+            )
+            second = handle_automation_command(
+                match("app.switch", app="Finder"),
+                runner=runner,
+            )
+
+        self.assertEqual(first.message, "已切换到 Finder")
+        self.assertIn("已被拒绝", second.message or "")
+        self.assertEqual(runner.run.call_count, 2)
+
     def test_automation_direction_is_not_handled(self) -> None:
         result = handle_automation_command(
             match("app.switch", direction="next"),
@@ -343,6 +372,39 @@ class AccessibilityPermissionTest(unittest.TestCase):
         read_aloud.assert_called_once_with("读一下选中的", ANY)
         chat.assert_not_called()
         speak.assert_called_once_with("选中文本")
+
+    def test_pipeline_app_switch_uses_appleevents_before_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=main.PROJECT_ROOT / "reports" / "recording.wav",
+            ),
+            patch.object(main, "transcribe_audio", return_value="切到访达"),
+            patch.object(
+                main,
+                "handle_accessibility_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            ),
+            patch.object(
+                main,
+                "handle_automation_command",
+                return_value=main.PermissionCommandResult(
+                    handled=True,
+                    message="已切换到 Finder",
+                    speech_text="已切换到 Finder",
+                    kind="automation",
+                ),
+            ) as automation,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with patch("sys.stdout"):
+                main.run_voice_turn(main.SessionState())
+
+        automation.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已切换到 Finder")
 
 
 class NativePermissionRunnerTest(unittest.TestCase):
