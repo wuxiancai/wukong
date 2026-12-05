@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 10:21:09（Asia/Shanghai）
+最后更新：2026-12-05 10:30:08（Asia/Shanghai）
 
 ## 当前状态
 
@@ -33,6 +33,8 @@ T16 已真实验证：音量从 38 调到 30，调大到 40，再调小到 30；
 [T29](TASKS.md#t29) 完成剪贴板与上一条回复朗读安全子集。Whisper 中文漂移、提示词回显、`say` 选项注入、异常泄漏和解码异常均已修复；回归 84 项通过、20 个子用例通过，普通短文本、选项样式短文本和 624 字长文本均经产品负责人验收通过。
 
 [T30](TASKS.md#t30) 已按 [Native 实现计划](superpowers/plans/2026-12-05-app-open.md) 完成实现，提交 `525ea4b`。首次验收发现“终端→中端”和“开一个”漏命中，已增加领域提示与受限变体；回归 96 项通过、41 个子用例通过，当前等待修复后 GUI 验收。
+
+[T31](TASKS.md#t31) 已选择 ASR 统一归一化方案 B，并完成[短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)。当前等待设计批准；批准后新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3`，建立统一 corpus 和动作族护栏。
 
 ## 如何运行
 
@@ -75,8 +77,8 @@ python -m pytest
 
 ## 当前等待
 
-9 项等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。`app.open` 当前等待修复后的 Terminal GUI 重试；其余项仍未解锁。
+9 项 Top 50 能力等待产品负责人处理，另有一个 T31 ASR 基础设施设计待批准，见 [WAITING_USER.md](WAITING_USER.md)。T30 的 GUI 重试暂保留。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T30](TASKS.md#t30)、[应用打开短设计](superpowers/specs/2026-12-05-app-open-design.md)、[实现计划](superpowers/plans/2026-12-05-app-open.md)、[WAITING_USER.md](WAITING_USER.md) 和 [TEST-REPORT.md](TEST-REPORT.md)。从 Task 2 的 Terminal GUI 验收继续。
+先读 [GOAL.md](GOAL.md)，再查看 [T31](TASKS.md#t31)、[ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。T31 设计批准前不得安装依赖或改代码。

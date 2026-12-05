@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-05 10:13:06（Asia/Shanghai）
+最后更新：2026-12-05 10:30:08（Asia/Shanghai）
 
 以下剩余 9 项需要真实听感、GUI 观察、权限配置、产品决策或安全确认。自动开发已跳过，必须逐项取得授权。
 
@@ -32,3 +32,9 @@
 ## 明确排除项
 
 私有 API、Accessibility/TCC、屏幕录制、网络/蓝牙切换、电源、Shell、批量文件写入和删除类能力不在等待清单中；详细原因见 [SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md)。
+
+## 非 Top 50 设计等待
+
+| 任务 | 事项 | 解锁条件 |
+|---|---|---|
+| T31 | ASR 真实变体统一处理，新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3` | 批准 [ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md) |
