@@ -499,6 +499,7 @@ INTENT_APP_ALIASES = {
     "编辑器": "Visual Studio Code",
     "代码": "Visual Studio Code",
     "代码编辑器": "Visual Studio Code",
+    "vscode": "Visual Studio Code",
     "音乐": "Music",
     "邮件": "Mail",
     "备忘录": "Notes",

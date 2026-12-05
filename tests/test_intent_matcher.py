@@ -165,6 +165,20 @@ class IntentMatcherTest(unittest.TestCase):
         )
         self.assertEqual(steps[2]["slots"]["duration"], 60)
 
+        layout = intent_matcher.match_intent(
+            "打开终端和 VS Code，左右分屏"
+        )
+        self.assertIsNotNone(layout)
+        assert layout is not None
+        self.assertEqual(
+            [step["intent"] for step in layout.slots["steps"]],
+            ["app.open", "app.open", "window.layout_multi"],
+        )
+        self.assertEqual(
+            [step["slots"].get("app") for step in layout.slots["steps"][:2]],
+            ["Terminal", "Visual Studio Code"],
+        )
+
     def test_all_documented_top50_examples_resolve_to_their_intent(self) -> None:
         markdown = TOP50_PATH.read_text(encoding="utf-8")
         sections = re.split(r"(?m)^### \d+ `([^`]+)`.*$", markdown)
