@@ -1,10 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-05 10:41:18（Asia/Shanghai）
+最后更新：2026-12-05 19:04:48（Asia/Shanghai）
 
 ## 当前状态
 
-MVP-1 已由 [T14](TASKS.md#t14) 完成真实麦克风端到端验收：录音、`whisper.cpp` 中文转写、Qwen 回复和 `say` 朗读均正常，产品负责人已确认。
+历史 MVP-1 已由 [T14](TASKS.md#t14) 完成真实麦克风端到端验收：录音、`whisper.cpp` 中文转写、Qwen 回复和 `say` 朗读均正常，产品负责人已确认。
 
 独立技术验证 [T15](TASKS.md#t15) 和音量快路径增量 [T16](TASKS.md#t16) 均已完成。程序转写后会先匹配 3 条音量规则；命中时执行并朗读确认，未命中时继续走原 LLM。
 
@@ -45,7 +45,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 python main.py
 ```
 
-连续会话中，每轮按第一次回车开始说话，按第二次回车结束；回复后回到下一轮。说“退出对话”结束程序。录音保存在 `reports/recording.wav`。
+连续会话中，每轮按第一次回车开始说话，按第二次回车结束；回复后回到下一轮。说“退出对话”结束程序。录音在本地转写后自动清理。
 
 连续会话控制：
 
@@ -77,8 +77,10 @@ python -m pytest
 
 ## 当前等待
 
+[T32](TASKS.md#t32) 已切换本地 Whisper large-v3-turbo 并移除 small；MLX-Audio 已安装并设为默认朗读后端。当前等待产品负责人提供兼容的本地 Qwen3-TTS 权重，文件目录与验收命令见 [README](../README.md#运行环境)。
+
 9 项 Top 50 能力等待产品负责人处理，见 [WAITING_USER.md](WAITING_USER.md)。T31 正在实现，完成后统一重验 T30 Terminal。
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看 [T31](TASKS.md#t31)、[ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[实现计划](superpowers/plans/2026-12-05-asr-normalization.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。从计划 Task 1 继续。
+先读 [GOAL.md](GOAL.md)，再查看 [T32](TASKS.md#t32)。原任务入口为 [T31](TASKS.md#t31)、[ASR 归一化短设计](superpowers/specs/2026-12-05-asr-normalization-design.md)、[实现计划](superpowers/plans/2026-12-05-asr-normalization.md)、[T30](TASKS.md#t30)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。

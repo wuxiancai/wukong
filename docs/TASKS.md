@@ -2,6 +2,18 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t32"></a>
+### T32 切换本地语音识别与朗读模型 · 修改时间 2026-12-05 19:04:48（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：默认 ASR 切换为本地 Whisper large-v3-turbo，默认 TTS 切换为 MLX-Audio 和本地 Qwen3-TTS 0.6B CustomVoice。
+- 直接前置：T30/T31 的 Terminal GUI 验收继续按原任务跟踪。
+- 产品决定：同意安装 MLX-Audio，由产品负责人提供兼容 TTS 模型。默认音色采用官方示例的 Vivian。
+- 进展：新 ASR 通过本地 WAV 验证并在此后删除 `models/ggml-small.bin`。两条链路已接入，完整回归及模型缺失提示检查通过，详见 [测试报告](TEST-REPORT.md#t32)。
+- 当前等待：产品负责人提供完整的 MLX-Audio 兼容 Qwen3-TTS 0.6B CustomVoice，目录布局见 [README](../README.md#运行环境)。原有权重是面向 Swift 的裁剪 4-bit 版本，当前缺少文本 tokenizer 文件和语音 tokenizer 配置。
+- 验收：模型就绪后执行 `python main.py --say-text "你好，我是大圣。"`，预期听到 Vivian 音色中文朗读。再运行 `python main.py` 说“现在几点”，预期显示识别结果、命中系统状态快路径并朗读，随后说“退出对话”结束。
+- Tag：`task-t32-local-speech-models`（真实模型验收通过后创建）
+
 <a id="t31"></a>
 ### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-05 10:41:18（Asia/Shanghai）
 

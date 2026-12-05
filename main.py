@@ -6,7 +6,9 @@ import subprocess
 import sys
 import wave
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -58,12 +60,10 @@ from asr_normalize import (
 VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
 CHANNELS = 1
-OUTPUT_PATH = Path("reports/recording.wav")
-MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
-WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
-SAY_COMMAND = Path("/usr/bin/say")
+MODEL_PATH = PROJECT_ROOT / "models" / "whisper"
+TTS_MODEL_PATH = PROJECT_ROOT / "models" / "qwen-tts"
+TTS_VOICE = "Vivian"
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
-SAY_VOICE = "Tingting"
 LONG_READ_THRESHOLD = 500
 READ_ALOUD_CANDIDATES = (
     "朗读剪贴板内容",
@@ -168,99 +168,118 @@ def record_audio(output_path: Path) -> Path:
         wav_file.writeframes(audio.tobytes())
 
     duration = len(audio) / SAMPLE_RATE
-    print(f"录音已保存：{output_path}")
     print(f"录音时长：{duration:.2f} 秒")
     return output_path
 
 
-def ensure_transcription_ready(
-    *,
-    whisper_cli: Path = WHISPER_CLI,
-    model_path: Path = MODEL_PATH,
-) -> None:
-    """检查本地转写所需的可执行文件和模型。"""
-    if not whisper_cli.is_file() or not os.access(whisper_cli, os.X_OK):
-        raise RuntimeError(
-            f"找不到可执行的 whisper-cli：{whisper_cli}\n"
-            "请先执行：brew install whisper.cpp"
+def ensure_transcription_ready(*, model_path: Path = MODEL_PATH) -> None:
+    """检查 large-v3-turbo 的本地 MLX 模型文件。"""
+    missing = [
+        name for name in ("config.json", "weights.safetensors")
+        if not (model_path / name).is_file()
+    ]
+    if missing:
+        raise RuntimeError(f"Whisper 模型目录 {model_path} 缺少：{', '.join(missing)}")
+
+
+def transcribe_audio(audio_path: Path, *, model_path: Path = MODEL_PATH) -> str:
+    """使用 MLX Whisper 在本地转写录制好的中文 WAV。"""
+    ensure_transcription_ready(model_path=model_path)
+    try:
+        from mlx_whisper import transcribe
+    except ImportError as exc:
+        raise RuntimeError("无法载入 mlx-whisper，请检查项目虚拟环境依赖") from exc
+
+    # 录音固定为 16 kHz 单声道 Int16，直接传入波形可省去 ffmpeg。
+    with wave.open(str(audio_path), "rb") as wav_file:
+        if (wav_file.getframerate(), wav_file.getnchannels(), wav_file.getsampwidth()) != (
+            SAMPLE_RATE, CHANNELS, 2
+        ):
+            raise RuntimeError("转写需要 16 kHz 单声道 Int16 WAV")
+        samples = np.frombuffer(wav_file.readframes(wav_file.getnframes()), dtype="<i2")
+    if not samples.size:
+        raise RuntimeError("没有收到麦克风音频数据")
+
+    try:
+        result = transcribe(
+            samples.astype(np.float32) / 32768.0,
+            path_or_hf_repo=str(model_path),
+            language="zh",
+            initial_prompt=build_asr_prompt_hints(),
+            without_timestamps=True,
         )
-    if not model_path.is_file():
-        raise RuntimeError(
-            f"找不到模型文件：{model_path}\n"
-            "请按 models/README.md 的地址完成下载。"
-        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise RuntimeError(f"MLX Whisper 转写失败：{exc}") from exc
 
-
-def transcribe_audio(
-    audio_path: Path,
-    *,
-    whisper_cli: Path = WHISPER_CLI,
-    model_path: Path = MODEL_PATH,
-) -> str:
-    """使用本地 whisper.cpp 把 WAV 转成中文文字。"""
-    ensure_transcription_ready(whisper_cli=whisper_cli, model_path=model_path)
-
-    output_base = audio_path.with_suffix("")
-    transcript_path = output_base.with_suffix(".txt")
-    transcript_path.unlink(missing_ok=True)
-    completed = subprocess.run(
-        [
-            str(whisper_cli),
-            "-m",
-            str(model_path),
-            "-f",
-            str(audio_path),
-            "-l",
-            "zh",
-            "--prompt",
-            build_asr_prompt_hints(),
-            "-otxt",
-            "-of",
-            str(output_base),
-            "-np",
-            "-nt",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout).strip()
-        raise RuntimeError(f"whisper.cpp 转写失败：{detail}")
-    if not transcript_path.is_file():
-        raise RuntimeError(f"whisper.cpp 没有生成转写文件：{transcript_path}")
-
-    transcript = normalize_asr_text(transcript_path.read_text(encoding="utf-8"))
+    transcript = normalize_asr_text(result["text"])
     if not transcript:
         raise RuntimeError("本地转写结果为空，可能没有识别到语音")
     return transcript
 
 
-def speak_text(
-    text: str,
-    *,
-    say_command: Path = SAY_COMMAND,
-    voice: str = SAY_VOICE,
-) -> None:
-    """使用 macOS say 和固定中文音色朗读文字。"""
+@lru_cache(maxsize=1)
+def load_tts_model(model_path: Path):
+    """首次朗读时加载本地模型，避免每一轮都重新读权重。"""
+    required_files = (
+        "config.json",
+        "model.safetensors",
+        "speech_tokenizer/config.json",
+        "speech_tokenizer/model.safetensors",
+    )
+    missing = [name for name in required_files if not (model_path / name).is_file()]
+    if not (model_path / "tokenizer.json").is_file() and not all(
+        (model_path / name).is_file() for name in ("vocab.json", "merges.txt")
+    ):
+        missing.append("tokenizer.json 或 vocab.json + merges.txt")
+    if missing:
+        raise RuntimeError(
+            f"本地 Qwen3-TTS 模型目录 {model_path} 缺少：{', '.join(missing)}。"
+            "请提供 MLX-Audio 兼容的 Qwen3-TTS 0.6B CustomVoice 完整模型。"
+        )
+
+    try:
+        from mlx_audio.tts.utils import load_model
+    except ImportError as exc:
+        raise RuntimeError("无法载入 MLX-Audio，请检查项目虚拟环境依赖") from exc
+
+    try:
+        return load_model(model_path)
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
+        raise RuntimeError(f"MLX-Audio 无法加载本地 Qwen3-TTS 模型：{exc}") from exc
+
+
+def speak_text(text: str) -> None:
+    """使用 MLX-Audio 合成语音，并通过系统输出设备播放。"""
     text = text.strip()
     if not text:
         raise RuntimeError("朗读文本不能为空")
-    if not say_command.is_file() or not os.access(say_command, os.X_OK):
-        raise RuntimeError(f"找不到可执行的 say 命令：{say_command}")
 
+    model = load_tts_model(TTS_MODEL_PATH)
+    from mlx_audio.utils import promote_bfloat16_audio
+
+    # 长文按标点切成短段，避免单次生成到达模型的输出长度上限。
+    chunks = (
+        [text] if len(text) <= LONG_READ_THRESHOLD
+        else re.findall(r".{0,499}[。！？\n]|.{1,500}", text, flags=re.DOTALL)
+    )
     try:
-        completed = subprocess.run(
-            [str(say_command), "-v", voice, "-f", "-"],
-            input=text,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError as exc:
-        raise RuntimeError("say 朗读失败") from exc
-    if completed.returncode != 0:
-        raise RuntimeError("say 朗读失败")
+        for chunk in chunks:
+            if not chunk.strip():
+                continue
+            played = False
+            for result in model.generate_custom_voice(
+                text=chunk, speaker=TTS_VOICE, language="auto"
+            ):
+                audio = promote_bfloat16_audio(result.audio)
+                samples = np.asarray(audio, dtype=np.float32).reshape(-1)
+                if samples.size:
+                    sd.play(samples, result.sample_rate, blocking=True)
+                    played = True
+            if not played:
+                raise RuntimeError("模型未生成音频")
+    except Exception:
+        # 第三方异常可能带有朗读原文，剪贴板内容不得进入输出。
+        raise RuntimeError("MLX-Audio 朗读失败") from None
 
 
 def load_env_file(path: Path) -> None:
@@ -574,9 +593,10 @@ def respond(
 
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
-    audio_path = record_audio(OUTPUT_PATH)
-    print("正在使用本地 whisper.cpp 转写...")
-    transcript = transcribe_audio(audio_path)
+    with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
+        audio_path = record_audio(Path(temp_dir) / "recording.wav")
+        print("正在使用本地 Whisper large-v3-turbo 转写...")
+        transcript = transcribe_audio(audio_path)
     print(f"识别结果：{transcript}")
 
     read_aloud = handle_read_aloud_command(transcript, state)
@@ -694,9 +714,7 @@ def main() -> None:
         run_conversation()
     except KeyboardInterrupt:
         print("\n已取消操作。")
-    except FileNotFoundError as exc:
-        raise SystemExit(f"找不到本地转写工具：{exc}") from exc
-    except (RuntimeError, sd.PortAudioError) as exc:
+    except (RuntimeError, OSError, wave.Error, sd.PortAudioError) as exc:
         raise SystemExit(f"错误：{exc}") from exc
 
 

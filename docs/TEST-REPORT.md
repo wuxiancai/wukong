@@ -1,6 +1,20 @@
-# MVP-1 测试报告
+# DaSheng 测试报告
 
-最后更新：2026-12-05 09:46:36（Asia/Shanghai）
+最后更新：2026-12-05 19:04:48（Asia/Shanghai）
+
+<a id="t32"></a>
+
+## T32 本地语音模型切换
+
+- `.venv/bin/python -m pytest -q`：121 项通过，73 个子用例通过。覆盖本地模型路径、简体中文和英文空格、录音自动清理、CustomVoice 播放参数、bfloat16 兼容、长文分段和朗读错误隐私。
+- `.venv/bin/python -m pip check`：依赖检查通过。项目环境包含 `mlx-whisper 0.4.3` 与 `mlx-audio 0.6.9`。
+- Apple Silicon 下用合成测试语音生成单声道 16 kHz Int16 WAV，设置 `HF_HUB_OFFLINE=1` 运行真实模型。识别“开个终端”“你好,请用一句话介绍你自己”“现在几点”“退出对话”。时间查询命中系统状态快路径，退出正常，无 LLM 请求。该探针替换了麦克风和 TTS，首次转写约 17.92 秒，同进程后续约 8.31–11.81 秒。
+- `python main.py --say-text "你好，我是大圣。"`：现有目录正确报告缺少 `speech_tokenizer/config.json` 和文本 tokenizer 文件。真实 TTS 合成、扬声器播放和麦克风整轮验收等待完整兼容模型。
+- 旧 `models/ggml-small.bin` 在真实 ASR 测试通过后移除。
+
+## 历史验收
+
+以下记录对应切换前的 Whisper small 与 macOS say 基线。
 
 ## 测试基线与环境
 

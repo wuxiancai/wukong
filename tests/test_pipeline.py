@@ -1,6 +1,6 @@
 import io
-import tempfile
 import unittest
+import wave
 from contextlib import redirect_stdout
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -166,35 +166,23 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(state.pending_read_text)
 
     def test_english_dictation_keeps_spaces_for_llm(self) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            audio_path = Path(temp_dir) / "recording.wav"
+        def fake_record(path: Path) -> Path:
+            with wave.open(str(path), "wb") as wav_file:
+                wav_file.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                wav_file.writeframes(b"\x00\x00")
+            return path
 
-            def fake_run(
-                command: list[str],
-                *,
-                capture_output: bool,
-                text: bool,
-                check: bool,
-            ) -> CompletedProcess[str]:
-                output_base = Path(command[command.index("-of") + 1])
-                output_base.with_suffix(".txt").write_text(
-                    "hello  world\n",
-                    encoding="utf-8",
-                )
-                return CompletedProcess(command, 0, "", "")
+        with (
+            patch.object(main, "record_audio", side_effect=fake_record) as record,
+            patch.object(main, "ensure_transcription_ready"),
+            patch("mlx_whisper.transcribe", return_value={"text": "hello  world"}),
+            patch.object(main, "chat_completion", return_value="Hi there") as chat,
+            patch.object(main, "speak_text"),
+            redirect_stdout(io.StringIO()),
+        ):
+            main.run_voice_turn(main.SessionState())
 
-            with (
-                patch.object(main, "record_audio", return_value=audio_path),
-                patch.object(main, "ensure_transcription_ready"),
-                patch.object(main.subprocess, "run", side_effect=fake_run),
-                patch.object(
-                    main, "chat_completion", return_value="Hi there"
-                ) as chat,
-                patch.object(main, "speak_text"),
-            ):
-                with redirect_stdout(io.StringIO()):
-                    main.run_voice_turn(main.SessionState())
-
+        self.assertFalse(record.call_args.args[0].exists())
         chat.assert_called_once_with("hello world")
 
     def test_command_family_fallback_clarifies_without_llm(self) -> None:
@@ -805,7 +793,8 @@ class PipelineTest(unittest.TestCase):
 
         def fake_record(path: Path) -> Path:
             calls.append("record")
-            self.assertEqual(path, main.OUTPUT_PATH)
+            self.assertEqual(path.name, "recording.wav")
+            self.assertEqual(path.parent.parent, main.PROJECT_ROOT)
             return audio_path
 
         def fake_transcribe(path: Path) -> str:

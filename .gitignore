@@ -6,8 +6,10 @@
 reports/*
 !reports/volume_spike.md
 
-# 本地语音识别资源
-models/*.bin
+# 本地模型与下载附带文件
+/models/*
+!/models/README.md
+/dasheng-*/
 third_party/*.zip
 third_party/whisper.cpp/
 

@@ -1,5 +1,9 @@
 # 开发经验
 
+## 2026-12-05 19:04:48（Asia/Shanghai）：MLX 音频转换前先处理 bfloat16
+
+合成链路探针发现，NumPy 直接读取 MLX 的 bfloat16 缓冲区会抛出 PEP 3118 格式错误，即使 `asarray` 的目标类型指定为 float32。播放前复用 MLX-Audio 的 `promote_bfloat16_audio`，先在 MLX 中转换，再交给 NumPy。固定回归使用实际 MLX bfloat16 数组检查送给播放设备的是 float32。
+
 ## 2026-12-05 10:21:09：应用打开命令也需要领域提示与受限同音变体
 
 **真实失败**
