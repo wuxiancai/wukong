@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-05-asr-normalization-design.md`
 
+**Approval:** 产品负责人于 2026-12-05 批准计划，选择 Subagent-driven 执行。
+
 ## Global Constraints
 
 - 所有转写结果统一繁转简；不得上传音频、转写、剪贴板正文或 App 目录。

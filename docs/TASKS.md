@@ -3,17 +3,17 @@
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
 <a id="t31"></a>
-### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-05 10:35:05（Asia/Shanghai）
+### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-05 10:41:18（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：IN_PROGRESS
 - 范围：按产品负责人选择的方案 B，新增统一 ASR 归一化模块、繁转简、拼音候选、动作族护栏和真实变体 corpus；接入音量、朗读和应用打开，禁止继续为单个真实变体在各业务模块堆 alias。
 - 明确不做：不承诺 ASR 零错误；不用 LLM 兜底分类；不改变各动作权限和风险边界；不上传音频、转写或剪贴板正文。
 - 直接前置：T29 `PASSED`；T30 实现 `525ea4b` 已存在。T31 先建立通用层，完成后再重做 T30 Terminal GUI 验收。
 - 产品决定：2026-12-05 选择方案 B，同意新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3`。
 - 写入路径：`requirements.txt`、`asr_normalize.py`、`fastpath.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_transcription.py`、`tests/fixtures/asr_variants.jsonl`、`AGENTS.md`、`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 人工依赖：短设计已批准；需确认实现计划和执行方式后才能安装依赖、写代码。最终需重新验收 T30 Terminal。
+- 人工依赖：短设计和 Subagent-driven 实现计划已批准；最终需重新验收 T30 Terminal。
 - 验证入口：完整 corpus、`python -m pytest`、真实 whisper 变体探针、T30 Terminal 重验。
-- 当前等待：确认 [ASR 归一化实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 并选择执行方式。
+- 当前进展：按 [实现计划](superpowers/plans/2026-12-05-asr-normalization.md) 由独立实现/审查代理逐任务执行。
 - Tag：`task-t31-asr-normalization`（实现、回归和真实变体验收通过后创建）
 - 证据：`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`。
 
