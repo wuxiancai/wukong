@@ -27,6 +27,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .build/
+.dasheng/
 
 # macOS 文件
 .DS_Store

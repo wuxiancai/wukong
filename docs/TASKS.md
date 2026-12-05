@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t49"></a>
+### T49 创建持久化语音别名 · 修改时间 2026-12-06 01:36:19（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:36:19（Asia/Shanghai）
+- 范围：实现 Top 50 `35 custom.alias.create`；把完整口令映射到目标命令，保存到 `.dasheng/aliases.json`，文件权限 `0600`。
+- 明确不做：不做模糊别名、不执行别名目标创建、不允许空口令/控制字符、不把别名字典提交 Git。
+- 直接前置：T48；产品负责人于 2026-12-06 选择项目内持久化、精确匹配、同口令覆盖需确认。
+- 写入路径：`alias_store.py`、`main.py`、`orchestration.py`、`tests/test_alias_store.py`、`tests/test_pipeline.py`、`.gitignore`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_alias_store.py tests/test_pipeline.py -q`、`make test`、真实创建并触发测试别名。
+- 验证结果：别名文件使用 `.dasheng/aliases.json`，目录 `0700`、文件 `0600`，原子写入；完整口令精确匹配，重复口令覆盖并要求高风险确认；运行轮次开始时可恢复目标命令。
+- 现场验收：产品负责人选择“测试时间 → 现在几点”并确认创建；真实文件写入成功，重新加载解析为“现在几点”。
+- 自动回归：`tests/test_alias_store.py`、别名编排和主链路定向测试通过；`make test` 通过，240 项测试及 870 个子用例通过。
+- Tag：`task-t49-custom-alias`
+- 证据：`tests/test_alias_store.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、产品负责人 2026-12-06 弹窗确认。
+
 <a id="t48"></a>
 ### T48 运行指定快捷指令 · 修改时间 2026-12-06 01:30:53（Asia/Shanghai）
 

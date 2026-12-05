@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from alias_store import AliasError, resolve_alias
+
 PROJECT_ROOT = Path(__file__).resolve().parent
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
 
@@ -776,6 +778,16 @@ def run_voice_turn(state: SessionState) -> bool:
     if correction.confidence == "high" and correction.canonical_text != transcript:
         print(f"ASR命令归一：{transcript} -> {correction.canonical_text}")
 
+    try:
+        alias_target = resolve_alias(working_transcript)
+    except AliasError:
+        alias_target = None
+        print("语音别名文件读取失败，继续使用普通命令")
+    if alias_target is not None:
+        print(f"命中语音别名：{working_transcript} -> {alias_target}")
+        working_transcript = alias_target
+        intent_match = match_intent(working_transcript)
+
     if state.pending_orchestration is not None:
         progress = continue_plan_session(
             state.pending_orchestration,
@@ -948,6 +960,35 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         progress = start_plan_session(plan, ExistingActionExecutor())
         present_orchestration(progress, state, label="命中快捷指令运行")
+        return True
+
+    if intent_match is not None and intent_match.intent == "custom.alias.create":
+        alias = intent_match.slots.get("alias")
+        target = intent_match.slots.get("target")
+        if not isinstance(alias, str) or not isinstance(target, str):
+            respond(
+                "语音别名参数无效",
+                state,
+                speaking_label="正在朗读别名错误...",
+            )
+            return True
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    index=1,
+                    intent="custom.alias.create",
+                    slots={
+                        "alias": alias,
+                        "target": target,
+                        "original_text": working_transcript,
+                    },
+                    description=f"创建语音别名 {alias} → {target}",
+                    risk="R2",
+                ),
+            )
+        )
+        progress = start_plan_session(plan, ExistingActionExecutor())
+        present_orchestration(progress, state, label="命中语音别名创建")
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

@@ -17,6 +17,7 @@ HIGH_RISK_INTENTS = frozenset(
         "shortcut.run",
         "agent.cross_app_transfer",
         "cross_app.deliver",
+        "custom.alias.create",
     }
 )
 

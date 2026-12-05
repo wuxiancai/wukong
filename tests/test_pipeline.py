@@ -75,6 +75,9 @@ class PipelineTest(unittest.TestCase):
                 ),
             )
         )
+        self.alias_resolver = self.enterContext(
+            patch.object(main, "resolve_alias", return_value=None)
+        )
 
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()
@@ -481,6 +484,64 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(state.pending_orchestration)
         self.assertIn("任务完成", second_output.getvalue())
         chat.assert_not_called()
+
+    def test_custom_alias_creation_requires_confirmation(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["记住，测试口令就是现在几点", "确认执行"],
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            self.assertIsNotNone(state.pending_orchestration)
+            self.assertIn("语音别名创建", first_output.getvalue())
+            self.assertIn("高风险", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("任务完成", second_output.getvalue())
+        chat.assert_not_called()
+
+    def test_saved_alias_is_resolved_before_normal_routing(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="时间口令"),
+            patch.object(main, "resolve_alias", return_value="现在几点"),
+            patch.object(
+                main,
+                "handle_status_query",
+                return_value="现在是 10:00",
+            ) as status,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        status.assert_called_once_with("现在几点")
+        chat.assert_not_called()
+        speak.assert_called_once_with("现在是 10:00")
+        self.assertIn("命中语音别名：时间口令 -> 现在几点", output.getvalue())
 
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

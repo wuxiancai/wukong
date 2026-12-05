@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Callable, Mapping
 
+from alias_store import AliasError, save_alias
 from fastpath import (
     handle_app_open,
     handle_file_find,
@@ -105,6 +106,7 @@ class ExistingActionExecutor:
             "file.find": self._file_find,
             "shortcut.list": self._shortcut_list,
             "shortcut.run": self._shortcut_run,
+            "custom.alias.create": self._custom_alias,
         }
         if handlers:
             self._handlers.update(handlers)
@@ -242,3 +244,27 @@ class ExistingActionExecutor:
                 reply if isinstance(reply, str) else "快捷指令没有返回结果"
             )
         return StepOutcome.success(reply, data={"reply": reply})
+
+    def _custom_alias(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        alias = step.slots.get("alias")
+        target = step.slots.get("target")
+        if not isinstance(alias, str) or not isinstance(target, str):
+            return StepOutcome.failure("语音别名参数不完整")
+        try:
+            saved = save_alias(alias, target)
+        except AliasError as exc:
+            return StepOutcome.failure(str(exc))
+        if saved.overwritten:
+            message = (
+                f"已覆盖语音别名：{saved.alias} → {saved.target}"
+            )
+        else:
+            message = f"已记住语音别名：{saved.alias} → {saved.target}"
+        return StepOutcome.success(
+            message,
+            data={"alias": saved.alias, "target": saved.target},
+        )

@@ -55,7 +55,7 @@ T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子�
 | 32 | `window.hide_others` | EXCLUDED_TECH | Accessibility / System Events |
 | 33 | `shortcut.run` | PARTIAL_SAFE | T48 已支持精确名称校验、高风险确认和无参数执行；参数化 Shortcut 未实现 |
 | 34 | `shortcut.list` | DONE | 已实现只读列表和前五项摘要；不执行 Shortcut |
-| 35 | `custom.alias.create` | WAITING_USER | 配置持久化和产品交互决策 |
+| 35 | `custom.alias.create` | PARTIAL_SAFE | T49 已支持完整口令精确匹配、私有持久化和覆盖确认；删除/列别名未实现 |
 | 36 | `shell.run` | EXCLUDED_RISK | Shell 白名单仍为安全敏感操作 |
 | 37 | `screen.explain` | PARTIAL_SAFE | T44 已支持当前窗口脱敏文字解释；选中文本优先和复杂多轮上下文未实现 |
 | 38 | `screen.summarize` | PARTIAL_SAFE | T44 已支持当前窗口短/详细总结；长页面分块摘要未实现 |

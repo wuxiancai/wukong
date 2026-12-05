@@ -1,6 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:30:53（Asia/Shanghai）
+最后更新：2026-12-06 01:36:19（Asia/Shanghai）
+
+<a id="t49"></a>
+
+## T49 创建持久化语音别名
+
+- 新增 `alias_store.py`：NFKC、去引号、长度/控制字符/保留口令校验，完整口令精确查表。
+- `.dasheng/aliases.json` 使用版本 1 JSON、排序写入和原子替换；目录 `0700`、文件 `0600`，`.dasheng/` 已被 Git 忽略。
+- 同一口令覆盖旧目标时返回 `overwritten` 信息，并要求走高风险确认。
+- 主流程在 ASR 归一化之后、命令路由之前只对完整口令解析别名；别名解析失败不会中断普通命令。
+- 产品负责人选择“测试时间 → 现在几点”并确认创建。真实文件写入成功，重新加载后精确解析为“现在几点”。
+- `.venv/bin/python -m pytest tests/test_alias_store.py tests/test_pipeline.py tests/test_orchestration.py -q` 通过：84 项测试、40 个子用例通过。
+- `make test` 通过：240 项测试、870 个子用例通过。
 
 <a id="t48"></a>
 

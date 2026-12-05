@@ -18,6 +18,7 @@ from orchestration import (
 )
 from orchestration_actions import ExistingActionExecutor
 from permissions import PermissionCommandResult
+from alias_store import AliasSaveResult
 from intent_matcher import match_intent
 
 
@@ -517,6 +518,29 @@ class ExistingActionExecutorTest(unittest.TestCase):
         self.assertTrue(outcome.ok)
         self.assertIn("已运行", outcome.message)
         run.assert_called_once()
+
+    def test_custom_alias_step_reports_overwrite(self) -> None:
+        executor = ExistingActionExecutor()
+        item = TaskStep(
+            index=1,
+            intent="custom.alias.create",
+            slots={"alias": "测试", "target": "今天几号"},
+            description="创建别名",
+            risk="R2",
+        )
+        with patch(
+            "orchestration_actions.save_alias",
+            return_value=AliasSaveResult(
+                alias="测试",
+                target="今天几号",
+                overwritten=True,
+                previous_target="现在几点",
+            ),
+        ):
+            outcome = executor(item, {})
+
+        self.assertTrue(outcome.ok)
+        self.assertIn("已覆盖语音别名", outcome.message)
 
 
 if __name__ == "__main__":
