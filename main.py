@@ -91,6 +91,8 @@ VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
 CHANNELS = 1
 MODEL_PATH = PROJECT_ROOT / "models" / "whisper"
+WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
+WHISPER_MODEL_FILENAME = "ggml-small.bin"
 SAY_COMMAND = Path("/usr/bin/say")
 SAY_VOICE = "Tingting"
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
@@ -282,45 +284,65 @@ def record_audio(output_path: Path) -> Path:
 
 
 def ensure_transcription_ready(*, model_path: Path = MODEL_PATH) -> None:
-    """检查 large-v3-turbo 的本地 MLX 模型文件。"""
-    missing = [
-        name for name in ("config.json", "weights.safetensors")
-        if not (model_path / name).is_file()
-    ]
-    if missing:
-        raise RuntimeError(f"Whisper 模型目录 {model_path} 缺少：{', '.join(missing)}")
+    """检查 whisper.cpp 命令和本地 small 权重。"""
+    if not WHISPER_CLI.is_file() or not os.access(WHISPER_CLI, os.X_OK):
+        raise RuntimeError(f"找不到可执行的 whisper-cli：{WHISPER_CLI}")
+    model_file = model_path / WHISPER_MODEL_FILENAME
+    if not model_file.is_file():
+        raise RuntimeError(f"Whisper 模型目录 {model_path} 缺少：{WHISPER_MODEL_FILENAME}")
+
+
+def _run_whisper_cli(audio_path: Path, model_path: Path) -> str:
+    """调用 whisper-cli 转写 WAV，临时文本用后删除。"""
+    with TemporaryDirectory(prefix="dasheng-whisper-", dir=PROJECT_ROOT) as temp_dir:
+        output_base = Path(temp_dir) / "transcript"
+        command = [
+            str(WHISPER_CLI),
+            "-m",
+            str(model_path / WHISPER_MODEL_FILENAME),
+            "-f",
+            str(audio_path),
+            "-l",
+            "zh",
+            "-nt",
+            "-otxt",
+            "-of",
+            str(output_base),
+            "-np",
+            "--prompt",
+            build_asr_prompt_hints(),
+        ]
+        try:
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as exc:
+            raise RuntimeError("whisper.cpp 转写失败") from exc
+        if completed.returncode != 0:
+            raise RuntimeError("whisper.cpp 转写失败")
+        try:
+            return output_base.with_suffix(".txt").read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise RuntimeError("whisper.cpp 没有生成有效转写文本") from exc
 
 
 def transcribe_audio(audio_path: Path, *, model_path: Path = MODEL_PATH) -> str:
-    """使用 MLX Whisper 在本地转写录制好的中文 WAV。"""
+    """使用 whisper.cpp small 在本地转写录制好的中文 WAV。"""
     ensure_transcription_ready(model_path=model_path)
-    try:
-        from mlx_whisper import transcribe
-    except ImportError as exc:
-        raise RuntimeError("无法载入 mlx-whisper，请检查项目虚拟环境依赖") from exc
 
-    # 录音固定为 16 kHz 单声道 Int16，直接传入波形可省去 ffmpeg。
+    # whisper.cpp 只接收固定格式 WAV；提前拒绝错误格式，避免误导性空结果。
     with wave.open(str(audio_path), "rb") as wav_file:
         if (wav_file.getframerate(), wav_file.getnchannels(), wav_file.getsampwidth()) != (
             SAMPLE_RATE, CHANNELS, 2
         ):
             raise RuntimeError("转写需要 16 kHz 单声道 Int16 WAV")
-        samples = np.frombuffer(wav_file.readframes(wav_file.getnframes()), dtype="<i2")
-    if not samples.size:
-        raise RuntimeError("没有收到麦克风音频数据")
+        if wav_file.getnframes() == 0:
+            raise RuntimeError("没有收到麦克风音频数据")
 
-    try:
-        result = transcribe(
-            samples.astype(np.float32) / 32768.0,
-            path_or_hf_repo=str(model_path),
-            language="zh",
-            initial_prompt=build_asr_prompt_hints(),
-            without_timestamps=True,
-        )
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise RuntimeError(f"MLX Whisper 转写失败：{exc}") from exc
-
-    transcript = normalize_asr_text(result["text"])
+    transcript = normalize_asr_text(_run_whisper_cli(audio_path, model_path))
     if not transcript:
         raise RuntimeError("本地转写结果为空，可能没有识别到语音")
     return transcript
@@ -819,7 +841,7 @@ def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
         audio_path = record_audio(Path(temp_dir) / "recording.wav")
-        print("正在使用本地 Whisper large-v3-turbo 转写...")
+        print("正在使用本地 Whisper small 转写...")
         transcript = transcribe_audio(audio_path)
     print(f"识别结果：{transcript}")
 

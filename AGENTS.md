@@ -1,6 +1,6 @@
 # DaSheng 语音智能体项目规则
 
-最后修订：2026-12-06 02:23:12（Asia/Shanghai）
+最后修订：2026-12-06 03:03:07（Asia/Shanghai）
 
 ## 当前阶段与范围
 
@@ -18,7 +18,7 @@ PRD、M0 Spike 清单、Top 50 意图和快路径规则是产品规划或技术�
 
 - Python 3.12
 - `sounddevice` 录音
-- 本地 `mlx-whisper` 转写
+- 本地 `whisper.cpp` + `ggml-small.bin` 转写
 - LLM API 对话
 - macOS `osascript` 系统音量控制
 - macOS `say` 本地合成并播放朗读

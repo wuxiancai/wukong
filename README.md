@@ -2,14 +2,14 @@
 
 DaSheng 的最终目标是 macOS 语音智能体。当前可用能力包括 **MVP-1 纯语音聊天、连续会话、剪贴板朗读、安全系统状态查询、3 条音量快路径、Accessibility 安全子集、指定 App 的 AppleEvents 切换、当前窗口截图、Vision OCR 脱敏、2–5 步任务编排、屏幕问答和跨 App 安全搬运**，以及 **Top 50 意图的归一化、护栏和识别覆盖**。
 
-当前版本可以完成麦克风录音、本地 Whisper large-v3-turbo 转写、LLM 对话和 macOS `say` 朗读，也支持 3 条音量语音指令。
+当前版本可以完成麦克风录音、本地 Whisper small 转写、LLM 对话和 macOS `say` 朗读，也支持 3 条音量语音指令。
 
 ## 当前范围
 
 当前语音链路：
 
 ```text
-终端启动 -> 连续会话 -> 麦克风录音 -> 本地 Whisper large-v3-turbo 转写
+终端启动 -> 连续会话 -> 麦克风录音 -> 本地 Whisper small 转写
 -> 3 条音量快路径
    命中 -> osascript 执行 -> macOS `say` 朗读确认
    疑似音量指令未命中 -> 提示重说，不调用 LLM
@@ -59,7 +59,7 @@ python3 -m venv .venv
 
 程序启动时会自动使用项目里的 `.venv`，不需要每次手动激活。
 
-语音识别模型放在 `models/whisper/`，包含 `config.json` 和 `weights.safetensors`。[Whisper large-v3-turbo 的 MLX 格式](https://huggingface.co/mlx-community/whisper-large-v3-turbo)
+语音识别模型放在 `models/whisper/ggml-small.bin`，由 `whisper.cpp` 加载。[官方 whisper.cpp small 模型](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin)
 
 朗读使用 macOS 自带的 `say`，默认中文音色为 Tingting。
 
@@ -378,7 +378,7 @@ DaSheng 语音智能体 0.1.0
 
 ```text
 录音时长：3.25 秒
-正在使用本地 Whisper large-v3-turbo 转写...
+正在使用本地 Whisper small 转写...
 识别结果：你好，我想测试语音功能。
 ```
 
@@ -480,7 +480,7 @@ python -m pytest
 
 ## 当前状态
 
-默认本地语音链路使用 Whisper large-v3-turbo 转写，并用 macOS `say` 的 Tingting 音色在本机朗读。
+默认本地语音链路使用 `whisper.cpp` 和 `ggml-small.bin` 转写，并用 macOS `say` 的 Tingting 音色在本机朗读。
 
 历史 MVP-1 验收任务见 [T14](docs/TASKS.md#t14)。
 

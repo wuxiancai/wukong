@@ -1,14 +1,14 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 02:23:12（Asia/Shanghai）
+最后更新：2026-12-06 03:03:07（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前没有已授权的产品代码开发项。
-- 最近完整回归：`make test` 通过，264 项测试及 870 个子用例通过。
+- 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
+- 最近完整回归：`make test` 通过，266 项测试及 870 个子用例通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- T31 等待产品负责人恢复 Whisper large-v3-turbo；执行代理不得下载、覆盖或清理 `models/whisper`。
 - T37 等待真实麦克风命令复测。
 - Top 50 `agent.stop` / T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。

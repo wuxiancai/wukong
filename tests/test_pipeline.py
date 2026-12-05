@@ -812,7 +812,7 @@ class PipelineTest(unittest.TestCase):
         with (
             patch.object(main, "record_audio", side_effect=fake_record) as record,
             patch.object(main, "ensure_transcription_ready"),
-            patch("mlx_whisper.transcribe", return_value={"text": "hello  world"}),
+            patch.object(main, "_run_whisper_cli", return_value="hello  world"),
             patch.object(main, "chat_completion", return_value="Hi there") as chat,
             patch.object(main, "speak_text"),
             redirect_stdout(io.StringIO()),

@@ -6,6 +6,39 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t56"></a>
+### T56 切换 whisper.cpp small 并移除 MLX 运行时 · 修改时间 2026-12-06 03:03:07（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（本地模型与依赖治理）
+- 完成时间：2026-12-06 03:03:07（Asia/Shanghai）
+- 范围：卸载 `mlx-whisper`、`mlx-audio`；移除代码和依赖清单中的 MLX 转写路径；改用系统 `whisper-cli 1.9.6` 和 `models/whisper/ggml-small.bin`；真实中文转写通过后完成 T31 模型探针。
+- 明确不做：不修改意图匹配、路由、工具执行和风险边界；不安装新的系统依赖；不删除用户模型目录中的其他文件。
+- 直接前置：产品负责人明确要求卸载 MLX 运行时，并授权直接下载所需模型。
+- 写入路径：`main.py`、`requirements.txt`、`tests/test_transcription.py`、`tests/test_pipeline.py`、`bench.py`、`AGENTS.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_transcription.py tests/test_pipeline.py -q`、`make test`、`pip check`、官方 small 权重 SHA-256、真实 Whisper small 中文转写。
+- 验证结果：代码改用 `whisper-cli 1.9.6` 与 `models/whisper/ggml-small.bin`；`mlx-whisper`、`mlx-audio` 已卸载且 `pip check` 通过；模型 SHA-256 为 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
+- 真实转写：`开个终端`、`朗读剪贴板内容`、`音量调到30%` 三条固定中文 WAV 均正确识别。
+- 自动回归：定向测试 62 项及 15 个子用例通过；`make test` 通过，266 项测试及 870 个子用例通过。
+- Tag：`task-t56-whisper-cpp-small`
+- 证据：`main.py`、`requirements.txt`、`tests/test_transcription.py`、`models/whisper/ggml-small.bin`、真实转写输出。
+
+<a id="t31"></a>
+### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-06 03:03:07（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-04、FR-NLU-05
+- 完成时间：2026-12-06 03:03:07（Asia/Shanghai）
+- 范围：按产品负责人选择的方案 B，新增统一 ASR 归一化模块、繁转简、拼音候选、动作族护栏和真实变体 corpus；接入音量、朗读和应用打开，禁止继续为单个真实变体在各业务模块堆 alias。
+- 明确不做：不承诺 ASR 零错误；不用 LLM 兜底分类；不改变各动作权限和风险边界；不上传音频、转写或剪贴板正文。
+- 直接前置：T29 `PASSED`；T30 现场 GUI 验收已完成；T56 完成 Whisper small 模型与服务迁移。
+- 产品决定：2026-12-05 选择方案 B，同意新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3`。
+- 写入路径：`requirements.txt`、`asr_normalize.py`、`fastpath.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_transcription.py`、`tests/fixtures/asr_variants.jsonl`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`。
+- 验证结果：真实 Whisper small 三句探针依次输出“开个终端”“朗读剪贴板内容”“音量调到30%”，均经统一归一化后保持正确命令文本。
+- 自动回归：完整 corpus、定向测试和 `make test` 通过；当前完整回归为 266 项测试及 870 个子用例。
+- Tag：`task-t31-asr-normalization`
+- 证据：`tests/fixtures/asr_variants.jsonl`、`tests/test_asr_normalize.py`、`tests/test_transcription.py`、真实 Whisper small 三句探针输出。
+
 <a id="t55"></a>
 ### T55 回填现有任务的 PRD 需求编号 · 修改时间 2026-12-06 02:23:12（Asia/Shanghai）
 
@@ -150,22 +183,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 自动回归：定向测试 127 项、788 个子用例通过；`make test` 通过，225 项测试及 867 个子用例通过。
 - Tag：`task-t47-browser-search`
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、产品负责人 2026-12-06 弹窗选择“已打开”。
-
-<a id="t31"></a>
-### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-06 01:23:13（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-NLU-04、FR-NLU-05
-- 范围：按产品负责人选择的方案 B，新增统一 ASR 归一化模块、繁转简、拼音候选、动作族护栏和真实变体 corpus；接入音量、朗读和应用打开，禁止继续为单个真实变体在各业务模块堆 alias。
-- 明确不做：不承诺 ASR 零错误；不用 LLM 兜底分类；不改变各动作权限和风险边界；不上传音频、转写或剪贴板正文。
-- 直接前置：T29 `PASSED`；T30 现场 GUI 验收已完成。
-- 产品决定：2026-12-05 选择方案 B，同意新增 `pypinyin==0.55.0` 与 `zhconv==1.4.3`。
-- 写入路径：`requirements.txt`、`asr_normalize.py`、`fastpath.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_transcription.py`、`tests/fixtures/asr_variants.jsonl`、`AGENTS.md`、`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 验证入口：完整 corpus、`python -m pytest`、真实 whisper 变体探针、T30 Terminal 复验。
-- 当前进展：统一归一化代码、语料和自动回归已经存在；T30 现场验收已完成。
-- 当前等待：`models/whisper` 缺少 `config.json` 和 `weights.safetensors`，真实 Whisper 三句探针无法运行。产品负责人正在自行恢复 Whisper large-v3-turbo；执行代理不得下载、覆盖或清理该模型目录。
-- Tag：`task-t31-asr-normalization`（恢复模型并通过真实验收后创建）
-- 证据：`docs/superpowers/specs/2026-12-05-asr-normalization-design.md`、`docs/superpowers/plans/2026-12-05-asr-normalization.md`、产品负责人 2026-12-06 弹窗选择“跳过 T31”。
 
 <a id="t30"></a>
 ### T30 安全打开应用 · 修改时间 2026-12-06 01:21:14（Asia/Shanghai）

@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 02:23:12（Asia/Shanghai）
+最后更新：2026-12-06 03:03:07（Asia/Shanghai）
 
 ## 记录边界
 
@@ -9,12 +9,13 @@
 ## 当前基线
 
 - 最近完整回归：`make test`。
-- 结果：264 项测试通过，870 个子用例通过。
+- 结果：266 项测试通过，870 个子用例通过。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
 - Python：3.12。
-- 转写：Whisper large-v3-turbo。
+- 转写：Whisper small / `whisper.cpp`。
+- 模型：`models/whisper/ggml-small.bin`，大小为 `487,601,967` 字节，SHA-256 为 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
 - 朗读：macOS `say`。
 
 ## 固定命令
@@ -29,7 +30,7 @@ make test
 预期：
 
 ```text
-264 passed, 870 subtests passed
+266 passed, 870 subtests passed
 ```
 
 文档一致性：
@@ -74,7 +75,6 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 ## 当前已知缺口
 
-- T31：本地 Whisper 模型尚未恢复完整，真实三句变体探针未执行。
 - T37：真实麦克风命令集复测尚未完成。
 - T51：Apple Speech 在自身 TTS 播放时无法稳定分离用户口令；延迟和命中率未达标。
 - T35：流式识别候选没有达到改码门槛，当前保持 `BLOCKED`。

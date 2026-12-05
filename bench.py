@@ -206,7 +206,7 @@ def main_bench():
             "内存": int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"])) // 1024**3,
             "输入": "预生成的单声道 16 kHz Int16 WAV，录音结束处注入",
             "输出": main.sd.query_devices(kind="output")["name"],
-            "ASR": "Whisper large-v3-turbo / mlx-whisper",
+            "ASR": "Whisper small / whisper.cpp",
             "TTS": f"{main.SAY_COMMAND.name}/{main.SAY_VOICE}",
             "首声检测": main.sd.query_devices(kind="input")["name"],
             "复用 ASR": args.reuse_asr.name if args.reuse_asr else None,
