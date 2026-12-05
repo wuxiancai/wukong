@@ -2,6 +2,22 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t48"></a>
+### T48 运行指定快捷指令 · 修改时间 2026-12-06 01:30:53（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 01:30:53（Asia/Shanghai）
+- 范围：实现 Top 50 `33 shortcut.run`；仅运行本机列表中存在且名称精确匹配的 Shortcut，执行前展示高风险确认。
+- 明确不做：不创建、修改、删除或导入 Shortcut；不传参数；不执行未列出、模糊或带命令拼接的名称。
+- 直接前置：T47；产品负责人于 2026-12-06 选择“新建快捷指令”作为真实验收对象。
+- 写入路径：`fastpath.py`、`main.py`、`orchestration.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_orchestration.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_fastpath.py tests/test_pipeline.py tests/test_orchestration.py -q`、`make test`、真实运行“新建快捷指令”。
+- 验证结果：执行前先读取 `shortcuts list` 并要求名称精确匹配；从原始命令恢复“新建快捷指令”完整名称，避免槽位截成“新建”；固定 argv 执行 `shortcuts run`，失败不泄漏命令输出。
+- 现场验收：先显示独立高风险确认，产品负责人选择“确认运行”；随后真实执行“新建快捷指令”，CLI 返回成功，任务报告 1/1 步通过。
+- 自动回归：定向测试 147 项、77 个子用例通过；`make test` 通过，232 项测试及 866 个子用例通过。
+- Tag：`task-t48-shortcut-run`
+- 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_orchestration.py`、产品负责人 2026-12-06 弹窗确认执行。
+
 <a id="t47"></a>
 ### T47 浏览器搜索与网址打开 · 修改时间 2026-12-06 01:26:31（Asia/Shanghai）
 

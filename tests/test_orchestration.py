@@ -498,6 +498,26 @@ class ExistingActionExecutorTest(unittest.TestCase):
         self.assertFalse(outcome.ok)
         self.assertIn("尚未接入执行", outcome.message)
 
+    def test_shortcut_run_step_uses_high_risk_adapter(self) -> None:
+        executor = ExistingActionExecutor()
+        item = TaskStep(
+            index=1,
+            intent="shortcut.run",
+            slots={"name": "新建快捷指令"},
+            description="运行快捷指令",
+            risk="R2",
+        )
+
+        with patch(
+            "orchestration_actions.handle_shortcut_run",
+            return_value="已运行快捷指令：新建快捷指令",
+        ) as run:
+            outcome = executor(item, {})
+
+        self.assertTrue(outcome.ok)
+        self.assertIn("已运行", outcome.message)
+        run.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

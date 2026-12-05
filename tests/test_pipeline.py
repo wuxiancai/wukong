@@ -269,7 +269,6 @@ class PipelineTest(unittest.TestCase):
     def test_recognized_non_app_intents_skip_broad_app_fastpath(self) -> None:
         cases = {
             "运行 brew update": "shell.run",
-            "启动那个整理桌面的快捷指令": "shortcut.run",
         }
         for transcript, expected_intent in cases.items():
             with self.subTest(transcript=transcript):
@@ -438,6 +437,48 @@ class PipelineTest(unittest.TestCase):
 
         self.assertIsNone(state.pending_orchestration)
         self.assertIn("继续多步编排", second_output.getvalue())
+        self.assertIn("任务完成", second_output.getvalue())
+        chat.assert_not_called()
+
+    def test_shortcut_run_requires_confirmation_before_execution(self) -> None:
+        state = main.SessionState()
+        executor = Mock(
+            return_value=StepOutcome.success("已运行快捷指令：新建快捷指令")
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["运行新建快捷指令", "确认执行"],
+            ),
+            patch.object(
+                main,
+                "ExistingActionExecutor",
+                return_value=executor,
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            executor.assert_not_called()
+            self.assertIsNotNone(state.pending_orchestration)
+            self.assertIn("高风险", first_output.getvalue())
+            self.assertIn("新建快捷指令", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        executor.assert_called_once()
+        self.assertIsNone(state.pending_orchestration)
         self.assertIn("任务完成", second_output.getvalue())
         chat.assert_not_called()
 

@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 01:21:14（Asia/Shanghai）
+最后更新：2026-12-06 01:30:53（Asia/Shanghai）
 
 ## 当前状态
 
@@ -9,6 +9,8 @@
 [T31](TASKS.md#t31) 的代码、语料和自动回归已存在，但真实 Whisper 探针因 `models/whisper` 缺 `config.json` 与权重无法运行。产品负责人选择本轮跳过模型重新下载，T31 保持 `WAITING_USER`。
 
 [T47](TASKS.md#t47) 已完成浏览器搜索：默认系统浏览器 + Google，显式百度/必应和安全 HTTP(S) URL；产品负责人现场确认搜索结果页打开。下一项是 Top 50 `33 shortcut.run`。
+
+[T48](TASKS.md#t48) 已完成指定 Shortcut 运行：精确名称校验、独立高风险确认、固定 argv 执行和失败降级。产品负责人确认后真实运行“新建快捷指令”成功。下一项是 Top 50 `35 custom.alias.create`。
 
 [T46](TASKS.md#t46) 已校正等待清单状态：Top 50 仍有 7 项真实待处理，另加 T37 真实麦克风复测；T31 仍 `IN_PROGRESS`，T35 仍 `BLOCKED`。`models/README.md` 删除已由产品负责人确认保留。
 
@@ -127,4 +129,4 @@ T37 需要产品负责人在真实麦克风环境复测“打开深色模式”�
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看当前 Top 50 `33 shortcut.run`、[T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[编排报告](../reports/orchestration.md)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前 Top 50 `35 custom.alias.create`、[T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[编排报告](../reports/orchestration.md)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。

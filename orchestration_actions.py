@@ -8,6 +8,7 @@ from fastpath import (
     handle_app_open,
     handle_file_find,
     handle_shortcut_list,
+    handle_shortcut_run,
     handle_status_query,
     handle_volume_command,
 )
@@ -103,6 +104,7 @@ class ExistingActionExecutor:
             "screen.extract": self._vision_extract,
             "file.find": self._file_find,
             "shortcut.list": self._shortcut_list,
+            "shortcut.run": self._shortcut_run,
         }
         if handlers:
             self._handlers.update(handlers)
@@ -223,4 +225,20 @@ class ExistingActionExecutor:
         reply = handle_shortcut_list("我有哪些快捷指令")
         if not isinstance(reply, str):
             return StepOutcome.failure("快捷指令列表没有返回结果", retryable=True)
+        return StepOutcome.success(reply, data={"reply": reply})
+
+    def _shortcut_run(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        original_text = step.slots.get("original_text")
+        reply = handle_shortcut_run(
+            _intent_match(step),
+            text=original_text if isinstance(original_text, str) else None,
+        )
+        if not isinstance(reply, str) or not reply.startswith("已运行"):
+            return StepOutcome.failure(
+                reply if isinstance(reply, str) else "快捷指令没有返回结果"
+            )
         return StepOutcome.success(reply, data={"reply": reply})

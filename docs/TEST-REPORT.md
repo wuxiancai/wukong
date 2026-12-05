@@ -1,6 +1,18 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:26:31（Asia/Shanghai）
+最后更新：2026-12-06 01:30:53（Asia/Shanghai）
+
+<a id="t48"></a>
+
+## T48 运行指定快捷指令
+
+- `shortcuts list` 仅用于读取准确名称；执行前要求名称与列表完全一致。
+- “运行新建快捷指令”的槽位可能只捕获“新建”，执行适配器会从原始命令生成完整候选，并优先匹配列表中的“新建快捷指令”。
+- 使用固定 argv `shortcuts run <name>`，不接受 shell 拼接、参数或模糊名称；失败时不输出底层命令 stderr。
+- 执行被建模为高风险编排步骤，必须先显示确认选项。
+- 产品负责人确认“确认运行”后，真实执行“新建快捷指令”返回成功，编排报告 1/1 步通过。
+- `.venv/bin/python -m pytest tests/test_fastpath.py tests/test_pipeline.py tests/test_orchestration.py -q` 通过：147 项测试、77 个子用例通过。
+- `make test` 通过：232 项测试、866 个子用例通过。
 
 <a id="t47"></a>
 

@@ -856,6 +856,102 @@ def handle_file_find(
     return f"找到 {len(paths)} 个，第一个是 {first_name}"
 
 
+def list_shortcut_names(
+    *,
+    shortcuts_command: Path = SHORTCUTS,
+) -> tuple[str, ...]:
+    output = run_readonly_command(
+        [str(shortcuts_command), "list"],
+        failure_prefix="快捷指令查询失败",
+    )
+    return tuple(line.strip() for line in output.splitlines() if line.strip())
+
+
+def run_shortcut(
+    name: str,
+    *,
+    shortcuts_command: Path = SHORTCUTS,
+) -> None:
+    try:
+        completed = subprocess.run(
+            [str(shortcuts_command), "run", name],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("运行快捷指令超时") from exc
+    except OSError as exc:
+        raise RuntimeError("运行快捷指令失败") from exc
+    if completed.returncode != 0:
+        raise RuntimeError("运行快捷指令失败")
+
+
+def shortcut_name_candidates(
+    text: str,
+    fallback: str | None = None,
+) -> tuple[str, ...]:
+    """按原始命令生成精确名称候选，优先保留名称中的“快捷指令”等词。"""
+    normalized = unicodedata.normalize("NFKC", text).strip()
+    normalized = re.sub(r"[。.!！?？~～,，]+$", "", normalized)
+    body = re.sub(
+        r"^(?:跑一下|跑|运行|执行|启动|run)(?:我的)?",
+        "",
+        normalized,
+        flags=re.IGNORECASE,
+    ).strip("『」「\"'‘’ ")
+    without_this = re.sub(r"^那个", "", body).strip()
+    without_suffix = re.sub(
+        r"(?:这个)?(?:快捷指令|流程|自动化)$",
+        "",
+        body,
+    ).strip()
+    without_this_suffix = re.sub(
+        r"(?:这个)?(?:快捷指令|流程|自动化)$",
+        "",
+        without_this,
+    ).strip()
+    candidates = [body, without_this, without_suffix, without_this_suffix, fallback]
+    return tuple(
+        dict.fromkeys(
+            candidate.strip()
+            for candidate in candidates
+            if isinstance(candidate, str) and candidate.strip()
+        )
+    )
+
+
+def handle_shortcut_run(
+    intent_match: object | None,
+    *,
+    shortcuts_command: Path = SHORTCUTS,
+    text: str | None = None,
+) -> str | None:
+    if getattr(intent_match, "intent", None) != "shortcut.run":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    fallback_name = slots.get("name") if isinstance(slots, dict) else None
+    if not isinstance(fallback_name, str) or not fallback_name.strip():
+        return "快捷指令名称无效"
+    try:
+        names = list_shortcut_names(shortcuts_command=shortcuts_command)
+    except RuntimeError:
+        return "快捷指令查询失败"
+    candidates = shortcut_name_candidates(
+        text or fallback_name,
+        fallback=fallback_name,
+    )
+    name = next((candidate for candidate in candidates if candidate in names), None)
+    if name is None:
+        return f"没有找到快捷指令 {candidates[0]}"
+    try:
+        run_shortcut(name, shortcuts_command=shortcuts_command)
+    except RuntimeError:
+        return "运行快捷指令失败"
+    return f"已运行快捷指令：{name}"
+
+
 def handle_shortcut_list(text: str) -> str | None:
     normalized = normalize_text(text)
     list_phrases = {
@@ -871,11 +967,7 @@ def handle_shortcut_list(text: str) -> str | None:
     if normalized not in list_phrases and filter_match is None:
         return None
 
-    output = run_readonly_command(
-        [str(SHORTCUTS), "list"],
-        failure_prefix="快捷指令查询失败",
-    )
-    names = [line.strip() for line in output.splitlines() if line.strip()]
+    names = list(list_shortcut_names())
     if filter_match:
         keyword = filter_match.group(1).casefold()
         names = [name for name in names if keyword in name.casefold()]

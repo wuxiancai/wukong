@@ -1025,6 +1025,97 @@ class FastpathTest(unittest.TestCase):
             )
         )
 
+    def test_shortcut_run_uses_exact_listed_name(self) -> None:
+        match = SimpleNamespace(
+            intent="shortcut.run",
+            slots={"name": "新建快捷指令"},
+        )
+        with (
+            patch(
+                "fastpath.run_readonly_command",
+                return_value="新建快捷指令\nOpen App 1\n",
+            ),
+            patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run,
+        ):
+            reply = fastpath.handle_shortcut_run(match)
+
+        self.assertEqual(reply, "已运行快捷指令：新建快捷指令")
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/bin/shortcuts", "run", "新建快捷指令"],
+        )
+
+    def test_shortcut_run_rejects_unlisted_or_fuzzy_name(self) -> None:
+        with (
+            patch(
+                "fastpath.run_readonly_command",
+                return_value="新建快捷指令\n",
+            ),
+            patch("fastpath.subprocess.run") as run,
+        ):
+            reply = fastpath.handle_shortcut_run(
+                SimpleNamespace(
+                    intent="shortcut.run",
+                    slots={"name": "新建快捷"},
+                )
+            )
+
+        self.assertEqual(reply, "没有找到快捷指令 新建快捷")
+        run.assert_not_called()
+
+    def test_shortcut_run_prefers_full_name_from_original_command(self) -> None:
+        match = SimpleNamespace(
+            intent="shortcut.run",
+            slots={"name": "新建"},
+        )
+        with (
+            patch(
+                "fastpath.run_readonly_command",
+                return_value="新建快捷指令\n",
+            ),
+            patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run,
+        ):
+            reply = fastpath.handle_shortcut_run(
+                match,
+                text="运行新建快捷指令",
+            )
+
+        self.assertEqual(reply, "已运行快捷指令：新建快捷指令")
+        self.assertEqual(run.call_args.args[0][-1], "新建快捷指令")
+
+    def test_shortcut_run_failure_has_explicit_message(self) -> None:
+        with (
+            patch(
+                "fastpath.run_readonly_command",
+                return_value="新建快捷指令\n",
+            ),
+            patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 1, "", "failed"),
+            ),
+        ):
+            reply = fastpath.handle_shortcut_run(
+                SimpleNamespace(
+                    intent="shortcut.run",
+                    slots={"name": "新建快捷指令"},
+                )
+            )
+
+        self.assertEqual(reply, "运行快捷指令失败")
+
+    def test_shortcut_run_ignores_other_intents(self) -> None:
+        self.assertIsNone(
+            fastpath.handle_shortcut_run(
+                SimpleNamespace(intent="shortcut.list", slots={})
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

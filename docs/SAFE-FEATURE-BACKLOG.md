@@ -53,7 +53,7 @@ T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子�
 | 30 | `app.menu_invoke` | PARTIAL_SAFE | T38 已支持当前 App 菜单递归查找和 `AXPress`；不可逆菜单拒绝，跨 App 解析未实现 |
 | 31 | `browser.search` | PARTIAL_SAFE | T47 已支持系统浏览器 + Google/必应/百度搜索和安全 HTTP(S) URL；标签页控制未实现 |
 | 32 | `window.hide_others` | EXCLUDED_TECH | Accessibility / System Events |
-| 33 | `shortcut.run` | WAITING_USER | SP-12、用户快捷指令和自动化权限 |
+| 33 | `shortcut.run` | PARTIAL_SAFE | T48 已支持精确名称校验、高风险确认和无参数执行；参数化 Shortcut 未实现 |
 | 34 | `shortcut.list` | DONE | 已实现只读列表和前五项摘要；不执行 Shortcut |
 | 35 | `custom.alias.create` | WAITING_USER | 配置持久化和产品交互决策 |
 | 36 | `shell.run` | EXCLUDED_RISK | Shell 白名单仍为安全敏感操作 |

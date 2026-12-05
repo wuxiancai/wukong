@@ -55,6 +55,8 @@ from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
 from orchestration import (
     OrchestrationProgress,
     OrchestrationSession,
+    TaskPlan,
+    TaskStep,
     build_cross_app_plan,
     build_multi_action_plan,
     continue_plan_session,
@@ -919,6 +921,33 @@ def run_voice_turn(state: SessionState) -> bool:
             orchestration_executor(session),
         )
         present_orchestration(progress, state, label="命中跨 App 搬运")
+        return True
+
+    if intent_match is not None and intent_match.intent == "shortcut.run":
+        name = intent_match.slots.get("name")
+        if not isinstance(name, str) or not name.strip():
+            respond(
+                "快捷指令名称无效",
+                state,
+                speaking_label="正在朗读快捷指令错误...",
+            )
+            return True
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    index=1,
+                    intent="shortcut.run",
+                    slots={
+                        "name": name,
+                        "original_text": working_transcript,
+                    },
+                    description=f"运行快捷指令 {name}",
+                    risk="R2",
+                ),
+            )
+        )
+        progress = start_plan_session(plan, ExistingActionExecutor())
+        present_orchestration(progress, state, label="命中快捷指令运行")
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":
