@@ -22,6 +22,8 @@ from permissions import (
     NativePermissionRunner,
     activate_running_app,
     automation_status,
+    capture_window_image,
+    capture_window_info,
     invoke_menu,
     permission_status,
     read_focused_value,
@@ -214,9 +216,106 @@ def run_automation_spike(*, prompt: bool) -> dict[str, object]:
     return result
 
 
+def run_screen_capture_spike() -> dict[str, object]:
+    if not AX_FIXTURE.is_file():
+        raise RuntimeError("窗口夹具未构建，请先运行 make build-permissions")
+
+    runner = NativePermissionRunner()
+    temp_handle = tempfile.TemporaryDirectory(prefix="dasheng-screen-spike-")
+    temp = Path(temp_handle.name)
+    process: subprocess.Popen[str] | None = None
+    try:
+        pid_path = temp / "pid"
+        event_path = temp / "event"
+        output_paths: list[Path] = []
+        process = subprocess.Popen(
+            [
+                str(AX_FIXTURE),
+                "--pid-file",
+                str(pid_path),
+                "--event-file",
+                str(event_path),
+                "--hold-seconds",
+                "60",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        wait_for_file(pid_path)
+        pid = int(pid_path.read_text(encoding="utf-8").strip())
+
+        info_started = time.perf_counter()
+        window = capture_window_info(runner=runner, pid=pid)
+        info_ms = (time.perf_counter() - info_started) * 1000
+        label = str(window.get("title") or window.get("app") or "当前窗口")
+        print(f"正在读取 {label}", file=sys.stderr)
+
+        samples: list[float] = []
+        captures: list[dict[str, object]] = []
+        for index in range(5):
+            output_path = temp / f"window-{index}.png"
+            started = time.perf_counter()
+            captured = capture_window_image(
+                output_path,
+                runner=runner,
+                pid=pid,
+            )
+            samples.append((time.perf_counter() - started) * 1000)
+            output_paths.append(output_path)
+            captures.append(captured)
+
+        ordered = sorted(samples)
+        last_output = output_paths[-1]
+        png_signature = last_output.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        pasteboard_name = f"com.dasheng.permission-spike.screen.{pid}"
+        clipboard_copy = runner.run(
+            [
+                "screen-copy-image",
+                "--input",
+                str(last_output),
+                "--pasteboard",
+                pasteboard_name,
+            ]
+        )
+        runner.run(["screen-release-pasteboard", "--name", pasteboard_name])
+        result: dict[str, object] = {
+            "ok": True,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S %Z"),
+            "status": runner.run(["status"]),
+            "fixture_pid": pid,
+            "window": window,
+            "info_ms": round(info_ms, 2),
+            "captures": captures,
+            "capture_timing_ms": {
+                "rounds": len(samples),
+                "p50_ms": round(ordered[2], 2),
+                "p95_ms": round(ordered[-1], 2),
+                "max_ms": round(ordered[-1], 2),
+            },
+            "output_bytes": last_output.stat().st_size,
+            "png_signature": png_signature,
+            "clipboard_copy": clipboard_copy,
+        }
+    finally:
+        if process is not None:
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3)
+        temp_handle.cleanup()
+    result["temp_deleted"] = not temp.exists()
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("permission", choices=["accessibility", "automation"])
+    parser.add_argument(
+        "permission",
+        choices=["accessibility", "automation", "screen-capture"],
+    )
     parser.add_argument("--prompt", action="store_true")
     args = parser.parse_args()
     if args.permission == "accessibility":
@@ -229,6 +328,8 @@ def main() -> None:
                 indent=2,
             )
         )
+    elif args.permission == "screen-capture":
+        print(json.dumps(run_screen_capture_spike(), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,24 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t40"></a>
+### T40 ScreenCaptureKit 当前窗口截图与内容读取 · 修改时间 2026-12-06 00:24:27（Asia/Shanghai）
+
+- 状态：PASSED
+- 完成时间：2026-12-06 00:24:27（Asia/Shanghai）
+- 范围：验证并接入只捕获明确窗口的 ScreenCaptureKit；读取前在终端打印“正在读取 X”，临时图片用后即删。
+- 明确不做：默认全屏捕获、后台录屏、保存永久截图或修改窗口内容。
+- 直接前置：T39
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`spikes/permission_spike.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`Makefile`、`.gitignore`、`README.md`、`reports/screencapturekit_spike.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
+- 验证入口：`.venv/bin/python spikes/permission_spike.py screen-capture`、`make test`。
+- 验证结果：固定夹具窗口 `520 × 272` 连续捕获 5 次全部得到有效 PNG；窗口信息枚举 `289.81 ms`，原生截图 P50 `448.79 ms`，Python 到 helper 往返 P50 `711.60 ms`、P95 `1017.64 ms`；临时目录删除通过。
+- 安全边界：捕获前打印“正在读取 DaSheng AX Fixture”；只选择明确 PID 和屏幕内活动窗口；临时 PNG 权限为 `0600` 并在使用后删除；全屏和永久保存不接管。
+- 主流程：`sys.screenshot` 的当前窗口截图已接入，复制到剪贴板并朗读确认；用户要求保存到桌面、下载或文稿时降级提示不支持永久保存。
+- 自动回归：`make test` 通过，169 项测试及 838 个子用例通过。覆盖权限缺失、读取中撤销、全屏不接管、读取前提示、临时文件清理和主链路分流。
+- 限制：完整截图往返 P95 已超过 SP-13 的 OCR 总预算，尚未叠加 Vision OCR；真实 App 捕获矩阵未执行。
+- Tag：`task-t40-screencapturekit`
+- 证据：`reports/screencapturekit_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`
+
 <a id="t39"></a>
 ### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-06 00:18:17（Asia/Shanghai）
 
@@ -44,15 +62,6 @@
 - 明确不做：不新增独立 OCR 权限；不上传未脱敏内容；不扩展意图规则。
 - 直接前置：T40
 - Tag：`task-t41-vision-ocr`（完成后创建）
-
-<a id="t40"></a>
-### T40 ScreenCaptureKit 当前窗口截图与内容读取 · 修改时间 2026-12-05 23:47:12（Asia/Shanghai）
-
-- 状态：PENDING
-- 范围：验证并接入只捕获明确窗口的 ScreenCaptureKit；读取前在终端打印“正在读取 X”，临时图片用后即删。
-- 明确不做：默认全屏捕获、后台录屏、保存永久截图或修改窗口内容。
-- 直接前置：T39
-- Tag：`task-t40-screencapturekit`（完成后创建）
 
 <a id="t37"></a>
 ### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）

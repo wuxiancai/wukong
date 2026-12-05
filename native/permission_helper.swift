@@ -3,6 +3,7 @@ import ApplicationServices
 import Carbon
 import CoreGraphics
 import Foundation
+import ScreenCaptureKit
 
 let axFullScreenAttribute = "AXFullScreen"
 
@@ -211,6 +212,172 @@ func commandStatus() -> [String: Any] {
         "screen_capture": CGPreflightScreenCaptureAccess(),
         "vision_ocr": true
     ]
+}
+
+func requireScreenCapture(prompt: Bool) throws {
+    if CGPreflightScreenCaptureAccess() {
+        return
+    }
+    if prompt, CGRequestScreenCaptureAccess() {
+        return
+    }
+    throw JSONError(
+        code: "SCREEN_CAPTURE_PERMISSION_MISSING",
+        message: "需要屏幕录制权限才能读取窗口内容"
+    )
+}
+
+func captureWindow(pid: pid_t) async throws -> (SCWindow, SCRunningApplication?) {
+    let content: SCShareableContent
+    do {
+        content = try await SCShareableContent.excludingDesktopWindows(
+            false,
+            onScreenWindowsOnly: true
+        )
+    } catch {
+        throw JSONError(code: "SCREEN_CAPTURE_ENUMERATION_FAILED", message: "无法枚举可捕获窗口")
+    }
+    let candidates = content.windows.filter {
+        $0.owningApplication?.processID == pid
+            && $0.isOnScreen
+            && $0.frame.width >= 2
+            && $0.frame.height >= 2
+    }
+    guard let window = candidates.first(where: { $0.isActive && $0.windowLayer == 0 })
+        ?? candidates.first(where: { $0.windowLayer == 0 })
+        ?? candidates.first
+    else {
+        throw JSONError(code: "SCREEN_CAPTURE_WINDOW_NOT_FOUND", message: "当前 App 没有可读取窗口")
+    }
+    return (window, window.owningApplication)
+}
+
+func captureWindowDescription(
+    _ window: SCWindow,
+    application: SCRunningApplication?
+) -> [String: Any] {
+    [
+        "pid": Int(window.owningApplication?.processID ?? 0),
+        "app": application?.applicationName ?? "",
+        "title": window.title ?? "",
+        "window_id": Int(window.windowID),
+        "x": Int(window.frame.minX.rounded()),
+        "y": Int(window.frame.minY.rounded()),
+        "width": Int(window.frame.width.rounded()),
+        "height": Int(window.frame.height.rounded()),
+        "active": window.isActive
+    ]
+}
+
+func screenScale(containing frame: CGRect) -> CGFloat {
+    let primary = primaryScreen()
+    let screenTop = primary?.frame.maxY ?? frame.maxY
+    let cocoaPoint = CGPoint(
+        x: frame.midX,
+        y: screenTop - frame.midY
+    )
+    let screen = NSScreen.screens.first(where: { $0.frame.contains(cocoaPoint) })
+        ?? primary
+    return max(screen?.backingScaleFactor ?? 1, 1)
+}
+
+func commandCaptureInfo(_ arguments: [String]) async throws -> [String: Any] {
+    try requireScreenCapture(prompt: arguments.contains("--prompt"))
+    let pid = targetPID(arguments)
+    let (window, application) = try await captureWindow(pid: pid)
+    return [
+        "ok": true,
+        "window": captureWindowDescription(window, application: application)
+    ]
+}
+
+func commandCaptureWindow(_ arguments: [String]) async throws -> [String: Any] {
+    await MainActor.run {
+        _ = NSApplication.shared
+    }
+    try requireScreenCapture(prompt: arguments.contains("--prompt"))
+    let pid = targetPID(arguments)
+    let outputPath = requiredArgument("--output", in: arguments)
+    let outputURL = URL(fileURLWithPath: outputPath)
+    guard outputURL.pathExtension.lowercased() == "png" else {
+        throw JSONError(code: "SCREEN_CAPTURE_INVALID_OUTPUT", message: "截图输出必须是 PNG")
+    }
+
+    let started = Date()
+    let (window, application) = try await captureWindow(pid: pid)
+    let filter = SCContentFilter(desktopIndependentWindow: window)
+    let configuration = SCStreamConfiguration()
+    let scale = screenScale(containing: window.frame)
+    configuration.width = max(1, Int((window.frame.width * scale).rounded()))
+    configuration.height = max(1, Int((window.frame.height * scale).rounded()))
+    configuration.showsCursor = false
+
+    let image: CGImage
+    do {
+        image = try await SCScreenshotManager.captureImage(
+            contentFilter: filter,
+            configuration: configuration
+        )
+    } catch {
+        if !CGPreflightScreenCaptureAccess() {
+            throw JSONError(
+                code: "SCREEN_CAPTURE_PERMISSION_MISSING",
+                message: "屏幕录制权限在读取过程中被撤销"
+            )
+        }
+        throw JSONError(code: "SCREEN_CAPTURE_FAILED", message: "窗口截图失败")
+    }
+
+    guard let data = NSBitmapImageRep(cgImage: image).representation(
+        using: .png,
+        properties: [:]
+    ) else {
+        throw JSONError(code: "SCREEN_CAPTURE_ENCODE_FAILED", message: "无法编码截图")
+    }
+    do {
+        try data.write(to: outputURL, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o600],
+            ofItemAtPath: outputURL.path
+        )
+    } catch {
+        throw JSONError(code: "SCREEN_CAPTURE_WRITE_FAILED", message: "无法写入临时截图")
+    }
+
+    return [
+        "ok": true,
+        "window": captureWindowDescription(window, application: application),
+        "width": image.width,
+        "height": image.height,
+        "bytes": data.count,
+        "capture_ms": round(Date().timeIntervalSince(started) * 1000 * 100) / 100
+    ]
+}
+
+func commandCopyImageToClipboard(_ arguments: [String]) throws -> [String: Any] {
+    let inputPath = requiredArgument("--input", in: arguments)
+    guard let image = NSImage(contentsOfFile: inputPath) else {
+        throw JSONError(code: "IMAGE_READ_FAILED", message: "无法读取截图")
+    }
+    let pasteboard = argumentValue("--pasteboard", in: arguments).map {
+        NSPasteboard(name: NSPasteboard.Name($0))
+    } ?? NSPasteboard.general
+    pasteboard.clearContents()
+    guard pasteboard.writeObjects([image]) else {
+        throw JSONError(code: "CLIPBOARD_WRITE_FAILED", message: "无法把截图写入剪贴板")
+    }
+    return [
+        "ok": true,
+        "pasteboard": pasteboard.name.rawValue,
+        "items": pasteboard.pasteboardItems?.count ?? 0
+    ]
+}
+
+func commandReleasePasteboard(_ arguments: [String]) throws -> [String: Any] {
+    let name = requiredArgument("--name", in: arguments)
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name(name))
+    pasteboard.releaseGlobally()
+    return ["ok": true, "released": name]
 }
 
 struct AutomationTarget {
@@ -786,6 +953,14 @@ struct PermissionHelper {
             switch command {
             case "status":
                 response = commandStatus()
+            case "screen-capture-info":
+                response = try await commandCaptureInfo(arguments)
+            case "screen-capture-window":
+                response = try await commandCaptureWindow(arguments)
+            case "screen-copy-image":
+                response = try commandCopyImageToClipboard(arguments)
+            case "screen-release-pasteboard":
+                response = try commandReleasePasteboard(arguments)
             case "automation-status":
                 response = try commandAutomationStatus(arguments)
             case "automation-activate":

@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 00:18:17（Asia/Shanghai）
+最后更新：2026-12-06 00:24:27（Asia/Shanghai）
 
 ## 当前状态
 
@@ -9,6 +9,8 @@
 T38 的限制已明确记录：独立 Swift helper 进程往返 P95 为 155.61–450.18 ms，未达到 SP-08 的 150 ms 底线；Top 20 App × 6 能力矩阵尚未执行。当前不宣称完成全 App 覆盖。下一任务是 [T39](TASKS.md#t39) AppleEvents Automation。
 
 [T39](TASKS.md#t39) 已完成 Finder Automation 首次授权和后续静默激活。首次包含授权交互耗时 `6710.69 ms`，后续激活 `183.47 ms`；`app.switch` 已接入 AppleEvents，目标未运行、权限拒绝和撤销后下一次调用均有中文降级。报告见 [appleevents_spike.md](../reports/appleevents_spike.md)。下一任务是 [T40](TASKS.md#t40) ScreenCaptureKit。
+
+[T40](TASKS.md#t40) 已完成 ScreenCaptureKit 当前窗口截图。固定夹具连续 5 次捕获均得到有效 PNG，临时图片已删除，测试剪贴板写入成功；`sys.screenshot` 当前窗口截图已接入主流程并复制到剪贴板。报告见 [screencapturekit_spike.md](../reports/screencapturekit_spike.md)。下一任务是 [T41](TASKS.md#t41) Vision OCR 与脱敏。
 
 历史 MVP-1 已由 [T14](TASKS.md#t14) 完成真实麦克风端到端验收：录音、`whisper.cpp` 中文转写、Qwen 回复和 `say` 朗读均正常，产品负责人已确认。
 
@@ -105,4 +107,4 @@ T37 需要产品负责人在真实麦克风环境复测“打开深色模式”�
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看当前任务 [T40](TASKS.md#t40) 与 [系统权限分阶段实现计划](superpowers/plans/2026-12-05-system-permissions.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前任务 [T41](TASKS.md#t41) 与 [系统权限分阶段实现计划](superpowers/plans/2026-12-05-system-permissions.md)。旧任务入口仍为 [T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。

@@ -55,6 +55,7 @@ from permissions import (
     PermissionCommandResult,
     handle_accessibility_command,
     handle_automation_command,
+    handle_screen_capture_command,
     permission_status,
 )
 from asr_normalize import (
@@ -756,6 +757,22 @@ def run_voice_turn(state: SessionState) -> bool:
             else:
                 print("正在朗读...")
                 speak_text(automation_result.speech_text)
+        return True
+
+    screen_capture_result = handle_screen_capture_command(intent_match)
+    if screen_capture_result.handled:
+        print("命中屏幕读取快路径")
+        if screen_capture_result.message is not None:
+            print(f"助手回复：{screen_capture_result.message}")
+        state.last_reply = (
+            screen_capture_result.message or screen_capture_result.speech_text
+        )
+        if screen_capture_result.speech_text is not None:
+            if state.silent_mode:
+                print("[静音模式] 跳过语音朗读")
+            else:
+                print("正在朗读...")
+                speak_text(screen_capture_result.speech_text)
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

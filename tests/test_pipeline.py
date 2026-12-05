@@ -30,6 +30,13 @@ class PipelineTest(unittest.TestCase):
                 return_value=main.PermissionCommandResult(handled=False),
             )
         )
+        self.screen_capture_command = self.enterContext(
+            patch.object(
+                main,
+                "handle_screen_capture_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            )
+        )
 
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()

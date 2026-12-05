@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from tempfile import TemporaryDirectory
 from typing import Protocol, Sequence
 
 
@@ -166,6 +167,23 @@ def automation_message(error: PermissionUnavailable) -> str:
     return "App 切换失败，请检查自动化权限后重试"
 
 
+def screen_capture_message(error: PermissionUnavailable) -> str:
+    if error.code == "SCREEN_CAPTURE_PERMISSION_MISSING":
+        return (
+            "需要屏幕录制权限才能读取窗口内容。"
+            "请在系统设置 → 隐私与安全性 → 屏幕与系统音频录制中允许当前终端后重试"
+        )
+    if error.code == "SCREEN_CAPTURE_WINDOW_NOT_FOUND":
+        return "当前 App 没有可读取窗口"
+    if error.code == "SCREEN_CAPTURE_ENUMERATION_FAILED":
+        return "无法枚举当前窗口，请稍后重试"
+    if error.code == "SCREEN_CAPTURE_WRITE_FAILED":
+        return "无法保存临时截图，请检查磁盘空间"
+    if error.code == "TIMEOUT":
+        return "屏幕读取超时，请检查系统授权弹窗后重试"
+    return "读取当前窗口失败，请检查屏幕录制权限后重试"
+
+
 def frontmost_window_info(
     runner: CommandRunner | None = None,
 ) -> dict[str, object]:
@@ -273,6 +291,50 @@ def activate_running_app(
     if prompt:
         arguments.append("--prompt")
     return runner.run(arguments)
+
+
+def capture_window_info(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+    prompt: bool = True,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["screen-capture-info"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    if prompt:
+        arguments.append("--prompt")
+    result = runner.run(arguments)
+    window = result.get("window")
+    if not isinstance(window, dict):
+        raise RuntimeError("读取窗口信息失败")
+    return window
+
+
+def capture_window_image(
+    output_path: Path,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+    prompt: bool = True,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["screen-capture-window", "--output", str(output_path)]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    if prompt:
+        arguments.append("--prompt")
+    return runner.run(arguments)
+
+
+def copy_image_to_clipboard(
+    input_path: Path,
+    *,
+    runner: CommandRunner | None = None,
+) -> None:
+    runner = runner or NativePermissionRunner()
+    runner.run(["screen-copy-image", "--input", str(input_path)])
 
 
 @dataclass(frozen=True)
@@ -431,6 +493,60 @@ def handle_automation_command(
         message=message,
         speech_text=message,
         kind="automation",
+    )
+
+
+def handle_screen_capture_command(
+    intent_match: object | None,
+    *,
+    runner: CommandRunner | None = None,
+) -> PermissionCommandResult:
+    if _intent_value(intent_match, "intent") != "sys.screenshot":
+        return PermissionCommandResult(handled=False)
+    if _slot(intent_match, "scope") != "window":
+        return PermissionCommandResult(handled=False)
+
+    destination = _slot(intent_match, "destination")
+    if destination is not None and destination != "clipboard":
+        message = "当前只支持截取当前窗口并复制到剪贴板"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="screen_capture",
+        )
+
+    runner = runner or NativePermissionRunner()
+    with TemporaryDirectory(prefix="dasheng-screen-", dir=PROJECT_ROOT) as temp_dir:
+        try:
+            window = capture_window_info(runner=runner)
+            label = str(window.get("title") or window.get("app") or "当前窗口")
+            print(f"正在读取 {label}")
+            output_path = Path(temp_dir) / "window.png"
+            capture_window_image(output_path, runner=runner)
+            copy_image_to_clipboard(output_path, runner=runner)
+        except PermissionUnavailable as exc:
+            message = screen_capture_message(exc)
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
+                kind="screen_capture",
+            )
+        except (OSError, RuntimeError):
+            message = "读取当前窗口失败，请稍后重试"
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
+                kind="screen_capture",
+            )
+    message = "已截取当前窗口并复制到剪贴板"
+    return PermissionCommandResult(
+        handled=True,
+        message=message,
+        speech_text=message,
+        kind="screen_capture",
     )
 
 

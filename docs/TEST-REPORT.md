@@ -1,6 +1,19 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 00:18:17（Asia/Shanghai）
+最后更新：2026-12-06 00:24:27（Asia/Shanghai）
+
+<a id="t40"></a>
+
+## T40 ScreenCaptureKit 当前窗口截图
+
+- 2026-12-06 00:23:58（Asia/Shanghai），`.venv/bin/python spikes/permission_spike.py screen-capture` 使用项目内 AppKit 夹具验证当前窗口捕获。
+- `SCShareableContent` 只选择夹具 PID `72204` 的活动窗口 `DaSheng AX Fixture`，Window ID `1714`，逻辑尺寸 `520 × 272`；读取前终端显示“正在读取 DaSheng AX Fixture”。
+- 连续捕获 5 次均为有效 PNG，单帧 `15,258 bytes`；窗口信息枚举 `289.81 ms`，原生截图 P50 `448.79 ms`，Python 到 helper 往返 P50 `711.60 ms`、P95 `1017.64 ms`。
+- 最后一个临时 PNG 写入独立命名的测试剪贴板，包含 1 个图像项；测试剪贴板随后释放。临时目录和 PNG 均已删除，`temp_deleted=true`。
+- `sys.screenshot` 的 `scope=window` 已接入主流程：打印窗口名、捕获、复制到剪贴板并朗读确认；全屏、区域和永久保存不接管。
+- 自动回归覆盖权限缺失、读取中撤销、全屏不接管、读取前提示、临时文件清理和主链路分流。
+- `make test` 通过：169 项测试、838 个子用例通过。
+- 限制：完整捕获往返 P95 已超过 SP-13 的 OCR 总预算；真实 App 矩阵和 OCR 总耗时留待 T41。
 
 <a id="t39"></a>
 

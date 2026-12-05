@@ -2,7 +2,7 @@
 
 最后更新：2026-12-06 00:07:46（Asia/Shanghai）
 
-T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成明确且正在运行 App 的 AppleEvents 切换。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
+T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹具验证和部分执行接入，T39 已完成明确且正在运行 App 的 AppleEvents 切换，T40 已完成当前窗口截图。`DONE`、`PARTIAL_SAFE` 仍表示已验证的执行子集；其余意图虽然已能识别，仍不因识别获得系统执行授权。
 
 ## 判定规则
 
@@ -29,7 +29,7 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | 06 | `sys.network.wifi` | EXCLUDED_RISK | 可能中断网络并需要管理员权限 |
 | 07 | `sys.network.bluetooth` | EXCLUDED_TECH | 私有 API 或第三方 `blueutil` |
 | 08 | `sys.focus.set` | EXCLUDED_TECH | Shortcuts / 自动化权限，SP-12 |
-| 09 | `sys.screenshot` | EXCLUDED_TECH | 屏幕录制 TCC |
+| 09 | `sys.screenshot` | PARTIAL_SAFE | T40 已支持当前窗口截图到剪贴板；全屏、区域和永久保存未实现 |
 | 10 | `sys.power` | EXCLUDED_RISK | 锁屏/睡眠中断会话，SP-11 未完成 |
 | 11 | `sys.media.control` | EXCLUDED_TECH | MediaRemote 私有框架 |
 | 12 | `sys.status.query` | PARTIAL_SAFE | 所有安全只读状态查询已完成，包括 Wi-Fi SSID；亮度状态属于排除项 |
@@ -86,7 +86,7 @@ T36 已完成 Top 50 意图识别层，T38 已完成 Accessibility 的固定夹�
 | SP-08/09/10 | AX、文本、窗口 | T38 固定夹具可行性通过；Top 20 App 矩阵和 150 ms 性能底线未完成 |
 | SP-11 | 系统控制 | 音量已完成；时间/日期/电量等只读状态本轮可验证 |
 | SP-12 | Shortcuts / Automation | `WAITING_USER` |
-| SP-13 | 屏幕上下文 | `EXCLUDED_TECH` |
+| SP-13 | 屏幕上下文 | T40 已完成当前窗口捕获；OCR、脱敏与总耗时等待 T41 |
 | SP-14/18 | 多步与安全确认 | `WAITING_USER` / `EXCLUDED_RISK` |
 
 ## 完成定义

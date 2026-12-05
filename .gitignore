@@ -10,6 +10,7 @@ reports/*
 !reports/coverage.md
 !reports/accessibility_spike.md
 !reports/appleevents_spike.md
+!reports/screencapturekit_spike.md
 
 # 本地模型与下载附带文件
 /models/*

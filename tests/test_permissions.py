@@ -1,4 +1,7 @@
+import io
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import ANY, Mock, patch
 
 import main
@@ -9,6 +12,7 @@ from permissions import (
     PermissionUnavailable,
     handle_accessibility_command,
     handle_automation_command,
+    handle_screen_capture_command,
     redact_sensitive_text,
 )
 
@@ -31,6 +35,7 @@ class FakeRunner:
         self.selected_text = selected_text
         self.calls: list[list[str]] = []
         self.inputs: list[tuple[list[str], str | None]] = []
+        self.output_paths: list[Path] = []
 
     def run(
         self,
@@ -50,6 +55,21 @@ class FakeRunner:
             return self.status
         if list(arguments) == ["ax-read-selected"]:
             return {"ok": True, "text": self.selected_text}
+        if list(arguments)[:1] == ["screen-capture-info"]:
+            return {
+                "ok": True,
+                "window": {
+                    "title": "测试窗口",
+                    "app": "Fixture",
+                    "pid": 123,
+                },
+            }
+        if list(arguments)[:1] == ["screen-capture-window"]:
+            output_index = list(arguments).index("--output") + 1
+            output_path = Path(list(arguments)[output_index])
+            output_path.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
+            self.output_paths.append(output_path)
+            return {"ok": True, "bytes": output_path.stat().st_size}
         return {"ok": True}
 
 
@@ -340,6 +360,75 @@ class AccessibilityPermissionTest(unittest.TestCase):
 
         self.assertFalse(result.handled)
 
+    def test_current_window_capture_announces_and_cleans_temp_file(self) -> None:
+        runner = FakeRunner()
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = handle_screen_capture_command(
+                match("sys.screenshot", scope="window"),
+                runner=runner,
+            )
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.kind, "screen_capture")
+        self.assertEqual(result.message, "已截取当前窗口并复制到剪贴板")
+        self.assertIn("正在读取 测试窗口", output.getvalue())
+        self.assertEqual(len(runner.output_paths), 1)
+        self.assertFalse(runner.output_paths[0].exists())
+        self.assertIn(
+            ["screen-copy-image", "--input", str(runner.output_paths[0])],
+            runner.calls,
+        )
+
+    def test_current_window_capture_permission_missing_degrades(self) -> None:
+        runner = FakeRunner(
+            error={
+                "permission": "screen_capture",
+                "code": "SCREEN_CAPTURE_PERMISSION_MISSING",
+                "message": "需要屏幕录制权限",
+            }
+        )
+
+        result = handle_screen_capture_command(
+            match("sys.screenshot", scope="window"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("屏幕录制", result.message or "")
+        self.assertIn("系统设置", result.message or "")
+
+    def test_screen_capture_revocation_mid_read_degrades(self) -> None:
+        runner = Mock()
+        runner.run.side_effect = [
+            {
+                "ok": True,
+                "window": {"title": "测试窗口", "app": "Fixture"},
+            },
+            PermissionUnavailable(
+                "screen_capture",
+                "SCREEN_CAPTURE_PERMISSION_MISSING",
+                "屏幕录制权限在读取过程中被撤销",
+            ),
+        ]
+
+        result = handle_screen_capture_command(
+            match("sys.screenshot", scope="window"),
+            runner=runner,
+        )
+
+        self.assertTrue(result.handled)
+        self.assertIn("屏幕录制", result.message or "")
+
+    def test_full_screen_capture_is_not_intercepted(self) -> None:
+        result = handle_screen_capture_command(
+            match("sys.screenshot", scope="full"),
+            runner=FakeRunner(),
+        )
+
+        self.assertFalse(result.handled)
+
     def test_selected_text_is_not_intercepted_by_clipboard_read_aloud(self) -> None:
         with (
             patch.object(
@@ -405,6 +494,44 @@ class AccessibilityPermissionTest(unittest.TestCase):
         automation.assert_called_once()
         chat.assert_not_called()
         speak.assert_called_once_with("已切换到 Finder")
+
+    def test_pipeline_window_capture_uses_screen_route_before_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=main.PROJECT_ROOT / "reports" / "recording.wav",
+            ),
+            patch.object(main, "transcribe_audio", return_value="截当前窗口"),
+            patch.object(
+                main,
+                "handle_accessibility_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            ),
+            patch.object(
+                main,
+                "handle_automation_command",
+                return_value=main.PermissionCommandResult(handled=False),
+            ),
+            patch.object(
+                main,
+                "handle_screen_capture_command",
+                return_value=main.PermissionCommandResult(
+                    handled=True,
+                    message="已截取当前窗口并复制到剪贴板",
+                    speech_text="已截取当前窗口并复制到剪贴板",
+                    kind="screen_capture",
+                ),
+            ) as screen_capture,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with patch("sys.stdout"):
+                main.run_voice_turn(main.SessionState())
+
+        screen_capture.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已截取当前窗口并复制到剪贴板")
 
 
 class NativePermissionRunnerTest(unittest.TestCase):
