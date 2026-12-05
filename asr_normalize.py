@@ -229,7 +229,7 @@ def find_best_match(text: str, candidates: Sequence[str]) -> CanonicalMatch:
 
 def correct_command_text(text: str) -> CommandCorrection:
     """只纠正明确命令结构中的外观模式候选，不做全局同音替换。"""
-    normalized = normalize_asr_text(text)
+    normalized = re.sub(r"\s+", "", normalize_asr_text(text))
     if not normalized:
         return CommandCorrection(text, "", None, "none", "empty")
     if COMMAND_GUARD_PATTERN.search(normalized):

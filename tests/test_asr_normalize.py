@@ -119,12 +119,14 @@ class AsrNormalizeTest(unittest.TestCase):
                 self.assertIn(phrase, prompt)
 
     def test_corrects_fuzzy_appearance_command_without_global_alias(self) -> None:
-        result = asr_normalize.correct_command_text("打开生声模式")
+        for raw in ("打开生声模式", "打开 生声 模式"):
+            with self.subTest(raw=raw):
+                result = asr_normalize.correct_command_text(raw)
 
-        self.assertEqual(result.canonical_text, "打开深色模式")
-        self.assertEqual(result.candidate, "深色模式")
-        self.assertEqual(result.confidence, "low")
-        self.assertTrue(result.requires_confirmation)
+                self.assertEqual(result.canonical_text, "打开深色模式")
+                self.assertEqual(result.candidate, "深色模式")
+                self.assertEqual(result.confidence, "low")
+                self.assertTrue(result.requires_confirmation)
 
     def test_command_correction_keeps_exact_and_aliases(self) -> None:
         cases = [
