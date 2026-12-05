@@ -1,6 +1,6 @@
 # 安全自动化功能范围
 
-最后更新：2026-12-05 08:52:57（Asia/Shanghai）
+最后更新：2026-12-05 08:59:16（Asia/Shanghai）
 
 ## 判定规则
 
@@ -38,7 +38,7 @@
 | 17 | `text.rewrite.length` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 18 | `text.translate` | EXCLUDED_TECH | 依赖选区或剪贴板 |
 | 19 | `text.format` | EXCLUDED_TECH | 依赖选区或剪贴板 |
-| 20 | `text.read_aloud` | WAITING_USER | 需要真实听感、连续会话和 barge-in |
+| 20 | `text.read_aloud` | WAITING_USER | 方案 A 已选定；短设计待批准，barge-in 仍不在本项范围 |
 | 21 | `app.open` | WAITING_USER | 产品运行期的 GUI 自动操作需路线决策和人工验收 |
 | 22 | `app.quit` | EXCLUDED_RISK | R2、未保存文档、Apple Events |
 | 23 | `app.switch` | WAITING_USER | 应用聚焦属于 GUI 自动操作，需人工验收 |
