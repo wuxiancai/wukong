@@ -13,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from alias_store import AliasError, resolve_alias
+from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
@@ -329,6 +330,7 @@ def speak_text(
     *,
     say_command: Path = SAY_COMMAND,
     voice: str = SAY_VOICE,
+    barge_in_helper: Path | None = BARGE_IN_HELPER,
 ) -> None:
     """使用 macOS say 和固定中文音色朗读文字。"""
     text = text.strip()
@@ -337,18 +339,79 @@ def speak_text(
     if not say_command.is_file() or not os.access(say_command, os.X_OK):
         raise RuntimeError(f"找不到可执行的 say 命令：{say_command}")
 
-    try:
-        completed = subprocess.run(
-            [str(say_command), "-v", voice, "-f", "-"],
-            input=text,
-            capture_output=True,
-            text=True,
-            check=False,
+    monitor: BargeInMonitor | None = None
+    if barge_in_helper is not None and barge_in_helper.exists():
+        candidate = BargeInMonitor(
+            barge_in_helper,
+            timeout=max(10, min(60, len(text) / 3 + 5)),
         )
+        try:
+            candidate.start()
+            candidate.wait_ready()
+            monitor = candidate
+        except BargeInError as exc:
+            candidate.close()
+            print(f"实时打断不可用：{exc.message}")
+
+    if monitor is None:
+        try:
+            completed = subprocess.run(
+                [str(say_command), "-v", voice, "-f", "-"],
+                input=text,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as exc:
+            raise RuntimeError("say 朗读失败") from exc
+        if completed.returncode != 0:
+            raise RuntimeError("say 朗读失败")
+        return
+
+    process: subprocess.Popen[str] | None = None
+    try:
+        process = subprocess.Popen(
+            [str(say_command), "-v", voice, "-f", "-"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if process.stdin is None:
+            raise RuntimeError("say 朗读失败")
+        process.stdin.write(text)
+        process.stdin.close()
+        while process.poll() is None:
+            try:
+                if monitor.poll():
+                    process.terminate()
+                    try:
+                        process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=2)
+                    print("朗读已停止")
+                    return
+            except BargeInError:
+                break
+        if process.stdout is not None:
+            process.stdout.read()
+        if process.stderr is not None:
+            process.stderr.read()
+        process.wait()
+        if process.returncode != 0:
+            raise RuntimeError("say 朗读失败")
     except OSError as exc:
         raise RuntimeError("say 朗读失败") from exc
-    if completed.returncode != 0:
-        raise RuntimeError("say 朗读失败")
+    finally:
+        monitor.close()
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=2)
 
 
 def load_env_file(path: Path) -> None:
@@ -1003,6 +1066,15 @@ def run_voice_turn(state: SessionState) -> bool:
         if result.success:
             state.last_undo = None
         respond(result.message, state, speaking_label="正在朗读撤销结果...")
+        return True
+
+    if intent_match is not None and intent_match.intent == "agent.stop":
+        if state.pending_orchestration is not None:
+            state.pending_orchestration = None
+            message = "已停止任务，未执行后续步骤"
+        else:
+            message = "当前没有正在执行的任务"
+        respond(message, state, speaking_label="正在朗读停止结果...")
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

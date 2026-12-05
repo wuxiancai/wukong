@@ -1,0 +1,146 @@
+import io
+import json
+import subprocess
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import main
+from barge_in import BargeInError, parse_message
+
+
+class FakeProcess:
+    def __init__(self) -> None:
+        self.stdin = self
+        self.stdout = io.StringIO()
+        self.stderr = io.StringIO()
+        self.returncode = None
+        self.terminated = False
+        self.written = ""
+        self.closed = False
+
+    def write(self, text: str) -> int:
+        self.written += text
+        return len(text)
+
+    def close(self) -> None:
+        self.closed = True
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self) -> None:
+        self.terminated = True
+        self.returncode = 0
+
+    def kill(self) -> None:
+        self.terminated = True
+        self.returncode = -9
+
+    def wait(self, timeout: float | None = None) -> int:
+        return int(self.returncode or 0)
+
+
+class FakeMonitor:
+    instances: list["FakeMonitor"] = []
+
+    def __init__(self, helper: Path, *, timeout: float) -> None:
+        self.helper = helper
+        self.timeout = timeout
+        self.started = False
+        self.closed = False
+        self.poll_count = 0
+        self.__class__.instances.append(self)
+
+    def start(self) -> None:
+        self.started = True
+
+    def wait_ready(self) -> None:
+        return None
+
+    def poll(self) -> bool:
+        self.poll_count += 1
+        return True
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class BargeInProtocolTest(unittest.TestCase):
+    def test_parses_ready_and_detected_messages(self) -> None:
+        self.assertEqual(
+            parse_message('{"ok":true,"status":"ready"}')["status"],
+            "ready",
+        )
+        self.assertTrue(
+            parse_message('{"ok":true,"detected":true}')["detected"]
+        )
+
+    def test_permission_error_is_stable(self) -> None:
+        with self.assertRaises(BargeInError) as raised:
+            parse_message(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "code": "MICROPHONE_PERMISSION_MISSING",
+                        "message": "需要麦克风权限",
+                    }
+                )
+            )
+
+        self.assertEqual(
+            raised.exception.code,
+            "MICROPHONE_PERMISSION_MISSING",
+        )
+
+
+class InterruptibleSpeechTest(unittest.TestCase):
+    def setUp(self) -> None:
+        FakeMonitor.instances.clear()
+
+    def test_detected_stop_terminates_say(self) -> None:
+        process = FakeProcess()
+        with (
+            patch("main.BargeInMonitor", FakeMonitor),
+            patch("main.subprocess.Popen", return_value=process),
+            patch("builtins.print") as print_output,
+        ):
+            main.speak_text(
+                "这是一段很长的朗读",
+                say_command=Path("/usr/bin/say"),
+                barge_in_helper=main.BARGE_IN_HELPER,
+            )
+
+        self.assertTrue(process.terminated)
+        self.assertEqual(process.written, "这是一段很长的朗读")
+        self.assertTrue(FakeMonitor.instances[0].closed)
+        print_output.assert_any_call("朗读已停止")
+
+    def test_monitor_permission_failure_falls_back_to_blocking_say(self) -> None:
+        class FailingMonitor(FakeMonitor):
+            def wait_ready(self) -> None:
+                raise BargeInError(
+                    "SPEECH_RECOGNITION_PERMISSION_MISSING",
+                    "需要语音识别权限",
+                )
+
+        with (
+            patch("main.BargeInMonitor", FailingMonitor),
+            patch(
+                "main.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run,
+            patch("builtins.print"),
+        ):
+            main.speak_text(
+                "你好",
+                say_command=Path("/usr/bin/say"),
+                barge_in_helper=main.BARGE_IN_HELPER,
+            )
+
+        run.assert_called_once()
+        self.assertTrue(FailingMonitor.instances[0].closed)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -33,6 +33,7 @@ class SpeechTest(unittest.TestCase):
                     "你好，我是大圣。",
                     say_command=say_command,
                     voice="Tingting",
+                    barge_in_helper=None,
                 )
 
             self.assertEqual(
@@ -67,6 +68,7 @@ class SpeechTest(unittest.TestCase):
                     option_like_text,
                     say_command=say_command,
                     voice="Tingting",
+                    barge_in_helper=None,
                 )
 
         self.assertEqual(
@@ -97,6 +99,7 @@ class SpeechTest(unittest.TestCase):
                     canary,
                     say_command=say_command,
                     voice="Tingting",
+                    barge_in_helper=None,
                 )
 
         self.assertNotIn(canary, str(raised.exception))

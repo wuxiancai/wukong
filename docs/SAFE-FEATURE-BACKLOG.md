@@ -65,7 +65,7 @@ T36 已完成 Top 50 意图识别层，T38–T41 已完成系统权限安全子�
 | 42 | `agent.multi_action` | PARTIAL_SAFE | T42/T43 已支持本地 2–5 步计划、校验、重试和逐步高风险确认；不支持步骤明确停止 |
 | 43 | `agent.cross_app_transfer` | PARTIAL_SAFE | T45 已支持选中/窗口来源、变换、高风险确认、激活、写入和回读；真实 App 矩阵未执行 |
 | 44 | `agent.undo_last` | PARTIAL_SAFE | T50 已支持音量/静音和窗口 frame 逆序撤销；其他动作无快照 |
-| 45 | `agent.stop` | WAITING_USER | 依赖 SP-02 barge-in 和真实听感 |
+| 45 | `agent.stop` | WAITING_USER | T51 已有流式接口和本地监听；TTS 共存时实时命中率/延迟未达标 |
 | 46 | `session.control` | PARTIAL_SAFE | T28 已完成连续会话、静音/恢复朗读、重播和退出；语速、详细程度和朗读中打断仍需单独授权 |
 | 47 | `file.find` | PARTIAL_SAFE | 已完成名称、位置、kind 和时间过滤及前三项摘要；HUD 列表属于排除的 GUI 能力 |
 | 48 | `file.open` | WAITING_USER | Finder/GUI 打开需人工验收 |

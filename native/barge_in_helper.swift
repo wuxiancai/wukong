@@ -1,0 +1,189 @@
+import AVFoundation
+import Foundation
+import Speech
+
+var outputHandle = FileHandle.standardOutput
+
+func emit(_ object: [String: Any], exitCode: Int32? = nil) {
+    let data = try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    outputHandle.write(data)
+    outputHandle.write(Data("\n".utf8))
+    if let exitCode {
+        exit(exitCode)
+    }
+}
+
+func fail(_ code: String, _ message: String) -> Never {
+    emit(["ok": false, "code": code, "message": message], exitCode: 2)
+    exit(2)
+}
+
+func normalizedStopText(_ text: String) -> String {
+    let punctuation = CharacterSet.punctuationCharacters
+        .union(.whitespacesAndNewlines)
+    let cleaned = text.unicodeScalars
+        .filter { !punctuation.contains($0) }
+        .map(String.init)
+        .joined()
+        .lowercased()
+    var candidate = cleaned
+    for prefix in ["请", "语音助手", "大圣"] {
+        candidate = candidate.replacingOccurrences(of: prefix, with: "")
+    }
+    candidate = candidate.replacingOccurrences(of: "一下", with: "")
+    return candidate
+}
+
+func requestedStop(_ text: String) -> Bool {
+    let candidate = normalizedStopText(text)
+    let phrases = [
+        "停", "停下", "停止", "取消", "别说了", "不用做了",
+        "stop", "cancel"
+    ]
+    return phrases.contains(candidate)
+}
+
+func argumentValue(_ name: String, in arguments: [String]) -> String? {
+    guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else {
+        return nil
+    }
+    return arguments[index + 1]
+}
+
+func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
+    await withCheckedContinuation { continuation in
+        SFSpeechRecognizer.requestAuthorization { status in
+            continuation.resume(returning: status)
+        }
+    }
+}
+
+func requestMicrophoneAuthorization() async -> Bool {
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized:
+        return true
+    case .notDetermined:
+        return await withCheckedContinuation { continuation in
+            AVCaptureDevice.requestAccess(for: .audio) { granted in
+                continuation.resume(returning: granted)
+            }
+        }
+    default:
+        return false
+    }
+}
+
+final class BargeInSession {
+    private let recognizer: SFSpeechRecognizer
+    private let timeout: TimeInterval
+    private let engine = AVAudioEngine()
+    private let request = SFSpeechAudioBufferRecognitionRequest()
+    private var task: SFSpeechRecognitionTask?
+    private var finished = false
+
+    init(timeout: TimeInterval) {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
+            fail("SPEECH_RECOGNIZER_UNAVAILABLE", "中文语音识别不可用")
+        }
+        self.recognizer = recognizer
+        self.timeout = timeout
+    }
+
+    func start() throws {
+        guard recognizer.isAvailable else {
+            throw NSError(
+                domain: "dasheng.bargein",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "语音识别当前不可用"]
+            )
+        }
+        request.shouldReportPartialResults = true
+        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.contextualStrings = ["停", "停下", "停止", "取消", "别说了", "不用做了"]
+        request.taskHint = .search
+
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.channelCount > 0 else {
+            throw NSError(
+                domain: "dasheng.bargein",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "没有可用麦克风"]
+            )
+        }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            self.request.append(buffer)
+        }
+        engine.prepare()
+        try engine.start()
+
+        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+            guard let self, !self.finished else {
+                return
+            }
+            if let text = result?.bestTranscription.formattedString, requestedStop(text) {
+                self.finish(detected: true, phrase: text)
+                return
+            }
+            if error != nil, result == nil {
+                self.finish(detected: false, phrase: "")
+            }
+        }
+        emit(["ok": true, "status": "ready", "on_device": request.requiresOnDeviceRecognition])
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+            self.finish(detected: false, phrase: "")
+        }
+    }
+
+    func finish(detected: Bool, phrase: String) {
+        guard !finished else {
+            return
+        }
+        finished = true
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        request.endAudio()
+        task?.cancel()
+        emit(
+            ["ok": true, "detected": detected, "phrase": phrase],
+            exitCode: 0
+        )
+    }
+}
+
+@main
+struct BargeInHelper {
+    static func main() async {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if let outputPath = argumentValue("--output", in: arguments) {
+            FileManager.default.createFile(atPath: outputPath, contents: nil)
+            guard let handle = FileHandle(forWritingAtPath: outputPath) else {
+                fail("OUTPUT_UNAVAILABLE", "无法写入实时监听结果")
+            }
+            outputHandle = handle
+        }
+        if let pidPath = argumentValue("--pid-file", in: arguments) {
+            try? "\(ProcessInfo.processInfo.processIdentifier)\n".write(
+                toFile: pidPath,
+                atomically: true,
+                encoding: .utf8
+            )
+        }
+        let speechStatus = await requestSpeechAuthorization()
+        guard speechStatus == .authorized else {
+            fail("SPEECH_RECOGNITION_PERMISSION_MISSING", "需要语音识别权限")
+        }
+        guard await requestMicrophoneAuthorization() else {
+            fail("MICROPHONE_PERMISSION_MISSING", "需要麦克风权限")
+        }
+
+        let timeout = Double(argumentValue("--timeout", in: arguments) ?? "15") ?? 15
+        let session = BargeInSession(timeout: max(1, timeout))
+        do {
+            try session.start()
+        } catch {
+            fail("BARGE_IN_START_FAILED", "无法启动实时监听")
+        }
+        await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in }
+    }
+}

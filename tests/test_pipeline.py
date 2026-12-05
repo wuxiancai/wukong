@@ -623,6 +623,39 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已按逆序恢复 1 个动作：音量")
 
+    def test_stop_command_cancels_pending_orchestration(self) -> None:
+        waiting = main.start_plan_session(
+            main.TaskPlan(
+                (
+                    main.TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    ),
+                )
+            ),
+            lambda step, shared: StepOutcome.success("不应执行"),
+        )
+        state = main.SessionState(pending_orchestration=waiting.session)
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="停"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertIsNone(state.pending_orchestration)
+        speak.assert_called_once_with("已停止任务，未执行后续步骤")
+        chat.assert_not_called()
+
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 

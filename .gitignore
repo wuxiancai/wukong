@@ -14,6 +14,7 @@ reports/*
 !reports/vision_ocr_spike.md
 !reports/permission_matrix.md
 !reports/orchestration.md
+!reports/streaming_stop.md
 
 # 本地模型与下载附带文件
 /models/*

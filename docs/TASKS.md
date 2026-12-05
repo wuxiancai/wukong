@@ -2,6 +2,21 @@
 
 状态值：`PENDING`、`IN_PROGRESS`、`PASSED`、`WAITING_USER`、`BLOCKED`。
 
+<a id="t51"></a>
+### T51 流式中止与朗读中打断 · 修改时间 2026-12-06 02:03:16（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- 范围：实现 Top 50 `45 agent.stop`；提供统一流式 ASR 接口、开发期 Whisper 分块后端、本地 Apple Speech 实时关键词监测，并在朗读中检测“停/停止/取消”后终止 `say`。
+- 明确不做：不上传音频、不使用云端 ASR、不承诺无 AEC 条件下的零误触发；没有流式后端时降级为普通阻塞朗读。
+- 直接前置：T50；产品负责人要求开发期使用 Whisper，正式版换模型，并要求保留所有流式方案接口。
+- 写入路径：`streaming_asr.py`、`barge_in.py`、`main.py`、`native/barge_in_helper.swift`、`native/barge_in_info.plist`、`Makefile`、`.gitignore`、`reports/streaming_stop.md`、`tests/test_streaming_asr.py`、`tests/test_barge_in.py`、`tests/test_speech.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_streaming_asr.py tests/test_barge_in.py tests/test_pipeline.py -q`、`make test`、真实朗读中说“停”。
+- 验证进展：统一流式 ASR 接口、Whisper 分块后端、Apple Speech 本地关键词监听、Mac `.app` TCC bundle、JSONL/pid 协议和 `say` 终止链路均已完成；自动回归 257 项、870 个子用例通过。
+- 真实验收：一次长朗读成功 `detected=true` 并终止；延迟样本为 `21330.35 ms`；后续两轮 30 秒均未稳定检测。
+- 当前等待：Apple Speech 在扬声器播放自身 TTS 时无法稳定分离用户口令，实时延迟/命中率不达标。需要可靠 AEC、独立麦克风输入或真正流式 ASR 后再验收。
+- Tag：不创建，保持 `WAITING_USER`
+- 证据：`reports/streaming_stop.md`、`tests/test_barge_in.py`、`tests/test_streaming_asr.py`、真实 TCC 与朗读记录。
+
 <a id="t50"></a>
 ### T50 撤销最近编排动作 · 修改时间 2026-12-06 01:41:46（Asia/Shanghai）
 

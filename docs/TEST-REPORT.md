@@ -1,6 +1,19 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 01:41:46（Asia/Shanghai）
+最后更新：2026-12-06 02:03:16（Asia/Shanghai）
+
+<a id="t51"></a>
+
+## T51 流式中止与朗读中打断
+
+- 新增 `streaming_asr.py`：流式后端协议和 Whisper 分块开发后端。
+- 新增最小 macOS `.app` bundle `DaShengBargeIn.app`：Info.plist 同时包含语音识别和麦克风用途说明，并嵌入 Mach-O；ad-hoc deep signing 后通过 LaunchServices 启动。
+- 新增 JSONL/pid 临时协议，监听进程只在 `.build` 写临时文件，关闭后删除；音频不落盘、不上传。
+- `main.speak_text()` 在监听 ready 后启动 `say`，收到 `detected=true` 时终止朗读；等待用户的编排可直接用“停/取消”取消。
+- 真实 TCC 首次尝试因缺少 usage description 崩溃；修复后授权成功，`on_device=true`。
+- 真实音频结果：一次长朗读检测成功但耗时 `21330.35 ms`；开启 voice processing 后未命中；关闭后复测两轮 30 秒仍未稳定命中。
+- 结论：流式接口和安全终止链路已实现，但实时打断延迟和命中率未达到 SP-02 目标。T51 保持 `WAITING_USER`，不创建 tag。
+- 定向测试通过；`make test` 通过：257 项测试、870 个子用例通过。
 
 <a id="t50"></a>
 

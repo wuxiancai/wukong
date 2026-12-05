@@ -555,6 +555,18 @@ def continue_plan_session(
 ) -> OrchestrationProgress:
     if session.pending_kind is None:
         raise ValueError("当前没有等待用户输入的编排")
+    normalized = text.strip().casefold()
+    if normalized in {
+        "停",
+        "停下",
+        "停止",
+        "取消",
+        "不用做了",
+        "别做了",
+        "stop",
+        "cancel",
+    }:
+        return _stop_session(session, "已停止任务，未执行后续步骤")
     option = _match_option(text, session.pending_options)
     if option is None:
         return _stop_session(session, "没有获得有效选择，任务已停止")

@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 01:41:46（Asia/Shanghai）
+最后更新：2026-12-06 02:03:16（Asia/Shanghai）
 
 ## 当前状态
 
@@ -15,6 +15,8 @@
 [T49](TASKS.md#t49) 已完成持久化语音别名：`.dasheng/aliases.json`、`0600`、原子写入、完整口令精确匹配和覆盖确认。真实验收别名为“测试时间 → 现在几点”。下一项是 Top 50 `44 agent.undo_last`。
 
 [T50](TASKS.md#t50) 已完成撤销最近编排动作：音量/静音和窗口 frame 按逆序恢复并校验；真实音量 56→37→56 恢复通过。下一项是 Top 50 `45 agent.stop`。
+
+[T51](TASKS.md#t51) 已实现流式 ASR 接口、Whisper 分块后端、Apple Speech 本地监听和 `say` 终止。真实一次成功但延迟约 21 秒，后续两轮 30 秒未稳定命中，因此保持 `WAITING_USER`，不创建 tag。下一项是 Top 50 `48 file.open`。
 
 [T46](TASKS.md#t46) 已校正等待清单状态：Top 50 仍有 7 项真实待处理，另加 T37 真实麦克风复测；T31 仍 `IN_PROGRESS`，T35 仍 `BLOCKED`。`models/README.md` 删除已由产品负责人确认保留。
 
@@ -133,4 +135,4 @@ T37 需要产品负责人在真实麦克风环境复测“打开深色模式”�
 
 ## 恢复入口
 
-先读 [GOAL.md](GOAL.md)，再查看当前 Top 50 `45 agent.stop`、[T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[编排报告](../reports/orchestration.md)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
+先读 [GOAL.md](GOAL.md)，再查看当前 Top 50 `48 file.open`、[T31](TASKS.md#t31)、[T35](TASKS.md#t35)、[T37](TASKS.md#t37)、[T51](TASKS.md#t51)、[流式报告](../reports/streaming_stop.md)、[编排报告](../reports/orchestration.md)、[权限矩阵](../reports/permission_matrix.md)、[WAITING_USER.md](WAITING_USER.md) 和 [LESSONS.md](LESSONS.md)。
