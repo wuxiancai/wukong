@@ -125,10 +125,10 @@ class PipelineTest(unittest.TestCase):
 
     def test_read_clipboard_accepts_common_asr_variants(self) -> None:
         variants = [
-            "朗读一下简贴版商的内容",
             "朗讀簡帖板上的內容",
             "朗读简帖版内容",
             "朗读剪贴板上的内容",
+            "朗读简帖版",
         ]
 
         for transcript in variants:
@@ -144,6 +144,51 @@ class PipelineTest(unittest.TestCase):
                 self.assertTrue(result.handled)
                 self.assertEqual(result.speech_text, "剪贴板测试正文")
                 read_clipboard.assert_called_once_with()
+
+    def test_low_confidence_read_aloud_clarifies_without_clipboard(self) -> None:
+        state = main.SessionState()
+        with patch.object(main, "read_clipboard_text") as read_clipboard:
+            result = main.handle_read_aloud_command("朗读一下简贴版商的内容", state)
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.message, "我没听清这条电脑指令，请再说一次完整名称")
+        read_clipboard.assert_not_called()
+
+    def test_command_family_fallback_clarifies_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="朗读这段文字"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("我没听清这条电脑指令，请再说一次完整名称")
+        rendered = output.getvalue()
+        self.assertIn("未命中快路径：疑似电脑指令", rendered)
+        self.assertNotIn("进入 LLM 聊天", rendered)
+
+    def test_phonetic_clipboard_variant_reads_without_llm(self) -> None:
+        audio_path = Path("reports/recording.wav")
+        clipboard_text = "这是剪贴板测试正文"
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="朗读简帖版内容"),
+            patch.object(main, "read_clipboard_text", return_value=clipboard_text),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with(clipboard_text)
 
     def test_long_read_confirmation_accepts_traditional_characters(self) -> None:
         state = main.SessionState(pending_read_text="长文本正文")

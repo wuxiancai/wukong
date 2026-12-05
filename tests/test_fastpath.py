@@ -49,6 +49,16 @@ class FastpathTest(unittest.TestCase):
         self.assertEqual(reply, "音量 30%")
         self.assertEqual(run.call_args.args[0][-1], "set volume output volume 30")
 
+    def test_traditional_volume_command_executes(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            reply = fastpath.handle_volume_command("把聲音調到百分之三十")
+
+        self.assertEqual(reply, "音量 30%")
+        self.assertEqual(run.call_args.args[0][-1], "set volume output volume 30")
+
     def test_real_asr_typo_is_not_executed(self) -> None:
         with patch(
             "fastpath.subprocess.run",
@@ -578,9 +588,9 @@ class FastpathTest(unittest.TestCase):
             ("启动 Xcode", "Xcode"),
             ("open Chrome", "Google Chrome"),
             ("开个终端", "Terminal"),
-            ("打开一个中端", "Terminal"),
-            ("打开中端", "Terminal"),
-            ("开一个中端", "Terminal"),
+            ("打开一个中端", "中端"),
+            ("打开中端", "中端"),
+            ("开一个中端", "中端"),
             ("帮我打开代码编辑器", "Visual Studio Code"),
             ("把微信开一下", "WeChat"),
         ]
@@ -736,10 +746,13 @@ class FastpathTest(unittest.TestCase):
         )
 
     def test_app_open_handler_distinguishes_missing_and_ambiguous(self) -> None:
-        with patch.object(
-            fastpath,
-            "resolve_app_path",
-            return_value=fastpath.AppResolution(path=None, match_count=0),
+        with (
+            patch.object(
+                fastpath,
+                "resolve_app_path",
+                return_value=fastpath.AppResolution(path=None, match_count=0),
+            ),
+            patch.object(fastpath, "list_installed_apps", return_value=()),
         ):
             self.assertEqual(
                 fastpath.handle_app_open("打开 Missing"),
@@ -788,6 +801,144 @@ class FastpathTest(unittest.TestCase):
                 fastpath.handle_app_open("打开 Terminal"),
                 "打开 Terminal 失败",
             )
+
+    def test_list_installed_apps_uses_one_cached_broad_query(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = fastpath.Path(temp_dir)
+            terminal = root / "Terminal.app"
+            safari = root / "Safari.app"
+            terminal.mkdir()
+            safari.mkdir()
+            output = (
+                f"{terminal}\n{safari}\n{terminal}\n"
+                "relative/Notes.app\n/usr/bin/not-an-app\n"
+            )
+
+            with (
+                patch(
+                    "fastpath.subprocess.run",
+                    return_value=subprocess.CompletedProcess([], 0, output, ""),
+                ) as run,
+                patch.object(fastpath, "_INSTALLED_APPS_CACHE", {}),
+            ):
+                first = fastpath.list_installed_apps()
+                second = fastpath.list_installed_apps()
+
+        run.assert_called_once_with(
+            [
+                "/usr/bin/mdfind",
+                "kMDItemContentType == 'com.apple.application-bundle'",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        self.assertIs(first, second)
+        self.assertEqual(
+            set(first),
+            {
+                fastpath.InstalledApp(name="Terminal", path=terminal),
+                fastpath.InstalledApp(name="Safari", path=safari),
+            },
+        )
+
+    def test_app_open_phonetic_high_maps_alias_candidate_to_terminal(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            terminal = fastpath.Path(temp_dir) / "Terminal.app"
+            terminal.mkdir()
+            calls: list[list[str]] = []
+
+            def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                calls.append(command)
+                if command[0] == "/usr/bin/mdfind":
+                    query = command[1]
+                    if query == "kMDItemContentType == 'com.apple.application-bundle'":
+                        return subprocess.CompletedProcess(command, 0, f"{terminal}\n", "")
+                    if "kMDItemFSName == '中端.app'" in query:
+                        return subprocess.CompletedProcess(command, 0, "", "")
+                    if "kMDItemFSName == 'Terminal.app'" in query:
+                        return subprocess.CompletedProcess(command, 0, f"{terminal}\n", "")
+                    raise AssertionError(f"unexpected query: {query}")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("fastpath.subprocess.run", side_effect=fake_run),
+                patch.object(fastpath, "_INSTALLED_APPS_CACHE", {}),
+            ):
+                reply = fastpath.handle_app_open("打开中端")
+
+        self.assertEqual(reply, "已打开 Terminal")
+        self.assertIn(["/usr/bin/open", str(terminal)], calls)
+
+    def test_app_open_phonetic_low_asks_confirmation_without_open(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            terminal = fastpath.Path(temp_dir) / "Terminal.app"
+            terminal.mkdir()
+            calls: list[list[str]] = []
+
+            def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                calls.append(command)
+                if command[0] == "/usr/bin/mdfind":
+                    query = command[1]
+                    if query == "kMDItemContentType == 'com.apple.application-bundle'":
+                        return subprocess.CompletedProcess(command, 0, f"{terminal}\n", "")
+                    return subprocess.CompletedProcess(command, 0, "", "")
+                raise AssertionError("open must not be called for low confidence")
+
+            with (
+                patch("fastpath.subprocess.run", side_effect=fake_run),
+                patch.object(fastpath, "_INSTALLED_APPS_CACHE", {}),
+            ):
+                reply = fastpath.handle_app_open("打开终湍")
+
+        self.assertEqual(reply, "你是要打开 终端 吗？请再说一次完整应用名")
+        self.assertFalse(any(command[0] == "/usr/bin/open" for command in calls))
+
+    def test_app_open_phonetic_ambiguity_does_not_open(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = fastpath.Path(temp_dir)
+            terminal = root / "Terminal.app"
+            zhongduan = root / "忠端.app"
+            terminal.mkdir()
+            zhongduan.mkdir()
+
+            def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                if command[0] == "/usr/bin/mdfind":
+                    query = command[1]
+                    if query == "kMDItemContentType == 'com.apple.application-bundle'":
+                        return subprocess.CompletedProcess(
+                            command, 0, f"{terminal}\n{zhongduan}\n", ""
+                        )
+                    return subprocess.CompletedProcess(command, 0, "", "")
+                raise AssertionError("open must not be called for ambiguous candidates")
+
+            with (
+                patch("fastpath.subprocess.run", side_effect=fake_run),
+                patch.object(fastpath, "_INSTALLED_APPS_CACHE", {}),
+            ):
+                reply = fastpath.handle_app_open("打开中端")
+
+        self.assertEqual(reply, "找到多个 中端 应用，暂未打开")
+
+    def test_app_open_exact_spotlight_match_skips_catalog_scan(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            terminal = fastpath.Path(temp_dir) / "Terminal.app"
+            terminal.mkdir()
+
+            with (
+                patch(
+                    "fastpath.subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        [], 0, f"{terminal}\n", ""
+                    ),
+                ),
+                patch.object(fastpath, "list_installed_apps") as catalog,
+            ):
+                reply = fastpath.handle_app_open("打开 Terminal")
+
+        self.assertEqual(reply, "已打开 Terminal")
+        catalog.assert_not_called()
 
 
 if __name__ == "__main__":

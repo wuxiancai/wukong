@@ -48,6 +48,12 @@ from fastpath import (
     handle_volume_command,
     is_probable_volume_command,
 )
+from asr_normalize import (
+    build_asr_prompt_hints,
+    canonicalize_unique,
+    classify_command_family,
+    normalize_asr_text,
+)
 
 VERSION = "0.1.0"
 SAMPLE_RATE = 16_000
@@ -55,15 +61,22 @@ CHANNELS = 1
 OUTPUT_PATH = Path("reports/recording.wav")
 MODEL_PATH = PROJECT_ROOT / "models" / "ggml-small.bin"
 WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
-WHISPER_INITIAL_PROMPT = (
-    "以下是普通话的简体中文句子。"
-    "用户可能会说：朗读剪贴板内容、读一下上一条回复、全读、不读、"
-    "开个终端、打开 Terminal、打开 Safari。"
-)
 SAY_COMMAND = Path("/usr/bin/say")
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
 SAY_VOICE = "Tingting"
 LONG_READ_THRESHOLD = 500
+READ_ALOUD_CANDIDATES = (
+    "朗读剪贴板内容",
+    "朗读剪贴板上的内容",
+    "朗读剪贴板",
+    "读一下上一条回复",
+    "全读",
+    "不读",
+)
+CLIPBOARD_READ_CANDIDATES = frozenset(
+    {"朗读剪贴板内容", "朗读剪贴板上的内容", "朗读剪贴板"}
+)
+COMMON_COMMAND_CLARIFICATION = "我没听清这条电脑指令，请再说一次完整名称"
 ENV_PATH = PROJECT_ROOT / ".env"
 LLM_PROVIDER_PRESETS = {
     "qwen": (
@@ -200,7 +213,7 @@ def transcribe_audio(
             "-l",
             "zh",
             "--prompt",
-            WHISPER_INITIAL_PROMPT,
+            build_asr_prompt_hints(),
             "-otxt",
             "-of",
             str(output_base),
@@ -217,7 +230,7 @@ def transcribe_audio(
     if not transcript_path.is_file():
         raise RuntimeError(f"whisper.cpp 没有生成转写文件：{transcript_path}")
 
-    transcript = transcript_path.read_text(encoding="utf-8").strip()
+    transcript = normalize_asr_text(transcript_path.read_text(encoding="utf-8"))
     if not transcript:
         raise RuntimeError("本地转写结果为空，可能没有识别到语音")
     return transcript
@@ -407,33 +420,6 @@ def is_exit_command(text: str) -> bool:
     return normalize_session_phrase(text) in {"退出对话", "结束对话"}
 
 
-def normalize_read_aloud_phrase(text: str) -> str:
-    """归一化朗读命令中的常见繁体和 ASR 近似字。"""
-    normalized = normalize_session_phrase(text).translate(
-        str.maketrans(
-            {
-                "讀": "读",
-                "簡": "简",
-                "貼": "贴",
-                "帖": "贴",
-                "內": "内",
-                "復": "复",
-                "這": "这",
-                "條": "条",
-                "剛": "刚",
-            }
-        )
-    )
-    for source, target in (
-        ("简贴版商", "剪贴板上"),
-        ("简贴版", "剪贴板"),
-        ("简贴板", "剪贴板"),
-        ("剪贴版", "剪贴板"),
-    ):
-        normalized = normalized.replace(source, target)
-    return normalized.replace("一下", "").replace("的", "")
-
-
 def read_clipboard_text(*, pbpaste_command: Path = PBPASTE_COMMAND) -> str:
     """只读获取剪贴板文本，不向终端输出正文。"""
     try:
@@ -452,16 +438,35 @@ def read_clipboard_text(*, pbpaste_command: Path = PBPASTE_COMMAND) -> str:
 
 def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult:
     """识别明确来源的朗读命令，正文只进入待朗读字段。"""
-    normalized = normalize_read_aloud_phrase(text)
+    normalized = normalize_asr_text(text)
+    structural = normalized.replace("一下", "").replace("的", "")
     is_previous_reply = re.fullmatch(
         r"(?:朗读|读|念)(?:上一条|刚才)回复(?:内容)?",
-        normalized,
+        structural,
     )
     is_clipboard = re.fullmatch(
         r"(?:朗读|读|念)(?:剪贴板|剪贴板上)(?:内容)?",
-        normalized,
+        structural,
     )
-    if state.silent_mode and (is_previous_reply or is_clipboard or normalized == "全读"):
+    is_full_read = structural == "全读"
+    is_cancel_read = structural == "不读"
+    if not (is_previous_reply or is_clipboard or is_full_read or is_cancel_read):
+        # 结构未命中时走共享拼音候选；近似候选只澄清，不读取剪贴板。
+        match = canonicalize_unique(normalized, READ_ALOUD_CANDIDATES)
+        if match.confidence == "low":
+            return ReadAloudResult(
+                handled=True,
+                message=COMMON_COMMAND_CLARIFICATION,
+                speech_text=(
+                    None if state.silent_mode else COMMON_COMMAND_CLARIFICATION
+                ),
+            )
+        if match.confidence in ("exact", "high"):
+            is_clipboard = match.candidate in CLIPBOARD_READ_CANDIDATES
+            is_previous_reply = match.candidate == "读一下上一条回复"
+            is_full_read = match.candidate == "全读"
+            is_cancel_read = match.candidate == "不读"
+    if state.silent_mode and (is_previous_reply or is_clipboard or is_full_read):
         state.pending_read_text = None
         return ReadAloudResult(
             handled=True,
@@ -469,7 +474,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
         )
 
     if state.pending_read_text is not None:
-        if normalized == "全读":
+        if is_full_read:
             pending_text = state.pending_read_text
             state.pending_read_text = None
             return ReadAloudResult(
@@ -477,7 +482,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
                 message=f"正在朗读剪贴板内容，共 {len(pending_text)} 个字符。",
                 speech_text=pending_text,
             )
-        if normalized == "不读":
+        if is_cancel_read:
             state.pending_read_text = None
             return ReadAloudResult(
                 handled=True,
@@ -636,6 +641,15 @@ def run_voice_turn(state: SessionState) -> bool:
         prompt = "我没听清这条音量指令，请再说一次"
         print("未命中音量快路径：疑似音量指令")
         respond(prompt, state, speaking_label="正在朗读提示...")
+        return True
+
+    if classify_command_family(transcript) is not None:
+        print("未命中快路径：疑似电脑指令")
+        respond(
+            COMMON_COMMAND_CLARIFICATION,
+            state,
+            speaking_label="正在朗读提示...",
+        )
         return True
 
     print("进入 LLM 聊天")

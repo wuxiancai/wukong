@@ -8,6 +8,13 @@ import shutil
 import subprocess
 import unicodedata
 
+from asr_normalize import (
+    canonicalize_unique,
+    find_best_match,
+    normalize_asr_text,
+    rank_phonetic_matches,
+)
+
 
 OSASCRIPT = Path("/usr/bin/osascript")
 OPEN = Path("/usr/bin/open")
@@ -20,7 +27,6 @@ NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
 APP_ALIASES = {
     "终端": "Terminal",
-    "中端": "Terminal",
     "命令行": "Terminal",
     "terminal": "Terminal",
     "文本编辑": "TextEdit",
@@ -60,7 +66,7 @@ CN_DIGITS = {
     "九": 9,
 }
 VOLUME_NUMBER_PATTERN = r"[零一二两三四五六七八九十百]+|\d+"
-VOLUME_MARKERS = ("音量", "声音", "应量", "volume")
+VOLUME_MARKERS = ("音量", "声音", "volume")
 VOLUME_ACTION_PATTERN = re.compile(
     r"\d|[零一二两三四五六七八九十百]|调|设|定|改|变|开|关|降|升|"
     r"静音|大|小|高|低"
@@ -110,6 +116,35 @@ class AppResolution:
     match_count: int
 
 
+@dataclass(frozen=True)
+class InstalledApp:
+    name: str
+    path: Path
+
+
+# 进程内缓存已安装 App 目录，避免每条命令都做一次 broad Spotlight 查询。
+_INSTALLED_APPS_CACHE: dict[Path, tuple[InstalledApp, ...]] = {}
+
+
+def list_installed_apps(*, mdfind_command: Path = MDFIND) -> tuple[InstalledApp, ...]:
+    """只做一次 broad Spotlight 应用查询，返回去重后的已安装 App 目录。"""
+    cached = _INSTALLED_APPS_CACHE.get(mdfind_command)
+    if cached is not None:
+        return cached
+    output = run_readonly_command(
+        [str(mdfind_command), "kMDItemContentType == 'com.apple.application-bundle'"],
+        failure_prefix="应用查找失败",
+    )
+    apps: dict[Path, InstalledApp] = {}
+    for line in output.splitlines():
+        path = Path(line.strip())
+        if path.is_absolute() and path.suffix.casefold() == ".app" and path.is_dir():
+            apps[path] = InstalledApp(name=path.stem, path=path)
+    catalog = tuple(apps.values())
+    _INSTALLED_APPS_CACHE[mdfind_command] = catalog
+    return catalog
+
+
 def chinese_number_to_int(value: str) -> int | None:
     if value.isdigit():
         return int(value)
@@ -134,7 +169,7 @@ def chinese_number_to_int(value: str) -> int | None:
 
 
 def normalize_text(text: str) -> str:
-    normalized = unicodedata.normalize("NFKC", text).strip().lower()
+    normalized = normalize_asr_text(text).lower()
     normalized = normalized.replace("wi-fi", "wifi")
 
     def replace_percent(match: re.Match[str]) -> str:
@@ -163,8 +198,7 @@ def normalize_text(text: str) -> str:
     for filler in ("给我", "帮我", "麻烦", "请", "一下", "吧", "呗", "呀", "啊", "哦", "嘛"):
         normalized = normalized.replace(filler, "")
 
-    normalized = re.sub(r"\s+", "", normalized)
-    return re.sub(r"[。.!！?？~～,，]+$", "", normalized)
+    return normalized
 
 
 def parse_app_open_target(text: str) -> str | None:
@@ -282,7 +316,11 @@ def handle_app_open(
     except RuntimeError:
         return "查找应用失败，请稍后重试"
     if resolution.match_count == 0:
-        return f"没有找到 {app_name}，可能未安装"
+        return open_app_by_phonetic(
+            app_name,
+            mdfind_command=mdfind_command,
+            open_command=open_command,
+        )
     if resolution.match_count > 1 or resolution.path is None:
         return f"找到多个 {app_name} 应用，暂未打开"
 
@@ -291,6 +329,52 @@ def handle_app_open(
     except RuntimeError:
         return f"打开 {app_name} 失败"
     return f"已打开 {app_name}"
+
+
+def open_app_by_phonetic(
+    app_name: str,
+    *,
+    mdfind_command: Path,
+    open_command: Path,
+) -> str:
+    """精确查询无结果时走共享拼音候选；只有唯一 high/exact 且路径唯一才打开。"""
+    try:
+        apps = list_installed_apps(mdfind_command=mdfind_command)
+    except RuntimeError:
+        return "查找应用失败，请稍后重试"
+    candidates = sorted({app.name for app in apps} | set(APP_ALIASES))
+    match = canonicalize_unique(app_name, candidates)
+
+    if match.confidence in ("exact", "high"):
+        resolved_name = APP_ALIASES.get(match.candidate, match.candidate)
+        try:
+            resolution = resolve_app_path(
+                resolved_name,
+                mdfind_command=mdfind_command,
+            )
+        except RuntimeError:
+            return "查找应用失败，请稍后重试"
+        if resolution.match_count == 1 and resolution.path is not None:
+            try:
+                open_app_path(resolution.path, open_command=open_command)
+            except RuntimeError:
+                return f"打开 {resolved_name} 失败"
+            return f"已打开 {resolved_name}"
+        if resolution.match_count > 1:
+            return f"找到多个 {resolved_name} 应用，暂未打开"
+        return f"没有找到 {app_name}，可能未安装"
+
+    if match.confidence == "low":
+        return f"你是要打开 {match.candidate} 吗？请再说一次完整应用名"
+
+    same_pinyin_count = sum(
+        1
+        for ranked in rank_phonetic_matches(app_name, candidates)
+        if ranked.exact_pinyin
+    )
+    if same_pinyin_count > 1:
+        return f"找到多个 {app_name} 应用，暂未打开"
+    return f"没有找到 {app_name}，可能未安装"
 
 
 def is_guarded(text: str) -> bool:
@@ -341,8 +425,9 @@ def is_probable_volume_command(text: str) -> bool:
         return False
     if match_volume_command(text) is not None:
         return False
-    has_volume_marker = any(marker in normalized for marker in VOLUME_MARKERS)
-    return has_volume_marker and VOLUME_ACTION_PATTERN.search(normalized) is not None
+    if VOLUME_ACTION_PATTERN.search(normalized) is None:
+        return False
+    return find_best_match(normalized, VOLUME_MARKERS).candidate is not None
 
 
 def run_osascript(expression: str) -> str:
