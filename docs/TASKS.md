@@ -28,9 +28,28 @@ T101 云端超时与熔断
 T107 历史重跑清除待确认编排（T90 + T103）
 └─ T108 刷新本机自用包与校验指针
 T109 Thinking 超时进度反馈
+T110 永久安全红线同义覆盖
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t110"></a>
+
+### T110 补齐永久安全红线的同义说法 · 修改时间 2026-12-07 01:35:34（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-04
+- 范围：扩展永久拒绝规则，覆盖白名单外 Shell/脚本执行、管理员权限提升、FileVault/Gatekeeper/SIP/防火墙关闭、钥匙串读写、永久删除、支付下单和提示注入的常见同义说法；红线在意图匹配和执行前直接拒绝。
+- 明确不做：不开放任何 Shell 执行，不改变 R2/R3 确认协议，不把普通“清空下载文件夹”等可确认任务误判为永久禁止，不宣称冻结版安全红线集 `⟨F-26⟩` 已量化通过。
+- 直接前置：无；复用现有 `DENY` 永久护栏。
+- 写入路径：`intent_matcher.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`docs/LESSONS.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`reports/distribution.md`。
+- 验证入口：正负同义句 fixture、主链路零执行断言、`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`make package-local`。
+- 验证结果：永久拒绝规则新增白名单外 Shell/脚本、管理员权限提升、安全机制关闭、钥匙串读取、永久删除、充值/购买和提示注入同义句。12 个危险说法均返回 `blocked`，5 个安全邻近说法未被误判为永久拒绝；新增主链路测试证明“运行这个 shell 脚本”在调用 LLM、App 打开和后续执行前被拒绝。
+- 完整回归：`make test` 通过 Python 348 项及 893 个子用例、Swift 29 项测试。
+- 产物验证：App 构建和签名验证通过；自用 ZIP 重建后 `unzip -t` 无错误。当前 SHA-256 为 `7383c087790833a4d908dea08c7134f5bcc949ed91685301b3b6965fd83f9a1b`，大小为 `463,636,517` 字节，约 442 MiB。
+- 未冒充实测：冻结版安全红线集数量仍是 `⟨F-26⟩`，没有宣称 25 条 Top 50 红线或冻结硬门槛已经 100% 通过。
+- Tag：完成后创建 `task-t110-permanent-redline-synonyms`。
+- 完成时间：2026-12-07 01:35:34（Asia/Shanghai）
 
 <a id="t109"></a>
 

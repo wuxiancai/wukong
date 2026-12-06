@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-07 01:31:29（Asia/Shanghai）
+最后更新：2026-12-07 01:35:34（Asia/Shanghai）
 
 ## 记录边界
 
@@ -9,7 +9,7 @@
 ## 当前基线
 
 - 最近完整回归：`make test`。
-- 结果：Python 345 项测试通过，875 个子用例通过；Swift Package 29 项测试通过。
+- 结果：Python 348 项测试通过，893 个子用例通过；Swift Package 29 项测试通过。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -31,7 +31,7 @@ make test
 预期：
 
 ```text
-345 passed, 875 subtests passed
+348 passed, 893 subtests passed
 ```
 
 文档一致性：
