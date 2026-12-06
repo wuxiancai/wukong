@@ -104,12 +104,8 @@ enum HUDOrbPhase: Equatable {
     }
 }
 
-enum HUDOrbBackdropLayout {
-    static let diameterRatio: CGFloat = 0.54
-
-    static func diameter(in size: CGSize) -> CGFloat {
-        min(size.width, size.height) * diameterRatio
-    }
+enum HUDOrbPresentation {
+    static let webGLScaleMultiplier = 1.0
 }
 
 struct HUDOrbView: View {
@@ -140,73 +136,14 @@ struct HUDOrbView: View {
     }
 
     var body: some View {
-        ZStack {
-            OrbBackdropView(
-                isHovered: isHovered,
-                settings: settings
-            )
-            HUDOrbWebView(
-                phase: phase,
-                audioLevel: audioLevel,
-                audioBass: audioBass,
-                audioMid: audioMid,
-                audioHigh: audioHigh,
-                isHovered: isHovered,
-                settings: settings
-            )
-        }
-    }
-}
-
-private struct OrbBackdropView: View {
-    let isHovered: Bool
-    let settings: HUDOrbSettings
-
-    var body: some View {
-        GeometryReader { proxy in
-            let diameter = HUDOrbBackdropLayout.diameter(in: proxy.size)
-            let glowColor = color(settings.environment.glowColor)
-            ZStack {
-                Circle()
-                    .fill(glowColor.opacity(
-                        settings.environment.glowOpacity * 0.42
-                    ))
-                    .frame(width: diameter * 1.16, height: diameter * 1.16)
-                    .blur(radius: 16)
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                color(settings.environment.topColor),
-                                color(settings.environment.bottomColor),
-                                color(settings.orb.backgroundColor),
-                            ],
-                            center: .init(x: 0.34, y: 0.28),
-                            startRadius: 0,
-                            endRadius: diameter * 0.58
-                        )
-                    )
-                    .frame(width: diameter, height: diameter)
-                    .brightness(isHovered ? 0.04 : 0)
-            }
-            .frame(
-                width: proxy.size.width,
-                height: proxy.size.height
-            )
-        }
-    }
-
-    private func color(_ hex: String) -> Color {
-        let value = hex.trimmingCharacters(
-            in: CharacterSet(charactersIn: "#")
-        )
-        guard value.count == 6, let rgb = UInt64(value, radix: 16) else {
-            return .black
-        }
-        return Color(
-            red: Double((rgb >> 16) & 0xFF) / 255,
-            green: Double((rgb >> 8) & 0xFF) / 255,
-            blue: Double(rgb & 0xFF) / 255
+        HUDOrbWebView(
+            phase: phase,
+            audioLevel: audioLevel,
+            audioBass: audioBass,
+            audioMid: audioMid,
+            audioHigh: audioHigh,
+            isHovered: isHovered,
+            settings: settings
         )
     }
 }
@@ -397,7 +334,7 @@ private struct HUDOrbWebView: NSViewRepresentable {
                   orb.backgroundAlpha = 0;
                   orb.quality = "medium";
                   orb.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-                  orb.scale *= 1.62;
+                  orb.scale *= \(HUDOrbPresentation.webGLScaleMultiplier);
                   orb.enableOrbitControls = false;
                   orb.gpuPartyStatePresets = gpu;
                   renderer.setConfig(orb);

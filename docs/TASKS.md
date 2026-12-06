@@ -6,6 +6,23 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t87"></a>
+
+### T87 移除球体黑色底层并校准显示半径 · 修改时间 2026-12-07 00:05:34（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01、FR-UI-02、FR-UI-09、NFR-14
+- 范围：移除 HUD 中额外绘制的深色圆形底层；让 WebGL 画布背景保持 100% 透明；把 WebGL 球体尺寸倍率从 `1.62` 恢复为 `1.0`，使球体半径与用户截图中旧黑圆圈的半径一致。
+- 明确不做：不修改语音状态映射、ASR、LLM、意图、权限或 TTS；不增加设置入口。
+- 直接前置：T86
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HUDOrbView.swift`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`reports/hud_sphere_preset2.md`、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/distribution.md`
+- 根因：T86 为模拟 HTML 页面黑色背景，在 WebGL 下方另绘了一个深色圆形；该圆形在透明 HUD 中就是用户看到的额外黑圈。同时 WebGL 使用 `1.62` 倍尺寸，球体大于该黑圈半径。
+- 修复：删除原生深色圆形；画布背景保持透明；WebGL 尺寸倍率改为 `1.0`，仅保留球体自身外壳、内容与粒子。
+- 验证结果：Computer Use 确认 HUD 不再出现额外黑圈，透明区域直接透出背景；`make test` 通过 Python 287 项测试及 871 个子用例、Swift 20 项测试；构建、严格签名、包内引擎和 Whisper 烟测通过；ZIP SHA-256 为 `74d5cc91d3235185e064a8834dbb8a2486ab4c9e22afb0c2f78375017cdfffc2`。
+- Tag：`task-t87-transparent-orb-radius`
+- 证据：`reports/hud_sphere_preset2.md`、Computer Use 空闲/聆听验收、`make test`、`.build/macos-app/DaSheng.app`、`.build/local-dist/DaSheng-local.zip`
+- 完成时间：2026-12-07 00:05:34（Asia/Shanghai）
+
 <a id="t86"></a>
 
 ### T86 修复球形 HUD 与第 2 预设的视觉保真度 · 修改时间 2026-12-06 23:47:45（Asia/Shanghai）

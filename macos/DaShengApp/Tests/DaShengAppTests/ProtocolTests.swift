@@ -57,17 +57,25 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(settings.environment.glowColor, "#294c70")
     }
 
-    func testHUDOrbBackdropMatchesWebGLCanvasInsteadOfAddingOuterBall() {
-        let diameter = HUDOrbBackdropLayout.diameter(
-            in: CGSize(width: 318, height: 258)
+    func testHUDOrbUsesOriginalWebGLSizeWithoutNativeBackdrop() {
+        XCTAssertEqual(
+            HUDOrbPresentation.webGLScaleMultiplier,
+            1.0,
+            accuracy: 0.001
         )
+    }
 
-        XCTAssertEqual(diameter, 139.32, accuracy: 0.01)
-        XCTAssertLessThan(
-            diameter / 258,
-            0.55,
-            "底层直径必须与 WebGL 球体一致，不能形成双球边缘"
+    func testHUDOrbEmbeddedPageKeepsCanvasTransparent() throws {
+        let htmlURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("../../Resources/HUDOrbWebView.html")
+            .standardizedFileURL
+        let html = try String(contentsOf: htmlURL, encoding: .utf8)
+
+        XCTAssertTrue(
+            html.contains("html,body,#root,.demo-shell,.orb-stage{background:transparent!important")
         )
+        XCTAssertTrue(html.contains(".orb-stage canvas{background:transparent!important"))
     }
 
     @MainActor

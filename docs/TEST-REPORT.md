@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 23:47:45（Asia/Shanghai）
+最后更新：2026-12-07 00:05:34（Asia/Shanghai）
 
 ## 记录边界
 
@@ -9,7 +9,7 @@
 ## 当前基线
 
 - 最近完整回归：`make test`。
-- 结果：Python 287 项测试通过，871 个子用例通过；Swift Package 19 项测试通过。
+- 结果：Python 287 项测试通过，871 个子用例通过；Swift Package 20 项测试通过。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -17,7 +17,7 @@
 - 转写：Whisper small / `whisper.cpp`。
 - 模型：`models/whisper/ggml-small.bin`，大小为 `487,601,967` 字节，SHA-256 为 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
 - 朗读：macOS `say`。
-- HUD：`WKWebView` + `ai-orb-replica.html` 同源 WebGL 渲染器，注入第 2 套柔光薄雾 `HUDOrbSettings.json`；整体亮度为 `0.13`，原生底层固定为画面短边的 `0.54`，避免双球边缘。
+- HUD：`WKWebView` + `ai-orb-replica.html` 同源 WebGL 渲染器，注入第 2 套柔光薄雾 `HUDOrbSettings.json`；整体亮度为 `0.13`，画布 100% 透明，WebGL 尺寸倍率为 `1.0`，没有额外黑色底层。
 
 ## 固定命令
 
