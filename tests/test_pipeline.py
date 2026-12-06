@@ -286,7 +286,7 @@ class PipelineTest(unittest.TestCase):
 
         with (
             patch.object(main, "record_audio", return_value=audio_path),
-            patch.object(main, "transcribe_audio", return_value="打开深色模式"),
+            patch.object(main, "transcribe_audio", return_value="亮度调到50%"),
             patch.object(main, "handle_app_open", return_value=None) as app_open,
             patch.object(main, "handle_volume_command", return_value=None),
             patch.object(main, "handle_status_query", return_value=None),
@@ -302,11 +302,34 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         app_open.assert_not_called()
         speak.assert_called_once_with(
-            "已识别意图：外观模式；该能力当前只完成识别，尚未接入执行"
+            "已识别意图：屏幕亮度；该能力当前只完成识别，尚未接入执行"
         )
         rendered = output.getvalue()
-        self.assertIn("命中意图识别：sys.appearance.toggle", rendered)
+        self.assertIn("命中意图识别：sys.brightness.set", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
+
+    def test_appearance_command_executes_without_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="打开深色模式"),
+            patch.object(
+                main,
+                "handle_appearance_command",
+                return_value="已切换到深色模式",
+            ) as appearance,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        appearance.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已切换到深色模式")
 
     def test_fuzzy_appearance_command_requests_repeat_without_app_open_or_llm(self) -> None:
         with (

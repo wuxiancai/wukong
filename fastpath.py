@@ -18,6 +18,7 @@ from asr_normalize import (
 
 
 OSASCRIPT = Path("/usr/bin/osascript")
+DEFAULTS = Path("/usr/bin/defaults")
 OPEN = Path("/usr/bin/open")
 PMSET = Path("/usr/bin/pmset")
 ROUTE = Path("/sbin/route")
@@ -663,6 +664,87 @@ def run_osascript(expression: str) -> str:
             f"系统信息：{detail}"
         )
     return completed.stdout.strip()
+
+
+def read_system_appearance() -> str:
+    try:
+        completed = subprocess.run(
+            [str(DEFAULTS), "read", "-g", "AppleInterfaceStyle"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("读取外观模式失败：系统命令超时") from exc
+    except (FileNotFoundError, OSError) as exc:
+        raise RuntimeError("读取外观模式失败：找不到系统命令") from exc
+
+    if completed.returncode == 0:
+        return "dark" if completed.stdout.strip().casefold() == "dark" else "light"
+    detail = f"{completed.stderr}\n{completed.stdout}".casefold()
+    if "does not exist" in detail or "doesn’t exist" in detail:
+        return "light"
+    raise RuntimeError("读取外观模式失败，请稍后重试")
+
+
+def set_system_appearance(mode: str) -> None:
+    if mode not in {"dark", "light"}:
+        raise ValueError("外观模式必须是 dark 或 light")
+    dark_value = "true" if mode == "dark" else "false"
+    expression = (
+        'tell application "System Events" to tell appearance preferences '
+        f"to set dark mode to {dark_value}"
+    )
+    try:
+        completed = subprocess.run(
+            [str(OSASCRIPT), "-e", expression],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            "切换外观失败：自动化操作超时，请检查系统权限后重试"
+        ) from exc
+    except (FileNotFoundError, OSError) as exc:
+        raise RuntimeError("切换外观失败：找不到系统命令") from exc
+    if completed.returncode != 0:
+        raise RuntimeError(
+            "切换外观失败：请在系统设置 → 隐私与安全性 → 自动化权限中"
+            "允许当前终端控制 System Events"
+        )
+
+
+def handle_appearance_command(intent_match: object) -> str | None:
+    if getattr(intent_match, "intent", None) != "sys.appearance.toggle":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    mode = slots.get("mode") if isinstance(slots, dict) else None
+    if mode not in {"dark", "light", "toggle"}:
+        return "外观模式参数无效"
+
+    current = read_system_appearance()
+    target = (
+        ("light" if current == "dark" else "dark")
+        if mode == "toggle"
+        else mode
+    )
+    target_label = "深色" if target == "dark" else "浅色"
+    if current == target:
+        return f"已经是{target_label}模式"
+
+    try:
+        set_system_appearance(target)
+    except RuntimeError as exc:
+        raise RuntimeError(
+            "切换外观失败：请在系统设置 → 隐私与安全性 → 自动化权限中"
+            "允许当前终端控制 System Events"
+        ) from exc
+    if read_system_appearance() != target:
+        raise RuntimeError("外观切换失败：系统回读结果与目标模式不一致")
+    return f"已切换到{target_label}模式"
 
 
 def read_current_volume() -> int:

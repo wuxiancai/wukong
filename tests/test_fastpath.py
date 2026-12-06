@@ -73,6 +73,91 @@ class FastpathTest(unittest.TestCase):
     def test_real_asr_typo_is_probable_volume_command(self) -> None:
         self.assertTrue(fastpath.is_probable_volume_command("请把应量调到30%"))
 
+    def test_appearance_switch_sets_dark_and_verifies_readback(self) -> None:
+        match = SimpleNamespace(
+            intent="sys.appearance.toggle",
+            slots={"mode": "dark"},
+        )
+        with (
+            patch(
+                "fastpath.read_system_appearance",
+                side_effect=["light", "dark"],
+            ),
+            patch("fastpath.set_system_appearance") as set_appearance,
+        ):
+            reply = fastpath.handle_appearance_command(match)
+
+        self.assertEqual(reply, "已切换到深色模式")
+        set_appearance.assert_called_once_with("dark")
+
+    def test_appearance_switch_is_idempotent(self) -> None:
+        with (
+            patch(
+                "fastpath.read_system_appearance",
+                return_value="light",
+            ),
+            patch("fastpath.set_system_appearance") as set_appearance,
+        ):
+            reply = fastpath.handle_appearance_command(
+                SimpleNamespace(
+                    intent="sys.appearance.toggle",
+                    slots={"mode": "light"},
+                )
+            )
+
+        self.assertEqual(reply, "已经是浅色模式")
+        set_appearance.assert_not_called()
+
+    def test_appearance_toggle_chooses_opposite_mode(self) -> None:
+        with (
+            patch(
+                "fastpath.read_system_appearance",
+                side_effect=["dark", "light"],
+            ),
+            patch("fastpath.set_system_appearance") as set_appearance,
+        ):
+            reply = fastpath.handle_appearance_command(
+                SimpleNamespace(
+                    intent="sys.appearance.toggle",
+                    slots={"mode": "toggle"},
+                )
+            )
+
+        self.assertEqual(reply, "已切换到浅色模式")
+        set_appearance.assert_called_once_with("light")
+
+    def test_set_system_appearance_uses_fixed_appleevents_command(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.set_system_appearance("dark")
+
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "/usr/bin/osascript")
+        self.assertEqual(command[1], "-e")
+        self.assertIn("System Events", command[2])
+        self.assertIn("set dark mode to true", command[2])
+
+    def test_appearance_permission_failure_has_actionable_message(self) -> None:
+        with (
+            patch(
+                "fastpath.read_system_appearance",
+                return_value="light",
+            ),
+            patch(
+                "fastpath.set_system_appearance",
+                side_effect=RuntimeError("permission"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "自动化权限"):
+                fastpath.handle_appearance_command(
+                    SimpleNamespace(
+                        intent="sys.appearance.toggle",
+                        slots={"mode": "dark"},
+                    )
+                )
+
     def test_raises_volume_by_ten(self) -> None:
         calls: list[list[str]] = []
 

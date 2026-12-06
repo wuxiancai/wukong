@@ -48,6 +48,7 @@ except ModuleNotFoundError as exc:
 
 from fastpath import (
     handle_app_open,
+    handle_appearance_command,
     handle_browser_search,
     handle_file_find,
     handle_file_open,
@@ -955,6 +956,19 @@ def run_voice_turn(state: SessionState) -> bool:
             state,
             speaking_label="正在朗读会话提示...",
             remember=False,
+        )
+        return True
+
+    try:
+        appearance_reply = handle_appearance_command(intent_match)
+    except RuntimeError as exc:
+        appearance_reply = str(exc)
+    if appearance_reply is not None:
+        print("命中外观模式快路径")
+        respond(
+            appearance_reply,
+            state,
+            speaking_label="正在朗读外观模式结果...",
         )
         return True
 

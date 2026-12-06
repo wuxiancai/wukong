@@ -25,6 +25,23 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
+<a id="t95"></a>
+
+### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 00:41:06（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-03
+- 范围：把现有 `sys.appearance.toggle` 识别接入可回读的深色/浅色切换；目标模式缺失时只读取并报告当前模式；执行后回读校验。
+- 明确不做：不新增主题编辑器、不改用户强调色、不绕过系统 Automation 权限、不在未授权时假装切换成功。
+- 直接前置：无；复用现有 Automation 权限适配和固定 `osascript` 系统命令。
+- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证入口：定向 Python 测试、真实当前模式读取、幂等命令、`make test`。
+- 验证进展：实现当前模式读取、dark/light/toggle 目标计算、固定 AppleEvents 命令、执行后回读和 Automation 权限中文降级；同模式幂等且无可逆副作用。
+- 验证结果：实际读取当前系统外观为 `light`，真实幂等执行返回“已经是浅色模式”；定向外观测试 7 项通过；`make test` 通过 Python 307 项及 871 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
+- 当前等待：产品负责人需要在系统 Automation 授权弹窗中允许当前终端控制 System Events，然后说“打开深色模式”并确认系统实际变暗，再说“打开浅色模式”并确认恢复；记录首次授权与后续免弹窗结果。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`fastpath.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、实际 `light` 回读与幂等输出、`make test`。
+
 <a id="t92"></a>
 
 ### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-07 00:38:23（Asia/Shanghai）
@@ -106,21 +123,6 @@ T97 截图范围与保存位置
 - 预期证据：四个固定动作映射正确；失败不进入 LLM、不报告假成功；真实媒体状态变化由产品负责人确认。
 - 人工依赖：真实播放/暂停听感需要产品负责人确认，未完成前保持 `WAITING_USER`。
 - Tag：完成后创建 `task-t96-media-control`。
-
-<a id="t95"></a>
-
-### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-SYS-03
-- 范围：把现有 `sys.appearance.toggle` 识别接入可回读的深色/浅色切换；目标模式缺失时只读取并报告当前模式；执行后回读校验。
-- 明确不做：不新增主题编辑器、不改用户强调色、不绕过系统 Automation 权限、不在未授权时假装切换成功。
-- 直接前置：无；复用现有 Automation 权限适配。
-- 写入路径：`permissions.py`、`native/permission_helper.swift`、`main.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
-- 验证入口：fixture 回读测试、真实 Automation 授权探针、`make test`。
-- 预期证据：dark/light 互转和幂等设置均回读一致；权限缺失明确返回设置路径。
-- 人工依赖：系统 Automation 授权弹窗和真实视觉变化必须由产品负责人确认，登记 `WAITING_USER`。
-- Tag：完成后创建 `task-t95-appearance-toggle`。
 
 <a id="t94"></a>
 
