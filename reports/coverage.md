@@ -1,6 +1,6 @@
 # Top 50 意图覆盖报告
 
-生成时间：2026-12-07 01:16:25 +0800（Asia/Shanghai）
+生成时间：2026-12-07 01:43:29 +0800（Asia/Shanghai）
 
 ## 范围
 
@@ -17,6 +17,14 @@
 - 测试样本合计：400
 - 每条意图：正例 ≥2；陈述、疑问、否定负例各 ≥2。
 - Top 50 文档示例：254/254 命中预期意图。
+
+## 快路径基线
+
+- Fixture 正例：100；fast 71；escalate 29；快路径占比 71.0%。
+- Top 50 文档示例：254；fast 180；escalate 74；快路径占比 70.9%。
+- Fixture 负例：300；任何意图命中 0；fast 命中 0（0.00%）。
+- 该 corpus 按 50 个意图均衡取样，不代表真实用户请求分布；0 个 fixture 误触发不等于线上误触发率为 0。
+- 冻结版 `⟨F-20⟩` 快路径阈值和 `⟨F-28⟩` 负样本规模尚未回填，本报告只建立可复现测量基线。
 
 ## 明细
 
@@ -83,6 +91,7 @@
 
 ```bash
 .venv/bin/python -m pytest tests/test_intent_matcher.py -q
+.venv/bin/python -m pytest tests/test_intent_coverage_report.py -q
 .venv/bin/python -m pytest -q
 .venv/bin/python tools/generate_intent_coverage.py
 ```

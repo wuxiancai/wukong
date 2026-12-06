@@ -24,18 +24,7 @@ EXECUTION_LABELS = {
 }
 
 
-def slots_match(actual: dict[str, object], expected: dict[str, object]) -> bool:
-    return all(actual.get(key) == value for key, value in expected.items())
-
-
-def main() -> None:
-    cases = {
-        case["intent"]: case
-        for case in json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-    }
-    total_positive = sum(len(case["positives"]) for case in cases.values())
-    total_negative = sum(len(case["negatives"]) for case in cases.values())
-    markdown = TOP50_PATH.read_text(encoding="utf-8")
+def parse_official_examples(markdown: str) -> dict[str, list[str]]:
     sections = re.split(r"(?m)^### \d+ `([^`]+)`.*$", markdown)
     official_examples: dict[str, list[str]] = {}
     for index in range(1, len(sections), 2):
@@ -47,6 +36,81 @@ def main() -> None:
             if stripped.startswith('- "'):
                 phrases.append(stripped[3:].rsplit('"', 1)[0])
         official_examples[intent] = phrases
+    return official_examples
+
+
+def collect_path_metrics(
+    cases: list[dict[str, object]],
+    official_examples: dict[str, list[str]],
+) -> dict[str, dict[str, int]]:
+    fixture = {
+        "positive": 0,
+        "fast": 0,
+        "escalate": 0,
+        "no_match": 0,
+        "wrong_intent": 0,
+        "negative": 0,
+        "negative_any_match": 0,
+        "negative_fast": 0,
+    }
+    for case in cases:
+        expected_intent = str(case["intent"])
+        for item in case["positives"]:
+            fixture["positive"] += 1
+            match = match_intent(item["text"])
+            if match is None:
+                fixture["no_match"] += 1
+            elif match.intent != expected_intent:
+                fixture["wrong_intent"] += 1
+            elif match.path == "fast":
+                fixture["fast"] += 1
+            else:
+                fixture["escalate"] += 1
+        for item in case["negatives"]:
+            fixture["negative"] += 1
+            match = match_intent(item["text"], item.get("context"))
+            if match is not None:
+                fixture["negative_any_match"] += 1
+                if match.path == "fast":
+                    fixture["negative_fast"] += 1
+
+    official = {
+        "positive": 0,
+        "fast": 0,
+        "escalate": 0,
+        "no_match": 0,
+        "wrong_intent": 0,
+    }
+    for expected_intent, utterances in official_examples.items():
+        for utterance in utterances:
+            official["positive"] += 1
+            match = match_intent(utterance)
+            if match is None:
+                official["no_match"] += 1
+            elif match.intent != expected_intent:
+                official["wrong_intent"] += 1
+            elif match.path == "fast":
+                official["fast"] += 1
+            else:
+                official["escalate"] += 1
+    return {"fixture": fixture, "official": official}
+
+
+def slots_match(actual: dict[str, object], expected: dict[str, object]) -> bool:
+    return all(actual.get(key) == value for key, value in expected.items())
+
+
+def main() -> None:
+    case_list = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    cases = {
+        case["intent"]: case
+        for case in case_list
+    }
+    total_positive = sum(len(case["positives"]) for case in cases.values())
+    total_negative = sum(len(case["negatives"]) for case in cases.values())
+    official_examples = parse_official_examples(
+        TOP50_PATH.read_text(encoding="utf-8")
+    )
 
     official_total = sum(len(items) for items in official_examples.values())
     official_correct = 0
@@ -84,6 +148,16 @@ def main() -> None:
             and official_ok
         )
     generated_at = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
+    path_metrics = collect_path_metrics(case_list, official_examples)
+    fixture_path = path_metrics["fixture"]
+    official_path = path_metrics["official"]
+    fixture_fast_pct = fixture_path["fast"] / fixture_path["positive"] * 100
+    official_fast_pct = official_path["fast"] / official_path["positive"] * 100
+    negative_fast_pct = (
+        fixture_path["negative_fast"] / fixture_path["negative"] * 100
+        if fixture_path["negative"]
+        else 0.0
+    )
 
     lines = [
         "# Top 50 意图覆盖报告",
@@ -105,6 +179,18 @@ def main() -> None:
         f"- 测试样本合计：{total_positive + total_negative}",
         "- 每条意图：正例 ≥2；陈述、疑问、否定负例各 ≥2。",
         f"- Top 50 文档示例：{official_correct}/{official_total} 命中预期意图。",
+        "",
+        "## 快路径基线",
+        "",
+        f"- Fixture 正例：{fixture_path['positive']}；fast {fixture_path['fast']}；"
+        f"escalate {fixture_path['escalate']}；快路径占比 {fixture_fast_pct:.1f}%。",
+        f"- Top 50 文档示例：{official_path['positive']}；fast {official_path['fast']}；"
+        f"escalate {official_path['escalate']}；快路径占比 {official_fast_pct:.1f}%。",
+        f"- Fixture 负例：{fixture_path['negative']}；任何意图命中 "
+        f"{fixture_path['negative_any_match']}；fast 命中 {fixture_path['negative_fast']}"
+        f"（{negative_fast_pct:.2f}%）。",
+        "- 该 corpus 按 50 个意图均衡取样，不代表真实用户请求分布；0 个 fixture 误触发不等于线上误触发率为 0。",
+        "- 冻结版 `⟨F-20⟩` 快路径阈值和 `⟨F-28⟩` 负样本规模尚未回填，本报告只建立可复现测量基线。",
         "",
         "## 明细",
         "",
@@ -146,6 +232,7 @@ def main() -> None:
             "",
             "```bash",
             ".venv/bin/python -m pytest tests/test_intent_matcher.py -q",
+            ".venv/bin/python -m pytest tests/test_intent_coverage_report.py -q",
             ".venv/bin/python -m pytest -q",
             ".venv/bin/python tools/generate_intent_coverage.py",
             "```",

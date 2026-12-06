@@ -32,9 +32,27 @@ T110 永久安全红线同义覆盖
 T111 确认供应商不用于训练
 T112 全本地问答模式决策
 T113 活动态全局 Esc 中止
+T114 快路径覆盖与误触发基线
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t114"></a>
+
+### T114 建立快路径覆盖与误触发基线 · 修改时间 2026-12-07 01:43:29（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：NFR-09、NFR-10（仅建立可复现测量基础，不宣称冻结阈值达标）
+- 范围：扩展现有 Top 50 覆盖生成器，统计 fixture 正例和官方示例的 `fast`/`escalate` 路径分布，以及负例中任何意图命中与快路径命中数量；把结果写入 `reports/coverage.md`。
+- 明确不做：不把意图均衡 corpus 冒充真实用户流量，不新增运行时遥测，不自行设定 `⟨F-20⟩`/`⟨F-28⟩` 冻结阈值，不因 0 个 fixture 误触发宣称线上误触发率为 0。
+- 直接前置：T36。
+- 写入路径：`tools/generate_intent_coverage.py`、`tests/test_intent_coverage_report.py`、`reports/coverage.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`。
+- 验证入口：定向指标测试、重新生成报告、`make test`、USS `check-state.py docs`、`git diff --check`。
+- 验证结果：fixture 100 正例中 fast=71、escalate=29，快路径占比 71.0%；官方 254 个示例中 fast=180、escalate=74，占比 70.9%；负例 300 中任何意图命中=0、fast 命中=0。指标由 `collect_path_metrics` 统一计算，报告重新生成且定向测试通过。
+- 完整回归：`make test` 通过 Python 349 项及 893 个子用例、Swift 30 项测试。
+- 未冒充实测：corpus 按 50 个意图均衡取样，不代表真实请求分布；`⟨F-20⟩` 阈值和 `⟨F-28⟩` 负样本规模未回填，不能宣称 NFR-09/10 冻结达标。
+- Tag：完成后创建 `task-t114-fastpath-baseline`。
+- 完成时间：2026-12-07 01:43:29（Asia/Shanghai）
 
 <a id="t113"></a>
 
