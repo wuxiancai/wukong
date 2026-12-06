@@ -22,6 +22,7 @@ final class EngineClient: ObservableObject {
     @Published var audioHigh: Double = 0
     @Published var isTranscribing = false
     @Published var historyRetention: HistoryRetention
+    @Published var cloudConsentEnabled: Bool
     let historyStore = HistoryStore()
 
     private var process: Process?
@@ -34,9 +35,13 @@ final class EngineClient: ObservableObject {
     private var currentIntent = "未识别"
     private var currentTranscript = ""
     private var undoHideTask: Task<Void, Never>?
+    private static let cloudConsentKey = "DaSheng.cloudConsentEnabled"
 
     init() {
         historyRetention = historyStore.retention
+        cloudConsentEnabled = UserDefaults.standard.bool(
+            forKey: Self.cloudConsentKey
+        )
     }
 
     func start() {
@@ -206,6 +211,12 @@ final class EngineClient: ObservableObject {
         historyStore.setRetention(value)
     }
 
+    func setCloudConsent(_ value: Bool) {
+        cloudConsentEnabled = value
+        UserDefaults.standard.set(value, forKey: Self.cloudConsentKey)
+        send(type: "set_cloud_consent", value: value)
+    }
+
     func confirmExecution() {
         guard let current = confirmation else {
             return
@@ -302,6 +313,7 @@ final class EngineClient: ObservableObject {
             status = .idle
             errorMessage = nil
             requestAudioState()
+            send(type: "set_cloud_consent", value: cloudConsentEnabled)
         case "state":
             if let raw = event.value, let next = AgentStatus(rawValue: raw) {
                 status = next

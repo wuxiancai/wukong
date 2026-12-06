@@ -181,6 +181,8 @@ class HeadlessEngine:
         self._current_intent: dict[str, Any] | None = None
         self._current_reply = ""
         self._speech_rate = 1.0
+        self._cloud_consent = False
+        main.set_cloud_consent(False)
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token: str | None = None
         self._pending_confirmation_step_index: int | None = None
@@ -393,6 +395,20 @@ class HeadlessEngine:
                 return True
             self._speech_rate = float(rate)
             emit_event("speech_rate", rate=self._speech_rate)
+            return True
+
+        if command_type == "set_cloud_consent":
+            value = command.payload.get("value")
+            if not isinstance(value, bool):
+                emit_event(
+                    "error",
+                    code="INVALID_CLOUD_CONSENT",
+                    message="set_cloud_consent 需要布尔 value",
+                )
+                return True
+            self._cloud_consent = value
+            main.set_cloud_consent(value)
+            emit_event("cloud_consent", active=value)
             return True
 
         if command_type == "shutdown":

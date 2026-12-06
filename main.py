@@ -152,6 +152,7 @@ DEFAULT_SYSTEM_PROMPT = (
 LLM_REQUEST_TIMEOUT_SECONDS = 5.0
 LLM_CIRCUIT_OPEN_SECONDS = 30.0
 _llm_circuit_open_until = 0.0
+_cloud_consent_override: bool | None = None
 DETAIL_FOLLOWUP_PHRASES = frozenset(
     {"详细点", "说详细点", "再详细点", "详细一点", "展开说说", "具体说说"}
 )
@@ -163,6 +164,33 @@ class LLMConfig:
     base_url: str
     model: str
     api_key: str
+
+
+class CloudConsentRequired(RuntimeError):
+    """用户尚未明确同意把问答内容发送到云端。"""
+
+
+def set_cloud_consent(value: bool | None) -> None:
+    global _cloud_consent_override
+    _cloud_consent_override = value
+
+
+def cloud_consent_enabled() -> bool:
+    if _cloud_consent_override is not None:
+        return _cloud_consent_override
+    return os.getenv("DASHENG_CLOUD_CONSENT", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def ensure_cloud_consent() -> None:
+    if not cloud_consent_enabled():
+        raise CloudConsentRequired(
+            "云端问答未开启；请先在设置中允许云端问答，本地命令仍可使用"
+        )
 
 
 @dataclass
@@ -541,6 +569,7 @@ def request_json(
     payload: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """调用 OpenAI 兼容 HTTP 接口并返回 JSON 对象。"""
+    ensure_cloud_consent()
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -1336,7 +1365,15 @@ def run_voice_turn(state: SessionState) -> bool:
     print("进入 LLM 聊天")
     print("正在请求 LLM 回复...")
     state.last_user_text = working_transcript
-    reply = chat_completion(working_transcript)
+    try:
+        reply = chat_completion(working_transcript)
+    except CloudConsentRequired as exc:
+        respond(
+            str(exc),
+            state,
+            speaking_label="正在朗读云端问答设置提示...",
+        )
+        return True
     respond(reply, state, speaking_label="正在朗读回复...")
     return True
 

@@ -52,6 +52,21 @@ struct SettingsView: View {
                         Text(option.title(language: language.language)).tag(option)
                     }
                 }
+                Toggle(
+                    language.text("允许云端问答", "Allow cloud answers"),
+                    isOn: Binding(
+                        get: { engine.cloudConsentEnabled },
+                        set: { engine.setCloudConsent($0) }
+                    )
+                )
+                Text(
+                    language.text(
+                        "关闭时不会把问答、屏幕上下文或跨 App 内容发送给 LLM；本地命令仍可使用。",
+                        "When off, questions, screen context, and cross-app content are not sent to the LLM. Local commands remain available."
+                    )
+                )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 LabeledContent(language.text("系统音量", "System volume")) {
                     HStack {
                         Slider(

@@ -34,6 +34,16 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(object["volume"] as? Int, 35)
     }
 
+    func testCommandEncodingIncludesCloudConsent() throws {
+        let command = EngineCommand(type: "set_cloud_consent", value: true)
+        let data = try JSONEncoder().encode(command)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+
+        XCTAssertEqual(object["value"] as? Bool, true)
+    }
+
     func testCommandEncodingIncludesGuiConfirmationProof() throws {
         let command = EngineCommand(
             type: "confirm_execution",

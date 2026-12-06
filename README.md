@@ -320,6 +320,7 @@ open -e .env
 ```text
 LLM_PROVIDER=qwen
 LLM_API_KEY=你的 API Key
+DASHENG_CLOUD_CONSENT=1
 LLM_MODEL=qwen-plus
 ```
 
@@ -351,6 +352,8 @@ python main.py --ask-text "请用一句话介绍你自己。"
 - `custom`：使用 `.env` 中的 `LLM_BASE_URL`
 
 切换模型时修改 `LLM_MODEL`；切换服务商时同时修改 `LLM_PROVIDER`、`LLM_API_KEY` 和 `LLM_MODEL`。不同服务商的模型名不同，可先用 `--list-models` 查询。
+
+终端模式必须显式设置 `DASHENG_CLOUD_CONSENT=1` 才会发送云端问答；默认 `0`。App 模式使用设置页中的“允许云端问答”开关。
 
 不录音，只验证一句话命中的 Top 50 意图：
 
@@ -443,6 +446,8 @@ DaSheng 语音智能体 0.1.0
 设置中的 0.8x–1.6x 语速已经应用到本机 `say -r`，1.0x 保持系统默认参数，不额外改变既有朗读。
 
 设置中的“历史保留”可选择保留 7 天或不保存转写；选择不保存会删除本地历史文件，之后新会话只保留在当前界面，不再写入磁盘。
+
+设置中的“允许云端问答”默认关闭。关闭时普通问答、屏幕上下文和跨 App 内容不会发送给 LLM，本地系统命令仍可使用；需要复杂问答时请手动开启。
 
 多步任务有 30 秒执行 deadline；超时后不会启动后续步骤，并会列出已完成、超时和未执行的步骤。
 

@@ -25,6 +25,7 @@ class FakeResponse:
 class LLMTest(unittest.TestCase):
     def setUp(self) -> None:
         main._llm_circuit_open_until = 0.0
+        main.set_cloud_consent(True)
 
     def test_env_file_loads_without_overriding_existing_values(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -142,6 +143,23 @@ class LLMTest(unittest.TestCase):
             models = main.list_llm_models(config)
 
         self.assertEqual(models, ["qwen-max", "qwen-plus"])
+
+    def test_cloud_consent_disabled_blocks_network_before_request(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        main.set_cloud_consent(False)
+
+        with (
+            patch("main.urlopen") as urlopen,
+            self.assertRaisesRegex(main.CloudConsentRequired, "云端问答未开启"),
+        ):
+            main.chat_completion("你好", config)
+
+        urlopen.assert_not_called()
 
     def test_failed_chat_opens_circuit_before_second_request(self) -> None:
         config = main.LLMConfig(

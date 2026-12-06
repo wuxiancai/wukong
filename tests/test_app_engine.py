@@ -205,6 +205,19 @@ def test_engine_passes_speech_rate_to_say_backend(monkeypatch) -> None:
     assert captured["barge_in_helper"] == app_engine.barge_in.BARGE_IN_HELPER
 
 
+def test_engine_updates_cloud_consent(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine.main, "set_cloud_consent", lambda value: None)
+
+    assert engine._dispatch(
+        app_engine.parse_command(
+            '{"type":"set_cloud_consent","value":true}'
+        )
+    )
+
+    assert engine._cloud_consent is True
+
+
 @pytest.mark.parametrize(
     "line",
     [
