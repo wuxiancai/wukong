@@ -1,6 +1,6 @@
 # DaSheng Computer Use 界面验收
 
-最后更新：2026-12-06 11:42:14（Asia/Shanghai）
+最后更新：2026-12-06 11:48:07（Asia/Shanghai）
 
 ## 环境
 
@@ -40,6 +40,7 @@
   - Screen Recording: Granted
 - Speech Recognition 和 Automation 显示按需申请，并提供 Request 与 System Settings 操作。
 - 设置控件可访问名称和状态完整，顺序与视觉顺序一致。
+- 在 T79 最终构建上重新绑定 TCC：麦克风实际进入“正在聆听/麦克风开启”；辅助功能和屏幕录制移除旧条目、经 App 重新申请后重启检测，最终均显示“已授权”。
 
 ### 双语与字号
 

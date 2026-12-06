@@ -6,6 +6,21 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t80"></a>
+### T80 完成最终自用构建权限恢复 · 修改时间 2026-12-06 11:48:07（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03
+- 完成时间：2026-12-06 11:48:07（Asia/Shanghai）
+- 范围：在 T79 最终 ad-hoc 构建上恢复麦克风、辅助功能和屏幕录制权限；重新绑定旧 TCC 条目前先移除后重加辅助功能与屏幕录制记录，再重启验证。
+- 明确不做：不改 App 代码、TCC 数据库或其他权限逻辑；语音识别和自动化的首次使用/撤销仍保持开放。
+- 直接前置：T66、T79
+- 写入路径：`reports/gui_acceptance.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证结果：最终构建设置页显示麦克风、辅助功能、屏幕录制三项“已授权”；麦克风实际进入“正在聆听/麦克风开启”并可 Esc 返回空闲；辅助功能与屏幕录制旧条目移除重加后，重启检测均恢复“已授权”。
+- 自动回归：沿用最终同源 App 的 `make test`（Python 282 项及 870 个子用例、Swift 13 项）和 `make verify-app` 通过结果；本次仅改变 TCC 授权状态。
+- Tag：`task-t80-final-permission-restore`
+- 证据：`reports/gui_acceptance.md`、Computer Use AX 状态与截图、`.build/macos-app/DaSheng.app`。
+
 <a id="t79"></a>
 ### T79 完成 SP-17、历史操作与 Carbon 全局热键验收 · 修改时间 2026-12-06 11:42:14（Asia/Shanghai）
 
