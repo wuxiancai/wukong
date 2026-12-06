@@ -1,6 +1,6 @@
 # 流式中止与朗读中打断报告
 
-最后更新：2026-12-06 02:03:16（Asia/Shanghai）
+最后更新：2026-12-06 13:22:51（Asia/Shanghai）
 
 ## 已实现
 
@@ -10,6 +10,7 @@
 - `barge_in.py`：通过 LaunchServices 启动 `.app` bundle，轮询本地 JSONL 协议；不保存音频。
 - `main.speak_text()`：流式监听 ready 后启动 `say`，检测到停用词立即终止朗读。
 - 等待确认/澄清的编排可直接用“停/取消”终止后续步骤。
+- Apple Speech 使用 `.dictation` 提示并关闭自动标点；超时消息保留最后一段已识别文本，便于判断“听到了但未命中”和“完全没有识别”两类问题。
 
 ## TCC 与签名
 
@@ -22,7 +23,7 @@
 - Python 通过 `open -b` 和 LaunchServices 启动；
 - JSONL/pid 临时文件写入 `.build`，使用后删除。
 
-## 真实验收
+## 真实验收历史
 
 | 轮次 | 结果 |
 |---|---|
@@ -31,19 +32,28 @@
 | 开启 voice processing 后 | 30 秒内未检测到 |
 | 关闭 voice processing、保留停用词上下文 | 30 秒内未检测到 |
 
+## 2026-12-06 最终复测
+
+- 最终 ad-hoc 构建在真实 TTS 朗读中连续 `4/4` 命中。
+- 单说“停”在安静环境中返回 `{"detected": true, "phrase": "停"}`。
+- 与 TTS 同时播放时，单说“停”也能终止朗读。
+- 三轮长朗读从开始监听到结束分别约 `16.33 s`、`14.68 s`、`16.63 s`。
+- 按对齐提示音测得最佳 `cue-to-exit=2007.3 ms`。
+- 打包内 `DaShengBargeIn.app` 直接启动返回 `{"ok":true,"on_device":true,"status":"ready"}`。
+
 ## 结论
 
-流式接口和本地监听链路可行，且至少一次真实检测成功；但当前 Apple Speech 在扬声器播放自身 TTS 时无法稳定分离用户口令，延迟和命中率均不满足 P95 ≤200 ms 的实时打断目标。
+“停/停止/取消”短词识别和连续命中已经恢复；当前主要缺口是停止延迟仍明显高于 `200 ms`，因此 T51/T84 继续保持 `WAITING_USER`，不创建完成 tag。
 
-T51 保持 `WAITING_USER`，不创建完成 tag。下一步需要：
+下一步需要产品负责人选择：
 
-- 使用可靠 AEC 或独立麦克风输入；
-- 或接入真正流式的 ASR 模型（开发期 Whisper，正式版替换）；
-- 在固定音频/真实办公环境中记录命中率、P50/P95 和误触发率。
+- 接受约 2 秒的可用降级；
+- 或批准使用可靠 AEC、独立麦克风输入、真正流式 ASR 等核心改造，并在固定音频/真实办公环境中记录命中率、P50/P95 和误触发率。
 
 ## 测试
 
 ```text
-257 tests passed
-870 subtests passed
+285 tests passed
+871 subtests passed
+15 Swift tests passed
 ```

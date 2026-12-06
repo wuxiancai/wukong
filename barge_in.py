@@ -63,6 +63,7 @@ class BargeInMonitor:
         self._pid_path: Path | None = None
         self._message_index = 0
         self._helper_pid: int | None = None
+        self.last_message: dict[str, object] | None = None
 
     def start(self) -> None:
         if not self.helper.exists():
@@ -173,7 +174,9 @@ class BargeInMonitor:
                 if len(lines) > self._message_index:
                     line = lines[self._message_index]
                     self._message_index += 1
-                    return parse_message(line)
+                    message = parse_message(line)
+                    self.last_message = message
+                    return message
                 if time.monotonic() >= deadline:
                     return None
                 time.sleep(0.03)
@@ -182,7 +185,9 @@ class BargeInMonitor:
         line = _readline_with_timeout(self.process.stdout, timeout)
         if line is None:
             return None
-        return parse_message(line)
+        message = parse_message(line)
+        self.last_message = message
+        return message
 
     def poll(self, timeout: float = 0.05) -> bool | None:
         message = self._next_message(timeout)

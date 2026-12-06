@@ -1,12 +1,13 @@
 import io
 import json
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import main
-from barge_in import BargeInError, parse_message
+from barge_in import BargeInError, BargeInMonitor, parse_message
 
 
 class FakeProcess:
@@ -92,6 +93,22 @@ class BargeInProtocolTest(unittest.TestCase):
             raised.exception.code,
             "MICROPHONE_PERMISSION_MISSING",
         )
+
+    def test_monitor_keeps_last_detected_message(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "events.jsonl"
+            output.write_text(
+                '{"ok":true,"detected":true,"phrase":"停"}\n',
+                encoding="utf-8",
+            )
+            monitor = BargeInMonitor()
+            monitor._output_path = output
+
+            self.assertTrue(monitor.poll(0.1))
+            self.assertEqual(
+                monitor.last_message,
+                {"ok": True, "detected": True, "phrase": "停"},
+            )
 
 
 class InterruptibleSpeechTest(unittest.TestCase):

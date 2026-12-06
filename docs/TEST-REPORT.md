@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 13:05:26（Asia/Shanghai）
+最后更新：2026-12-06 13:22:51（Asia/Shanghai）
 
 ## 记录边界
 
@@ -9,7 +9,7 @@
 ## 当前基线
 
 - 最近完整回归：`make test`。
-- 结果：Python 284 项测试通过，871 个子用例通过；Swift Package 15 项测试通过。
+- 结果：Python 285 项测试通过，871 个子用例通过；Swift Package 15 项测试通过。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -30,7 +30,7 @@ make test
 预期：
 
 ```text
-282 passed, 870 subtests passed
+285 passed, 871 subtests passed
 ```
 
 文档一致性：
@@ -85,8 +85,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 ## 当前已知缺口
 
-- T37：真实麦克风命令集复测尚未完成。
-- T51：Apple Speech 在自身 TTS 播放时无法稳定分离用户口令；延迟和命中率未达标。
+- T51：Apple Speech 在真实 TTS 朗读中已连续 4 次命中，单说“停”可用；最佳 `cue-to-exit` 为 `2007.3 ms`，仍高于 `200 ms` 目标。
 - T35：流式识别候选没有达到改码门槛，当前保持 `BLOCKED`。
 - Accessibility 仍未完成 Top 20 App × 6 能力矩阵和 SP-08 的 150 ms 性能底线。
 - Vision OCR 完整往返 P95 仍高于 SP-13 的 800 ms 目标。

@@ -80,6 +80,7 @@ final class BargeInSession {
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private var task: SFSpeechRecognitionTask?
     private var finished = false
+    private var lastPhrase = ""
 
     init(timeout: TimeInterval) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
@@ -99,8 +100,9 @@ final class BargeInSession {
         }
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.addsPunctuation = false
         request.contextualStrings = ["停", "停下", "停止", "取消", "别说了", "不用做了"]
-        request.taskHint = .search
+        request.taskHint = .dictation
 
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
@@ -121,17 +123,20 @@ final class BargeInSession {
             guard let self, !self.finished else {
                 return
             }
-            if let text = result?.bestTranscription.formattedString, requestedStop(text) {
-                self.finish(detected: true, phrase: text)
-                return
+            if let text = result?.bestTranscription.formattedString {
+                self.lastPhrase = text
+                if requestedStop(text) {
+                    self.finish(detected: true, phrase: text)
+                    return
+                }
             }
             if error != nil, result == nil {
-                self.finish(detected: false, phrase: "")
+                self.finish(detected: false, phrase: self.lastPhrase)
             }
         }
         emit(["ok": true, "status": "ready", "on_device": request.requiresOnDeviceRecognition])
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
-            self.finish(detected: false, phrase: "")
+            self.finish(detected: false, phrase: self.lastPhrase)
         }
     }
 
