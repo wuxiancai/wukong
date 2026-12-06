@@ -1,40 +1,8 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-06 08:56:28（Asia/Shanghai）
+最后更新：2026-12-06 09:45:25（Asia/Shanghai）
 
 本文只列仍需产品负责人处理、真实设备验收或外部条件的条目。已完成能力记录在 [TASKS.md](TASKS.md)，不保留在本清单中。识别成功不等于执行授权；未接入执行的意图会在语音会话中明确提示“只完成识别”。
-
-## T69 Developer ID 签名与公证
-
-当前 Keychain 只有 Apple Development 证书，没有 `Developer ID Application`。需要产品负责人：
-
-1. 安装有效的 Developer ID Application 证书。
-2. 在 Keychain 配置 notarytool profile，例如 `dasheng-notary`。
-3. 不要把 Apple ID 密码或 App 专用密码发到聊天、文档或 Git。
-
-完成后执行：
-
-```bash
-cd /Users/wuxiancai/Documents/ChatGPT/wukong
-DASHENG_CODESIGN_IDENTITY="Developer ID Application: 姓名 (TEAMID)" \
-DASHENG_NOTARY_PROFILE="dasheng-notary" \
-    scripts/notarize_macos_app.sh
-```
-
-预期：DMG 生成，notarytool 返回 Accepted，staple 和 spctl 通过。
-
-## T70 干净 Mac 最终验收
-
-T69 公证通过后，需要在一个未安装 Xcode、未登录开发者账号的新用户账户或外部干净 Mac 上：
-
-1. 安装 DMG 中的 DaSheng。
-2. 确认 Gatekeeper 正常放行。
-3. 真实麦克风完成“现在几点了”。
-4. 按需授予 Accessibility、Automation 和 Screen Recording。
-5. 撤销权限后确认应用不崩溃。
-6. 重启、卸载并检查本地数据清理。
-
-这是发布测试版前的硬门槛，不能由当前开发账户的 ad-hoc 运行代替。
 
 ## T64 最小外壳现场验收
 

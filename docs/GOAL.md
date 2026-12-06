@@ -7,7 +7,7 @@
 当前授权范围包括：
 
 - SwiftUI/AppKit macOS 原生外壳、Python headless 事件桥、菜单栏、HUD、执行与确认卡片、历史、设置和渐进权限引导。
-- Developer ID 签名、Hardened Runtime、公证、DMG、干净环境验证和 `reports/distribution.md`。
+- 方案 B 本机/受信任 Mac 自用包、Hardened Runtime、ad-hoc 签名、ZIP、校验值和 `reports/distribution.md`。
 - 语音聊天、连续会话、剪贴板与上一条回复朗读。
 - 音量、静音、只读系统状态、文件查找和快捷指令列表安全子集。
 - Accessibility 窗口、选中文本和菜单安全子集。
@@ -22,20 +22,20 @@
 
 ## 02 当前阶段
 
-当前进入 macOS App 外壳与分发基础阶段：先完成 PRD 需求映射，再建立 App 阶段可审阅任务，随后验证原生 UI、权限归属、资源打包和分发生命周期。
+当前进入方案 B 自用包收尾与真实验收阶段：不加入 Apple Developer Program、不公证，只完成本机/受信任 Mac 安装、权限、真实功能和交付文档。
 
 ## 03 当前状态
 
-- 当前任务：T69/T70 等待外部签名与干净 Mac；当前外壳没有剩余可直接完成的发布硬门槛。
+- 当前任务：T74 自用包收尾与真实麦克风/TCC 现场验收。
 - 最近完成任务：见 [TASKS.md](TASKS.md)。
-- 最近完整回归：`make test` 通过，Python 279 项测试及 870 个子用例、Swift 12 项测试通过。
+- 最近完整回归：`make test` 通过，Python 280 项测试及 870 个子用例、Swift 12 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
-- WAITING_USER：T69 等待 Developer ID/公证凭据；T70 等待公证包和干净 Mac；T64–T67/T72 只剩真实麦克风、TCC 授予/撤销、多屏、真实屏幕共享、VoiceOver 实际朗读、跨 App 全局快捷键和真实历史条目；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
+- WAITING_USER：T64–T67/T72 只剩真实麦克风、TCC 授予/撤销、多屏、真实屏幕共享、VoiceOver 实际朗读、跨 App 全局快捷键和真实历史条目；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - BLOCKED：T35 的流式识别改码门槛未通过。
-- 前置：T68 已生成签名有效的 ad-hoc App；T71 已准备构建、公证和卸载脚本；T72 已完成双语和字号；T73 已完成 Computer Use 可执行范围的界面现场验收。
-- 下一步：完成外部 Developer ID 公证和现场验收；T57 等核心语音改动受“不改核心逻辑”边界约束，需要另行授权。
-- 外部账号、真实麦克风和最终干净 Mac 验收在对应任务中保持 `WAITING_USER`，不阻塞本地外壳与构建脚本。
-- 修改时间：2026-12-06 08:58:26（Asia/Shanghai）
+- 前置：T68 已生成 ad-hoc App；T71 已完成分发脚本；T72–T73 已完成界面；T74 已生成自用 ZIP 和安装说明。
+- 下一步：用当前电脑完成真实麦克风、TCC 授予/撤销、多屏、VoiceOver、屏幕共享和历史条目验收。
+- Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
+- 修改时间：2026-12-06 09:47:31（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 
