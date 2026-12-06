@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大圣 · 流光</title>
+<style>
+*{box-sizing:border-box}html{background:#060914;color:#eef2ff;color-scheme:dark;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}body{margin:0}main{max-width:1190px;margin:auto;padding:0 clamp(18px,5vw,68px)}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}header{height:76px;border-bottom:1px solid #262d42}header b{letter-spacing:.15em}small,.sub{font:11px/1.5 ui-monospace,monospace;letter-spacing:.13em;color:#9eacc6}.studio{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr);align-items:center;gap:5%;min-height:68vh;padding:25px 0}.view{min-width:0;background:radial-gradient(ellipse,#15234155,transparent 68%);text-align:center}canvas{width:100%;max-width:610px;aspect-ratio:1;display:block;margin:auto}h1{font-size:clamp(38px,5vw,64px);letter-spacing:.1em;margin:0;font-weight:550}.desc{color:#bbc7db;min-height:3.3em;margin:10px 0 24px}.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button,.file{border:1px solid #344059;background:#101624;color:#cdd8ed;border-radius:9px;padding:9px 10px;cursor:pointer;font:inherit;text-align:center}button[aria-pressed=true]{background:#21354d;border-color:#78becd;color:#c5fbff}button:hover,.file:hover{border-color:#8baac4}.audio{border-top:1px solid #2b3142;padding-top:17px;margin-top:20px}input[type=range]{width:100%;accent-color:#86ddee}.audio audio{width:100%;height:32px;margin-top:8px}.file{display:inline-block;font-size:12px;position:relative}.file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.file:focus-within,button:focus-visible{outline:2px solid #91eafa}footer{padding:16px 0;border-top:1px solid #262d42;color:#aab7cf;font-size:12px}footer button{font-size:12px}a{color:#a8dcff}@media(max-width:720px){header{height:54px}.studio{grid-template-columns:1fr;padding:4px 0 18px;gap:0}canvas{max-height:42vh;width:auto;max-width:100%}h1{font-size:32px}.desc{min-height:0;margin:6px 0 12px}}
+</style>
+<main><header><b>大圣 · 流光</b><small>动态视觉研究</small></header><div class="studio"><section class="view"><canvas width="720" height="720" aria-label="暗蓝玻璃球内自由聚散的银白粒群"></canvas></section><section><small id="en"></small><h1 id="name"></h1><p class="desc" id="desc"></p><div class="buttons" id="states" aria-label="选择状态"></div><div class="audio"><div class="row"><label for="strength" id="source">模拟语音强度</label><label class="file">使用本地音频<input type="file" id="file" accept="audio/*"></label></div><input type="range" id="strength" min="0" max="100" value="65"><audio id="player" controls hidden></audio><small id="note">聆听与说话响应声音</small></div></section></div><footer><span>独立视觉样稿 · 六态</span><button id="pause">暂停动画</button></footer></main>
+<script>
+const $=id=>document.getElementById(id);
+const modes=[
+ ['空闲','IDLE','白色细粒在球内游走，时而聚成一小团，时而拖出细长的尾迹。',.85],
+ ['聆听','LISTENING','声音越强，游动中的粒群越紧密。',1],
+ ['识别','RECOGNIZING','细粒沿刚刚经过的路径收束，亮点顺着弯曲的尾迹移动。',1.15],
+ ['思考','THINKING','粒群在游动中分出支流，又缓缓汇合。',1.2],
+ ['说话','SPEAKING','粒群随音节舒展，停顿时重新凝聚。',1.12],
+ ['错误','ERROR','粒群放慢脚步，余光逐渐变暗。',.48]
+];
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),tau=2*Math.PI;
+let active=0,weights=modes.map((_,i)=>i===0?1:0),clock=0,last=0,frame=0,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ac,analyser,bins,url='',bass=0,mid=0,high=0;
+function choose(i){active=i;const [name,en,desc]=modes[i];$('name').textContent=name;$('en').textContent=en;$('desc').textContent=desc;
+ Array.from($('states').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));request()}
+modes.forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(i);$('states').append(b)});
+$('pause').onclick=()=>{still=!still;$('pause').textContent=still?'继续动画':'暂停动画';last=0;request()};
+$('strength').oninput=request;
+const player=$('player');
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{if(!ac){ac=new AudioContext();analyser=ac.createAnalyser();analyser.fftSize=1024;bins=new Uint8Array(analyser.frequencyBinCount);ac.createMediaElementSource(player).connect(analyser);analyser.connect(ac.destination)}
+ await ac.resume();player.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);player.src=url;player.hidden=false;$('strength').hidden=true;$('source').textContent='本地音频';$('note').textContent='播放后可切换聆听与说话';choose(4);await player.play()}
+ catch{$('note').textContent='请在播放器中选择可播放的音频并点击播放'}};
+player.onerror=()=>{$('note').textContent='此文件无法播放，请重新选择音频'};
+function bands(){
+ if(url&&analyser){analyser.getByteFrequencyData(bins);const mean=(a,b)=>{const hz=ac.sampleRate/analyser.fftSize;let sum=0,start=Math.ceil(a/hz),end=Math.min(bins.length,Math.ceil(b/hz));for(let i=start;i<end;i++)sum+=bins[i];return sum/(255*Math.max(1,end-start))};return [mean(90,350),mean(350,2200),mean(2200,7000)]}
+ const amount=$('strength').value/100, phrase=Math.max(0,Math.sin(clock*2.6)+.32*Math.sin(clock*5.8));
+ return [phrase*.68,.55*Math.abs(Math.sin(clock*6.5))*phrase,.8*Math.pow(Math.abs(Math.sin(clock*9)),5)*phrase].map(x=>x*amount)
+}
+function request(){if(!frame&&!document.hidden)frame=requestAnimationFrame(draw)}
+function glow(x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
+const R=225, step=1/60, historySize=340;
+const range=(a,b)=>a+(b-a)*Math.random();
+function waypoint(){
+ const az=range(0,tau),z=range(-1,1),r=R*.84*Math.cbrt(Math.random()),xy=r*Math.sqrt(1-z*z);
+ return [xy*Math.cos(az),xy*Math.sin(az),r*z];
+}
+let head=waypoint(), velocity=[0,0,0],goal=waypoint(),remaining=0;
+let width=10,wantedWidth=10,tail=1,wantedTail=1,fork=0,wantedFork=0,phase=range(0,tau);
+let cursor=0,accumulator=0;
+const trail=Array.from({length:historySize},()=>head.slice());
+// 白粒各有自己的滞后时间及横向位置。共享的历史流线使它们成群转弯，
+// 较慢的粒子保留旧路径，宽度与分流方向缓变，形成自然的展开与回收。
+const dust=Array.from({length:2400},()=>{
+ const age=Math.pow(Math.random(),1.35);
+ return {age,side:range(-1,1),lift:range(-1,1),group:Math.random()<.33?1:0,
+   scatter:Math.pow(Math.random(),3),phase:range(0,tau),size:range(.62,1.65)};
+});
+function advance(dt){
+ remaining-=dt;
+ if(remaining<=0){goal=waypoint();remaining=range(.9,3.5);
+   wantedWidth=range(3,27);wantedTail=range(.28,1.15);wantedFork=Math.random()<.5?0:range(-43,43)}
+ phase+=dt*.95;
+ const ease=1-Math.exp(-dt*1.55);
+ width+=(wantedWidth-width)*ease;tail+=(wantedTail-tail)*ease;fork+=(wantedFork-fork)*ease;
+ for(let k=0;k<3;k++){
+   const curl=18*Math.sin(phase*(1+.18*k)+k*2+head[(k+1)%3]*.012);
+   velocity[k]+=((goal[k]-head[k])*2.05+curl-velocity[k]*1.9)*dt;
+   head[k]+=velocity[k]*dt;
+ }
+ const radius=Math.hypot(...head);
+ if(radius>R*.89)head=head.map(v=>v*R*.89/radius);
+ cursor=(cursor+1)%historySize;
+ for(let k=0;k<3;k++)trail[cursor][k]=head[k];
+}
+for(let i=0;i<historySize;i++)advance(step);
+function draw(now){
+ frame=0;const dt=last?Math.min(.065,(now-last)/1000):0;last=now;
+ const mix=still?1:1-Math.exp(-dt*5);
+ weights=weights.map((v,i)=>v+((active===i?1:0)-v)*mix);
+ const [,listen,scan,think,speak,err]=weights;
+ if(!still)clock+=dt;
+ const levels=bands(),voice=listen+speak;
+ [bass,mid,high]=[bass,mid,high].map((v,i)=>v+(levels[i]*voice-v)*mix);
+ if(!still){
+   accumulator+=dt*(weights.reduce((n,w,i)=>n+w*modes[i][3],0)+mid*.32);
+   while(accumulator>=step){advance(step);accumulator-=step}
+ }
+ c.clearRect(0,0,720,720);c.save();c.translate(360,352);
+ glow(0,0,269,'rgba(35,72,112,.14)');
+ const shell=c.createRadialGradient(-27,-31,9,0,0,R);
+ for(const [p,color] of [[0,'#091121'],[.73,'#091425'],[.93,'#0e2031'],[.985,'#1b3241'],[1,'#0c1521']])shell.addColorStop(p,color);
+ c.fillStyle=shell;c.beginPath();c.arc(0,0,R,0,tau);c.fill();c.clip();
+ c.globalCompositeOperation='screen';
+ const spread=width*(1-.52*listen-.52*scan+speak*(.4+1.8*bass));
+ const length=Math.min(325,(60+150*tail)*(1+.28*scan+.17*speak));
+ const branching=fork*(1+1.5*think);
+ c.fillStyle='#dfedff';
+ for(const p of dust){
+   const delay=p.age*length, offset=Math.floor(delay),f=delay-offset;
+   const i=(cursor-offset+historySize)%historySize,A=trail[i],B=trail[(i-1+historySize)%historySize];
+   const x=A[0]+(B[0]-A[0])*f,y=A[1]+(B[1]-A[1])*f,z=A[2]+(B[2]-A[2])*f;
+   // 局部横截面沿途扭转，支流的偏移在头尾渐消，避免分裂时粒子跳位。
+   const angle=phase*.66+delay*.021+Math.sin(x*.018+phase*.38);
+   const fan=Math.sin(Math.PI*p.age),swirl=phase*.8+p.phase;
+   const cross=spread*(.2+fan)*(p.side+.36*Math.sin(p.age*8+phase))+
+     branching*p.group*fan*fan;
+   const lift=spread*p.lift*(.16+p.scatter*.92);
+   const px=x+cross*Math.cos(angle)-lift*Math.sin(angle)+p.scatter*4*Math.cos(swirl);
+   const py=y+cross*Math.sin(angle)+lift*Math.cos(angle)+p.scatter*4*Math.sin(swirl);
+   const depth=z/R, perspective=.95+.13*depth;
+   c.globalAlpha=Math.min(.96,(.43+.30*(1-p.age)+.16*Math.cos(p.phase)+.13*depth+
+       scan*.23*Math.cos(p.age*9-phase*3)+high*.14)*(1-.48*err));
+   const size=p.size*(1+.19*depth);c.fillRect(px*perspective,py*perspective,size,size);
+ }
+ c.globalAlpha=1;
+ if(err>.01){c.strokeStyle='rgba(248,176,118,'+(err*.52)+')';c.lineWidth=1.6;c.beginPath();c.arc(0,0,R-2,-.91,-.64);c.stroke()}
+ c.restore();if(!still)request()
+}
+document.addEventListener('visibilitychange',()=>{last=0;request()});$('pause').textContent=still?'继续动画':'暂停动画';choose(0);
+</script></html>
