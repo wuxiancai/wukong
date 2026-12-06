@@ -30,7 +30,10 @@ struct DaShengApp: App {
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
 
-        Window("会话历史", id: "history") {
+        Window(
+            Text(preferences.text("会话历史", "Session History")),
+            id: "history"
+        ) {
             HistoryView(
                 store: appDelegate.engine.historyStore,
                 rerun: appDelegate.engine.rerun

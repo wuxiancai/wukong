@@ -30,12 +30,12 @@
 - 最近完成任务：见 [TASKS.md](TASKS.md)。
 - 最近完整回归：`make test` 通过，Python 279 项测试及 870 个子用例、Swift 12 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
-- WAITING_USER：T69 等待 Developer ID/公证凭据；T70 等待公证包和干净 Mac；T64–T67/T72 等待真实麦克风、HUD、权限页、卡片、历史、VoiceOver 和双语布局现场验收；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
+- WAITING_USER：T69 等待 Developer ID/公证凭据；T70 等待公证包和干净 Mac；T64–T67/T72 只剩真实麦克风、TCC 授予/撤销、多屏、真实屏幕共享、VoiceOver 实际朗读、跨 App 全局快捷键和真实历史条目；T37 等待真实麦克风命令复测；T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - BLOCKED：T35 的流式识别改码门槛未通过。
-- 前置：T68 已生成签名有效的 ad-hoc App；T71 已准备构建、公证和卸载脚本；T72 已完成界面双语、字号和可访问性文案。
+- 前置：T68 已生成签名有效的 ad-hoc App；T71 已准备构建、公证和卸载脚本；T72 已完成双语和字号；T73 已完成 Computer Use 可执行范围的界面现场验收。
 - 下一步：完成外部 Developer ID 公证和现场验收；T57 等核心语音改动受“不改核心逻辑”边界约束，需要另行授权。
 - 外部账号、真实麦克风和最终干净 Mac 验收在对应任务中保持 `WAITING_USER`，不阻塞本地外壳与构建脚本。
-- 修改时间：2026-12-06 04:30:11（Asia/Shanghai）
+- 修改时间：2026-12-06 08:58:26（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 

@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t73"></a>
+### T73 完成 Computer Use 界面现场验收 · 修改时间 2026-12-06 08:58:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01、FR-UI-02、FR-UI-09、FR-UI-10、FR-PERM-02、NFR-14
+- 完成时间：2026-12-06 08:58:26（Asia/Shanghai）
+- 范围：使用 Computer Use 验证 HUD、无焦点点击、全屏隐藏、Esc 本地中止、设置与权限状态、双语、三档字号和历史窗口；修复英文历史标题。
+- 明确不做：不自动修改系统权限；不用合成按键结果代替真实跨应用快捷键和 VoiceOver 朗读；不测试真实麦克风内容。
+- 直接前置：T65、T66、T67、T72
+- 写入路径：`DaShengApp.swift`、`reports/gui_acceptance.md`、`docs/WAITING_USER.md`。
+- 验证结果：HUD、设置、权限状态、双语、Small/Standard/Large、空历史、全屏隐藏/恢复、HUD 点击焦点保持和本地 Esc 状态切换均通过现场检查。
+- 自动回归：`make test` 通过，Python 279 项测试及 870 个子用例、Swift 12 项测试通过；App 重新构建，`make verify-app` 与签名严格验证通过。
+- 现场等待：真实麦克风、TCC 授予/撤销、深链、VoiceOver 实际朗读、多显示器、真实屏幕共享、跨 App 全局快捷键、Esc 毫秒延迟和真实历史条目。
+- Tag：`task-t73-gui-acceptance`
+- 证据：`reports/gui_acceptance.md`、Computer Use AX 状态和截图。
+
 <a id="t72"></a>
 ### T72 完成界面中英文与字号可访问性 · 修改时间 2026-12-06 04:30:11（Asia/Shanghai）
 

@@ -28,10 +28,18 @@ swift test
 - 中英文状态标题、权限说明和设置 URL 完整。
 - HUD borderless/nonactivating 和不抢焦点属性保持通过。
 
+## Computer Use 现场确认
+
+- English + Small、Standard、Large 设置页均无重叠或按钮挤压。
+- 英文 HUD 正确显示 `Idle` 与 `Press the microphone button to speak`。
+- 英文历史窗口标题为 `Session History`，空状态完整。
+- 切换语言和字号后，点击 HUD 未抢走 TextEdit 焦点。
+
+完整观察见 [GUI 验收](gui_acceptance.md)。
+
 ## 尚未现场确认
 
-- VoiceOver 实际遍历顺序。
-- 小、标准、大字号在真实 HUD、权限页和历史窗口中的无截断布局。
-- 中英文切换后所有动态内容长度不重叠。
-- Computer Use 当前仍超时，不能用单元测试代替视觉检查。
+- VoiceOver 实际朗读内容和遍历顺序。
+- 中文 Small/Standard/Large 下 HUD 和历史的完整现场检查。
+- 真实重启后语言与字号的视觉恢复。
 

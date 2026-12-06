@@ -31,16 +31,22 @@ swift test
 - Esc 映射为 abort；Option+Space 映射为开始/停止录音。
 - 关闭自动隐藏时检测器返回 false。
 
-## 尚未完成的现场指标
+## 现场已验证
 
-- 在 VS Code 输入过程中显示 HUD，确认键盘焦点和光标保持 100%。
-- 全屏视频、Xcode 和 Keynote 上的覆盖行为。
+- 在 TextEdit 输入过程中点击 HUD，焦点和光标保持不变，随后文本继续写入原输入区。
+- 点击 HUD 麦克风后进入 Listening，按钮变为 Stop recording。
+- TextEdit 全屏时 HUD 隐藏；退出全屏后 HUD 自动恢复 Idle。
+- 本地 Esc 可从 Listening 回到 Idle。
+
+## 尚未完成
+
 - 多显示器与缩放。
 - ScreenCaptureKit/会议软件屏幕共享的真实隐藏行为。
-- VoiceOver 遍历和完整键盘路径。
+- VoiceOver 实际朗读和遍历。
+- 从其他 App 触发的全局 Option+Space。
 - Esc 从按键到 Idle 的实际延迟。
 
-这些项目需要真实 GUI 和产品负责人现场观察。当前 Computer Use 连续三次超时，不能把自动样式检查冒充现场验收。
+Computer Use 的完整观察见 [GUI 验收](gui_acceptance.md)。
 
 ## 已知限制
 

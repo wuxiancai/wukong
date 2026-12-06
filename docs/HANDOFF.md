@@ -1,11 +1,11 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 04:30:11（Asia/Shanghai）
+最后更新：2026-12-06 08:58:26（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和签名公证分发。
-- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成签名、公证、DMG 和卸载脚本；T72 已完成双语、字号和可访问性文案。
+- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成签名、公证、DMG 和卸载脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收。
 - T69/T70 分别等待 Developer ID/公证凭据和干净 Mac；当前发布硬门槛均已落到外部等待。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - 最近完整回归：`make test` 通过，Python 279 项测试及 870 个子用例、Swift 12 项测试通过。
@@ -39,6 +39,8 @@ scripts/verify_macos_app.sh
 ```
 
 产物位于 `.build/macos-app/DaSheng.app`。
+
+现场 GUI 证据见 [reports/gui_acceptance.md](../reports/gui_acceptance.md)。
 
 连续会话中，每轮按第一次回车开始说话，按第二次回车结束；回复后进入下一轮。说“退出对话”结束程序。录音只用于本地转写，完成后自动清理。
 
