@@ -20,6 +20,7 @@ from permissions import (
     accessibility_message,
     send_media_control,
 )
+from operation_timeout import effective_command_timeout
 
 
 OSASCRIPT = Path("/usr/bin/osascript")
@@ -314,7 +315,7 @@ def open_app_path(app_path: Path, *, open_command: Path = OPEN) -> None:
             [str(open_command), str(app_path)],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=effective_command_timeout(10),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -441,7 +442,7 @@ def open_browser_url(url: str, *, open_command: Path = OPEN) -> None:
             [str(open_command), safe_url],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=effective_command_timeout(10),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -506,7 +507,7 @@ def open_local_path(path: Path, *, open_command: Path = OPEN) -> None:
             [str(open_command), str(resolved)],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=effective_command_timeout(10),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -656,7 +657,7 @@ def run_osascript(expression: str) -> str:
             [str(OSASCRIPT), "-e", expression],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=effective_command_timeout(10),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -677,7 +678,7 @@ def read_system_appearance() -> str:
             [str(DEFAULTS), "read", "-g", "AppleInterfaceStyle"],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=effective_command_timeout(5),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -706,7 +707,7 @@ def set_system_appearance(mode: str) -> None:
             [str(OSASCRIPT), "-e", expression],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=effective_command_timeout(15),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -806,7 +807,7 @@ def run_readonly_command(command: list[str], *, failure_prefix: str) -> str:
             command,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=effective_command_timeout(5),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -1132,7 +1133,7 @@ def run_shortcut(
             [str(shortcuts_command), "run", name],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=effective_command_timeout(60),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:

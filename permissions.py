@@ -12,6 +12,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from typing import Protocol, Sequence
 
+from operation_timeout import effective_command_timeout
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 PERMISSION_HELPER = PROJECT_ROOT / ".build" / "dasheng-permissions"
@@ -98,7 +100,7 @@ class NativePermissionRunner:
                 capture_output=True,
                 input=input_text,
                 text=True,
-                timeout=self.timeout,
+                timeout=effective_command_timeout(self.timeout),
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -474,7 +476,7 @@ def capture_display_image(
             arguments,
             capture_output=True,
             text=True,
-            timeout=120 if selection else 20,
+            timeout=effective_command_timeout(120 if selection else 20),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:

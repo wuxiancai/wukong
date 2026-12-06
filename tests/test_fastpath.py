@@ -27,6 +27,21 @@ class FastpathTest(unittest.TestCase):
             [["/usr/bin/osascript", "-e", "set volume output volume 30"]],
         )
 
+    def test_readonly_command_uses_effective_task_timeout(self) -> None:
+        with (
+            patch("fastpath.effective_command_timeout", return_value=0.75),
+            patch(
+                "fastpath.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "ok", ""),
+            ) as run,
+        ):
+            fastpath.run_readonly_command(
+                ["/usr/bin/true"],
+                failure_prefix="测试",
+            )
+
+        self.assertEqual(run.call_args.kwargs["timeout"], 0.75)
+
     def test_clamps_volume_above_100(self) -> None:
         calls: list[list[str]] = []
 

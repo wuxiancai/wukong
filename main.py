@@ -82,6 +82,7 @@ from permissions import (
     permission_status,
     runtime_safety_state,
 )
+from operation_timeout import effective_command_timeout
 from asr_normalize import (
     CommandCorrection,
     build_asr_prompt_hints,
@@ -543,7 +544,10 @@ def request_json(
     request = Request(url, data=data, headers=headers, method=method)
 
     try:
-        with urlopen(request, timeout=60) as response:
+        with urlopen(
+            request,
+            timeout=effective_command_timeout(60),
+        ) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace").strip()

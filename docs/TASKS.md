@@ -25,6 +25,36 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
+<a id="t100"></a>
+
+### T100 支持对上一轮回答说“详细一点” · 修改时间 2026-12-07 00:53:38（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-VOICE-03
+- 范围：记住最近一次普通问答的用户问题与助手回复；无待确认编排时，明确说“详细点 / 说详细点 / 展开说说”会基于这两条上下文请求一次更详细回答，不重新执行原命令。
+- 明确不做：不把操作类回复默认拉长；不在待确认/澄清中绕过状态机；不保存额外敏感上下文到磁盘；不新增供应商。
+- 直接前置：无。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：定向 pytest、现有连续会话回归、`make test`。
+- 预期证据：有问答上下文时只调用一次 LLM 并包含原问题和上一条回复；无上下文不调用 LLM；待确认编排中的“详细点”仍不能绕过确认。
+- Tag：完成后创建 `task-t100-detailed-followup`。
+
+<a id="t94"></a>
+
+### T94 实现单任务超时中止与已完成步骤汇报 · 修改时间 2026-12-07 00:53:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AGENT-05
+- 范围：为单任务增加可注入时钟的 30 秒 deadline；每个系统子进程使用任务剩余时间与自身上限中的较小值；截止后不启动后续步骤，并报告已完成、超时步骤和未执行步骤。
+- 明确不做：不在同步线程已经失去响应且无法取消时假装动作已停止；不改冻结版仍为 `⟨F-27⟩` 的其他异常参数；不新增依赖。
+- 直接前置：无。
+- 写入路径：`operation_timeout.py`、`orchestration.py`、`fastpath.py`、`permissions.py`、`main.py`、`tests/test_orchestration.py`、`tests/test_fastpath.py`、`tests/test_permissions.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`、`README.md`。
+- 验证入口：可注入时钟的超时 fixture、子进程 timeout 压缩测试、`make test`。
+- 验证结果：任务启动时建立 30 秒 deadline；每个受控子进程取自身超时与剩余时间的较小值；步骤返回值晚于 deadline 时覆盖为超时失败，不启动后续步骤；失败报告保留已完成与未执行清单。可注入时钟 fixture 和子进程 timeout 压缩测试通过；`make test` 通过 Python 326 项及 875 个子用例、Swift 25 项测试。
+- Tag：`task-t94-task-timeout`
+- 证据：`operation_timeout.py`、`orchestration.py`、`tests/test_orchestration.py`、`tests/test_fastpath.py`、`make test`。
+- 完成时间：2026-12-07 00:53:26（Asia/Shanghai）
+
 <a id="t99"></a>
 
 ### T99 增加转写历史保留期限与不保存模式 · 修改时间 2026-12-07 00:50:42（Asia/Shanghai）
@@ -161,20 +191,6 @@ T97 截图范围与保存位置
 - Tag：`task-t89-frozen-prd-traceability`
 - 证据：`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`make test` 输出。
 - 完成时间：2026-12-07 00:24:18（Asia/Shanghai）
-
-<a id="t94"></a>
-
-### T94 实现单任务超时中止与已完成步骤汇报 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-AGENT-05
-- 范围：为单步执行增加可注入时钟的 30 秒硬超时；超时中止后续步骤，保留并报告已完成部分、超时步骤和未执行步骤。
-- 明确不做：不在线程无法终止时假装动作已停止；不为不同动作私设额外超时；不改冻结版仍为 `⟨F-27⟩` 的其他异常参数。
-- 直接前置：T93。
-- 写入路径：`orchestration.py`、`tests/test_orchestration.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
-- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py -q`、`make test`。
-- 预期证据：超时、边界值和执行器阻塞三类 fixture 均明确停止或报告无法安全终止。
-- Tag：完成后创建 `task-t94-task-timeout`。
 
 <a id="t93"></a>
 

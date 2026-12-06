@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -594,6 +595,57 @@ class ExecutePlanTest(unittest.TestCase):
         self.assertFalse(report.success)
         self.assertEqual(attempts, 1)
         self.assertIn("已重试 0 次", report.message)
+
+    def test_task_timeout_stops_after_overrunning_step(self) -> None:
+        clock = [0.0]
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            if item.index == 1:
+                return StepOutcome.success("第一步完成")
+            if item.index == 2:
+                clock[0] = 30.1
+                return StepOutcome.success("第二步耗时过长")
+            return StepOutcome.success("不应执行")
+
+        plan = TaskPlan(
+            (
+                step(1, description="准备"),
+                step(2, description="慢操作"),
+                step(3, description="后续"),
+            )
+        )
+
+        progress = start_plan_session(
+            plan,
+            executor,
+            timeout_seconds=30,
+            clock=lambda: clock[0],
+        )
+
+        self.assertFalse(progress.success)
+        self.assertFalse(progress.waiting)
+        self.assertIsNone(progress.session)
+        self.assertEqual(calls, [1, 2])
+        self.assertIn("任务超时", progress.message)
+        self.assertIn("已完成：1. 准备", progress.message)
+        self.assertIn("未执行：3. 后续", progress.message)
+
+    def test_task_deadline_caps_command_timeout(self) -> None:
+        from operation_timeout import (
+            effective_command_timeout,
+            task_deadline,
+        )
+
+        original = time.monotonic
+        try:
+            time.monotonic = lambda: 10.0  # type: ignore[assignment]
+            with task_deadline(12.5):
+                self.assertEqual(effective_command_timeout(10), 2.5)
+                self.assertEqual(effective_command_timeout(1), 1.0)
+        finally:
+            time.monotonic = original
 
     def test_unvalidated_success_is_treated_as_failure(self) -> None:
         attempts = 0

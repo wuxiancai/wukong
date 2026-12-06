@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 import secrets
+import time
 from typing import Callable, Mapping, Protocol, Sequence
+
+from operation_timeout import operation_timed_out, task_deadline
 
 
 MAX_STEPS = 5
@@ -422,15 +426,42 @@ def _execute_step_with_retry(
     shared: Mapping[str, object],
     *,
     max_retries: int,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> StepResult:
     last: StepResult | None = None
     for attempt in range(1, max_retries + 2):
-        try:
-            outcome = executor(step, shared)
-        except Exception:
+        if deadline is not None and clock() >= deadline:
+            return StepResult(
+                step=step,
+                outcome=StepOutcome.failure(
+                    "任务超时：步骤超过 30 秒，未继续执行",
+                    retryable=False,
+                ),
+                attempts=attempt,
+            )
+        wall_deadline = deadline if clock is time.monotonic else None
+        deadline_context = (
+            task_deadline(wall_deadline)
+            if wall_deadline is not None
+            else nullcontext()
+        )
+        context_timed_out = False
+        with deadline_context:
+            try:
+                outcome = executor(step, shared)
+            except Exception:
+                outcome = StepOutcome.failure(
+                    "步骤执行出现未预期错误",
+                    retryable=True,
+                )
+            context_timed_out = operation_timed_out()
+        if context_timed_out or (
+            deadline is not None and clock() >= deadline
+        ):
             outcome = StepOutcome.failure(
-                "步骤执行出现未预期错误",
-                retryable=True,
+                "任务超时：步骤超过 30 秒，已停止后续步骤",
+                retryable=False,
             )
         if outcome.ok and not outcome.validated:
             outcome = StepOutcome.failure(
@@ -451,7 +482,10 @@ def _advance_session(
     executor: StepExecutor,
     *,
     max_retries: int,
+    timeout_seconds: float = 30.0,
+    clock: Callable[[], float] = time.monotonic,
 ) -> OrchestrationProgress:
+    deadline = clock() + timeout_seconds
     while session.cursor < len(session.plan.steps):
         step = session.plan.steps[session.cursor]
         if _requires_confirmation(step) and (
@@ -486,6 +520,8 @@ def _advance_session(
             executor,
             session.shared,
             max_retries=max_retries,
+            deadline=deadline,
+            clock=clock,
         )
         session.approved_step_index = None
         session.confirmation_token = None
@@ -528,7 +564,11 @@ def start_plan_session(
     executor: StepExecutor,
     *,
     max_retries: int = 1,
+    timeout_seconds: float = 30.0,
+    clock: Callable[[], float] = time.monotonic,
 ) -> OrchestrationProgress:
+    if timeout_seconds <= 0:
+        raise ValueError("任务超时必须大于 0")
     plan = _normalize_plan_risk(plan)
     session = OrchestrationSession(plan=plan)
     document_step = next(
@@ -588,6 +628,8 @@ def start_plan_session(
         session,
         executor,
         max_retries=max_retries,
+        timeout_seconds=timeout_seconds,
+        clock=clock,
     )
     if not progress.message.startswith("任务计划"):
         progress = replace(
@@ -644,6 +686,8 @@ def continue_plan_session(
     confirmation_source: str = "voice",
     confirmation_token: str | None = None,
     confirmation_step_index: int | None = None,
+    timeout_seconds: float = 30.0,
+    clock: Callable[[], float] = time.monotonic,
 ) -> OrchestrationProgress:
     if session.pending_kind is None:
         raise ValueError("当前没有等待用户输入的编排")
@@ -697,6 +741,8 @@ def continue_plan_session(
             session,
             executor,
             max_retries=max_retries,
+            timeout_seconds=timeout_seconds,
+            clock=clock,
         )
 
     if session.pending_kind == "clarify":
@@ -724,6 +770,8 @@ def continue_plan_session(
             session,
             executor,
             max_retries=max_retries,
+            timeout_seconds=timeout_seconds,
+            clock=clock,
         )
 
     return _stop_session(session, "待处理状态无效，任务已停止")
