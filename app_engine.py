@@ -74,6 +74,15 @@ def emit_event(event_type: str, **fields: Any) -> None:
         EVENT_STREAM.flush()
 
 
+def microphone_level(indata: Any) -> float:
+    """把录音回调的 16-bit PCM 转换为 0–1 的界面电平。"""
+    import numpy as np
+
+    samples = indata.astype(np.float32, copy=False)
+    rms = float(np.sqrt(np.mean(samples * samples))) / 32768.0
+    return min(1.0, max(0.0, (rms - 0.0005) * 18.0))
+
+
 def configure_resource_paths() -> None:
     """在 App 包内运行时，把现有模块的资源常量指向 Contents/Resources。"""
     raw_root = os.getenv("DASHENG_RESOURCE_ROOT", "").strip()
@@ -370,12 +379,23 @@ class HeadlessEngine:
 
         emit_event("recording", active=True)
         emit_event("state", value="listening")
+        emit_event("audio_level", level=0.0)
         audio_chunks: queue.Queue[Any] = queue.Queue()
+        import numpy as np
+
+        last_audio_level_emit = [0.0]
 
         def callback(indata: Any, frames: int, time_info: object, status: Any) -> None:
             if status:
                 emit_event("recording_status", message=str(status))
             audio_chunks.put(indata.copy())
+            now = time.monotonic()
+            if now - last_audio_level_emit[0] >= 0.06:
+                emit_event(
+                    "audio_level",
+                    level=round(microphone_level(indata), 3),
+                )
+                last_audio_level_emit[0] = now
 
         with main.sd.InputStream(
             samplerate=main.SAMPLE_RATE,
@@ -401,10 +421,10 @@ class HeadlessEngine:
             except queue.Empty:
                 break
         emit_event("recording", active=False)
+        emit_event("audio_level", level=0.0)
         if not chunks:
             raise RuntimeError("没有收到麦克风音频数据")
 
-        import numpy as np
         import wave
 
         audio = np.concatenate(chunks, axis=0)

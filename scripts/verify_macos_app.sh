@@ -12,6 +12,7 @@ test -x "$APP/Contents/MacOS/DaSheng"
 test -x "$RESOURCES/engine/dasheng-engine"
 test -x "$RESOURCES/helpers/dasheng-permissions"
 test -d "$RESOURCES/helpers/DaShengBargeIn.app"
+test -f "$RESOURCES/HUDOrbSettings.json"
 test -f "$RESOURCES/models/whisper/ggml-small.bin"
 test -x "$RESOURCES/whisper/bin/whisper-cli"
 

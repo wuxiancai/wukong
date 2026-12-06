@@ -22,13 +22,14 @@ final class HUDController {
     private var visibilityTimer: Timer?
     private var moveObserver: NSObjectProtocol?
     private var contentCancellable: AnyCancellable?
+    private var resizeTask: Task<Void, Never>?
 
     init(engine: EngineClient) {
         self.engine = engine
         let content = HUDView(engine: engine)
         let hostingView = NSHostingView(rootView: content)
         self.hostingView = hostingView
-        hostingView.frame = NSRect(x: 0, y: 0, width: 360, height: 190)
+        hostingView.frame = NSRect(x: 0, y: 0, width: 360, height: 330)
 
         panel = HUDWindow(
             contentRect: hostingView.frame,
@@ -39,7 +40,7 @@ final class HUDController {
         panel.contentView = hostingView
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.level = .floating
         panel.collectionBehavior = [
             .canJoinAllSpaces,
@@ -74,7 +75,12 @@ final class HUDController {
         contentCancellable = engine.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
+                self?.resizeTask?.cancel()
+                self?.resizeTask = Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    guard !Task.isCancelled else {
+                        return
+                    }
                     self?.resizeToFit()
                 }
             }
@@ -105,6 +111,7 @@ final class HUDController {
     }
 
     deinit {
+        resizeTask?.cancel()
         visibilityTimer?.invalidate()
         if let moveObserver {
             NotificationCenter.default.removeObserver(moveObserver)
@@ -136,11 +143,16 @@ final class HUDController {
             return
         }
         let oldTop = panel.frame.maxY
-        let size = NSSize(width: 360, height: max(120, fitting.height))
+        let size = NSSize(width: 360, height: max(330, fitting.height))
         panel.setContentSize(size)
+        let clampedOrigin = clampedOrigin(
+            panel.frame.origin,
+            size: size
+        )
+        panel.setFrameOrigin(clampedOrigin)
         if isVisible {
             panel.setFrameOrigin(
-                NSPoint(x: panel.frame.origin.x, y: oldTop - size.height)
+                NSPoint(x: clampedOrigin.x, y: oldTop - size.height)
             )
         }
     }
@@ -172,6 +184,22 @@ final class HUDController {
             x: UserDefaults.standard.double(forKey: "hud.origin.x"),
             y: UserDefaults.standard.double(forKey: "hud.origin.y")
         )
-        panel.setFrameOrigin(origin)
+        panel.setFrameOrigin(clampedOrigin(origin, size: panel.frame.size))
+    }
+
+    private func clampedOrigin(_ origin: NSPoint, size: NSSize) -> NSPoint {
+        let matchingScreen = NSScreen.screens.first {
+            $0.visibleFrame.contains(
+                NSPoint(x: origin.x + 20, y: origin.y + 20)
+            )
+        }
+        guard let frame = matchingScreen?.visibleFrame else {
+            positionAtTopCenter()
+            return panel.frame.origin
+        }
+        return NSPoint(
+            x: min(max(origin.x, frame.minX), frame.maxX - size.width),
+            y: min(max(origin.y, frame.minY), frame.maxY - size.height)
+        )
     }
 }

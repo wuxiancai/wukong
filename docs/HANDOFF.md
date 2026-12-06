@@ -1,14 +1,14 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 13:22:51（Asia/Shanghai）
+最后更新：2026-12-06 22:02:16（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和方案 B 自用分发。
-- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已固化事件驱动等待规则；T79 已完成 SP-17、历史操作和 Carbon 全局快捷键验收；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环；T83/T37 已完成真实麦克风命令复测。
+- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已固化事件驱动等待规则；T79 已完成 SP-17、历史操作和 Carbon 全局快捷键验收；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环；T83/T37 已完成真实麦克风命令复测；T85 已完成第 2 预设柔光薄雾透明球形 HUD。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 285 项测试及 871 个子用例、Swift 15 项测试通过；`make verify-app` 通过。
+- 最近完整回归：`make test` 通过，Python 286 项测试及 871 个子用例、Swift 18 项测试通过；`scripts/verify_macos_app.sh` 通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
 - 下一步：提交 T84 复测证据；T51/T84 等待产品负责人决定接受约 2 秒延迟降级，或批准 AEC/真正流式 ASR 核心改造。

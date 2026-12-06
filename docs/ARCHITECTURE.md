@@ -1,6 +1,6 @@
 # DaSheng macOS App 架构
 
-最后更新：2026-12-06 03:48:23（Asia/Shanghai）
+最后更新：2026-12-06 22:02:16（Asia/Shanghai）
 
 ## 目标与边界
 
@@ -17,6 +17,8 @@ DaSheng.app
 ├── SwiftUI/AppKit 主进程
 │   ├── AppDelegate / MenuBarExtra
 │   ├── NSPanel HUD
+│   │   ├── HUDOrbView / SwiftUI Canvas
+│   │   └── HUDOrbSettings.json
 │   ├── 设置与历史窗口
 │   └── EngineClient
 └── Python headless engine 子进程
@@ -51,6 +53,7 @@ engine 事件：
 {"type":"engine_ready","version":"0.1.0"}
 {"type":"state","value":"idle"}
 {"type":"recording","active":true}
+{"type":"audio_level","level":0.42}
 {"type":"transcribing","active":true}
 {"type":"transcript","text":"打开终端","final":true}
 {"type":"assistant_reply","text":"已打开 Terminal"}
@@ -67,6 +70,7 @@ engine 事件：
 - `id` 只用于请求关联；事件允许没有 `id`。
 - 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
+- `audio_level` 是录音回调计算的真实麦克风电平，限定在 0–1，约每 60ms 最多发送一次；停止录音时发送 0。
 - 日志不能包含录音、剪贴板正文、API Key 或未脱敏屏幕内容。
 
 ## 状态模型
@@ -83,6 +87,10 @@ engine 事件：
 
 状态以 engine 事件为准，SwiftUI 不根据动画或超时猜测执行结果。Esc 和停止按钮发送中止命令，并立即把界面切回可恢复状态；已完成动作保持原结果。
 
+HUD 的六种视觉状态不新增业务状态值：`recognizing` 由 `transcribing.active=true` 派生，转写结束后回到真实的 `thinking`。`speaking` 当前只同步真实开始与结束，因为既有 `/usr/bin/say` 调用没有输出音量采样接口，不能用模拟振幅冒充真实播放电平。
+
+球体由 `HUDOrbView` 使用 SwiftUI Canvas 和 `TimelineView` 绘制。粒子位置、透明外壳、纹理光带、核心和状态色由版本化 `HUDOrbSettings.json` 参数控制；空闲约 20fps，活动状态约 30fps，减少动态效果时降为 8fps 的稳定画面。窗口本身保持透明，不绘制矩形背景或窗口阴影。
+
 ## 资源与路径
 
 最终 App 使用固定相对路径，不依赖项目目录、Homebrew 或开发虚拟环境：
@@ -94,6 +102,7 @@ Contents/Resources/whisper/bin/whisper-cli
 Contents/Resources/whisper/lib/*.dylib
 Contents/Resources/helpers/dasheng-permissions
 Contents/Resources/helpers/DaSihengBargeIn.app
+Contents/Resources/HUDOrbSettings.json
 ```
 
 Python engine 在启动时通过 App 环境变量或自身位置解析资源根目录，并将现有模块的模型、CLI 和 helper 常量指向 App 内路径。路径适配只能改变资源来源，不改变命令参数、安全校验或业务逻辑。
@@ -155,6 +164,7 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 
 - Swift：`swift test` 覆盖事件解码、状态机、历史持久化和权限映射。
 - Python：新增 engine 协议单元测试；现有 `make test` 全部通过。
+- HUD 配置：Swift 测试必须成功解码第 2 套柔光薄雾 JSON，并校验 `audio_level` 事件与状态映射。
 - 构建：ad-hoc 包、`codesign --verify --deep --strict`、启动和退出清理。
 - UI：SP-17 焦点、全屏、多屏、屏幕共享、VoiceOver、Esc 和 CPU 检查。
 - 分发：Developer ID、notarytool、stapler、spctl、DMG 安装和新用户账户验收。

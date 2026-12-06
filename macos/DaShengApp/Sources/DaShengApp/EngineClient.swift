@@ -16,6 +16,8 @@ final class EngineClient: ObservableObject {
     @Published var undoAvailable = false
     @Published var volume: Double = 50
     @Published var speechRate: Double = 1.0
+    @Published var audioLevel: Double = 0
+    @Published var isTranscribing = false
     let historyStore = HistoryStore()
 
     private var process: Process?
@@ -109,6 +111,8 @@ final class EngineClient: ObservableObject {
         errorPipe = nil
         engineReady = false
         microphoneActive = false
+        audioLevel = 0
+        isTranscribing = false
         status = .idle
         undoHideTask?.cancel()
     }
@@ -130,6 +134,8 @@ final class EngineClient: ObservableObject {
     func abort() {
         send(type: "abort")
         microphoneActive = false
+        audioLevel = 0
+        isTranscribing = false
         status = .idle
     }
 
@@ -269,6 +275,9 @@ final class EngineClient: ObservableObject {
         case "state":
             if let raw = event.value, let next = AgentStatus(rawValue: raw) {
                 status = next
+                if next != .listening {
+                    audioLevel = 0
+                }
             }
         case "recording":
             microphoneActive = event.active == true
@@ -278,11 +287,16 @@ final class EngineClient: ObservableObject {
                 actions = []
                 confirmation = nil
                 status = .listening
+            } else {
+                audioLevel = 0
             }
         case "transcribing":
+            isTranscribing = event.active == true
             if event.active == true {
                 status = .thinking
             }
+        case "audio_level":
+            audioLevel = min(1, max(0, event.level ?? 0))
         case "transcript":
             let nextTranscript = event.text ?? ""
             if nextTranscript != currentTranscript,
@@ -380,6 +394,7 @@ final class EngineClient: ObservableObject {
             }
         case "error":
             status = .error
+            audioLevel = 0
             errorMessage = event.message ?? event.code ?? "语音引擎错误"
         case "engine_stopped":
             engineReady = false

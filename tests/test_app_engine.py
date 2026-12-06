@@ -182,3 +182,15 @@ def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
             },
         )
     ]
+
+
+def test_microphone_level_normalizes_pcm() -> None:
+    import numpy as np
+
+    silence = np.zeros((256, 1), dtype=np.int16)
+    quiet = np.full((256, 1), 64, dtype=np.int16)
+    loud = np.full((256, 1), 6553, dtype=np.int16)
+
+    assert app_engine.microphone_level(silence) == 0
+    assert 0 < app_engine.microphone_level(quiet) < 0.1
+    assert app_engine.microphone_level(loud) > 0.5

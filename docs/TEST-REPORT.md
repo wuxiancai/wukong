@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-06 13:22:51（Asia/Shanghai）
+最后更新：2026-12-06 22:02:16（Asia/Shanghai）
 
 ## 记录边界
 
@@ -9,7 +9,7 @@
 ## 当前基线
 
 - 最近完整回归：`make test`。
-- 结果：Python 285 项测试通过，871 个子用例通过；Swift Package 15 项测试通过。
+- 结果：Python 286 项测试通过，871 个子用例通过；Swift Package 18 项测试通过。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -17,6 +17,7 @@
 - 转写：Whisper small / `whisper.cpp`。
 - 模型：`models/whisper/ggml-small.bin`，大小为 `487,601,967` 字节，SHA-256 为 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`。
 - 朗读：macOS `say`。
+- HUD：SwiftUI Canvas + 第 2 套柔光薄雾 `HUDOrbSettings.json`，空闲约 20fps、活动约 30fps。
 
 ## 固定命令
 
@@ -30,7 +31,7 @@ make test
 预期：
 
 ```text
-285 passed, 871 subtests passed
+286 passed, 871 subtests passed
 ```
 
 文档一致性：
@@ -80,6 +81,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 - 2–5 步编排 fixture、失败重试、停止汇报、高风险确认和一次澄清回归。
 - 屏幕问答只使用脱敏文本，并覆盖权限、OCR、空屏幕和 LLM 失败。
 - 后台监听、流式 ASR 接口和 `say` 终止接口回归。
+- HUD JSON 解码、真实 `audio_level` 事件、识别态派生、透明非激活窗口和资源打包验证。
 
 逐项测试命令、定向结果和完成证据不在此重复，统一见 `TASKS.md` 的任务记录。
 

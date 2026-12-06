@@ -37,6 +37,45 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(event.final, true)
     }
 
+    func testEngineEventDecodesAudioLevel() throws {
+        let data = #"{"type":"audio_level","level":0.37}"#
+            .data(using: .utf8)!
+        let event = try JSONDecoder().decode(EngineEvent.self, from: data)
+
+        XCTAssertEqual(event.type, "audio_level")
+        XCTAssertEqual(event.level, 0.37)
+    }
+
+    func testHUDOrbSettingsLoadLightMistPreset() throws {
+        let settings = try HUDOrbSettings.loadBundled()
+
+        XCTAssertEqual(settings.orb.particleCount, 1800)
+        XCTAssertEqual(settings.orb.gpuPartyResolution, 64)
+        XCTAssertEqual(settings.orb.glow, 0.72)
+        XCTAssertEqual(settings.gpuParty["thinking"]?.shape, "disc")
+        XCTAssertEqual(settings.environment.glowColor, "#294c70")
+    }
+
+    @MainActor
+    func testEngineTracksTranscribingStateAndAudioLevel() throws {
+        let client = EngineClient()
+        let transcribing = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(#"{"type":"transcribing","active":true}"#.utf8)
+        )
+        let level = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(#"{"type":"audio_level","level":0.42}"#.utf8)
+        )
+
+        client.handle(transcribing)
+        client.handle(level)
+
+        XCTAssertTrue(client.isTranscribing)
+        XCTAssertEqual(client.status, .thinking)
+        XCTAssertEqual(client.audioLevel, 0.42, accuracy: 0.001)
+    }
+
     func testEngineEventDecodesNestedIntentEvent() throws {
         let data = #"{"type":"intent","intent":{"intent":"sys.status.query","rid":"R025","risk":"R0","path":"fast"}}"#
             .data(using: .utf8)!
@@ -131,6 +170,9 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(controller.usesNonactivatingStyle)
         XCTAssertFalse(controller.panel.canBecomeKey)
         XCTAssertFalse(controller.panel.canBecomeMain)
+        XCTAssertFalse(controller.panel.hasShadow)
+        XCTAssertEqual(controller.panel.frame.width, 360, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(controller.panel.frame.height, 330)
         XCTAssertTrue(controller.panel.collectionBehavior.contains(.fullScreenAuxiliary))
     }
 

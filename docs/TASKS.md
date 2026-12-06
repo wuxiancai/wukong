@@ -6,7 +6,24 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t85"></a>
+
+### T85 实现第 2 预设柔光薄雾球形 HUD · 修改时间 2026-12-06 22:02:16（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-STATE-01、FR-UI-01、FR-UI-02、FR-UI-09、NFR-14
+- 范围：将现有 360pt 矩形材质 HUD 替换为透明球形 HUD，使用 `HUDOrbSettings.json` 第 2 套柔光薄雾参数；实现空闲、聆听、识别、思考、回答、错误六种视觉状态；从录音回调发送真实 `audio_level` 驱动聆听动画；保留点击、转写、执行状态、高风险确认、菜单栏与语音业务逻辑。
+- 明确不做：不修改 ASR、LLM、意图、编排、权限或 TTS 方案；`say` 没有真实输出电平，因此不伪造回答态振幅；不增加 HUD 设置入口。
+- 直接前置：T65、T67、T73、T77
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HUDOrbSettings.swift`、`macos/DaShengApp/Sources/DaShengApp/HUDOrbView.swift`、`macos/DaShengApp/Sources/DaShengApp/HUDView.swift`、`macos/DaShengApp/Sources/DaShengApp/HUDController.swift`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`macos/DaShengApp/Sources/DaShengApp/Models.swift`、`macos/DaShengApp/Resources/HUDOrbSettings.json`、`app_engine.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/hud_sphere_preset2.md`
+- 人工依赖：无；回答态真实 TTS 输出电平仍受既有 `say` 方案限制，未伪造振幅。
+- 验证结果：JSON 与用户导出文件 SHA-256 一致；`make test` 通过 Python 286 项测试及 871 个子用例、Swift 18 项测试；`scripts/build_macos_app.sh` 和 `scripts/verify_macos_app.sh` 通过；Computer Use 验证透明空闲球体和点击后的真实“正在聆听/麦克风开启”状态；最终 release App 空闲约 9.0% CPU/30 MB，聆听约 12.7% CPU/34 MB。
+- Tag：`task-t85-orb-preset2-hud`
+- 证据：`reports/hud_sphere_preset2.md`、`macos/DaShengApp/Resources/HUDOrbSettings.json`、`.build/macos-app/DaSheng.app`、Computer Use AX 状态与截图、`make test`。
+- 完成时间：2026-12-06 22:02:16（Asia/Shanghai）
+
 <a id="t84"></a>
+
 ### T84 复测 T51 可靠流式监听 · 修改时间 2026-12-06 13:22:51（Asia/Shanghai）
 
 - 状态：WAITING_USER
@@ -25,6 +42,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/streaming_stop.md`、`reports/gui_acceptance.md`、`tests/test_barge_in.py`、`.build/local-dist/DaSheng-local.zip`。
 
 <a id="t51"></a>
+
 ### T51 流式中止与朗读中打断 · 修改时间 2026-12-06 13:22:51（Asia/Shanghai）
 
 - 状态：WAITING_USER
@@ -40,6 +58,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/streaming_stop.md`、`tests/test_barge_in.py`、`tests/test_streaming_asr.py`、真实 TCC 与朗读记录。
 
 <a id="t83"></a>
+
 ### T83 完成 T37 真实麦克风命令识别复测 · 修改时间 2026-12-06 13:05:26（Asia/Shanghai）
 
 - 状态：PASSED
@@ -58,6 +77,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`asr_normalize.py`、`tests/test_asr_normalize.py`、`tests/test_pipeline.py`、`tests/fixtures/asr_variants.jsonl`、`reports/asr_observations.jsonl`、`docs/LESSONS.md`。
 
 <a id="t37"></a>
+
 ### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-06 13:05:26（Asia/Shanghai）
 
 - 状态：PASSED
@@ -73,6 +93,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：`task-t37-asr-command-correction`
 
 <a id="t82"></a>
+
 ### T82 完成语音识别与自动化权限首次使用和撤销恢复 · 修改时间 2026-12-06 12:42:59（Asia/Shanghai）
 
 - 状态：PASSED
@@ -88,6 +109,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/gui_acceptance.md`、Computer Use 系统设置与 DaSheng 权限页截图、前台 App 读取结果、事件驱动确认回执。
 
 <a id="t81"></a>
+
 ### T81 修复执行卡片状态覆盖并完成确认撤销验收 · 修改时间 2026-12-06 12:11:18（Asia/Shanghai）
 
 - 状态：PASSED
@@ -105,6 +127,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/gui_acceptance.md`、`reports/distribution.md`、Computer Use 确认卡片截图、定向 RED/GREEN 测试、`.build/local-dist/DaSheng-local.zip`。
 
 <a id="t80"></a>
+
 ### T80 完成最终自用构建权限恢复 · 修改时间 2026-12-06 11:48:07（Asia/Shanghai）
 
 - 状态：PASSED
@@ -120,6 +143,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/gui_acceptance.md`、Computer Use AX 状态与截图、`.build/macos-app/DaSheng.app`。
 
 <a id="t79"></a>
+
 ### T79 完成 SP-17、历史操作与 Carbon 全局热键验收 · 修改时间 2026-12-06 11:42:14（Asia/Shanghai）
 
 - 状态：PASSED
@@ -137,6 +161,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/gui_acceptance.md`、`reports/distribution.md`、Computer Use AX 状态与截图、产品负责人事件驱动确认回执、`make test`、`make verify-app`、`.build/local-dist/DaSheng-local.zip`、`docs/LESSONS.md`。
 
 <a id="t78"></a>
+
 ### T78 完成辅助功能重新授权验收与持久等待规则 · 修改时间 2026-12-06 10:26:28（Asia/Shanghai）
 
 - 状态：PASSED
@@ -153,6 +178,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/accessibility_reauth.md`、Computer Use AX 状态和截图、`make test`、`make verify-app`。
 
 <a id="t77"></a>
+
 ### T77 完成真实麦克风与历史闭环复测 · 修改时间 2026-12-06 10:11:07（Asia/Shanghai）
 
 - 状态：PASSED
@@ -166,6 +192,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：产品负责人弹窗提交“已通过”、Computer Use HUD AX 输出、历史窗口截图。
 
 <a id="t76"></a>
+
 ### T76 修复 intent 事件协议导致 HUD 格式错误 · 修改时间 2026-12-06 10:04:46（Asia/Shanghai）
 
 - 状态：PASSED
@@ -180,6 +207,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`app_engine.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`docs/LESSONS.md`。
 
 <a id="t75"></a>
+
 ### T75 修复真实语音“现在几点了”漏命中状态查询 · 修改时间 2026-12-06 09:58:16（Asia/Shanghai）
 
 - 状态：PASSED
@@ -194,6 +222,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`fastpath.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_intent_matcher.py`、真实 HUD 截图、`docs/LESSONS.md`。
 
 <a id="t74"></a>
+
 ### T74 完成方案 B 本机自用分发包 · 修改时间 2026-12-06 09:47:31（Asia/Shanghai）
 
 - 状态：PASSED
@@ -210,6 +239,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`.build/local-dist/DaSheng-local.zip`、`.build/local-dist/DaSheng-local.zip.sha256`、`reports/distribution.md`。
 
 <a id="t70"></a>
+
 ### T70 完成干净用户环境与最终分发验收 · 修改时间 2026-12-06 09:45:25（Asia/Shanghai）
 
 - 状态：EXCLUDED
@@ -220,6 +250,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：不创建。
 
 <a id="t69"></a>
+
 ### T69 完成 Developer ID 签名、公证与 DMG · 修改时间 2026-12-06 09:45:25（Asia/Shanghai）
 
 - 状态：EXCLUDED
@@ -230,6 +261,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：不创建。
 
 <a id="t73"></a>
+
 ### T73 完成 Computer Use 界面现场验收 · 修改时间 2026-12-06 08:58:26（Asia/Shanghai）
 
 - 状态：PASSED
@@ -246,6 +278,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/gui_acceptance.md`、Computer Use AX 状态和截图。
 
 <a id="t72"></a>
+
 ### T72 完成界面中英文与字号可访问性 · 修改时间 2026-12-06 04:30:11（Asia/Shanghai）
 
 - 状态：PASSED
@@ -262,6 +295,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/accessibility_i18n.md`、Swift 测试输出、重建后的 App。
 
 <a id="t71"></a>
+
 ### T71 完成分发脚本与卸载能力 · 修改时间 2026-12-06 04:24:13（Asia/Shanghai）
 
 - 状态：PASSED
@@ -276,6 +310,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`scripts/notarize_macos_app.sh`、`scripts/uninstall_dasheng.sh`、`tests/test_distribution_scripts.py`、`reports/distribution.md`。
 
 <a id="t68"></a>
+
 ### T68 完成 App 资源打包与 ad-hoc 可运行包 · 修改时间 2026-12-06 04:22:33（Asia/Shanghai）
 
 - 状态：PASSED
@@ -292,6 +327,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/app_bundle.md`、`.build/macos-app/DaSheng.app`、验证脚本输出。
 
 <a id="t67"></a>
+
 ### T67 完成执行卡片、历史与设置页 · 修改时间 2026-12-06 04:07:00（Asia/Shanghai）
 
 - 状态：PASSED
@@ -308,6 +344,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/ui_events.md`、`reports/hud_spike.md`、Swift/Python 测试输出。
 
 <a id="t66"></a>
+
 ### T66 完成渐进权限页与菜单栏基础交互 · 修改时间 2026-12-06 04:02:22（Asia/Shanghai）
 
 - 状态：PASSED
@@ -323,6 +360,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：Swift 测试输出、`PermissionCenter.swift`、`SettingsView.swift`、`MenuBarView.swift`。
 
 <a id="t65"></a>
+
 ### T65 完成无焦点 HUD 与 SP-17 验证 · 修改时间 2026-12-06 04:00:47（Asia/Shanghai）
 
 - 状态：PASSED
@@ -339,6 +377,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/hud_spike.md`、Swift 测试输出、HUD 源码。
 
 <a id="t64"></a>
+
 ### T64 建立最小 SwiftUI 外壳与 Python headless 事件桥 · 修改时间 2026-12-06 03:57:11（Asia/Shanghai）
 
 - 状态：PASSED
@@ -355,6 +394,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`app_engine.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、文本注入协议输出。
 
 <a id="t63"></a>
+
 ### T63 定义 macOS App 架构与 UX 基线 · 修改时间 2026-12-06 03:49:37（Asia/Shanghai）
 
 - 状态：PASSED
@@ -370,6 +410,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/ARCHITECTURE.md`、`docs/UX.md`、`make test` 输出。
 
 <a id="t62"></a>
+
 ### T62 完成 macOS 原生界面与分发能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PENDING
@@ -381,6 +422,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：完成后按实际任务拆分创建独立 annotated tag。
 
 <a id="t61"></a>
+
 ### T61 完成性能、可观测与国际化验收 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PENDING
@@ -392,6 +434,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：完成后按实际任务拆分创建独立 annotated tag。
 
 <a id="t60"></a>
+
 ### T60 完成风险确认、审计与隐私能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PENDING
@@ -403,6 +446,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：完成后按实际任务拆分创建独立 annotated tag。
 
 <a id="t59"></a>
+
 ### T59 完成系统控制、App 适配与扩展能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PENDING
@@ -414,6 +458,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：完成后按实际任务拆分创建独立 annotated tag。
 
 <a id="t58"></a>
+
 ### T58 完成文字输入与语音编辑能力 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PENDING
@@ -425,6 +470,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：完成后按实际任务拆分创建独立 annotated tag。
 
 <a id="t57"></a>
+
 ### T57 完成语音采集、触发方式与会话状态机 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PENDING
@@ -436,6 +482,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：完成后按实际任务拆分创建独立 annotated tag。
 
 <a id="t55"></a>
+
 ### T55 回填现有任务的 PRD 需求编号 · 修改时间 2026-12-06 03:46:34（Asia/Shanghai）
 
 - 状态：PASSED
@@ -451,6 +498,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/TASKS.md`、PRD 与任务编号集合比对输出。
 
 <a id="t56"></a>
+
 ### T56 切换 whisper.cpp small 并移除 MLX 运行时 · 修改时间 2026-12-06 03:03:07（Asia/Shanghai）
 
 - 状态：PASSED
@@ -468,6 +516,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`main.py`、`requirements.txt`、`tests/test_transcription.py`、`models/whisper/ggml-small.bin`、真实转写输出。
 
 <a id="t31"></a>
+
 ### T31 建立 ASR 真实变体统一处理层 · 修改时间 2026-12-06 03:03:07（Asia/Shanghai）
 
 - 状态：PASSED
@@ -484,6 +533,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/fixtures/asr_variants.jsonl`、`tests/test_asr_normalize.py`、`tests/test_transcription.py`、真实 Whisper small 三句探针输出。
 
 <a id="t54"></a>
+
 ### T54 建立文档记录唯一性规则 · 修改时间 2026-12-06 02:23:12（Asia/Shanghai）
 
 - 状态：PASSED
@@ -501,6 +551,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`AGENTS.md`、`README.md`、`docs/DOCUMENTATION.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`。
 
 <a id="t53"></a>
+
 ### T53 清理等待清单中的已完成项 · 修改时间 2026-12-06 02:15:29（Asia/Shanghai）
 
 - 状态：PASSED
@@ -517,6 +568,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/WAITING_USER.md`、`make test` 输出、USS `check-state.py` 输出。
 
 <a id="t52"></a>
+
 ### T52 安全打开文件与文件夹 · 修改时间 2026-12-06 02:07:14（Asia/Shanghai）
 
 - 状态：PASSED
@@ -534,6 +586,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、产品负责人 2026-12-06 弹窗选择“已打开”。
 
 <a id="t50"></a>
+
 ### T50 撤销最近编排动作 · 修改时间 2026-12-06 01:41:46（Asia/Shanghai）
 
 - 状态：PASSED
@@ -552,6 +605,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_undo.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、真实音量恢复输出。
 
 <a id="t49"></a>
+
 ### T49 创建持久化语音别名 · 修改时间 2026-12-06 01:36:19（Asia/Shanghai）
 
 - 状态：PASSED
@@ -569,6 +623,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_alias_store.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、产品负责人 2026-12-06 弹窗确认。
 
 <a id="t48"></a>
+
 ### T48 运行指定快捷指令 · 修改时间 2026-12-06 01:30:53（Asia/Shanghai）
 
 - 状态：PASSED
@@ -586,6 +641,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_orchestration.py`、产品负责人 2026-12-06 弹窗确认执行。
 
 <a id="t47"></a>
+
 ### T47 浏览器搜索与网址打开 · 修改时间 2026-12-06 01:26:31（Asia/Shanghai）
 
 - 状态：PASSED
@@ -603,6 +659,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、产品负责人 2026-12-06 弹窗选择“已打开”。
 
 <a id="t30"></a>
+
 ### T30 安全打开应用 · 修改时间 2026-12-06 01:21:14（Asia/Shanghai）
 
 - 状态：PASSED
@@ -619,6 +676,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、产品负责人 2026-12-06 弹窗选择“已看到前台”。
 
 <a id="t46"></a>
+
 ### T46 校正等待清单与模型目录状态 · 修改时间 2026-12-06 01:12:40（Asia/Shanghai）
 
 - 状态：PASSED
@@ -633,6 +691,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：`task-t46-waiting-status-audit`
 
 <a id="t45"></a>
+
 ### T45 跨 App 搬运与编排验收 · 修改时间 2026-12-06 01:05:02（Asia/Shanghai）
 
 - 状态：PASSED
@@ -651,6 +710,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/orchestration.md`、`tests/test_cross_app.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t44"></a>
+
 ### T44 屏幕总结、解释与可溯源问答 · 修改时间 2026-12-06 01:02:37（Asia/Shanghai）
 
 - 状态：PASSED
@@ -668,6 +728,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_screen_context.py`、`tests/test_llm.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t43"></a>
+
 ### T43 多动作计划、澄清与高风险确认 · 修改时间 2026-12-06 01:00:07（Asia/Shanghai）
 
 - 状态：PASSED
@@ -686,6 +747,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/fixtures/orchestration_cases.json`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t42"></a>
+
 ### T42 单步执行器、校验与重试 · 修改时间 2026-12-06 00:56:56（Asia/Shanghai）
 
 - 状态：PASSED
@@ -702,6 +764,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_orchestration.py`、`docs/TEST-REPORT.md`
 
 <a id="t41"></a>
+
 ### T41 Vision OCR、脱敏与权限矩阵 · 修改时间 2026-12-06 00:28:05（Asia/Shanghai）
 
 - 状态：PASSED
@@ -722,6 +785,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/vision_ocr_spike.md`、`reports/permission_matrix.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`
 
 <a id="t40"></a>
+
 ### T40 ScreenCaptureKit 当前窗口截图与内容读取 · 修改时间 2026-12-06 00:24:27（Asia/Shanghai）
 
 - 状态：PASSED
@@ -741,6 +805,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/screencapturekit_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`
 
 <a id="t39"></a>
+
 ### T39 AppleEvents Automation 指定 App 控制 · 修改时间 2026-12-06 00:18:17（Asia/Shanghai）
 
 - 状态：PASSED
@@ -759,6 +824,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/appleevents_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`
 
 <a id="t38"></a>
+
 ### T38 Accessibility 窗口、选中文本与菜单能力 · 修改时间 2026-12-06 00:07:46（Asia/Shanghai）
 
 - 状态：PASSED
@@ -777,6 +843,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/accessibility_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`、`docs/superpowers/specs/2026-12-05-system-permissions-design.md`、`docs/superpowers/plans/2026-12-05-system-permissions.md`
 
 <a id="t36"></a>
+
 ### T36 补齐 Top 50 意图识别与覆盖 · 修改时间 2026-12-05 22:57:09（Asia/Shanghai）
 
 - 状态：PASSED
@@ -794,6 +861,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：`task-t36-top50-intent-coverage`（最终提交验证后创建）
 
 <a id="t35"></a>
+
 ### T35 SP-07 候选方案先行验证 · 修改时间 2026-12-05 21:48:04（Asia/Shanghai）
 
 - 状态：BLOCKED
@@ -806,6 +874,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 验证入口：`.venv/bin/python spikes/sp07_confirmation_probe.py`、`PYTHONPATH=reports/sp07-runtime/packages .venv/bin/python spikes/sp07_asr_probe.py --energy-end --threshold .45 --flush-ms 640`、`.venv/bin/python spikes/sp07_asr_probe.py --apple .38`。
 
 <a id="t33"></a>
+
 ### T33 实测快路径和 LLM 语音延迟 · 修改时间 2026-12-05 20:46:19（Asia/Shanghai）
 
 - 状态：PASSED
@@ -816,6 +885,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：`task-t33-speech-latency-benchmark`
 
 <a id="t34"></a>
+
 ### T34 恢复 macOS 本机朗读 · 修改时间 2026-12-05 20:30:44（Asia/Shanghai）
 
 - 状态：PASSED
@@ -825,6 +895,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：`task-t34-restore-macos-say`
 
 <a id="t32"></a>
+
 ### T32 切换本地语音识别与朗读模型 · 修改时间 2026-12-05 19:54:26（Asia/Shanghai）
 
 - 状态：PASSED
@@ -835,6 +906,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - Tag：`task-t32-local-speech-models`
 
 <a id="t29"></a>
+
 ### T29 朗读剪贴板与上一条回复 · 修改时间 2026-12-05 09:46:36（Asia/Shanghai）
 
 - 状态：PASSED
@@ -851,6 +923,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/superpowers/specs/2026-12-05-read-aloud-design.md`、`docs/superpowers/plans/2026-12-05-read-aloud.md`、`tests/test_pipeline.py`、`tests/test_speech.py`、`tests/test_transcription.py`、`docs/REVIEW.md`、`docs/LESSONS.md`、`docs/TEST-REPORT.md`、产品负责人复审复验回复。
 
 <a id="t28"></a>
+
 ### T28 增加连续会话与输出控制安全子集 · 修改时间 2026-12-05 08:52:57（Asia/Shanghai）
 
 - 状态：PASSED
@@ -867,6 +940,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_pipeline.py`、`docs/TEST-REPORT.md`、产品负责人 2026-12-05 聊天确认“通过”。
 
 <a id="t27"></a>
+
 ### T27 复审新增快捷指令与扩展安全项 · 修改时间 2026-12-05 06:32:18（Asia/Shanghai）
 
 - 状态：PASSED
@@ -882,6 +956,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/REVIEW.md`、`tests/test_fastpath.py`、`docs/TEST-REPORT.md`
 
 <a id="t26"></a>
+
 ### T26 增加快捷指令只读列表 · 修改时间 2026-12-05 06:24:45（Asia/Shanghai）
 
 - 状态：PASSED
@@ -898,6 +973,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t25"></a>
+
 ### T25 增加文件查找 kind 与时间过滤 · 修改时间 2026-12-05 06:23:10（Asia/Shanghai）
 
 - 状态：PASSED
@@ -913,6 +989,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`docs/TEST-REPORT.md`
 
 <a id="t24"></a>
+
 ### T24 增加 Wi-Fi SSID 只读查询 · 修改时间 2026-12-05 06:21:03（Asia/Shanghai）
 
 - 状态：PASSED
@@ -928,6 +1005,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`docs/TEST-REPORT.md`
 
 <a id="t23"></a>
+
 ### T23 审计安全自动化完成范围 · 修改时间 2026-12-05 02:38:45（Asia/Shanghai）
 
 - 状态：PASSED
@@ -943,6 +1021,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/SAFE-FEATURE-BACKLOG.md`、`docs/WAITING_USER.md`、`docs/REVIEW.md`、`docs/TEST-REPORT.md`
 
 <a id="t22"></a>
+
 ### T22 实现只读文件查找 · 修改时间 2026-12-05 02:30:11（Asia/Shanghai）
 
 - 状态：PASSED
@@ -958,6 +1037,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t21"></a>
+
 ### T21 实现通用快路径路由与系统状态查询 · 修改时间 2026-12-05 02:28:11（Asia/Shanghai）
 
 - 状态：PASSED
@@ -974,6 +1054,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t20"></a>
+
 ### T20 建立安全自动化功能范围矩阵 · 修改时间 2026-12-05 02:26:28（Asia/Shanghai）
 
 - 状态：PASSED
@@ -988,6 +1069,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/SAFE-FEATURE-BACKLOG.md`、`docs/superpowers/plans/2026-12-05-safe-macos-features.md`
 
 <a id="t19"></a>
+
 ### T19 增加音量快路径路由提示与漏命中护栏 · 修改时间 2026-12-05 02:11:23（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1004,6 +1086,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t18"></a>
+
 ### T18 固化文档一致性与任务级 tag 规则 · 修改时间 2026-12-05 02:01:46（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1019,6 +1102,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`docs/DOCUMENTATION.md`、本任务记录、tag 验证输出
 
 <a id="t17"></a>
+
 ### T17 修复 ASR 同音误识导致音量快路径漏命中 · 修改时间 2026-12-05 01:42:11（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1035,6 +1119,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/recording.txt`、`tests/test_fastpath.py`、`docs/LESSONS.md`
 
 <a id="t16"></a>
+
 ### T16 接入 3 条音量快路径 · 修改时间 2026-12-05 01:31:35（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1054,6 +1139,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TEST-REPORT.md`
 
 <a id="t15"></a>
+
 ### T15 验证 osascript 系统音量控制 spike · 修改时间 2026-12-05 01:25:45（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1069,6 +1155,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/volume_spike.md`
 
 <a id="t14"></a>
+
 ### T14 手动验收完整语音对话 · 修改时间 2026-12-05 00:47:19（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1082,6 +1169,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/recording.wav` 为 2026-12-05 00:46:27 生成的 5.69 秒、1 声道、16 kHz、Int16 录音；`reports/recording.txt` 内容为“您好 请用一句话介绍你自己”；产品负责人确认终端识别、助手回复和中文朗读均正常。
 
 <a id="t09"></a>
+
 ### T09 使用真实模型验收中文转写 · 修改时间 2026-12-05 00:44:44（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1095,6 +1183,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`models/ggml-small.bin`、`reports/asr-test.wav`、`reports/asr-test.txt`、本任务记录
 
 <a id="t13"></a>
+
 ### T13 增加完整语音链路回归 · 修改时间 2026-12-04 23:55:31（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1108,6 +1197,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_pipeline.py`、本任务记录
 
 <a id="t12"></a>
+
 ### T12 使用真实 Qwen Key 验收 LLM · 修改时间 2026-12-04 23:54:32（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1120,6 +1210,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：真实 `/models` 与 `/chat/completions` 调用结果、本任务记录
 
 <a id="t11"></a>
+
 ### T11 接入 OpenAI 兼容 LLM 配置 · 修改时间 2026-12-04 23:42:06（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1132,6 +1223,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`main.py`、`.env.example`、`tests/test_llm.py`、本任务记录
 
 <a id="t10"></a>
+
 ### T10 接入 macOS say 中文朗读 · 修改时间 2026-12-04 23:28:07（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1144,6 +1236,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`main.py`、`tests/test_speech.py`、`reports/say-test.aiff`、本任务记录
 
 <a id="t08"></a>
+
 ### T08 接入本地 whisper.cpp 转写 · 修改时间 2026-12-04 23:11:41（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1157,6 +1250,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`main.py`、`tests/test_transcription.py`、本任务记录
 
 <a id="t07"></a>
+
 ### T07 安装官方 whisper.cpp · 修改时间 2026-12-04 23:10:37（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1169,6 +1263,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：Homebrew 安装记录、`/opt/homebrew/bin/whisper-cli`、`third_party/README.md`
 
 <a id="t06"></a>
+
 ### T06 准备本地 whisper.cpp 与模型目录 · 修改时间 2026-12-04 22:53:46（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1181,6 +1276,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`models/README.md`、`third_party/README.md`、`.gitignore`
 
 <a id="t05"></a>
+
 ### T05 修复系统 Python 缺少项目依赖的启动错误 · 修改时间 2026-12-04 22:53:17（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1194,6 +1290,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`tests/test_launcher.py`、`main.py`、本任务记录
 
 <a id="t04"></a>
+
 ### T04 实现回车控制的最小麦克风录音 · 修改时间 2026-12-04 22:44:50（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1207,6 +1304,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`reports/recording.wav`、`.venv` 安装记录、`main.py`、`README.md`、本任务记录
 
 <a id="t03"></a>
+
 ### T03 创建可运行入口 · 修改时间 2026-12-04 22:34:06（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1219,6 +1317,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`main.py`、本任务记录、本轮 Git 提交历史
 
 <a id="t02"></a>
+
 ### T02 创建项目骨架 · 修改时间 2026-12-04 22:32:57（Asia/Shanghai）
 
 - 状态：PASSED
@@ -1231,6 +1330,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 证据：`.gitignore`、`requirements.txt`、`README.md`、本任务记录
 
 <a id="t01"></a>
+
 ### T01 建立 MVP-1 范围与项目规则 · 修改时间 2026-12-04 22:31:58（Asia/Shanghai）
 
 - 状态：PASSED

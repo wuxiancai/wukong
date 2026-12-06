@@ -51,6 +51,9 @@ install -m 755 \
 install -m 644 \
     "$ROOT/macos/DaShengApp/Resources/Info.plist" \
     "$CONTENTS/Info.plist"
+install -m 444 \
+    "$ROOT/macos/DaShengApp/Resources/HUDOrbSettings.json" \
+    "$RESOURCES/HUDOrbSettings.json"
 
 cp -R "$BUILD/pyinstaller-dist/dasheng-engine" "$RESOURCES/engine"
 mkdir -p "$RESOURCES/models/whisper"

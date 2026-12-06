@@ -1,79 +1,79 @@
+import AppKit
 import SwiftUI
 
 struct HUDView: View {
     @ObservedObject var engine: EngineClient
     @ObservedObject private var language = AppLanguageStore.shared
+    @State private var orbHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: engine.status.symbol)
-                    .foregroundStyle(engine.status.color)
-                    .accessibilityHidden(true)
-                Text(engine.status.title(language: language.language))
-                    .font(.headline)
+        VStack(spacing: 7) {
+            Button(action: performPrimaryAction) {
+                HUDOrbView(
+                    phase: orbPhase,
+                    audioLevel: engine.audioLevel,
+                    isHovered: orbHovered
+                )
+                .frame(width: 318, height: 258)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(primaryActionTitle)
+            .accessibilityLabel(primaryActionTitle)
+            .onHover { hovering in
+                orbHovered = hovering
+                if hovering {
+                    NSCursor.pointingHand.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+
+            HStack(spacing: 7) {
+                Text(orbPhase.title(language: language.language))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(orbPhase == .error ? .orange : .primary)
                 if engine.microphoneActive {
                     Label(
                         language.text("麦克风开启", "Microphone on"),
                         systemImage: "mic.fill"
                     )
-                        .font(.caption)
-                        .foregroundStyle(.blue)
+                    .font(.caption2)
+                    .foregroundStyle(.cyan)
                 }
-                Spacer()
-                Button {
-                    if engine.microphoneActive {
-                        engine.stopRecording()
-                    } else if engine.status == .thinking
-                        || engine.status == .speaking {
-                        engine.abort()
-                    } else {
-                        engine.startRecording()
-                    }
-                } label: {
-                    Image(
-                        systemName: engine.microphoneActive
-                            ? "stop.circle.fill"
-                            : engine.status == .thinking || engine.status == .speaking
-                                ? "xmark.circle.fill"
-                                : "mic.circle.fill"
-                    )
-                }
-                .buttonStyle(.plain)
-                .help(primaryActionTitle)
-                .accessibilityLabel(primaryActionTitle)
             }
 
             Text(
                 engine.transcript.isEmpty
-                    ? language.text(
-                        "按麦克风按钮开始说话",
-                        "Press the microphone button to speak"
-                    )
+                    ? orbPhase.prompt(language: language.language)
                     : engine.transcript
             )
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
                 .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
 
             if !engine.reply.isEmpty {
                 Text(engine.reply)
-                    .font(.system(size: 13))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 320)
             }
 
             if !engine.actions.isEmpty {
-                VStack(spacing: 6) {
+                VStack(spacing: 3) {
                     ForEach(engine.actions) { action in
                         ActionRow(action: action)
                     }
                 }
+                .frame(maxWidth: 330)
             }
 
             if let confirmation = engine.confirmation {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(spacing: 6) {
                     Label(
                         language.text(
                             "第 \(confirmation.index) 步需要确认",
@@ -81,13 +81,13 @@ struct HUDView: View {
                         ),
                         systemImage: "exclamationmark.shield.fill"
                     )
-                    .font(.headline)
+                    .font(.caption)
                     .foregroundStyle(.orange)
                     Text(confirmation.message)
                         .font(.caption)
                         .lineLimit(3)
+                        .multilineTextAlignment(.center)
                     HStack {
-                        Spacer()
                         Button(language.text("取消任务", "Cancel task"), role: .cancel) {
                             engine.cancelExecution()
                         }
@@ -99,10 +99,9 @@ struct HUDView: View {
                         }
                         .keyboardShortcut(.defaultAction)
                     }
+                    .controlSize(.small)
                 }
-                .padding(10)
-                .background(.orange.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(maxWidth: 330)
             }
 
             if engine.undoAvailable {
@@ -118,7 +117,8 @@ struct HUDView: View {
                     }
                     .buttonStyle(.link)
                 }
-                .padding(.horizontal, 2)
+                .font(.caption)
+                .frame(maxWidth: 330)
             }
 
             if let errorMessage = engine.errorMessage, !errorMessage.isEmpty {
@@ -126,19 +126,47 @@ struct HUDView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
                     .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 330)
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.top, 2)
+        .padding(.bottom, 12)
         .frame(width: 360)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(.white.opacity(0.16), lineWidth: 1)
-        }
-        .padding(1)
         .environment(\.dynamicTypeSize, dynamicTypeSize)
+    }
+
+    private var orbPhase: HUDOrbPhase {
+        if engine.status == .error {
+            return .error
+        }
+        if engine.isTranscribing {
+            return .recognizing
+        }
+        switch engine.status {
+        case .listening:
+            return .listening
+        case .thinking:
+            return .thinking
+        case .speaking:
+            return .speaking
+        case .error:
+            return .error
+        case .idle, .paused, .permissionNeeded:
+            return .idle
+        }
+    }
+
+    private func performPrimaryAction() {
+        if engine.microphoneActive {
+            engine.stopRecording()
+        } else if engine.status == .thinking || engine.status == .speaking {
+            engine.abort()
+        } else {
+            engine.startRecording()
+        }
     }
 
     private var primaryActionTitle: String {
@@ -168,7 +196,7 @@ private struct ActionRow: View {
     @ObservedObject private var language = AppLanguageStore.shared
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
@@ -188,10 +216,6 @@ private struct ActionRow: View {
                 .font(.caption2)
                 .foregroundStyle(color)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(.primary.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 7))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(action.description)，\(statusTitle)")
     }
