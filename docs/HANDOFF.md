@@ -1,11 +1,11 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 10:04:46（Asia/Shanghai）
+最后更新：2026-12-06 10:11:07（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和方案 B 自用分发。
-- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75 已修复时间查询漏命中；T76 已修复 UI intent 事件协议。
+- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - 最近完整回归：`make test` 通过，Python 282 项测试及 870 个子用例、Swift 13 项测试通过。
