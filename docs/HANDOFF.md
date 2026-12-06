@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 01:26:55（Asia/Shanghai）
+最后更新：2026-12-07 01:31:29（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -9,9 +9,9 @@
 - T88 已生成并迁入 [prd_v1.0.md](prd_v1.0.md)，T89 已建立冻结版/草案编号差异和 `F-00`–`F-36` 未回填清单，见 [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)；该文档不代替产品实现授权。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- T107 已修复历史重跑继承旧确认并吞掉新命令；新构建 App 已在待确认 R3 存在时通过 Computer Use 重跑复验，未执行锁屏。
-- T108 已从 T107 后的代码重建本机自用包；当前 ZIP SHA-256 为 `c537d0febfebf6b153a798bfd4a8ee41cda2b7f95c243545c9fc19412c45a38d`。
-- 最近完整回归：`make test` 通过，Python 345 项及 875 个子用例、Swift 28 项测试。
+- 当前 App 包含历史重跑清除旧确认、Thinking 超时本地进度提示；草案阈值为 3 秒，冻结版 `⟨F-13⟩` 仍未回填。
+- 当前自用 ZIP SHA-256 为 `71733ed7ae6a69bb0fd0cfa92a1123eefa7bb832adf69a371e1b3b619c115741`。
+- 最近完整回归：`make test` 通过，Python 345 项及 875 个子用例、Swift 29 项测试。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
 - 下一步：当前没有依赖已满足的自动开发项；先集中完成 T90/T92/T95–T99/T104/T105 的现场验收，T90 通过后再启动 T91/T93。

@@ -211,6 +211,20 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(AgentStatus.listening.symbol, "mic.fill")
     }
 
+    @MainActor
+    func testThinkingFeedbackAppearsAfterDelayAndClearsOnStateChange() async throws {
+        let client = EngineClient(thinkingFeedbackDelaySeconds: 0.01)
+
+        client.status = .thinking
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(client.thinkingFeedbackVisible)
+
+        client.status = .idle
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+    }
+
     func testAutoHideCanBeDisabled() {
         XCTAssertFalse(
             HUDVisibilityDetector.shouldHide(

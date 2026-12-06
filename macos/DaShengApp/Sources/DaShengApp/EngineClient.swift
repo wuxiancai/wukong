@@ -3,7 +3,11 @@ import Foundation
 
 @MainActor
 final class EngineClient: ObservableObject {
-    @Published var status: AgentStatus = .idle
+    @Published var status: AgentStatus = .idle {
+        didSet {
+            handleStatusChange(from: oldValue)
+        }
+    }
     @Published var engineReady = false
     @Published var transcript = ""
     @Published var reply = ""
@@ -21,6 +25,7 @@ final class EngineClient: ObservableObject {
     @Published var audioMid: Double = 0
     @Published var audioHigh: Double = 0
     @Published var isTranscribing = false
+    @Published var thinkingFeedbackVisible = false
     @Published var historyRetention: HistoryRetention
     @Published var cloudConsentEnabled: Bool
     let historyStore = HistoryStore()
@@ -35,9 +40,15 @@ final class EngineClient: ObservableObject {
     private var currentIntent = "未识别"
     private var currentTranscript = ""
     private var undoHideTask: Task<Void, Never>?
+    private var thinkingFeedbackTask: Task<Void, Never>?
+    private let thinkingFeedbackDelaySeconds: Double
     private static let cloudConsentKey = "DaSheng.cloudConsentEnabled"
 
-    init() {
+    init(thinkingFeedbackDelaySeconds: Double = 3) {
+        self.thinkingFeedbackDelaySeconds = max(
+            0,
+            thinkingFeedbackDelaySeconds
+        )
         historyRetention = historyStore.retention
         cloudConsentEnabled = UserDefaults.standard.bool(
             forKey: Self.cloudConsentKey
@@ -131,6 +142,7 @@ final class EngineClient: ObservableObject {
         isTranscribing = false
         status = .idle
         undoHideTask?.cancel()
+        thinkingFeedbackTask?.cancel()
     }
 
     func restart() {
@@ -468,6 +480,28 @@ final class EngineClient: ObservableObject {
             }
         default:
             break
+        }
+    }
+
+    private func handleStatusChange(from previous: AgentStatus) {
+        guard status == .thinking else {
+            thinkingFeedbackTask?.cancel()
+            thinkingFeedbackTask = nil
+            thinkingFeedbackVisible = false
+            return
+        }
+        guard previous != .thinking else {
+            return
+        }
+        thinkingFeedbackTask?.cancel()
+        thinkingFeedbackVisible = false
+        let delay = thinkingFeedbackDelaySeconds
+        thinkingFeedbackTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, self.status == .thinking else {
+                return
+            }
+            self.thinkingFeedbackVisible = true
         }
     }
 

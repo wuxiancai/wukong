@@ -27,9 +27,27 @@ T100 详细追问
 T101 云端超时与熔断
 T107 历史重跑清除待确认编排（T90 + T103）
 └─ T108 刷新本机自用包与校验指针
+T109 Thinking 超时进度反馈
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t109"></a>
+
+### T109 增加 Thinking 超时进度反馈 · 修改时间 2026-12-07 01:31:29（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-STATE-04
+- 范围：HUD 在真实 `thinking` 状态持续超过草案 3 秒后显示“仍在处理，请稍等”；离开该状态时立即取消并隐藏提示，不改变后端执行、超时或取消逻辑。
+- 明确不做：不把 3 秒写成冻结版 `⟨F-13⟩` 最终值；不使用假进度百分比；不伪造转写 token；不新增语音或网络请求。
+- 直接前置：无。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`HUDView.swift`、Swift 测试、`docs/UX.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/distribution.md`。
+- 验证入口：可缩短反馈阈值的 Swift 异步状态测试、`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`make package-local`。
+- 验证结果：`EngineClient` 在进入 `thinking` 时启动本地反馈计时，持续超过阈值后置位 HUD 提示；离开 `thinking` 时取消计时并立即隐藏，重复同值状态不会重启计时。定向 Swift 异步测试先因缺少参数和状态属性编译失败，实现后通过；完整 `make test` 通过 Python 345 项及 875 个子用例、Swift 29 项测试。
+- 产物验证：App 构建和签名验证通过；自用 ZIP 重建后 `unzip -t` 无错误。当前 SHA-256 为 `71733ed7ae6a69bb0fd0cfa92a1123eefa7bb832adf69a371e1b3b619c115741`，大小为 `463,635,890` 字节，约 442 MiB。
+- 未冒充实测：3 秒仍是草案机制值，冻结版 `⟨F-13⟩` 未回填；没有人工语音制造超过 3 秒的真实 Thinking 状态，现场视觉提示仍需后续真实长请求观察。
+- Tag：完成后创建 `task-t109-thinking-timeout-feedback`。
+- 完成时间：2026-12-07 01:31:29（Asia/Shanghai）
 
 <a id="t108"></a>
 

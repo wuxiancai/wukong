@@ -46,6 +46,24 @@ struct HUDView: View {
                 }
             }
 
+            if engine.thinkingFeedbackVisible {
+                Label(
+                    language.text(
+                        "仍在处理，请稍等",
+                        "Still working. Please wait."
+                    ),
+                    systemImage: "clock"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(
+                    language.text(
+                        "仍在处理，请稍等",
+                        "Still working. Please wait."
+                    )
+                )
+            }
+
             Text(
                 engine.transcript.isEmpty
                     ? orbPhase.prompt(language: language.language)
