@@ -197,7 +197,14 @@ final class EngineClient: ObservableObject {
     }
 
     func confirmExecution() {
-        submit("确认执行")
+        guard let current = confirmation else {
+            return
+        }
+        send(
+            type: "confirm_execution",
+            index: current.index,
+            token: current.token
+        )
         confirmation = nil
     }
 
@@ -224,7 +231,9 @@ final class EngineClient: ObservableObject {
         value: Bool? = nil,
         seconds: Int? = nil,
         volume: Int? = nil,
-        rate: Double? = nil
+        rate: Double? = nil,
+        index: Int? = nil,
+        token: String? = nil
     ) {
         guard let inputPipe else {
             return
@@ -235,7 +244,9 @@ final class EngineClient: ObservableObject {
             value: value,
             seconds: seconds,
             volume: volume,
-            rate: rate
+            rate: rate,
+            index: index,
+            token: token
         )
         guard let data = try? JSONEncoder().encode(command) else {
             return
@@ -366,7 +377,9 @@ final class EngineClient: ObservableObject {
                 }
                 confirmation = ConfirmationState(
                     index: index,
-                    message: event.message ?? "高风险操作等待确认"
+                    message: event.message ?? "高风险操作等待确认",
+                    risk: event.risk ?? "R2",
+                    token: event.token ?? ""
                 )
             }
         case "undo_available":

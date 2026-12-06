@@ -153,15 +153,228 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertTrue(first.waiting)
         self.assertEqual(calls, [])
         self.assertIn("第 1 步", first.message)
+        self.assertEqual(first.session.pending_kind, "confirm")
+        first_token = first.session.confirmation_token
+        self.assertTrue(first_token)
+        self.assertIn("风险：R3", first.message)
+        self.assertIn("动作=锁屏", first.message)
+        self.assertIn("语音确认无效", first.message)
 
-        second = continue_plan_session(first.session, "1", executor)
+        second = continue_plan_session(
+            first.session,
+            "确认执行",
+            executor,
+            confirmation_source="gui",
+            confirmation_token=first_token,
+        )
         self.assertTrue(second.waiting)
         self.assertEqual(calls, [1])
         self.assertIn("第 2 步", second.message)
+        self.assertNotEqual(second.session.confirmation_token, first_token)
 
-        done = continue_plan_session(second.session, "确认执行", executor)
+        done = continue_plan_session(
+            second.session,
+            "确认执行",
+            executor,
+            confirmation_source="gui",
+            confirmation_token=second.session.confirmation_token,
+        )
         self.assertTrue(done.success)
         self.assertEqual(calls, [1, 2])
+
+    def test_r3_voice_confirmation_is_rejected_without_unlocking_step(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("不应执行")
+
+        waiting = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    ),
+                )
+            ),
+            executor,
+        )
+
+        rejected = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="voice",
+            confirmation_token=waiting.session.confirmation_token,
+        )
+
+        self.assertTrue(rejected.waiting)
+        self.assertIsNotNone(rejected.session)
+        self.assertEqual(calls, [])
+        self.assertIn("语音确认无效", rejected.message)
+        self.assertEqual(
+            rejected.session.confirmation_token,
+            waiting.session.confirmation_token,
+        )
+
+    def test_r3_intent_cannot_be_downgraded_by_task_risk_field(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("不应执行")
+
+        waiting = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(
+                        1,
+                        "app.quit",
+                        {"app": "Notes"},
+                        "退出备忘录",
+                        "R1",
+                    ),
+                )
+            ),
+            executor,
+        )
+
+        self.assertIn("风险：R3", waiting.message)
+        rejected = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="voice",
+        )
+
+        self.assertTrue(rejected.waiting)
+        self.assertEqual(calls, [])
+        self.assertIn("语音确认无效", rejected.message)
+
+    def test_r3_gui_confirmation_requires_current_token_and_step(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("成功")
+
+        waiting = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    ),
+                )
+            ),
+            executor,
+        )
+
+        wrong_token = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="gui",
+            confirmation_token="wrong-token",
+        )
+        self.assertTrue(wrong_token.waiting)
+        self.assertEqual(calls, [])
+
+        wrong_index = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="gui",
+            confirmation_token=waiting.session.confirmation_token,
+            confirmation_step_index=2,
+        )
+        self.assertTrue(wrong_index.waiting)
+        self.assertEqual(calls, [])
+
+    def test_r3_gui_confirmation_token_is_consumed_once(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("成功")
+
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    1,
+                    "sys.power",
+                    {"action": "lock"},
+                    "锁屏",
+                    "R3",
+                ),
+                TaskStep(
+                    2,
+                    "app.quit",
+                    {"app": "Notes"},
+                    "退出备忘录",
+                    "R3",
+                ),
+            )
+        )
+        waiting = start_plan_session(plan, executor)
+        first_token = waiting.session.confirmation_token
+        second = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="gui",
+            confirmation_token=first_token,
+        )
+        self.assertTrue(second.waiting)
+        self.assertEqual(calls, [1])
+
+        replay = continue_plan_session(
+            second.session,
+            "确认执行",
+            executor,
+            confirmation_source="gui",
+            confirmation_token=first_token,
+        )
+        self.assertTrue(replay.waiting)
+        self.assertEqual(calls, [1])
+
+    def test_r2_explicit_voice_confirmation_remains_supported(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("成功")
+
+        waiting = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(
+                        1,
+                        "shortcut.run",
+                        {"name": "整理桌面"},
+                        "运行快捷指令 整理桌面",
+                        "R2",
+                    ),
+                )
+            ),
+            executor,
+        )
+        completed = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="voice",
+        )
+
+        self.assertTrue(completed.success)
+        self.assertEqual(calls, [1])
 
     def test_high_risk_step_can_be_cancelled(self) -> None:
         plan = TaskPlan(

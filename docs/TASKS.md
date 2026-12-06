@@ -25,6 +25,24 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
+<a id="t90"></a>
+
+### T90 实现 R3 纯语音不可绕过与关键参数复述 · 修改时间 2026-12-07 00:35:06（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-RISK-01、FR-RISK-02
+- 范围：确认来源分为 voice/terminal 与 GUI 按钮；R3 仅接受当前待确认步骤对应的 GUI 按钮命令，语音、手输文本和重放历史文本均不能确认；R2 保留明确语音确认；确认卡片复述动作、风险、关键参数和影响范围。
+- 明确不做：不放宽 R3 红线、不把“好/嗯/随便”当确认、不让 `submit_text` 单独携带 GUI 权限、不改其他风险等级。
+- 直接前置：T89。
+- 写入路径：`orchestration.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、`tests/test_orchestration.py`、`tests/test_app_engine.py`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：Python 与 Swift 定向测试、协议注入测试、`make test`。
+- 验证进展：已实现独立 `confirm_execution` 协议、一次性 token、当前步骤绑定、GUI 来源门禁和关键参数复述；`submit_text`、历史重跑和 voice/terminal 来源无法解锁 R3。风险级取声明值与意图推断值中的较高者，`app.quit` 误标 R1 也按 R3 处理。
+- 自动回归：定向 Python 102 项及 36 个子用例通过；新增降级防护后完整 `make test` 通过 Python 295 项及 871 个子用例、Swift 21 项测试；`scripts/build_macos_app.sh` 通过。
+- GUI 验证：Computer Use 已打开新构建 App、设置和“会话历史”窗口，可见“重跑”按钮；但历史行 AX 将“复制/重跑/删除”合并成行描述，坐标点击未生成 R3 卡片。没有观察到真实确认卡片和按钮点击结果，因此不标记通过。
+- 当前等待：产品负责人需要从历史重跑“音量调到30%，锁屏”；确认 HUD 显示 R3、动作和关键参数；先用语音说“确认执行”确认不执行且仍等待；再点击“确认执行”验证系统进入锁屏。完成后重新登录并报告结果。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`tests/test_orchestration.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`docs/ARCHITECTURE.md`、`docs/UX.md`、Computer Use 历史窗口与按钮截图、`make test`、`scripts/build_macos_app.sh`。
+
 <a id="t89"></a>
 
 ### T89 修正冻结版追溯、编号漂移与唯一指针 · 修改时间 2026-12-07 00:24:18（Asia/Shanghai）
@@ -142,20 +160,6 @@ T97 截图范围与保存位置
 - 验证入口：可注入时钟的 Python 超时测试、Swift 倒计时状态测试、`make test`。
 - 预期证据：14.9 秒仍等待、15.0 秒取消；过期确认不能恢复旧会话；界面倒计时归零后卡片关闭。
 - Tag：完成后创建 `task-t91-confirmation-timeout`。
-
-<a id="t90"></a>
-
-### T90 实现 R3 纯语音不可绕过与关键参数复述 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-RISK-01、FR-RISK-02
-- 范围：确认来源分为 voice/terminal 与 GUI 按钮；R3 仅接受当前待确认步骤对应的 GUI 按钮命令，语音、手输文本和重放历史文本均不能确认；R2 保留明确语音确认；确认卡片复述动作、风险、关键参数和影响范围。
-- 明确不做：不放宽 R3 红线、不把“好/嗯/随便”当确认、不让 `submit_text` 单独携带 GUI 权限、不改其他风险等级。
-- 直接前置：T89。
-- 写入路径：`orchestration.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、`tests/test_orchestration.py`、`tests/test_app_engine.py`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 验证入口：Python 与 Swift 定向测试、协议注入测试、`make test`。
-- 预期证据：voice/terminal 的“确认执行”对 R3 不执行；当前 GUI 按钮只确认当前步骤一次；模糊词、过期和错步令牌全部拒绝。
-- Tag：完成后创建 `task-t90-r3-gui-confirmation`。
 
 <a id="t88"></a>
 

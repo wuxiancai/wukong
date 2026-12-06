@@ -1,8 +1,15 @@
 import json
+from pathlib import Path
 
 import pytest
 
 import app_engine
+from orchestration import (
+    StepOutcome,
+    TaskPlan,
+    TaskStep,
+    start_plan_session,
+)
 
 
 def test_parse_command_accepts_object_with_type_and_id() -> None:
@@ -21,6 +28,90 @@ def test_parse_command_accepts_abort() -> None:
     )
 
     assert command.command_type == "abort"
+
+
+def test_engine_accepts_one_time_gui_confirmation_command() -> None:
+    command = app_engine.parse_command(
+        '{"id":"confirm","type":"confirm_execution",'
+        '"index":2,"token":"opaque-token"}'
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+
+    assert engine._dispatch(command)
+    queued = engine.commands.get_nowait()
+    assert queued.command_type == "confirm_execution"
+    assert queued.payload["index"] == 2
+    assert queued.payload["token"] == "opaque-token"
+
+
+def test_engine_passes_gui_confirmation_source_to_current_turn(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._pending_text = "确认执行"
+    engine._pending_confirmation_source = "gui"
+    engine._pending_confirmation_token = "opaque-token"
+    engine._pending_confirmation_step_index = 2
+
+    transcript = engine._transcribe_audio(Path("unused.wav"))
+
+    assert transcript == "确认执行"
+    assert engine._session_state.confirmation_source == "gui"
+    assert engine._session_state.confirmation_token == "opaque-token"
+    assert engine._session_state.confirmation_step_index == 2
+    assert events[-1] == (
+        "transcript",
+        {"text": "确认执行", "final": True},
+    )
+
+
+def test_confirmation_event_exposes_risk_summary_and_token(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    monkeypatch.setattr(
+        app_engine,
+        "_original_present_orchestration",
+        lambda progress, state, *, label: None,
+    )
+    waiting = start_plan_session(
+        TaskPlan(
+            (
+                TaskStep(
+                    1,
+                    "sys.power",
+                    {"action": "lock"},
+                    "锁屏",
+                    "R3",
+                ),
+            )
+        ),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+
+    engine._present_orchestration(
+        waiting,
+        app_engine.main.SessionState(),
+        label="测试确认",
+    )
+
+    confirmation = next(
+        fields
+        for event_type, fields in events
+        if event_type == "confirmation_required"
+    )
+    assert confirmation["index"] == 1
+    assert confirmation["risk"] == "R3"
+    assert confirmation["summary"] == "动作=锁屏"
+    assert confirmation["token"] == waiting.session.confirmation_token
 
 
 @pytest.mark.parametrize(

@@ -78,10 +78,15 @@ struct HUDView: View {
             if let confirmation = engine.confirmation {
                 VStack(spacing: 6) {
                     Label(
-                        language.text(
-                            "第 \(confirmation.index) 步需要确认",
-                            "Step \(confirmation.index) needs confirmation"
-                        ),
+                        confirmation.risk == "R3"
+                            ? language.text(
+                                "第 \(confirmation.index) 步 · R3 GUI 强确认",
+                                "Step \(confirmation.index) · R3 GUI confirmation"
+                            )
+                            : language.text(
+                                "第 \(confirmation.index) 步需要确认",
+                                "Step \(confirmation.index) needs confirmation"
+                            ),
                         systemImage: "exclamationmark.shield.fill"
                     )
                     .font(.caption)

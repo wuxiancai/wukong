@@ -22,6 +22,7 @@ import main
 import barge_in
 import fastpath
 import permissions
+from orchestration import render_confirmation_summary
 
 
 EVENT_STREAM: TextIO = sys.stdout
@@ -172,6 +173,9 @@ class HeadlessEngine:
         self._current_intent: dict[str, Any] | None = None
         self._current_reply = ""
         self._speech_rate = 1.0
+        self._pending_confirmation_source = "voice"
+        self._pending_confirmation_token: str | None = None
+        self._pending_confirmation_step_index: int | None = None
 
     def run(self) -> int:
         configure_resource_paths()
@@ -225,6 +229,7 @@ class HeadlessEngine:
             "start_recording",
             "stop_recording",
             "submit_text",
+            "confirm_execution",
             "abort",
         }:
             text = command.payload.get("text")
@@ -237,6 +242,26 @@ class HeadlessEngine:
                     )
                     return True
                 self._pending_text = text.strip()
+                self._pending_confirmation_source = "terminal"
+            if command_type == "confirm_execution":
+                index = command.payload.get("index")
+                token = command.payload.get("token")
+                if (
+                    not isinstance(index, int)
+                    or isinstance(index, bool)
+                    or not isinstance(token, str)
+                    or not token
+                ):
+                    emit_event(
+                        "error",
+                        code="INVALID_CONFIRMATION",
+                        message="confirm_execution 需要整数 index 和非空 token",
+                    )
+                    return True
+                self._pending_text = "确认执行"
+                self._pending_confirmation_source = "gui"
+                self._pending_confirmation_token = token
+                self._pending_confirmation_step_index = index
             if command_type == "abort":
                 self._session_state.pending_orchestration = None
                 emit_event("state", value="idle")
@@ -395,9 +420,16 @@ class HeadlessEngine:
                 text = command.payload.get("text")
                 if isinstance(text, str) and text.strip():
                     self._pending_text = text.strip()
+                    self._pending_confirmation_source = "terminal"
                     return output_path
                 continue
+            if command.command_type == "confirm_execution":
+                self._pending_confirmation_source = "gui"
+                self._pending_confirmation_token = command.payload.get("token")
+                self._pending_confirmation_step_index = command.payload.get("index")
+                return output_path
             if command.command_type == "start_recording":
+                self._pending_confirmation_source = "voice"
                 break
             if command.command_type == "abort":
                 raise EngineAbort("操作已取消")
@@ -500,6 +532,18 @@ class HeadlessEngine:
             emit_event("transcribing", active=False)
         emit_event("transcript", text=transcript, final=True)
         self._current_transcript = transcript
+        self._session_state.confirmation_source = (
+            self._pending_confirmation_source
+        )
+        self._session_state.confirmation_token = (
+            self._pending_confirmation_token
+        )
+        self._session_state.confirmation_step_index = (
+            self._pending_confirmation_step_index
+        )
+        self._pending_confirmation_source = "voice"
+        self._pending_confirmation_token = None
+        self._pending_confirmation_step_index = None
         return transcript
 
     def _respond(
@@ -547,9 +591,13 @@ class HeadlessEngine:
                 pending_step_index=session.pending_step_index,
             )
             if session.pending_kind == "confirm":
+                step = session.plan.steps[session.pending_step_index - 1]
                 emit_event(
                     "confirmation_required",
                     index=session.pending_step_index,
+                    risk=step.risk,
+                    token=session.confirmation_token,
+                    summary=render_confirmation_summary(step),
                     message=progress.message,
                 )
         if progress.undo_snapshots:

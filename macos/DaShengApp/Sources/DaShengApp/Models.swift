@@ -94,6 +94,8 @@ struct EngineCommand: Codable, Equatable {
     var seconds: Int?
     var volume: Int?
     var rate: Double?
+    var index: Int?
+    var token: String?
 
     init(
         id: String = UUID().uuidString,
@@ -102,7 +104,9 @@ struct EngineCommand: Codable, Equatable {
         value: Bool? = nil,
         seconds: Int? = nil,
         volume: Int? = nil,
-        rate: Double? = nil
+        rate: Double? = nil,
+        index: Int? = nil,
+        token: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -111,6 +115,8 @@ struct EngineCommand: Codable, Equatable {
         self.seconds = seconds
         self.volume = volume
         self.rate = rate
+        self.index = index
+        self.token = token
     }
 }
 
@@ -143,6 +149,7 @@ struct EngineEvent: Decodable, Equatable {
     let bass: Double?
     let mid: Double?
     let high: Double?
+    let token: String?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -173,6 +180,7 @@ struct EngineEvent: Decodable, Equatable {
         case bass
         case mid
         case high
+        case token
     }
 }
 
@@ -200,6 +208,8 @@ struct HUDAction: Identifiable, Equatable {
 struct ConfirmationState: Equatable {
     let index: Int
     let message: String
+    let risk: String
+    let token: String
 }
 
 struct HistoryEntry: Identifiable, Codable, Equatable {

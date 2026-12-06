@@ -160,6 +160,9 @@ class SessionState:
     pending_read_text: str | None = None
     pending_orchestration: OrchestrationSession | None = None
     last_undo: UndoRecord | None = None
+    confirmation_source: str = "voice"
+    confirmation_token: str | None = None
+    confirmation_step_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -882,10 +885,19 @@ def run_voice_turn(state: SessionState) -> bool:
         intent_match = match_intent(working_transcript)
 
     if state.pending_orchestration is not None:
+        confirmation_source = state.confirmation_source
+        confirmation_token = state.confirmation_token
+        confirmation_step_index = state.confirmation_step_index
+        state.confirmation_source = "voice"
+        state.confirmation_token = None
+        state.confirmation_step_index = None
         progress = continue_plan_session(
             state.pending_orchestration,
             working_transcript,
             orchestration_executor(state.pending_orchestration),
+            confirmation_source=confirmation_source,
+            confirmation_token=confirmation_token,
+            confirmation_step_index=confirmation_step_index,
         )
         present_orchestration(progress, state, label="继续多步编排")
         return True

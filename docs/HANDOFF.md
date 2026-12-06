@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 00:24:18（Asia/Shanghai）
+最后更新：2026-12-07 00:35:06（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -9,10 +9,10 @@
 - T88 已生成并迁入 [prd_v1.0.md](prd_v1.0.md)，T89 已建立冻结版/草案编号差异和 `F-00`–`F-36` 未回填清单，见 [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)；该文档不代替产品实现授权。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 287 项测试及 871 个子用例、Swift 20 项测试通过；`scripts/build_macos_app.sh` 和 `scripts/verify_macos_app.sh` 通过。
+- 最近完整回归：`make test` 通过，Python 295 项测试及 871 个子用例、Swift 21 项测试通过；`scripts/build_macos_app.sh` 通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 下一步：执行 T90 R3 GUI 强确认；再按依赖执行 T91、T93、T94、T92，之后推进 T95–T97。T51/T84 等待产品负责人决定接受约 2 秒延迟降级，或批准 AEC/真正流式 ASR 核心改造。
+- 下一步：执行 T92 安全输入与锁屏拒执；T90 已实现协议与自动回归，但真实 R3 卡片和按钮仍需产品负责人操作，因此 T91/T93/T94 暂不启动。之后推进 T95–T97。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

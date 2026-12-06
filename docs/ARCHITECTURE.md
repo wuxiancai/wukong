@@ -40,11 +40,12 @@ engine 崩溃或管道断开时，主进程停止音频、关闭确认状态并�
 ```json
 {"id":"c1","type":"start_recording"}
 {"id":"c2","type":"stop_recording"}
-{"id":"c3","type":"submit_text","text":"确认执行"}
+{"id":"c3","type":"submit_text","text":"现在几点"}
 {"id":"c4","type":"set_muted","value":true}
 {"id":"c5","type":"set_speech_rate","value":1.0}
 {"id":"c6","type":"pause_microphone","seconds":900}
 {"id":"c7","type":"shutdown"}
+{"id":"c8","type":"confirm_execution","index":2,"token":"opaque-one-time-token"}
 ```
 
 engine 事件：
@@ -59,7 +60,7 @@ engine 事件：
 {"type":"assistant_reply","text":"已打开 Terminal"}
 {"type":"action_started","index":1,"description":"打开 Terminal","status":"running"}
 {"type":"action_finished","index":1,"status":"success","message":"已打开"}
-{"type":"confirmation_required","index":2,"description":"运行快捷指令","risk":"R2"}
+{"type":"confirmation_required","index":2,"risk":"R3","token":"opaque-one-time-token","summary":"目标=备忘录","message":"第 2 步需要确认"}
 {"type":"undo_available","label":"最近编排"}
 {"type":"error","code":"ENGINE_ERROR","message":"..."}
 ```
@@ -69,6 +70,7 @@ engine 事件：
 - 每行必须是完整 UTF-8 JSON 对象。
 - `id` 只用于请求关联；事件允许没有 `id`。
 - 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
+- `confirm_execution` 只接受当前 `confirmation_required` 返回的步骤号和一次性 token；`submit_text`、历史重跑和语音确认不得携带 GUI 授权。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
 - `audio_level` 是录音回调计算的真实麦克风电平，限定在 0–1，约每 60ms 最多发送一次；停止录音时发送 0。
 - 日志不能包含录音、剪贴板正文、API Key 或未脱敏屏幕内容。
@@ -155,7 +157,8 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 ## 不变量
 
 - UI 不能绕过现有执行器直接调用系统命令。
-- 高风险步骤必须经现有确认状态；点击确认卡片等价于向 engine 提交明确确认文本。
+- 高风险步骤必须经现有确认状态；R3 点击确认卡片发送 `confirm_execution`，R2 可使用语音明确确认或 HUD 按钮。
+- R2/R3 确认卡片必须复述风险级、关键参数和影响范围；R3 的一次性 token 在对应步骤执行前消费，不能跨步骤或重放。
 - 原始音频只用于一次本地转写，完成后删除。
 - 未脱敏屏幕文本不进入 UI 历史或 LLM。
 - App Sandbox 始终关闭；Hardened Runtime 始终开启。

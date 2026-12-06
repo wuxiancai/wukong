@@ -27,6 +27,23 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(object["volume"] as? Int, 35)
     }
 
+    func testCommandEncodingIncludesGuiConfirmationProof() throws {
+        let command = EngineCommand(
+            type: "confirm_execution",
+            index: 2,
+            token: "opaque-token"
+        )
+        let data = try JSONEncoder().encode(command)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+
+        XCTAssertEqual(object["type"] as? String, "confirm_execution")
+        XCTAssertEqual(object["index"] as? Int, 2)
+        XCTAssertEqual(object["token"] as? String, "opaque-token")
+        XCTAssertNil(object["text"])
+    }
+
     func testEngineEventDecodesTranscript() throws {
         let data = #"{"type":"transcript","text":"开个终端","final":true}"#
             .data(using: .utf8)!
@@ -268,7 +285,7 @@ final class ProtocolTests: XCTestCase {
         let confirmation = try JSONDecoder().decode(
             EngineEvent.self,
             from: Data(
-                #"{"type":"confirmation_required","index":1,"message":"确认执行？"}"#
+                #"{"type":"confirmation_required","index":1,"risk":"R3","token":"opaque-token","message":"确认执行？"}"#
                     .utf8
             )
         )
@@ -279,6 +296,8 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(client.actions.count, 1)
         XCTAssertEqual(client.actions.first?.status, "waiting_confirmation")
         XCTAssertEqual(client.confirmation?.message, "确认执行？")
+        XCTAssertEqual(client.confirmation?.risk, "R3")
+        XCTAssertEqual(client.confirmation?.token, "opaque-token")
     }
 
     @MainActor

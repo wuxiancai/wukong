@@ -389,7 +389,7 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成：2/2 步全部通过校验", rendered)
         speak.assert_called_once_with("任务全部完成")
 
-    def test_multi_action_high_risk_step_pauses_and_resumes(self) -> None:
+    def test_r3_voice_confirmation_does_not_execute_pending_step(self) -> None:
         executor = Mock(
             side_effect=lambda step, shared: StepOutcome.success(
                 f"{step.description}完成"
@@ -423,15 +423,20 @@ class PipelineTest(unittest.TestCase):
             self.assertIsNotNone(state.pending_orchestration)
             self.assertIn("第 2 步", first_output.getvalue())
             self.assertIn("确认执行", first_output.getvalue())
+            first_token = state.pending_orchestration.confirmation_token
 
             second_output = io.StringIO()
             with redirect_stdout(second_output):
                 main.run_voice_turn(state)
 
-        self.assertIsNone(state.pending_orchestration)
-        self.assertEqual(executor.call_count, 2)
+        self.assertIsNotNone(state.pending_orchestration)
+        self.assertEqual(
+            state.pending_orchestration.confirmation_token,
+            first_token,
+        )
+        self.assertEqual(executor.call_count, 1)
         self.assertIn("继续多步编排", second_output.getvalue())
-        self.assertIn("任务完成：2/2", second_output.getvalue())
+        self.assertIn("语音确认无效", second_output.getvalue())
         chat.assert_not_called()
 
     def test_screen_qa_uses_screen_context_without_generic_chat(self) -> None:

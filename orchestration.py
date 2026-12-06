@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import secrets
 from typing import Callable, Mapping, Protocol, Sequence
 
 
 MAX_STEPS = 5
+RISK_ORDER = {"R0": 0, "R1": 1, "R2": 2, "R3": 3}
 HIGH_RISK_INTENTS = frozenset(
     {
         "app.quit",
@@ -118,6 +120,8 @@ class OrchestrationSession:
     pending_options: tuple[ClarificationOption, ...] = ()
     clarification_used: bool = False
     approved_step_index: int | None = None
+    confirmation_token: str | None = None
+    confirmation_step_index: int | None = None
     undo_snapshots: list[Mapping[str, object]] = field(default_factory=list)
 
 
@@ -211,6 +215,73 @@ def _step_risk(intent: str) -> str:
     }:
         return "R0"
     return "R1"
+
+
+def _requires_confirmation(step: TaskStep) -> bool:
+    return step.risk in {"R2", "R3"} or step.intent in HIGH_RISK_INTENTS
+
+
+def _effective_step_risk(step: TaskStep) -> str:
+    stored = step.risk if step.risk in RISK_ORDER else "R1"
+    inferred = _step_risk(step.intent)
+    return max((stored, inferred), key=RISK_ORDER.__getitem__)
+
+
+def _normalize_plan_risk(plan: TaskPlan) -> TaskPlan:
+    return TaskPlan(
+        tuple(
+            replace(step, risk=_effective_step_risk(step))
+            for step in plan.steps
+        )
+    )
+
+
+PARAMETER_LABELS = {
+    "action": "动作",
+    "value": "数值",
+    "state": "状态",
+    "app": "App",
+    "name": "名称",
+    "destination": "目标",
+    "target": "目标",
+    "alias": "口令",
+    "rule": "规则",
+    "pattern": "匹配",
+    "location": "位置",
+    "mode": "方式",
+}
+PRIVATE_PARAMETER_KEYS = frozenset(
+    {"original_text", "source_text", "transformed_text"}
+)
+PARAMETER_VALUE_LABELS = {
+    "lock": "锁屏",
+    "sleep": "睡眠",
+    "display_off": "关闭显示器",
+    "on": "开启",
+    "off": "关闭",
+    "dark": "深色",
+    "light": "浅色",
+}
+
+
+def render_confirmation_summary(step: TaskStep) -> str:
+    """只复述确认所需的关键参数，排除正文和内部字段。"""
+    rendered: list[str] = []
+    for key, value in step.slots.items():
+        if key in PRIVATE_PARAMETER_KEYS or key.startswith("_"):
+            continue
+        if value is None or isinstance(value, (dict, list, tuple, set)):
+            continue
+        text = str(value).strip()
+        if not text:
+            continue
+        label = PARAMETER_LABELS.get(key, key)
+        text = PARAMETER_VALUE_LABELS.get(text, text)
+        rendered.append(f"{label}={text}")
+    if not rendered:
+        return "无额外参数"
+    summary = "；".join(rendered)
+    return summary if len(summary) <= 240 else summary[:237] + "..."
 
 
 def _describe_step(intent: str, slots: Mapping[str, object]) -> str:
@@ -383,18 +454,31 @@ def _advance_session(
 ) -> OrchestrationProgress:
     while session.cursor < len(session.plan.steps):
         step = session.plan.steps[session.cursor]
-        if step.intent in HIGH_RISK_INTENTS and (
+        if _requires_confirmation(step) and (
             session.approved_step_index != step.index
         ):
             session.pending_kind = "confirm"
             session.pending_step_index = step.index
+            session.confirmation_step_index = step.index
+            session.confirmation_token = secrets.token_urlsafe(24)
             session.pending_options = (
                 ClarificationOption("确认执行", "confirm"),
                 ClarificationOption("取消任务", "cancel"),
             )
+            summary = render_confirmation_summary(step)
+            if step.risk == "R3":
+                instruction = (
+                    "R3 必须在 HUD 中点击“确认执行”，语音确认无效。"
+                )
+            else:
+                instruction = "请明确回复“确认执行”或在 HUD 中确认。"
             return _render_waiting(
                 session,
-                f"第 {step.index} 步“{step.description}”属于高风险操作，是否执行？",
+                (
+                    f"第 {step.index} 步“{step.description}”属于高风险操作，"
+                    f"风险：{step.risk}。"
+                    f"关键参数：{summary}。{instruction}"
+                ),
             )
 
         result = _execute_step_with_retry(
@@ -404,6 +488,8 @@ def _advance_session(
             max_retries=max_retries,
         )
         session.approved_step_index = None
+        session.confirmation_token = None
+        session.confirmation_step_index = None
         if not (result.outcome.ok and result.outcome.validated):
             completed = tuple(session.completed)
             remaining = session.plan.steps[session.cursor + 1 :]
@@ -443,6 +529,7 @@ def start_plan_session(
     *,
     max_retries: int = 1,
 ) -> OrchestrationProgress:
+    plan = _normalize_plan_risk(plan)
     session = OrchestrationSession(plan=plan)
     document_step = next(
         (
@@ -531,6 +618,8 @@ def _stop_session(
     session: OrchestrationSession,
     message: str,
 ) -> OrchestrationProgress:
+    session.confirmation_token = None
+    session.confirmation_step_index = None
     completed = (
         "；".join(
             f"{item.step.index}. {item.step.description}"
@@ -552,6 +641,9 @@ def continue_plan_session(
     executor: StepExecutor,
     *,
     max_retries: int = 1,
+    confirmation_source: str = "voice",
+    confirmation_token: str | None = None,
+    confirmation_step_index: int | None = None,
 ) -> OrchestrationProgress:
     if session.pending_kind is None:
         raise ValueError("当前没有等待用户输入的编排")
@@ -577,7 +669,27 @@ def continue_plan_session(
     if session.pending_kind == "confirm":
         if session.pending_step_index is None:
             return _stop_session(session, "高风险步骤状态无效，任务已停止")
+        target = session.plan.steps[session.pending_step_index - 1]
+        if target.risk == "R3" and (
+            confirmation_source != "gui"
+            or confirmation_token != session.confirmation_token
+            or (
+                confirmation_step_index is not None
+                and confirmation_step_index != target.index
+            )
+        ):
+            summary = render_confirmation_summary(target)
+            return _render_waiting(
+                session,
+                (
+                    f"R3 高风险操作只接受当前 HUD 确认卡片的一次性按钮确认。"
+                    f"当前步骤：{target.index}，风险：R3，关键参数：{summary}。"
+                    "语音确认无效，任务仍在等待确认。"
+                ),
+            )
         session.approved_step_index = session.pending_step_index
+        session.confirmation_token = None
+        session.confirmation_step_index = None
         session.pending_kind = None
         session.pending_step_index = None
         session.pending_options = ()
@@ -606,6 +718,8 @@ def continue_plan_session(
         session.pending_kind = None
         session.pending_step_index = None
         session.pending_options = ()
+        session.confirmation_token = None
+        session.confirmation_step_index = None
         return _advance_session(
             session,
             executor,
