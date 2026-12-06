@@ -354,6 +354,29 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已切换到下一首")
 
+    def test_screenshot_command_executes_without_llm(self) -> None:
+        self.screen_capture_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已截取整个屏幕并复制到剪贴板",
+            speech_text="已截取整个屏幕并复制到剪贴板",
+            kind="screen_capture",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="截全屏"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("已截取整个屏幕并复制到剪贴板")
+
     def test_fuzzy_appearance_command_requests_repeat_without_app_open_or_llm(self) -> None:
         with (
             patch.object(

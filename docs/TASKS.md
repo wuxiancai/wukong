@@ -25,6 +25,38 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
+<a id="t98"></a>
+
+### T98 将语速设置应用到真实本地朗读 · 修改时间 2026-12-07 00:45:48（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-VOICE-02
+- 范围：把现有 0.8–1.6 语速偏好接入 `say -r` 实际朗读，并让主链路与 headless engine 使用同一换算；保留默认语速作为未设置值。
+- 明确不做：不把 0.8–1.6 或基准词速写成冻结版 `⟨F-16⟩` 数值；不引入流式 TTS、不更换 Tingting 音色、不新增依赖。
+- 直接前置：无。
+- 写入路径：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：定向 pytest、真实 `say` 听感、`make test`。
+- 预期证据：0.8/1.0/1.6 生成稳定且有界的 `say -r` 参数；非法值不进入命令；真实慢速/标准/快速听感由产品负责人确认。
+- 人工依赖：真实语速听感和可理解度需要产品负责人确认，代码完成后登记 `WAITING_USER`。
+- Tag：完成后创建 `task-t98-speech-rate-apply`。
+
+<a id="t97"></a>
+
+### T97 实现截图范围、保存位置与失败降级 · 修改时间 2026-12-07 00:45:30（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-06、FR-CTX-02
+- 范围：补齐全屏、当前窗口和用户选区截图；默认当前窗口并复制到剪贴板；显式指定桌面、下载或文稿时保存为 PNG；选区取消和权限失败有明确降级。
+- 明确不做：不后台录屏、不默认全屏捕获、不覆盖已有文件、不保存未脱敏窗口正文、不绕过屏幕录制权限。
+- 直接前置：无；复用 T40 的 ScreenCaptureKit 权限和临时文件清理。
+- 写入路径：`permissions.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`tests/fixtures/intent_cases.json`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证入口：定向 pytest、选区取消 fixture、保存目录临时 fixture、`make test`。
+- 验证进展：未指定范围时改为当前窗口；全屏和选区使用固定 `/usr/sbin/screencapture` 参数；截图先写入 0600 临时 PNG，再复制剪贴板或原子移动到目标目录；目标目录不支持、目录缺失、用户取消和空文件均安全失败；文件名冲突自动追加序号。
+- 验证结果：截图与意图定向测试 7 项通过；`make test` 通过 Python 318 项及 875 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
+- 当前等待：产品负责人需要真实执行并检查：当前窗口截图到剪贴板、全屏保存到桌面、拖选区域后保存、按 Esc 取消选区不产生文件；同时确认屏幕录制权限撤销后的中文降级。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`permissions.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`make test`。
+
 <a id="t96"></a>
 
 ### T96 实现系统媒体播放控制 · 修改时间 2026-12-07 00:42:46（Asia/Shanghai）
@@ -110,21 +142,6 @@ T97 截图范围与保存位置
 - Tag：`task-t89-frozen-prd-traceability`
 - 证据：`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`make test` 输出。
 - 完成时间：2026-12-07 00:24:18（Asia/Shanghai）
-
-<a id="t97"></a>
-
-### T97 实现截图范围、保存位置与失败降级 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-SYS-06、FR-CTX-02
-- 范围：补齐全屏、当前窗口和用户选区截图；用户明确给出桌面、下载或文稿目录时保存为 PNG，未给位置时保持复制到剪贴板；读取或保存前显示目标范围。
-- 明确不做：不后台录屏、不默认全屏捕获、不覆盖已有文件、不保存未脱敏窗口正文、不绕过屏幕录制权限。
-- 直接前置：无；复用 T40 的 ScreenCaptureKit 权限和临时文件清理。
-- 写入路径：`permissions.py`、`native/permission_helper.swift`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/UX.md`、`docs/TEST-REPORT.md`。
-- 验证入口：相关 Python 和 Swift fixture 测试、真实屏幕权限预检、`make test`。
-- 预期证据：三种范围分别生成正确目标；选区取消和保存失败不产生残留文件；权限缺失返回可执行中文降级。
-- 人工依赖：真实选区需要产品负责人用鼠标完成，真实验收时登记 `WAITING_USER`。
-- Tag：完成后创建 `task-t97-screenshot-scopes`。
 
 <a id="t94"></a>
 

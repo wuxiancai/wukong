@@ -41,6 +41,21 @@ class IntentMatcherTest(unittest.TestCase):
         self.assertEqual(match.intent, "sys.status.query")
         self.assertEqual(match.slots["target"], "time")
 
+    def test_screenshot_defaults_to_window_and_parses_destination(self) -> None:
+        default = intent_matcher.match_intent("截个图")
+        scoped = intent_matcher.match_intent("截取当前窗口保存到桌面")
+        full = intent_matcher.match_intent("截全屏保存到剪贴板")
+
+        self.assertIsNotNone(default)
+        self.assertIsNotNone(scoped)
+        self.assertIsNotNone(full)
+        assert default is not None and scoped is not None and full is not None
+        self.assertEqual(default.slots["scope"], "window")
+        self.assertEqual(scoped.slots["scope"], "window")
+        self.assertEqual(scoped.slots["destination"], "Desktop")
+        self.assertEqual(full.slots["scope"], "full")
+        self.assertEqual(full.slots["destination"], "clipboard")
+
     def test_negative_cases_do_not_match(self) -> None:
         for case in self.cases:
             for negative in case["negatives"]:

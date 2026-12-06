@@ -1,6 +1,6 @@
 # Top 50 意图覆盖报告
 
-生成时间：2026-12-07 00:42:42 +0800（Asia/Shanghai）
+生成时间：2026-12-07 00:45:25 +0800（Asia/Shanghai）
 
 ## 范围
 
@@ -30,7 +30,7 @@
 | 06 | L1 | `sys.network.wifi` | Wi-Fi 开关 | COMPLETE | 仅识别，不执行 | R016 | 5 | 2 | 6 | 8 |
 | 07 | L1 | `sys.network.bluetooth` | 蓝牙开关 | COMPLETE | 仅识别，不执行 | R017 | 5 | 2 | 6 | 8 |
 | 08 | L1 | `sys.focus.set` | 专注模式 | COMPLETE | 仅识别，不执行 | R018-R019 | 5 | 2 | 6 | 8 |
-| 09 | L1 | `sys.screenshot` | 截图 | COMPLETE | 仅识别，不执行 | R020-R021 | 5 | 2 | 6 | 8 |
+| 09 | L1 | `sys.screenshot` | 截图 | COMPLETE | 已接入现有执行 | R020-R021 | 5 | 2 | 6 | 8 |
 | 10 | L1 | `sys.power` | 电源与锁屏 | COMPLETE | 仅识别，不执行 | R022 | 5 | 2 | 6 | 8 |
 | 11 | L1 | `sys.media.control` | 媒体控制 | COMPLETE | 已接入现有执行 | R023-R024 | 5 | 2 | 6 | 8 |
 | 12 | L1 | `sys.status.query` | 状态查询 | COMPLETE | 部分执行已接入 | R025-R026 | 6 | 2 | 6 | 8 |

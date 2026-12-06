@@ -70,7 +70,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "sys.network.wifi": IntentMeta(6, "L1", "Wi-Fi 开关", "recognized_only", "R016"),
     "sys.network.bluetooth": IntentMeta(7, "L1", "蓝牙开关", "recognized_only", "R017"),
     "sys.focus.set": IntentMeta(8, "L1", "专注模式", "recognized_only", "R018-R019"),
-    "sys.screenshot": IntentMeta(9, "L1", "截图", "recognized_only", "R020-R021"),
+    "sys.screenshot": IntentMeta(9, "L1", "截图", "existing", "R020-R021"),
     "sys.power": IntentMeta(10, "L1", "电源与锁屏", "recognized_only", "R022"),
     "sys.media.control": IntentMeta(11, "L1", "媒体控制", "existing", "R023-R024"),
     "sys.status.query": IntentMeta(12, "L1", "状态查询", "partial_existing", "R025-R026"),
@@ -329,7 +329,7 @@ def _screenshot_scope(value: str) -> str:
         return "window"
     if value in {"区域", "选区", "一部分"}:
         return "selection"
-    return "full"
+    return "window"
 
 
 def _screenshot_destination(slots: dict[str, object], raw: str) -> dict[str, object]:
@@ -345,6 +345,21 @@ def _screenshot_destination(slots: dict[str, object], raw: str) -> dict[str, obj
             "文稿": "Documents",
         }[destination]
     return slots
+
+
+def _screenshot_slots(
+    slots: dict[str, object],
+    raw: str,
+) -> dict[str, object]:
+    slots["scope"] = slots.get("scope", "window")
+    destination_text = slots.pop("destination_text", None)
+    if destination_text is None:
+        slots["destination"] = "clipboard"
+        return slots
+    return _screenshot_destination(
+        {**slots, "destination_text": destination_text},
+        raw,
+    )
 
 
 def _power_action(value: str) -> str:
@@ -1010,23 +1025,26 @@ RULES: list[RuleSpec] = [
         "R021",
         "sys.screenshot",
         69,
-        r"^(?:截|抓|拍)(?:个|张)?(?:图|屏幕)?(?:并)?(?:保存|存|放|复制)"
-        r"(?:到|在)?(?P<destination>桌面|下载|文稿|剪贴板|clipboard)$",
-        slots=(_slot("destination", "destination_text", str),),
-        fixed=(("scope", "full"),),
-        postprocess=_screenshot_destination,
+        r"^(?:截取|截|抓取|抓|拍摄|拍)(?:个|张)?(?:图|屏幕)?(?:并)?"
+        r"(?:保存|存|放|复制)(?:到|在)?"
+        r"(?P<destination_text>桌面|下载|文稿|剪贴板|clipboard)$",
+        slots=(_slot("destination_text", "destination_text", str),),
+        fixed=(("scope", "window"),),
+        postprocess=_screenshot_slots,
     ),
     RuleSpec(
         "R020",
         "sys.screenshot",
         70,
-        r"^(?:截|抓|拍)(?:个|一张|张|一块)?(?:图|屏幕|屏)?"
-        r"(?P<scope>全屏|整个屏幕|当前窗口|这个窗口|窗口|区域|选区|一部分)?$",
-        slots=(_slot("scope", "scope", _screenshot_scope),),
-        postprocess=lambda slots, raw: {
-            **slots,
-            "scope": slots.get("scope", "full"),
-        },
+        r"^(?:截取|截|抓取|抓|拍摄|拍)(?:个|一张|张|一块)?(?:图|屏幕|屏)?"
+        r"(?P<scope>全屏|整个屏幕|当前窗口|这个窗口|窗口|区域|选区|一部分)?"
+        r"(?:(?:并)?(?:保存|存|放|复制)(?:到|在)?"
+        r"(?P<destination_text>桌面|下载|文稿|剪贴板|clipboard))?$",
+        slots=(
+            _slot("scope", "scope", _screenshot_scope),
+            _slot("destination_text", "destination_text", str),
+        ),
+        postprocess=_screenshot_slots,
     ),
     RuleSpec(
         "R022",

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -13,6 +15,12 @@ from typing import Protocol, Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 PERMISSION_HELPER = PROJECT_ROOT / ".build" / "dasheng-permissions"
+SCREENSHOT_COMMAND = Path("/usr/sbin/screencapture")
+SCREENSHOT_DIRECTORIES = {
+    "Desktop": Path.home() / "Desktop",
+    "Downloads": Path.home() / "Downloads",
+    "Documents": Path.home() / "Documents",
+}
 PERMISSION_SETTINGS_URL = (
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 )
@@ -38,6 +46,10 @@ class PermissionUnavailable(RuntimeError):
         self.permission = permission
         self.code = code
         self.message = message
+
+
+class ScreenshotCancelled(RuntimeError):
+    """用户取消交互式截图。"""
 
 
 @dataclass(frozen=True)
@@ -448,6 +460,43 @@ def capture_window_ocr(
     return runner.run(arguments)
 
 
+def capture_display_image(
+    output_path: Path,
+    *,
+    selection: bool = False,
+) -> None:
+    arguments = [str(SCREENSHOT_COMMAND), "-x"]
+    if selection:
+        arguments.append("-i")
+    arguments.extend(["-t", "png", str(output_path)])
+    try:
+        completed = subprocess.run(
+            arguments,
+            capture_output=True,
+            text=True,
+            timeout=120 if selection else 20,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        output_path.unlink(missing_ok=True)
+        if selection:
+            raise ScreenshotCancelled("截图选区超时") from exc
+        raise RuntimeError("全屏截图超时") from exc
+    except (FileNotFoundError, OSError) as exc:
+        raise RuntimeError("找不到系统截图命令") from exc
+
+    if (
+        completed.returncode != 0
+        or not output_path.is_file()
+        or output_path.stat().st_size == 0
+    ):
+        output_path.unlink(missing_ok=True)
+        if selection:
+            raise ScreenshotCancelled("用户取消截图")
+        raise RuntimeError("全屏截图失败")
+    output_path.chmod(0o600)
+
+
 @dataclass(frozen=True)
 class PermissionCommandResult:
     handled: bool
@@ -628,12 +677,13 @@ def handle_screen_capture_command(
 ) -> PermissionCommandResult:
     if _intent_value(intent_match, "intent") != "sys.screenshot":
         return PermissionCommandResult(handled=False)
-    if _slot(intent_match, "scope") != "window":
+    scope = _slot(intent_match, "scope")
+    if scope not in {"window", "full", "selection"}:
         return PermissionCommandResult(handled=False)
 
-    destination = _slot(intent_match, "destination")
-    if destination is not None and destination != "clipboard":
-        message = "当前只支持截取当前窗口并复制到剪贴板"
+    destination = str(_slot(intent_match, "destination") or "clipboard")
+    if destination != "clipboard" and destination not in SCREENSHOT_DIRECTORIES:
+        message = "截图保存位置只支持桌面、下载、文稿或剪贴板"
         return PermissionCommandResult(
             handled=True,
             message=message,
@@ -644,13 +694,51 @@ def handle_screen_capture_command(
 
     runner = runner or NativePermissionRunner()
     with TemporaryDirectory(prefix="dasheng-screen-", dir=PROJECT_ROOT) as temp_dir:
+        output_path = Path(temp_dir) / "screenshot.png"
+        scope_label = {
+            "window": "当前窗口",
+            "full": "整个屏幕",
+            "selection": "屏幕选区",
+        }[scope]
         try:
-            window = capture_window_info(runner=runner)
-            label = str(window.get("title") or window.get("app") or "当前窗口")
-            print(f"正在读取 {label}")
-            output_path = Path(temp_dir) / "window.png"
-            capture_window_image(output_path, runner=runner)
-            copy_image_to_clipboard(output_path, runner=runner)
+            if scope == "window":
+                window = capture_window_info(runner=runner)
+                label = str(window.get("title") or window.get("app") or scope_label)
+                print(f"正在读取 {label}")
+                capture_window_image(output_path, runner=runner)
+            else:
+                print(f"正在读取 {scope_label}")
+                capture_display_image(
+                    output_path,
+                    selection=scope == "selection",
+                )
+
+            if destination == "clipboard":
+                copy_image_to_clipboard(output_path, runner=runner)
+                message = f"已截取{scope_label}并复制到剪贴板"
+            else:
+                destination_dir = SCREENSHOT_DIRECTORIES[destination]
+                if not destination_dir.is_dir():
+                    raise RuntimeError("截图保存目录不存在")
+                base_name = datetime.now().strftime(
+                    "DaSheng Screenshot %Y-%m-%d %H-%M-%S"
+                )
+                target_path = destination_dir / f"{base_name}.png"
+                suffix = 2
+                while target_path.exists():
+                    target_path = destination_dir / f"{base_name}-{suffix}.png"
+                    suffix += 1
+                os.replace(output_path, target_path)
+                message = f"已截取{scope_label}并保存到 {target_path}"
+        except ScreenshotCancelled:
+            message = "已取消截图"
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
+                kind="screen_capture",
+                succeeded=False,
+            )
         except PermissionUnavailable as exc:
             message = screen_capture_message(exc)
             return PermissionCommandResult(
@@ -661,7 +749,7 @@ def handle_screen_capture_command(
                 succeeded=False,
             )
         except (OSError, RuntimeError):
-            message = "读取当前窗口失败，请稍后重试"
+            message = "截图失败，请检查屏幕录制权限或保存位置后重试"
             return PermissionCommandResult(
                 handled=True,
                 message=message,
@@ -669,7 +757,6 @@ def handle_screen_capture_command(
                 kind="screen_capture",
                 succeeded=False,
             )
-    message = "已截取当前窗口并复制到剪贴板"
     return PermissionCommandResult(
         handled=True,
         message=message,

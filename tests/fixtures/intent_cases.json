@@ -122,7 +122,7 @@
   {
     "intent": "sys.screenshot",
     "positives": [
-      {"text": "截个图", "slots": {"scope": "full"}},
+      {"text": "截个图", "slots": {"scope": "window"}},
       {"text": "截图复制到剪贴板", "slots": {"clipboard": true}}
     ],
     "negatives": [

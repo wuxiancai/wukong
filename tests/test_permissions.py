@@ -1,4 +1,6 @@
 import io
+import subprocess
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -11,6 +13,8 @@ from permissions import (
     NativePermissionRunner,
     PermissionUnavailable,
     RuntimeSafetyState,
+    ScreenshotCancelled,
+    capture_display_image,
     handle_accessibility_command,
     handle_automation_command,
     handle_screen_capture_command,
@@ -504,13 +508,94 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertTrue(result.handled)
         self.assertIn("屏幕录制", result.message or "")
 
-    def test_full_screen_capture_is_not_intercepted(self) -> None:
-        result = handle_screen_capture_command(
-            match("sys.screenshot", scope="full"),
-            runner=FakeRunner(),
+    def test_full_screen_capture_copies_to_clipboard(self) -> None:
+        runner = FakeRunner()
+        with patch(
+            "permissions.capture_display_image",
+            side_effect=lambda path, *, selection=False: path.write_bytes(b"png"),
+        ) as capture:
+            result = handle_screen_capture_command(
+                match("sys.screenshot", scope="full", destination="clipboard"),
+                runner=runner,
+            )
+
+        self.assertTrue(result.handled)
+        self.assertEqual(result.message, "已截取整个屏幕并复制到剪贴板")
+        capture.assert_called_once()
+        self.assertFalse(capture.call_args.args[0].exists())
+
+    def test_selection_cancel_returns_cancelled_without_copy(self) -> None:
+        runner = FakeRunner()
+        with patch(
+            "permissions.capture_display_image",
+            side_effect=ScreenshotCancelled("用户取消"),
+        ):
+            result = handle_screen_capture_command(
+                match("sys.screenshot", scope="selection", destination="clipboard"),
+                runner=runner,
+            )
+
+        self.assertTrue(result.handled)
+        self.assertFalse(result.succeeded)
+        self.assertEqual(result.message, "已取消截图")
+        self.assertNotIn(
+            ["screen-copy-image"],
+            [call[:1] for call in runner.calls],
         )
 
-        self.assertFalse(result.handled)
+    def test_scoped_screenshot_saves_atomically_to_known_directory(self) -> None:
+        runner = FakeRunner()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            destination_dir = Path(temp_dir)
+            with (
+                patch.dict(
+                    "permissions.SCREENSHOT_DIRECTORIES",
+                    {"Desktop": destination_dir},
+                ),
+                patch(
+                    "permissions.capture_display_image",
+                    side_effect=lambda path, *, selection=False: path.write_bytes(b"png"),
+                ),
+            ):
+                result = handle_screen_capture_command(
+                    match(
+                        "sys.screenshot",
+                        scope="full",
+                        destination="Desktop",
+                    ),
+                    runner=runner,
+                )
+
+            saved = list(destination_dir.glob("*.png"))
+            self.assertTrue(result.handled)
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0].read_bytes(), b"png")
+            self.assertIn(str(saved[0]), result.message or "")
+
+    def test_capture_display_image_uses_fixed_args_for_selection(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "selection.png"
+
+            def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                output.write_bytes(b"png")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch("permissions.subprocess.run", side_effect=fake_run) as run:
+                capture_display_image(output, selection=True)
+
+        self.assertEqual(run.call_args.args[0][0], "/usr/sbin/screencapture")
+        self.assertIn("-i", run.call_args.args[0])
+        self.assertIn("-x", run.call_args.args[0])
+
+    def test_capture_display_image_empty_output_is_cancelled(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "selection.png"
+            with patch(
+                "permissions.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ):
+                with self.assertRaises(ScreenshotCancelled):
+                    capture_display_image(output, selection=True)
 
     def test_window_ocr_redacts_before_display_and_cleans_temp_file(self) -> None:
         runner = FakeRunner()
