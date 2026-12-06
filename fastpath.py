@@ -15,6 +15,11 @@ from asr_normalize import (
     normalize_asr_text,
     rank_phonetic_matches,
 )
+from permissions import (
+    PermissionUnavailable,
+    accessibility_message,
+    send_media_control,
+)
 
 
 OSASCRIPT = Path("/usr/bin/osascript")
@@ -745,6 +750,26 @@ def handle_appearance_command(intent_match: object) -> str | None:
     if read_system_appearance() != target:
         raise RuntimeError("外观切换失败：系统回读结果与目标模式不一致")
     return f"已切换到{target_label}模式"
+
+
+def handle_media_control(intent_match: object) -> str | None:
+    if getattr(intent_match, "intent", None) != "sys.media.control":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    action = slots.get("action") if isinstance(slots, dict) else None
+    if action not in {"play", "pause", "next", "prev"}:
+        return "媒体控制参数无效"
+    try:
+        send_media_control(action)
+    except PermissionUnavailable as exc:
+        return accessibility_message(exc)
+    except RuntimeError:
+        return "媒体控制失败，请检查辅助功能权限后重试"
+    if action in {"play", "pause"}:
+        return "已发送媒体播放/暂停键"
+    if action == "next":
+        return "已切换到下一首"
+    return "已切换到上一首"
 
 
 def read_current_volume() -> int:

@@ -268,6 +268,17 @@ def write_selected_text(
     runner.run(arguments, input_text=text)
 
 
+def send_media_control(
+    action: str,
+    *,
+    runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    if action not in {"play", "pause", "next", "prev"}:
+        raise ValueError("不支持的媒体控制动作")
+    runner = runner or NativePermissionRunner()
+    return runner.run(["media-control", "--action", action])
+
+
 def read_focused_value(
     *,
     runner: CommandRunner | None = None,

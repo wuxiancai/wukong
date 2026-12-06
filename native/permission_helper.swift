@@ -227,6 +227,44 @@ func commandRuntimeSafety() -> [String: Any] {
     ]
 }
 
+func postMediaKey(_ key: Int32) {
+    func post(state: Int) {
+        let data1 = Int(key << 16) | (state << 8)
+        let event = NSEvent.otherEvent(
+            with: .systemDefined,
+            location: .zero,
+            modifierFlags: NSEvent.ModifierFlags(rawValue: 0xa00),
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            subtype: 8,
+            data1: data1,
+            data2: -1
+        )
+        event?.cgEvent?.post(tap: .cghidEventTap)
+    }
+    post(state: 0xa)
+    post(state: 0xb)
+}
+
+func commandMediaControl(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let action = requiredArgument("--action", in: arguments)
+    let key: Int32
+    switch action {
+    case "play", "pause":
+        key = 16
+    case "next":
+        key = 17
+    case "prev":
+        key = 18
+    default:
+        throw JSONError(code: "INVALID_MEDIA_ACTION", message: "不支持的媒体控制动作")
+    }
+    postMediaKey(key)
+    return ["ok": true, "action": action]
+}
+
 func requireScreenCapture(prompt: Bool) throws {
     if CGPreflightScreenCaptureAccess() {
         return
@@ -1059,6 +1097,8 @@ struct PermissionHelper {
                 response = commandStatus()
             case "runtime-safety":
                 response = commandRuntimeSafety()
+            case "media-control":
+                response = try commandMediaControl(arguments)
             case "screen-capture-info":
                 response = try await commandCaptureInfo(arguments)
             case "screen-capture-window":

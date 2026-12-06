@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 00:41:06（Asia/Shanghai）
+最后更新：2026-12-07 00:42:46（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -9,10 +9,10 @@
 - T88 已生成并迁入 [prd_v1.0.md](prd_v1.0.md)，T89 已建立冻结版/草案编号差异和 `F-00`–`F-36` 未回填清单，见 [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)；该文档不代替产品实现授权。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 307 项测试及 871 个子用例、Swift 22 项测试通过；实际外观读取和幂等命令通过。
+- 最近完整回归：`make test` 通过，Python 312 项测试及 875 个子用例、Swift 22 项测试通过；媒体 helper 编译和非法动作拒绝通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 下一步：执行 T96 媒体控制与 T97 截图范围；T90/T92/T95 已实现自动子集，但真实 R3、密码框、锁屏和 System Events 授权仍待产品负责人验收，因此 T91/T93/T94 暂不启动。
+- 下一步：执行 T97 截图范围与保存位置；T90/T92/T95/T96 已实现自动子集，但真实 R3、密码框、锁屏、System Events 授权和媒体听感仍待产品负责人验收，因此 T91/T93/T94 暂不启动。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

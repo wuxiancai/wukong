@@ -25,6 +25,23 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
+<a id="t96"></a>
+
+### T96 实现系统媒体播放控制 · 修改时间 2026-12-07 00:42:46（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-08
+- 范围：接入播放/暂停、上一首和下一首的固定系统媒体键；只接受固定动作枚举和固定 helper argv；播放/暂停只陈述“已发送媒体播放/暂停键”，不伪装成播放器绝对状态回读。
+- 明确不做：不读取媒体库、不控制系统音量以外的播放器内部状态、不下载或安装新依赖、不根据单次结果宣称当前必为播放或暂停。
+- 直接前置：无；复用现有 Accessibility helper 和风险分级。
+- 写入路径：`permissions.py`、`native/permission_helper.swift`、`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证入口：helper 编译、非法动作实测、定向 Python 测试、`make test`。
+- 验证进展：helper 编译通过；非法动作实测返回 `INVALID_MEDIA_ACTION` 且未发送媒体键；play/pause 映射固定播放键，next/prev 映射固定媒体键；权限缺失返回可执行的辅助功能授权提示。
+- 验证结果：媒体定向测试 5 项及 4 个子用例通过；`make test` 通过 Python 312 项及 875 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
+- 当前等待：产品负责人需要在正在播放的媒体中分别验证播放/暂停、上一首、下一首；播放/暂停每次会切换状态，因此验收时必须记录执行前后状态，不能仅凭回复判断。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`native/permission_helper.swift`、`permissions.py`、`fastpath.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、实际非法动作输出、`make test`。
+
 <a id="t95"></a>
 
 ### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 00:41:06（Asia/Shanghai）
@@ -108,21 +125,6 @@ T97 截图范围与保存位置
 - 预期证据：三种范围分别生成正确目标；选区取消和保存失败不产生残留文件；权限缺失返回可执行中文降级。
 - 人工依赖：真实选区需要产品负责人用鼠标完成，真实验收时登记 `WAITING_USER`。
 - Tag：完成后创建 `task-t97-screenshot-scopes`。
-
-<a id="t96"></a>
-
-### T96 实现系统媒体播放控制 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-SYS-08
-- 范围：接入播放、暂停、上一首和下一首的 macOS 官方媒体控制路径；只接受固定动作枚举和固定 argv，执行后回读可用状态。
-- 明确不做：不读取媒体库、不控制系统音量以外的播放器内部状态、不下载或安装新依赖。
-- 直接前置：无；复用现有意图和风险分级。
-- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
-- 验证入口：相关定向测试、真实动作探针、`make test`。
-- 预期证据：四个固定动作映射正确；失败不进入 LLM、不报告假成功；真实媒体状态变化由产品负责人确认。
-- 人工依赖：真实播放/暂停听感需要产品负责人确认，未完成前保持 `WAITING_USER`。
-- Tag：完成后创建 `task-t96-media-control`。
 
 <a id="t94"></a>
 

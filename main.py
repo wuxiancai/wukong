@@ -52,6 +52,7 @@ from fastpath import (
     handle_browser_search,
     handle_file_find,
     handle_file_open,
+    handle_media_control,
     handle_shortcut_list,
     handle_status_query,
     handle_volume_command,
@@ -969,6 +970,16 @@ def run_voice_turn(state: SessionState) -> bool:
             appearance_reply,
             state,
             speaking_label="正在朗读外观模式结果...",
+        )
+        return True
+
+    media_reply = handle_media_control(intent_match)
+    if media_reply is not None:
+        print("命中媒体控制快路径")
+        respond(
+            media_reply,
+            state,
+            speaking_label="正在朗读媒体控制结果...",
         )
         return True
 

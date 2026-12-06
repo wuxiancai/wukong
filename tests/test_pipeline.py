@@ -331,6 +331,29 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已切换到深色模式")
 
+    def test_media_command_executes_without_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="下一首"),
+            patch.object(
+                main,
+                "handle_media_control",
+                return_value="已切换到下一首",
+            ) as media,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        media.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已切换到下一首")
+
     def test_fuzzy_appearance_command_requests_repeat_without_app_open_or_llm(self) -> None:
         with (
             patch.object(

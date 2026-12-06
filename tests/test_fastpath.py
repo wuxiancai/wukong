@@ -158,6 +158,47 @@ class FastpathTest(unittest.TestCase):
                     )
                 )
 
+    def test_media_control_maps_fixed_actions(self) -> None:
+        cases = {
+            "play": "已发送媒体播放/暂停键",
+            "pause": "已发送媒体播放/暂停键",
+            "next": "已切换到下一首",
+            "prev": "已切换到上一首",
+        }
+        for action, expected in cases.items():
+            with (
+                self.subTest(action=action),
+                patch("fastpath.send_media_control") as send_media,
+            ):
+                reply = fastpath.handle_media_control(
+                    SimpleNamespace(
+                        intent="sys.media.control",
+                        slots={"action": action},
+                    )
+                )
+                self.assertEqual(reply, expected)
+                send_media.assert_called_once_with(action)
+
+    def test_media_control_reports_accessibility_failure(self) -> None:
+        from permissions import PermissionUnavailable
+
+        with patch(
+            "fastpath.send_media_control",
+            side_effect=PermissionUnavailable(
+                "accessibility",
+                "ACCESSIBILITY_PERMISSION_MISSING",
+                "missing",
+            ),
+        ):
+            reply = fastpath.handle_media_control(
+                SimpleNamespace(
+                    intent="sys.media.control",
+                    slots={"action": "next"},
+                )
+            )
+
+        self.assertIn("辅助功能权限", reply or "")
+
     def test_raises_volume_by_ten(self) -> None:
         calls: list[list[str]] = []
 

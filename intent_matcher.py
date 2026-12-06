@@ -72,7 +72,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "sys.focus.set": IntentMeta(8, "L1", "专注模式", "recognized_only", "R018-R019"),
     "sys.screenshot": IntentMeta(9, "L1", "截图", "recognized_only", "R020-R021"),
     "sys.power": IntentMeta(10, "L1", "电源与锁屏", "recognized_only", "R022"),
-    "sys.media.control": IntentMeta(11, "L1", "媒体控制", "recognized_only", "R023-R024"),
+    "sys.media.control": IntentMeta(11, "L1", "媒体控制", "existing", "R023-R024"),
     "sys.status.query": IntentMeta(12, "L1", "状态查询", "partial_existing", "R025-R026"),
     "text.dictate": IntentMeta(13, "L2", "口述输入", "recognized_only", "R027-R029,R038"),
     "text.edit.delete": IntentMeta(14, "L2", "删除文本", "recognized_only", "R030-R033"),

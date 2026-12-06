@@ -17,6 +17,7 @@ from permissions import (
     handle_vision_command,
     redact_sensitive_text,
     runtime_safety_state,
+    send_media_control,
 )
 
 
@@ -126,6 +127,20 @@ def match(intent: str, **slots: object) -> IntentMatch:
 
 
 class AccessibilityPermissionTest(unittest.TestCase):
+    def test_media_control_uses_fixed_action_arguments(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {"ok": True, "action": "next"}
+
+        send_media_control("next", runner=runner)
+
+        runner.run.assert_called_once_with(
+            ["media-control", "--action", "next"]
+        )
+
+    def test_media_control_rejects_unknown_action(self) -> None:
+        with self.assertRaisesRegex(ValueError, "媒体控制动作"):
+            send_media_control("shell")
+
     def test_runtime_safety_state_parses_lock_and_secure_input(self) -> None:
         runner = Mock()
         runner.run.return_value = {
