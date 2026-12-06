@@ -21,6 +21,7 @@ reports/*
 !reports/distribution.md
 !reports/accessibility_i18n.md
 !reports/gui_acceptance.md
+!reports/accessibility_reauth.md
 
 # 本地模型与下载附带文件
 /models/*

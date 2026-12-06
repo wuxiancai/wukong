@@ -6,6 +6,22 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t78"></a>
+### T78 完成辅助功能重新授权验收与持久等待规则 · 修改时间 2026-12-06 10:26:28（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PERM-02、FR-PERM-03、NFR-13
+- 完成时间：2026-12-06 10:26:28（Asia/Shanghai）
+- 范围：使用 Computer Use 验证 ad-hoc 重建后的辅助功能申请、列表出现、开关授权、完全退出重启、撤销检测、恢复检测和系统设置深链；将需要产品负责人操作时的无期限同回合等待写入项目规则。
+- 明确不做：不改权限判定、TCC 数据库、App 核心逻辑或其他权限的真实授予流程；不用合成结果替代系统界面观察。
+- 直接前置：T66、T68、T74
+- 写入路径：`AGENTS.md`、`.gitignore`、`reports/accessibility_reauth.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/安装大圣（自用版）.md`。
+- 验证结果：当前 `.build/macos-app/DaSheng.app` 出现在辅助功能列表；开关打开后完全退出重启显示“已授权”；关闭开关并重新检测显示“按需申请”且 App 不崩溃；重新打开开关后恢复“已授权”；系统设置按钮准确跳到辅助功能页面。
+- 自动回归：`make test` 通过，Python 282 项测试及 870 个子用例、Swift 13 项测试通过；`make verify-app` 通过 Info.plist、签名严格验证和包内 Whisper 转写验证。
+- 人工交互规则：需要用户处理时，先播放提示音，再在当前回合显示含“其他意见”的阻塞询问和详细步骤；不得设置自动关闭时限，也不得通过结束回合或最终回复代替等待。
+- Tag：`task-t78-operator-wait-tcc-reauth`
+- 证据：`reports/accessibility_reauth.md`、Computer Use AX 状态和截图、`make test`、`make verify-app`。
+
 <a id="t77"></a>
 ### T77 完成真实麦克风与历史闭环复测 · 修改时间 2026-12-06 10:11:07（Asia/Shanghai）
 
