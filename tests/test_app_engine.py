@@ -52,6 +52,100 @@ def test_engine_accepts_one_time_gui_confirmation_command(monkeypatch) -> None:
     assert queued.payload["token"] == "opaque-token"
 
 
+def test_rerun_command_clears_pending_orchestration(monkeypatch) -> None:
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    waiting = start_plan_session(
+        TaskPlan(
+            (
+                TaskStep(
+                    1,
+                    "sys.power",
+                    {"action": "lock"},
+                    "锁屏",
+                    "R3",
+                ),
+            )
+        ),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.pending_orchestration = waiting.session
+    command = app_engine.parse_command(
+        '{"id":"rerun","type":"rerun_text","text":"音量调到30%，锁屏"}'
+    )
+
+    assert engine._dispatch(command)
+
+    assert engine._session_state.pending_orchestration is None
+    assert engine._pending_text == "音量调到30%，锁屏"
+    assert engine._pending_confirmation_source == "terminal"
+    assert engine.commands.get_nowait() == command
+
+
+def test_submit_text_keeps_pending_orchestration(monkeypatch) -> None:
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    waiting = start_plan_session(
+        TaskPlan(
+            (
+                TaskStep(
+                    1,
+                    "sys.power",
+                    {"action": "lock"},
+                    "锁屏",
+                    "R3",
+                ),
+            )
+        ),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.pending_orchestration = waiting.session
+
+    assert engine._dispatch(
+        app_engine.parse_command(
+            '{"type":"submit_text","text":"确认执行"}'
+        )
+    )
+
+    assert engine._session_state.pending_orchestration is waiting.session
+
+
+def test_queued_rerun_text_starts_next_turn_without_recording(monkeypatch) -> None:
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    command = app_engine.parse_command(
+        '{"type":"rerun_text","text":"音量调到30%，锁屏"}'
+    )
+
+    assert engine._dispatch(command)
+    output = engine._record_audio(Path("unused.wav"))
+
+    assert output == Path("unused.wav")
+    assert engine._pending_text == "音量调到30%，锁屏"
+    assert engine._pending_confirmation_source == "terminal"
+
+
 def test_engine_rejects_recording_command_while_screen_locked(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(

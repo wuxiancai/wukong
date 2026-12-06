@@ -25,9 +25,29 @@ T98 语速真实应用
 T99 历史保留与不保存模式
 T100 详细追问
 T101 云端超时与熔断
+T107 历史重跑清除待确认编排（T90 + T103）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t107"></a>
+
+### T107 修复历史重跑继承待确认编排 · 修改时间 2026-12-07 01:25:02（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-02、FR-UI-07
+- 范围：历史“重跑”作为新的用户回合发送独立命令；Python engine 在排队重跑文本前清除上一轮待确认或待澄清编排，确保新命令不会进入旧确认流程，同时不授予 R3 GUI 确认权限。
+- 明确不做：不让历史重跑绕过 R3 token，不改变普通语音/文本对当前待确认编排的处理，不修改 T87/T88，不执行锁屏等高危动作。
+- 直接前置：T90、T103。
+- 写入路径：`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`tests/test_app_engine.py`、Swift 测试、`docs/ARCHITECTURE.md`、`docs/LESSONS.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：遗留确认 fixture 的 RED→GREEN 测试、Swift 协议编码测试、Computer Use 从历史重跑后观察 R3 卡片、`make test`。
+- 真实失败：一个 R3 任务仍待确认时，从历史重跑同一句话会被 Python 当作旧编排的无效确认，HUD 显示“没有获得有效选择，任务已停止”，没有开始新计划。
+- 根因：Swift 重跑只清除 UI 状态，但复用普通 `submit_text`；Python 在已有 `pending_orchestration` 时优先把它解释为确认，历史重跑没有表达“开始新回合”的协议语义。
+- 验证结果：新增 `rerun_text` 命令；Python 在重跑文本入队前清除旧编排，Swift 历史重跑改用该命令。遗留确认 fixture 的 RED 测试先失败于 `UNKNOWN_COMMAND` 且旧编排仍存在，修复后 3 项 engine 定向测试通过，普通 `submit_text` 仍保留待确认会话且不携带 GUI 来源或 token。Swift 协议编码测试通过。
+- 现场验证：Computer Use 在新构建 App 中先创建 R3 待确认卡片，再打开历史重跑同一命令；关闭历史后重新观察到“第 2 步 · R3 GUI 强确认”、动作和关键参数，证明重跑已开始新计划。未点击“确认执行”，系统未锁屏。
+- 完整回归：`make test` 通过 Python 345 项及 875 个子用例、Swift 28 项测试；`scripts/build_macos_app.sh` 和 `scripts/verify_macos_app.sh` 通过。
+- Tag：`task-t107-rerun-clears-pending`
+- 完成时间：2026-12-07 01:25:02（Asia/Shanghai）
 
 <a id="t106"></a>
 

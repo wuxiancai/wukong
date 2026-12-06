@@ -47,6 +47,7 @@ engine 崩溃或管道断开时，主进程停止音频、关闭确认状态并�
 {"id":"c7","type":"shutdown"}
 {"id":"c8","type":"confirm_execution","index":2,"token":"opaque-one-time-token"}
 {"id":"c9","type":"resume_microphone"}
+{"id":"c10","type":"rerun_text","text":"音量调到30%，锁屏"}
 ```
 
 engine 事件：
@@ -73,6 +74,7 @@ engine 事件：
 - `id` 只用于请求关联；事件允许没有 `id`。
 - 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
 - `confirm_execution` 只接受当前 `confirmation_required` 返回的步骤号和一次性 token；`submit_text`、历史重跑和语音确认不得携带 GUI 授权。
+- `rerun_text` 表示历史重跑开始新的用户回合；engine 先清除上一轮待确认或待澄清编排，再按普通文本来源处理新命令。该命令不携带 GUI 来源、步骤号或 token，不能确认任何 R3 操作。
 - engine 在开始录音、文本注入、GUI 确认和录音过程中检查屏幕锁定与 `IsSecureEventInputEnabled()`；任一状态不安全时停止采集并发送 `safety_blocked`。
 - 安全状态恢复后仍需显式 `resume_microphone`；状态仍不安全时恢复命令被拒绝。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。

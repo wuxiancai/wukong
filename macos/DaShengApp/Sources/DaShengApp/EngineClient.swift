@@ -243,7 +243,7 @@ final class EngineClient: ObservableObject {
         actions = []
         confirmation = nil
         undoAvailable = false
-        submit(transcript)
+        send(type: "rerun_text", text: transcript)
     }
 
     private func send(

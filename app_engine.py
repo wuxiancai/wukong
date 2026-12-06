@@ -241,12 +241,14 @@ class HeadlessEngine:
             "start_recording",
             "stop_recording",
             "submit_text",
+            "rerun_text",
             "confirm_execution",
             "abort",
         }:
             if command_type in {
                 "start_recording",
                 "submit_text",
+                "rerun_text",
                 "confirm_execution",
             }:
                 safety = self._read_runtime_safety()
@@ -263,14 +265,16 @@ class HeadlessEngine:
                     self._safety_resume.set()
                     emit_event("safety_resumed")
             text = command.payload.get("text")
-            if command_type == "submit_text":
+            if command_type in {"submit_text", "rerun_text"}:
                 if not isinstance(text, str) or not text.strip():
                     emit_event(
                         "error",
                         code="INVALID_TEXT",
-                        message="submit_text 需要非空 text",
+                        message=f"{command_type} 需要非空 text",
                     )
                     return True
+                if command_type == "rerun_text":
+                    self._session_state.pending_orchestration = None
                 self._pending_text = text.strip()
                 self._pending_confirmation_source = "terminal"
             if command_type == "confirm_execution":
@@ -515,7 +519,7 @@ class HeadlessEngine:
                 command = self.commands.get(timeout=0.2)
             except queue.Empty:
                 continue
-            if command.command_type == "submit_text":
+            if command.command_type in {"submit_text", "rerun_text"}:
                 text = command.payload.get("text")
                 if isinstance(text, str) and text.strip():
                     self._pending_text = text.strip()

@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 01:18:12（Asia/Shanghai）
+最后更新：2026-12-07 01:25:02（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -9,7 +9,8 @@
 - T88 已生成并迁入 [prd_v1.0.md](prd_v1.0.md)，T89 已建立冻结版/草案编号差异和 `F-00`–`F-36` 未回填清单，见 [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)；该文档不代替产品实现授权。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 342 项及 875 个子用例、Swift 27 项测试。
+- T107 已修复历史重跑继承旧确认并吞掉新命令；新构建 App 已在待确认 R3 存在时通过 Computer Use 重跑复验，未执行锁屏。
+- 最近完整回归：`make test` 通过，Python 345 项及 875 个子用例、Swift 28 项测试。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
 - 下一步：当前没有依赖已满足的自动开发项；先集中完成 T90/T92/T95–T99/T104/T105 的现场验收，T90 通过后再启动 T91/T93。
@@ -78,7 +79,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 make test
 ```
 
-预期最后显示 `287 passed, 871 subtests passed`，具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
+预期最后显示 `345 passed, 875 subtests passed`，具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
 
 ## 恢复入口
 

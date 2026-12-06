@@ -61,6 +61,22 @@ final class ProtocolTests: XCTestCase {
         XCTAssertNil(object["text"])
     }
 
+    func testCommandEncodingMarksHistoryRerunAsNewTurn() throws {
+        let command = EngineCommand(
+            type: "rerun_text",
+            text: "音量调到30%，锁屏"
+        )
+        let data = try JSONEncoder().encode(command)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+
+        XCTAssertEqual(object["type"] as? String, "rerun_text")
+        XCTAssertEqual(object["text"] as? String, "音量调到30%，锁屏")
+        XCTAssertNil(object["index"])
+        XCTAssertNil(object["token"])
+    }
+
     func testEngineEventDecodesTranscript() throws {
         let data = #"{"type":"transcript","text":"开个终端","final":true}"#
             .data(using: .utf8)!
