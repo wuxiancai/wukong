@@ -17,6 +17,9 @@ final class EngineClient: ObservableObject {
     @Published var volume: Double = 50
     @Published var speechRate: Double = 1.0
     @Published var audioLevel: Double = 0
+    @Published var audioBass: Double = 0
+    @Published var audioMid: Double = 0
+    @Published var audioHigh: Double = 0
     @Published var isTranscribing = false
     let historyStore = HistoryStore()
 
@@ -112,6 +115,9 @@ final class EngineClient: ObservableObject {
         engineReady = false
         microphoneActive = false
         audioLevel = 0
+        audioBass = 0
+        audioMid = 0
+        audioHigh = 0
         isTranscribing = false
         status = .idle
         undoHideTask?.cancel()
@@ -135,6 +141,9 @@ final class EngineClient: ObservableObject {
         send(type: "abort")
         microphoneActive = false
         audioLevel = 0
+        audioBass = 0
+        audioMid = 0
+        audioHigh = 0
         isTranscribing = false
         status = .idle
     }
@@ -277,6 +286,9 @@ final class EngineClient: ObservableObject {
                 status = next
                 if next != .listening {
                     audioLevel = 0
+                    audioBass = 0
+                    audioMid = 0
+                    audioHigh = 0
                 }
             }
         case "recording":
@@ -289,6 +301,9 @@ final class EngineClient: ObservableObject {
                 status = .listening
             } else {
                 audioLevel = 0
+                audioBass = 0
+                audioMid = 0
+                audioHigh = 0
             }
         case "transcribing":
             isTranscribing = event.active == true
@@ -297,6 +312,10 @@ final class EngineClient: ObservableObject {
             }
         case "audio_level":
             audioLevel = min(1, max(0, event.level ?? 0))
+        case "audio_spectrum":
+            audioBass = min(1, max(0, event.bass ?? 0))
+            audioMid = min(1, max(0, event.mid ?? 0))
+            audioHigh = min(1, max(0, event.high ?? 0))
         case "transcript":
             let nextTranscript = event.text ?? ""
             if nextTranscript != currentTranscript,
@@ -395,6 +414,9 @@ final class EngineClient: ObservableObject {
         case "error":
             status = .error
             audioLevel = 0
+            audioBass = 0
+            audioMid = 0
+            audioHigh = 0
             errorMessage = event.message ?? event.code ?? "语音引擎错误"
         case "engine_stopped":
             engineReady = false

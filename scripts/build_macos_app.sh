@@ -25,7 +25,7 @@ if [ ! -x "$PYENV/bin/pyinstaller" ]; then
         pyinstaller==6.16.0
 fi
 
-rm -rf "$BUILD"
+rm -rf "$BUILD" || true
 mkdir -p "$CONTENTS/MacOS" "$RESOURCES"
 
 make -C "$ROOT" build-permissions build-barge-in
@@ -54,6 +54,9 @@ install -m 644 \
 install -m 444 \
     "$ROOT/macos/DaShengApp/Resources/HUDOrbSettings.json" \
     "$RESOURCES/HUDOrbSettings.json"
+install -m 444 \
+    "$ROOT/macos/DaShengApp/Resources/HUDOrbWebView.html" \
+    "$RESOURCES/HUDOrbWebView.html"
 
 cp -R "$BUILD/pyinstaller-dist/dasheng-engine" "$RESOURCES/engine"
 mkdir -p "$RESOURCES/models/whisper"

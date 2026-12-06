@@ -12,6 +12,9 @@ struct HUDView: View {
                 HUDOrbView(
                     phase: orbPhase,
                     audioLevel: engine.audioLevel,
+                    audioBass: engine.audioBass,
+                    audioMid: engine.audioMid,
+                    audioHigh: engine.audioHigh,
                     isHovered: orbHovered
                 )
                 .frame(width: 318, height: 258)

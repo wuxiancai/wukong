@@ -194,3 +194,18 @@ def test_microphone_level_normalizes_pcm() -> None:
     assert app_engine.microphone_level(silence) == 0
     assert 0 < app_engine.microphone_level(quiet) < 0.1
     assert app_engine.microphone_level(loud) > 0.5
+
+
+def test_microphone_spectrum_separates_voice_bands() -> None:
+    import numpy as np
+
+    sample_rate = 16_000
+    time_axis = np.arange(512, dtype=np.float32) / sample_rate
+
+    def tone(frequency: float) -> np.ndarray:
+        samples = np.sin(2 * np.pi * frequency * time_axis) * 6553
+        return samples.astype(np.int16).reshape(-1, 1)
+
+    assert app_engine.microphone_spectrum(tone(120))[0] > 0.5
+    assert app_engine.microphone_spectrum(tone(700))[1] > 0.5
+    assert app_engine.microphone_spectrum(tone(3000))[2] > 0.5

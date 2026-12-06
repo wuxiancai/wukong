@@ -51,9 +51,23 @@ final class ProtocolTests: XCTestCase {
 
         XCTAssertEqual(settings.orb.particleCount, 1800)
         XCTAssertEqual(settings.orb.gpuPartyResolution, 64)
+        XCTAssertEqual(settings.orb.intensity, 0.13)
         XCTAssertEqual(settings.orb.glow, 0.72)
         XCTAssertEqual(settings.gpuParty["thinking"]?.shape, "disc")
         XCTAssertEqual(settings.environment.glowColor, "#294c70")
+    }
+
+    func testHUDOrbBackdropMatchesWebGLCanvasInsteadOfAddingOuterBall() {
+        let diameter = HUDOrbBackdropLayout.diameter(
+            in: CGSize(width: 318, height: 258)
+        )
+
+        XCTAssertEqual(diameter, 139.32, accuracy: 0.01)
+        XCTAssertLessThan(
+            diameter / 258,
+            0.55,
+            "底层直径必须与 WebGL 球体一致，不能形成双球边缘"
+        )
     }
 
     @MainActor
@@ -67,13 +81,24 @@ final class ProtocolTests: XCTestCase {
             EngineEvent.self,
             from: Data(#"{"type":"audio_level","level":0.42}"#.utf8)
         )
+        let spectrum = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"audio_spectrum","bass":0.6,"mid":0.3,"high":0.12}"#
+                    .utf8
+            )
+        )
 
         client.handle(transcribing)
         client.handle(level)
+        client.handle(spectrum)
 
         XCTAssertTrue(client.isTranscribing)
         XCTAssertEqual(client.status, .thinking)
         XCTAssertEqual(client.audioLevel, 0.42, accuracy: 0.001)
+        XCTAssertEqual(client.audioBass, 0.6, accuracy: 0.001)
+        XCTAssertEqual(client.audioMid, 0.3, accuracy: 0.001)
+        XCTAssertEqual(client.audioHigh, 0.12, accuracy: 0.001)
     }
 
     func testEngineEventDecodesNestedIntentEvent() throws {

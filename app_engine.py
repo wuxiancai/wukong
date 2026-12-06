@@ -83,6 +83,36 @@ def microphone_level(indata: Any) -> float:
     return min(1.0, max(0.0, (rms - 0.0005) * 18.0))
 
 
+def microphone_spectrum(
+    indata: Any,
+    sample_rate: int = main.SAMPLE_RATE,
+) -> tuple[float, float, float]:
+    """把 16-bit PCM 分为低频、中频和高频三个归一化强度。"""
+    import numpy as np
+
+    samples = indata.astype(np.float32, copy=False)
+    if samples.ndim > 1:
+        samples = samples.mean(axis=1)
+    if samples.size < 8:
+        return (0.0, 0.0, 0.0)
+
+    window = np.hanning(samples.size)
+    amplitude = (
+        np.abs(np.fft.rfft(samples * window))
+        * 2.0
+        / (samples.size * 32768.0)
+    )
+    frequencies = np.fft.rfftfreq(samples.size, 1.0 / sample_rate)
+
+    def band(low: float, high: float) -> float:
+        mask = (frequencies >= low) & (frequencies < high)
+        if not mask.any():
+            return 0.0
+        return min(1.0, float(amplitude[mask].max()) * 6.0)
+
+    return (band(40, 250), band(250, 2000), band(2000, 8000))
+
+
 def configure_resource_paths() -> None:
     """在 App 包内运行时，把现有模块的资源常量指向 Contents/Resources。"""
     raw_root = os.getenv("DASHENG_RESOURCE_ROOT", "").strip()
@@ -380,6 +410,7 @@ class HeadlessEngine:
         emit_event("recording", active=True)
         emit_event("state", value="listening")
         emit_event("audio_level", level=0.0)
+        emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
         audio_chunks: queue.Queue[Any] = queue.Queue()
         import numpy as np
 
@@ -394,6 +425,13 @@ class HeadlessEngine:
                 emit_event(
                     "audio_level",
                     level=round(microphone_level(indata), 3),
+                )
+                bass, mid, high = microphone_spectrum(indata)
+                emit_event(
+                    "audio_spectrum",
+                    bass=round(bass, 3),
+                    mid=round(mid, 3),
+                    high=round(high, 3),
                 )
                 last_audio_level_emit[0] = now
 
@@ -422,6 +460,7 @@ class HeadlessEngine:
                 break
         emit_event("recording", active=False)
         emit_event("audio_level", level=0.0)
+        emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
         if not chunks:
             raise RuntimeError("没有收到麦克风音频数据")
 

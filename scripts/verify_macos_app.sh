@@ -13,6 +13,7 @@ test -x "$RESOURCES/engine/dasheng-engine"
 test -x "$RESOURCES/helpers/dasheng-permissions"
 test -d "$RESOURCES/helpers/DaShengBargeIn.app"
 test -f "$RESOURCES/HUDOrbSettings.json"
+test -f "$RESOURCES/HUDOrbWebView.html"
 test -f "$RESOURCES/models/whisper/ggml-small.bin"
 test -x "$RESOURCES/whisper/bin/whisper-cli"
 
@@ -39,9 +40,25 @@ if [ -n "$absolute_homebrew" ]; then
     exit 1
 fi
 
+wait_for_engine_event() {
+    local expected="$1"
+    local deadline=$((SECONDS + 20))
+    while (( SECONDS < deadline )); do
+        if [ -f "$TMP/engine.jsonl" ] \
+            && grep -Fq "$expected" "$TMP/engine.jsonl"; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    cat "$TMP/engine.jsonl" >&2 2>/dev/null || true
+    echo "Timed out waiting for engine event: $expected" >&2
+    return 1
+}
+
 {
     printf '%s\n' '{"id":"c1","type":"submit_text","text":"现在几点"}'
-    sleep 2
+    wait_for_engine_event '"type":"transcript","text":"现在几点"'
+    wait_for_engine_event '"type":"assistant_reply"'
     printf '%s\n' '{"id":"c2","type":"shutdown"}'
 } | DASHENG_ENGINE_DISABLE_SPEECH=1 \
     DASHENG_RESOURCE_ROOT="$RESOURCES" \

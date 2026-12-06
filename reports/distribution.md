@@ -1,6 +1,6 @@
 # DaSheng 本机自用分发报告
 
-最后更新：2026-12-06 22:03:00（Asia/Shanghai）
+最后更新：2026-12-06 23:47:45（Asia/Shanghai）
 
 ## 产品决定
 
@@ -33,10 +33,10 @@ DaSheng-local/
 当前 SHA-256：
 
 ```text
-08ce95fd3388e90b22b370dd42fd11332f2de622b83630d5c395218ea1facbe9
+7f4f9020ff11cd02466768c4a5dfdc47ed74bb81ba32d1988d36a4e2342f72a4
 ```
 
-包大小约 449 MB。
+包大小 `463,607,544` 字节，约 442 MiB。
 
 ## 构建与验证
 
@@ -54,7 +54,7 @@ make package-local
 - 不包含 `/opt/homebrew` 绝对动态库依赖。
 - ZIP 内 App 签名仍有效。
 - ZIP 包含 ASCII 文件名的 `INSTALL.md`。
-- ZIP 内 `Contents/Resources/HUDOrbSettings.json` 与仓库第 2 预设配置 SHA-256 一致。
+- ZIP 内 `Contents/Resources/HUDOrbSettings.json` 与仓库第 2 预设配置 SHA-256 一致，均为 `b8b225b8aeee07be1e20d98dca8e1853ff58575fea77bf9e2f8bc516c05528ac`。
 
 ## 安装
 

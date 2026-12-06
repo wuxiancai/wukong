@@ -6,6 +6,23 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t86"></a>
+
+### T86 修复球形 HUD 与第 2 预设的视觉保真度 · 修改时间 2026-12-06 23:47:45（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-STATE-01、FR-UI-01、FR-UI-02、FR-UI-09、NFR-14
+- 范围：将 HUD 球体改为直接嵌入 `ai-orb-replica.html` 使用的 WebGL 渲染器；注入第 2 预设参数并把第 2 预设整体亮度调整为 `0.13`；由原生层提供与 WebGL 球体同径的深色内部，移除第二个外壳轮廓；把真实麦克风频谱传给 WebGL，修复验证脚本固定等待导致的冷启动误报。
+- 明确不做：不修改 ASR、LLM、意图、编排、权限或 TTS 方案；不同步伪造 `say` 播放振幅；不增加 HUD 设置入口。
+- 直接前置：T85
+- 写入路径：`macos/DaShengApp/Resources/HUDOrbWebView.html`、`macos/DaShengApp/Resources/HUDOrbSettings.json`、`macos/DaShengApp/Sources/DaShengApp/HUDOrbView.swift`、`macos/DaShengApp/Sources/DaShengApp/HUDOrbSettings.swift`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`reports/hud-design/ai-orb-replica.html`、`reports/hud_sphere_preset2.md`、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/distribution.md`
+- 根因：T85 先用 SwiftUI Canvas 近似绘制球体，再把 WebGL 球体叠加在同一位置；原生底层在空闲和聆听态分别放大到画面高度的 `0.73`、`0.79`，形成第二圈边缘和错误亮度。页面参数本身没有读错。
+- 修复：HUD 使用同一 WebGL 渲染资源；SwiftUI 底层固定为画面短边的 `0.54`，与 WebGL 球体同径且不再绘制轮廓；第 2 预设整体亮度改为 `0.13`。
+- 验证结果：Computer Use 确认最终构建的空闲、聆听态均为单一深蓝球体，聆听态显示白色粒子环和“麦克风开启”；`make test` 通过 Python 287 项测试及 871 个子用例、Swift 19 项测试；`scripts/build_macos_app.sh` 和 `scripts/verify_macos_app.sh` 通过；`make package-local` 生成 SHA-256 为 `7f4f9020ff11cd02466768c4a5dfdc47ed74bb81ba32d1988d36a4e2342f72a4` 的 ZIP，包内 HUD JSON 与仓库文件 SHA-256 一致。
+- Tag：`task-t86-webgl-hud-fidelity`
+- 证据：`reports/hud_sphere_preset2.md`、`macos/DaShengApp/Resources/HUDOrbWebView.html`、`macos/DaShengApp/Resources/HUDOrbSettings.json`、Computer Use 空闲/聆听截图、`make test`。
+- 完成时间：2026-12-06 23:47:45（Asia/Shanghai）
+
 <a id="t85"></a>
 
 ### T85 实现第 2 预设柔光薄雾球形 HUD · 修改时间 2026-12-06 22:02:16（Asia/Shanghai）

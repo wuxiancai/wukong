@@ -1,7 +1,7 @@
 import Foundation
 
-struct HUDOrbSettings: Decodable, Equatable {
-    struct Orb: Decodable, Equatable {
+struct HUDOrbSettings: Codable, Equatable {
+    struct Orb: Codable, Equatable {
         let quality: String
         let pixelRatio: Double
         let transparent: Bool
@@ -38,20 +38,20 @@ struct HUDOrbSettings: Decodable, Equatable {
         let gpuPartyShapeSmooth: Double
     }
 
-    struct StatePreset: Decodable, Equatable {
+    struct StatePreset: Codable, Equatable {
         let shape: String
         let speed: Double
         let curlFreq: Double
         let frequencyResponse: Double
     }
 
-    struct Point3D: Decodable, Equatable {
+    struct Point3D: Codable, Equatable {
         let x: Double
         let y: Double
         let z: Double
     }
 
-    struct Environment: Decodable, Equatable {
+    struct Environment: Codable, Equatable {
         let topColor: String
         let bottomColor: String
         let glowColor: String
@@ -121,7 +121,7 @@ struct HUDOrbSettings: Decodable, Equatable {
             backgroundAlpha: 0,
             backgroundColor: "#020611",
             enableOrbitControls: true,
-            intensity: 0.21,
+            intensity: 0.13,
             glow: 0.72,
             scale: 1,
             rotationSpeed: 0,

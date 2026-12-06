@@ -17,7 +17,7 @@ DaSheng.app
 ├── SwiftUI/AppKit 主进程
 │   ├── AppDelegate / MenuBarExtra
 │   ├── NSPanel HUD
-│   │   ├── HUDOrbView / SwiftUI Canvas
+│   │   ├── HUDOrbView / WKWebView + WebGL
 │   │   └── HUDOrbSettings.json
 │   ├── 设置与历史窗口
 │   └── EngineClient
@@ -89,7 +89,7 @@ engine 事件：
 
 HUD 的六种视觉状态不新增业务状态值：`recognizing` 由 `transcribing.active=true` 派生，转写结束后回到真实的 `thinking`。`speaking` 当前只同步真实开始与结束，因为既有 `/usr/bin/say` 调用没有输出音量采样接口，不能用模拟振幅冒充真实播放电平。
 
-球体由 `HUDOrbView` 使用 SwiftUI Canvas 和 `TimelineView` 绘制。粒子位置、透明外壳、纹理光带、核心和状态色由版本化 `HUDOrbSettings.json` 参数控制；空闲约 20fps，活动状态约 30fps，减少动态效果时降为 8fps 的稳定画面。窗口本身保持透明，不绘制矩形背景或窗口阴影。
+球体由 `HUDOrbView` 在 `WKWebView` 中加载与 `ai-orb-replica.html` 相同的 WebGL 渲染器。Swift 将版本化 `HUDOrbSettings.json` 注入页面，并把真实语音状态、音频电平和频谱传给 `window.__zaiaOrb`。球体底层只绘制与 WebGL 球体同径的深色圆形内部，不额外绘制外壳轮廓，避免出现双球边缘。第 2 预设当前整体亮度为 `0.13`。窗口本身保持透明，不绘制矩形背景或窗口阴影。
 
 ## 资源与路径
 
@@ -101,8 +101,9 @@ Contents/Resources/models/whisper/ggml-small.bin
 Contents/Resources/whisper/bin/whisper-cli
 Contents/Resources/whisper/lib/*.dylib
 Contents/Resources/helpers/dasheng-permissions
-Contents/Resources/helpers/DaSihengBargeIn.app
+Contents/Resources/helpers/DaShengBargeIn.app
 Contents/Resources/HUDOrbSettings.json
+Contents/Resources/HUDOrbWebView.html
 ```
 
 Python engine 在启动时通过 App 环境变量或自身位置解析资源根目录，并将现有模块的模型、CLI 和 helper 常量指向 App 内路径。路径适配只能改变资源来源，不改变命令参数、安全校验或业务逻辑。
