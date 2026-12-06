@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 enum HotKeyAction: Equatable {
     case abort
@@ -22,55 +23,91 @@ enum HotKeyAction: Equatable {
 @MainActor
 final class GlobalHotKeyMonitor {
     private let engine: EngineClient
-    private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var hotKeyRef: EventHotKeyRef?
+    private var eventHandlerRef: EventHandlerRef?
 
     init(engine: EngineClient) {
         self.engine = engine
     }
 
     func start() {
-        guard globalMonitor == nil, localMonitor == nil else {
+        guard hotKeyRef == nil, localMonitor == nil else {
             return
         }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: .keyDown
-        ) { [weak self] event in
-            Task { @MainActor in
-                self?.handle(event)
-            }
+        var eventType = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            { _, _, userData in
+                guard let userData else {
+                    return OSStatus(eventNotHandledErr)
+                }
+                let monitor = Unmanaged<GlobalHotKeyMonitor>
+                    .fromOpaque(userData)
+                    .takeUnretainedValue()
+                Task { @MainActor in
+                    monitor.toggleRecording()
+                }
+                return noErr
+            },
+            1,
+            &eventType,
+            Unmanaged.passUnretained(self).toOpaque(),
+            &eventHandlerRef
+        )
+
+        let hotKeyID = EventHotKeyID(
+            signature: OSType(0x44534847),
+            id: 1
+        )
+        let status = RegisterEventHotKey(
+            UInt32(kVK_Space),
+            UInt32(optionKey),
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+        guard status == noErr else {
+            stop()
+            return
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(
             matching: .keyDown
         ) { [weak self] event in
-            self?.handle(event)
+            if HotKeyAction.resolve(event: event) == .abort {
+                Task { @MainActor in
+                    self?.engine.abort()
+                }
+                return nil
+            }
             return event
         }
     }
 
     func stop() {
-        if let globalMonitor {
-            NSEvent.removeMonitor(globalMonitor)
+        if let hotKeyRef {
+            UnregisterEventHotKey(hotKeyRef)
         }
         if let localMonitor {
             NSEvent.removeMonitor(localMonitor)
         }
-        globalMonitor = nil
+        if let eventHandlerRef {
+            RemoveEventHandler(eventHandlerRef)
+        }
+        hotKeyRef = nil
+        eventHandlerRef = nil
         localMonitor = nil
     }
 
-    private func handle(_ event: NSEvent) {
-        switch HotKeyAction.resolve(event: event) {
-        case .abort:
-            engine.abort()
-        case .toggleRecording:
-            if engine.microphoneActive {
-                engine.stopRecording()
-            } else if engine.engineReady {
-                engine.startRecording()
-            }
-        case .none:
-            break
+    private func toggleRecording() {
+        if engine.microphoneActive {
+            engine.stopRecording()
+        } else if engine.engineReady {
+            engine.startRecording()
         }
     }
 }

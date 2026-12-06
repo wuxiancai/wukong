@@ -6,6 +6,23 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t79"></a>
+### T79 完成 SP-17、历史操作与 Carbon 全局热键验收 · 修改时间 2026-12-06 11:42:14（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TRG-04、FR-UI-01、FR-UI-02、FR-UI-07、FR-UI-09、NFR-14
+- 完成时间：2026-12-06 11:42:14（Asia/Shanghai）
+- 真实失败：产品负责人在其他 App 中真实按 `Option+Space`，HUD 无反应；应用内相同按键和 HUD 麦克风按钮正常。即使临时授权“输入监控”，`NSEvent.addGlobalMonitorForEvents` 仍未收到实体跨应用按键。
+- 根因：原实现使用全局 `NSEvent` 按键监听，跨应用实体按键在当前 macOS/签名环境中没有触发；继续增加输入监控权限既无效，也扩大不必要权限面。
+- 范围：改用 Carbon `RegisterEventHotKey` 注册系统级 `Option+Space`，本地监听仅保留 Esc；撤销未采用的输入监控权限项；完成 SP-17 多屏、屏幕共享、VoiceOver、Esc 延迟、历史复制/重跑/删除和真实跨应用快捷键验收。
+- 明确不做：不改语音、意图、路由、权限判定、风险分级或工具执行核心；不把本机双屏和 FaceTime 结果冒充外部干净 Mac 验收。
+- 直接前置：T65、T67、T72、T77、T78
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/GlobalHotKeyMonitor.swift`、`reports/gui_acceptance.md`、`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/LESSONS.md`、`docs/安装大圣（自用版）.md`、`README.md`。
+- 验证结果：HUD 可移到内建 Retina 屏并保持文字/按钮完整；FaceTime 运行触发 HUD 隐藏，关闭自动隐藏后恢复；旁白开关与字幕面板验证且产品负责人实际听到朗读；Esc 在 572 ms 内观察到 Idle；历史复制得到“现在几点了”，重跑生成“现在是 10:31”和新记录，删除后条目数从 3 降为 2；Carbon 热键由产品负责人在 TextEdit 中真实按下后成功转写“读一下上一条回复、全读”。
+- 自动回归：`make test` 通过，Python 282 项测试及 870 个子用例、Swift 13 项测试通过；`make verify-app` 通过 Info.plist、签名严格验证和包内 Whisper 转写验证；`make package-local` 重建自用 ZIP，SHA-256 为 `6851e4872482dc6813cb7ef8644eb35cde383ab34a1d332b269698d257ccf8ed`。
+- Tag：`task-t79-sp17-history-carbon-hotkey`
+- 证据：`reports/gui_acceptance.md`、`reports/distribution.md`、Computer Use AX 状态与截图、产品负责人事件驱动确认回执、`make test`、`make verify-app`、`.build/local-dist/DaSheng-local.zip`、`docs/LESSONS.md`。
+
 <a id="t78"></a>
 ### T78 完成辅助功能重新授权验收与持久等待规则 · 修改时间 2026-12-06 10:26:28（Asia/Shanghai）
 
