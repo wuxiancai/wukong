@@ -15,15 +15,35 @@ T89 冻结版追溯与唯一指针
 ├─ T90 R3 纯语音红线与关键参数复述
 │  ├─ T91 确认超时与倒计时
 │  └─ T93 R2/R3 审计日志
-├─ T92 安全输入与锁屏拒执
-└─ T94 单任务超时
+└─ T92 安全输入与锁屏拒执
 
+T94 单任务超时
 T95 外观模式切换
 T96 媒体控制
 T97 截图范围与保存位置
+T98 语速真实应用
+T99 历史保留与不保存模式
+T100 详细追问
+T101 云端超时与熔断
 ```
 
-`T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
+`T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t102"></a>
+
+### T102 修正 T94/T100/T101 后的当前状态漂移 · 修改时间 2026-12-07 00:59:59（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（文档唯一事实与依赖一致性维护）
+- 范围：修正依赖图把 T94 错挂到 T93、GOAL 回归数仍为 287、WAITING_USER 仍把已完成的 T94 写成解锁项三类漂移。
+- 明确不做：不改变任何任务业务状态，不修改 T87/T88，不改变产品或测试代码。
+- 直接前置：T94、T100、T101。
+- 写入路径：`docs/TASKS.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`。
+- 验证入口：USS `check-state.py docs`、`git diff --check`、依赖图人工核对。
+- 验证结果：T94 改为独立任务，T95–T101 明确不依赖 T90；GOAL 当前回归与 TEST-REPORT 一致为 Python 332/875、Swift 25；冻结参数与 T90 等待项不再指向已完成 T94。
+- Tag：`task-t102-state-consistency`
+- 证据：`docs/TASKS.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`、`check-state.py docs`、`git diff --check`。
+- 完成时间：2026-12-07 00:59:59（Asia/Shanghai）
 
 <a id="t101"></a>
 
