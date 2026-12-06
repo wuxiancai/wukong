@@ -128,6 +128,17 @@ class AsrNormalizeTest(unittest.TestCase):
                 self.assertEqual(result.confidence, "low")
                 self.assertTrue(result.requires_confirmation)
 
+    def test_corrects_fuzzy_appearance_fragment_in_noisy_transcript(self) -> None:
+        raw = "打开深色、深声模式、打开深声模式 中文字幕:J Chong"
+
+        result = asr_normalize.correct_command_text(raw)
+
+        self.assertEqual(result.canonical_text, "打开深色模式")
+        self.assertEqual(result.candidate, "深色模式")
+        self.assertEqual(result.confidence, "low")
+        self.assertTrue(result.requires_confirmation)
+        self.assertEqual(result.reason, "known-fuzzy-mode-fragment")
+
     def test_command_correction_keeps_exact_and_aliases(self) -> None:
         cases = [
             ("打开深色模式", "打开深色模式", "深色模式", "exact"),
@@ -169,7 +180,7 @@ class AsrNormalizeTest(unittest.TestCase):
             for line in FIXTURE_PATH.read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
-        self.assertEqual(len(records), 9)
+        self.assertEqual(len(records), 10)
 
         candidate_sets = {
             "volume.set": ["音量", "声音"],

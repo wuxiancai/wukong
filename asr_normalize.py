@@ -56,6 +56,9 @@ MODE_COMMAND_PATTERN = re.compile(
     r"^(?P<prefix>.*?)(?P<action>切换到|切换成|换成|切成|换到|打开|开启|进入)"
     r"(?P<target>[^，。！？\s]+模式)$"
 )
+FUZZY_MODE_FRAGMENT_PATTERN = re.compile(
+    r"(?:打开|开启|进入|切换到|切换成|换成|切成|换到)(?:深声|生声)模式"
+)
 COMMAND_GUARD_PATTERN = re.compile(
     r"^(?:如果|要是|假如|假设|万一|别|不要|不用|怎么|如何|为什么|"
     r"你觉得|是不是|对不对|好不好|我朋友|我同事|我老板|他说|她说|"
@@ -239,6 +242,14 @@ def correct_command_text(text: str) -> CommandCorrection:
 
     match = MODE_COMMAND_PATTERN.fullmatch(normalized)
     if match is None:
+        if FUZZY_MODE_FRAGMENT_PATTERN.search(normalized):
+            return CommandCorrection(
+                original_text=text,
+                canonical_text="打开深色模式",
+                candidate="深色模式",
+                confidence="low",
+                reason="known-fuzzy-mode-fragment",
+            )
         return CommandCorrection(text, normalized, None, "none", "no-mode-command")
 
     target = match.group("target")

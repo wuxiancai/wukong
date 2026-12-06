@@ -276,6 +276,38 @@ class PipelineTest(unittest.TestCase):
         self.assertNotIn("进入 LLM 聊天", rendered)
         self.asr_log.assert_called_once()
 
+    def test_noisy_fuzzy_appearance_fragment_never_opens_app(self) -> None:
+        transcript = "打开深色、深声模式、打开深声模式 中文字幕:J Chong"
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value=transcript),
+            patch.object(main, "handle_app_open") as app_open,
+            patch.object(main, "handle_volume_command", return_value=None),
+            patch.object(main, "handle_status_query", return_value=None),
+            patch.object(main, "handle_file_find", return_value=None),
+            patch.object(main, "handle_shortcut_list", return_value=None),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(main.SessionState())
+
+        app_open.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with(
+            f"我听到的是「{transcript}」，可能是「打开深色模式」。"
+            "请再重复一次完整指令"
+        )
+        self.assertIn(
+            "ASR候选纠正：打开深色模式（低置信）",
+            output.getvalue(),
+        )
+
     def test_private_chat_is_not_written_to_asr_log(self) -> None:
         transcript = "这是我和家人的私人对话"
         with (

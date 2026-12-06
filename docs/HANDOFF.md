@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 12:42:59（Asia/Shanghai）
+最后更新：2026-12-06 13:05:26（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -8,11 +8,10 @@
 - T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已固化事件驱动等待规则；T79 已完成 SP-17、历史操作和 Carbon 全局快捷键验收；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 282 项测试及 870 个子用例、Swift 15 项测试通过；`make verify-app` 通过。
+- 最近完整回归：`make test` 通过，Python 284 项测试及 871 个子用例、Swift 15 项测试通过；`make verify-app` 通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 下一步：T83 真实麦克风三条命令复测，然后 T84 流式监听复测。
-- T37 等待真实麦克风命令复测。
+- 下一步：T84 流式监听复测，然后恢复最终构建 TCC 并重建最终 ZIP。
 - Top 50 `agent.stop` / T51 等待可靠 AEC、独立麦克风或真正流式 ASR。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

@@ -6,6 +6,39 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t83"></a>
+### T83 完成 T37 真实麦克风命令识别复测 · 修改时间 2026-12-06 13:05:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-02、FR-NLU-05
+- 完成时间：2026-12-06 13:05:26（Asia/Shanghai）
+- 范围：产品负责人通过真实麦克风依次说“打开深色模式”“打开浅色模式”“打开生声模式”，核对终端意图、低置信纠错护栏和本机观测日志。
+- 明确不做：不修改核心识别逻辑，除非复测出现可定位的真实失败；不上传转写或音频。
+- 直接前置：T37、T81
+- 写入路径：`reports/asr_observations.jsonl`（运行数据不入 Git）、`reports/gui_acceptance.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 真实失败：第三次说“打开生声模式”时，Whisper 输出“打开深色、深声模式、打开深声模式 中文字幕:J Chong”，被误判为 App 打开并进入 LLM。
+- 修复：在命令级 ASR 归一化中增加包含“深声/生声模式”的噪声片段护栏，只输出“打开深色模式”低置信候选并要求重说，不进入 App 或 LLM。
+- 验证结果：修复后使用 15 秒固定窗口真实说“打开生声模式”，Whisper 输出“打开深声模式”；终端显示 `ASR候选纠正：打开深色模式（低置信）`，助手要求重说，未打开 App，未进入 LLM；观测日志记录 `requires_confirmation=true`。
+- 自动回归：RED 测试先出现 2 项失败；修复后定向测试 17 项及 55 个子用例通过；`make test` 通过，Python 284 项及 871 个子用例、Swift 15 项测试通过。
+- 交付：App 和自用 ZIP 已重建，SHA-256 为 `a1466f1f5ca9cd9a877abde43f3fb69985e7c82bb4f5a1e5bbf7a17d5c1bbb1a`。
+- Tag：`task-t37-asr-command-correction`
+- 证据：`asr_normalize.py`、`tests/test_asr_normalize.py`、`tests/test_pipeline.py`、`tests/fixtures/asr_variants.jsonl`、`reports/asr_observations.jsonl`、`docs/LESSONS.md`。
+
+<a id="t37"></a>
+### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-06 13:05:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-02、FR-NLU-05
+- 范围：按产品负责人批准的推荐方案，增加本地隐私安全的 ASR 观测日志；扩充统一 Whisper 命令提示；对“打开/切换 + X模式”实现命令级拼音候选纠正；低置信候选只要求复述，不进入 App 打开或 LLM；不新增外观切换执行权限。
+- 明确不做：不保存音频、不上传转写、不引入云端 ASR、不调整全局拼音阈值、不为单一变体硬编码 alias、不切换 ASR 模型。
+- 产品决定：2026-12-05 产品负责人同意“日志基线 + 提示词 + 命令级候选纠正 + 路由护栏”推荐方案。
+- 写入路径：`asr_normalize.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_transcription.py`、`tests/test_pipeline.py`、`tests/fixtures/asr_variants.jsonl`、`.gitignore`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_asr_normalize.py tests/test_transcription.py tests/test_pipeline.py -q`、`.venv/bin/python -m pytest -q`、`.venv/bin/python main.py --classify-text "打开生声模式"`。
+- 实现提交：`1210923`、`d3bf68b`、`8b2577f`、`02c5c15`。新增命令级外观候选纠正、低置信复述护栏、统一 ASR 提示词、本机 JSONL 观测和 `生声模式` 真实变体语料。
+- 验证进展：定向测试通过；完整回归 143 项、838 个子用例通过；命令纠正 P50 0.226 ms、P95 0.233 ms。独立复审最终无 Critical、Important 或 Minor。
+- 真实验收：前两轮“打开深色模式”“打开浅色模式”均精确命中；第三轮最初产生噪声转写并误入 LLM，T83 修复后真实说“打开生声模式”得到“打开深声模式”，显示低置信候选并要求重说，未执行 App 打开。
+- Tag：`task-t37-asr-command-correction`
+
 <a id="t82"></a>
 ### T82 完成语音识别与自动化权限首次使用和撤销恢复 · 修改时间 2026-12-06 12:42:59（Asia/Shanghai）
 
@@ -24,7 +57,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 <a id="t84"></a>
 ### T84 完成 T51 可靠流式监听复测 · 修改时间 2026-12-06 12:31:29（Asia/Shanghai）
 
-- 状态：PENDING
+- 状态：IN_PROGRESS
 - PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
 - 范围：在现有 Apple Speech 与流式 ASR 接口上复测真实朗读中的“停/取消”检测，记录命中率、P50/P95 和误触发；只有真实条件满足后才通过。
 - 明确不做：不伪造流式结果；不把一次命中当稳定验收；若仍受 AEC 或硬件限制，保持 WAITING_USER。
@@ -32,18 +65,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 写入路径：`streaming_asr.py`、`barge_in.py`、`native/barge_in_helper.swift`、相关测试、`reports/streaming_stop.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
 - 验证入口：固定真实朗读脚本、Computer Use 检查停止状态、`make test`。
 - Tag：满足目标时创建 `task-t51-reliable-streaming-stop`，否则不创建。
-
-<a id="t83"></a>
-### T83 完成 T37 真实麦克风命令识别复测 · 修改时间 2026-12-06 12:31:28（Asia/Shanghai）
-
-- 状态：IN_PROGRESS
-- PRD 需求：FR-NLU-02、FR-NLU-05
-- 范围：产品负责人通过真实麦克风依次说“打开深色模式”“打开浅色模式”“打开生声模式”，核对终端意图、低置信纠错护栏和本机观测日志。
-- 明确不做：不修改核心识别逻辑，除非复测出现可定位的真实失败；不上传转写或音频。
-- 直接前置：T37、T81
-- 写入路径：`reports/asr_observations.jsonl`（运行数据不入 Git）、`reports/gui_acceptance.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
-- 验证入口：`python main.py`、`tail -n 20 reports/asr_observations.jsonl`、`make test`。
-- Tag：`task-t37-asr-command-correction`
 
 <a id="t81"></a>
 ### T81 修复执行卡片状态覆盖并完成确认撤销验收 · 修改时间 2026-12-06 12:11:18（Asia/Shanghai）
@@ -749,21 +770,6 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 - 验证限制：独立 Swift helper 进程往返 P95 为 155.61–450.18 ms，未达到 SP-08 的 150 ms 底线；Top 20 App × 6 能力矩阵尚未执行。当前仅证明 API 与项目夹具可行，不宣称完成全 App 覆盖。
 - Tag：`task-t38-accessibility`
 - 证据：`reports/accessibility_spike.md`、`tests/test_permissions.py`、`docs/TEST-REPORT.md`、`docs/superpowers/specs/2026-12-05-system-permissions-design.md`、`docs/superpowers/plans/2026-12-05-system-permissions.md`
-
-<a id="t37"></a>
-### T37 改善 ASR 命令识别率与模式类路由 · 修改时间 2026-12-05 23:23:22（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-NLU-02、FR-NLU-05
-- 范围：按产品负责人批准的推荐方案，增加本地隐私安全的 ASR 观测日志；扩充统一 Whisper 命令提示；对“打开/切换 + X模式”实现命令级拼音候选纠正；低置信候选只要求复述，不进入 App 打开或 LLM；不新增外观切换执行权限。
-- 明确不做：不保存音频、不上传转写、不引入云端 ASR、不调整全局拼音阈值、不为单一变体硬编码 alias、不切换 ASR 模型。
-- 产品决定：2026-12-05 产品负责人同意“日志基线 + 提示词 + 命令级候选纠正 + 路由护栏”推荐方案。
-- 写入路径：`asr_normalize.py`、`main.py`、`tests/test_asr_normalize.py`、`tests/test_transcription.py`、`tests/test_pipeline.py`、`tests/fixtures/asr_variants.jsonl`、`.gitignore`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 验证入口：`.venv/bin/python -m pytest tests/test_asr_normalize.py tests/test_transcription.py tests/test_pipeline.py -q`、`.venv/bin/python -m pytest -q`、`.venv/bin/python main.py --classify-text "打开生声模式"`。
-- 实现提交：`1210923`、`d3bf68b`、`8b2577f`、`02c5c15`。新增命令级外观候选纠正、低置信复述护栏、统一 ASR 提示词、本机 JSONL 观测和 `生声模式` 真实变体语料。
-- 验证进展：定向测试通过；完整回归 143 项、838 个子用例通过；命令纠正 P50 0.226 ms、P95 0.233 ms。独立复审最终无 Critical、Important 或 Minor。
-- 当前等待：产品负责人运行 `python main.py`，依次说“打开深色模式”“打开浅色模式”“打开生声模式”等命令，并确认终端显示、纠正确认和 `reports/asr_observations.jsonl` 记录符合预期。
-- Tag：`task-t37-asr-command-correction`（真实麦克风复测通过后创建）
 
 <a id="t36"></a>
 ### T36 补齐 Top 50 意图识别与覆盖 · 修改时间 2026-12-05 22:57:09（Asia/Shanghai）

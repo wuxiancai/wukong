@@ -1,29 +1,8 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-06 12:42:59（Asia/Shanghai）
+最后更新：2026-12-06 13:05:26（Asia/Shanghai）
 
 本文只列仍需产品负责人处理、真实设备验收或外部条件的条目。已完成能力记录在 [TASKS.md](TASKS.md)，不保留在本清单中。识别成功不等于执行授权；未接入执行的意图会在语音会话中明确提示“只完成识别”。
-
-## T37 ASR 真实麦克风复测
-
-在产品负责人实际运行以下语音命令后，才能把 T37 标记为 `PASSED` 并创建 `task-t37-asr-command-correction`：
-
-```bash
-cd /Users/wuxiancai/Documents/ChatGPT/wukong
-python main.py
-```
-
-依次说：
-
-1. “打开深色模式”
-2. “打开浅色模式”
-3. “打开生声模式”
-
-预期：
-
-- 前两条保持精确意图 `sys.appearance.toggle`。
-- “生声模式”显示 `ASR候选纠正：打开深色模式（低置信）`，要求重复，不尝试打开 App，不调用 LLM。
-- `tail -n 20 reports/asr_observations.jsonl` 只出现命令记录；密码、密钥、普通私聊、口述和引用语句不应出现。
 
 ## Top 50 等待项
 

@@ -7,3 +7,4 @@
 {"raw":"音量调整到30%","family":"volume.set","expected":"execute","candidate":"音量","confidence":"exact"}
 {"raw":"朗读简帖版","family":"text.read_aloud","expected":"execute","candidate":"朗读剪贴板","confidence":"high"}
 {"raw":"打开生声模式","family":"app.open","expected":"clarify","candidate":"深色模式","confidence":"low","command_correction":"打开深色模式"}
+{"raw":"打开深色、深声模式、打开深声模式 中文字幕:J Chong","family":"app.open","expected":"clarify","candidate":"深色模式","confidence":"low","command_correction":"打开深色模式","requires_confirmation":true}
