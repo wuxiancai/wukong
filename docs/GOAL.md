@@ -26,17 +26,17 @@
 
 ## 03 当前状态
 
-- 当前任务：T84 可靠流式监听复测为 `WAITING_USER`；真实朗读中“停”已连续 4 次命中，但最佳停止延迟约 `2007.3 ms`，仍高于 `200 ms` 目标。
-- 最近完成任务：T88 已生成冻结版 PRD 未实现需求清单，明确功能、非功能、隐私和编号漂移缺口；T84 仍等待真实延迟方案决策。详细证据只查 [TASKS.md](TASKS.md)。
+- 当前任务：T90 实现 R3 纯语音不可绕过、GUI 按钮确认和关键参数复述；T89 的冻结版追溯基线作为直接前置。
+- 最近完成任务：T89 已修正冻结版与草案的编号差异、更新唯一指针并拆分 T90–T97；T84 仍等待真实延迟方案决策。详细证据只查 [TASKS.md](TASKS.md)。
 - 最近完整回归：`make test` 通过，Python 287 项测试及 871 个子用例、Swift 20 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
-- WAITING_USER：需要决定接受当前约 2 秒的打断降级，或批准 AEC/真正流式 ASR 的核心改造；外部干净 Mac 验收仍需产品负责人提供环境。
+- WAITING_USER：需要决定接受当前约 2 秒的打断降级，或批准 AEC/真正流式 ASR 的核心改造；外部干净 Mac 验收仍需产品负责人提供环境；冻结版 `F-00`–`F-36` 和六方签字仍需产品负责人回填。
 - BLOCKED：T35 的流式识别改码门槛未通过。
-- 前置：T74 已生成自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已确认辅助功能重新授权；T79 已修复 Carbon 全局热键并完成 SP-17；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环；T83/T37 已完成真实麦克风命令复测；T85 已完成透明球形 HUD、真实聆听电平和第 2 套 JSON 视觉接入；T86 已修复双球叠加并同步 `intensity=0.13`；T87 已移除黑色圆底并恢复原始 WebGL 半径。
-- 下一步：完成 T84 未提交证据的验证和本地 commit；T51/T84 在延迟决策或核心改造前保持 `WAITING_USER`，其余独立 UI 与分发工作继续按任务台账推进。
+- 前置：T74 已生成自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已确认辅助功能重新授权；T79 已修复 Carbon 全局热键并完成 SP-17；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环；T83/T37 已完成真实麦克风命令复测；T85–T87 已完成球形 HUD 视觉基线；T89 已建立冻结版追溯和 T90–T97 依赖。
+- 下一步：完成 T90 的 RED→GREEN、协议和回归验证；随后按依赖执行 T91、T93、T94、T92，再推进 T95–T97。T51/T84 在延迟决策或核心改造前保持 `WAITING_USER`。
 - 操作等待规则：需要产品负责人操作时，先播放提示音，再在当前回合显示无自动关闭时限的阻塞询问和详细步骤，收到实际回复后继续。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-07 00:07:01（Asia/Shanghai）
+- 修改时间：2026-12-07 00:24:18（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 
@@ -62,7 +62,8 @@
 - 文档规则：[docs/DOCUMENTATION.md](DOCUMENTATION.md)
 - App 架构：[docs/ARCHITECTURE.md](ARCHITECTURE.md)
 - App 交互基线：[docs/UX.md](UX.md)
-- 冻结版未实现需求清单：[prd_v1.0.md](../prd_v1.0.md)
+- 冻结版未实现需求清单：[docs/prd_v1.0.md](prd_v1.0.md)
+- 冻结版/草案编号差异：[docs/PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)
 - Top 50 意图基线：[docs/Top 50 意图清单.md](<Top 50 意图清单.md>)
 - Top 50 原始覆盖证据：[reports/coverage.md](../reports/coverage.md)
 - Accessibility 证据：[reports/accessibility_spike.md](../reports/accessibility_spike.md)

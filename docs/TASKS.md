@@ -6,6 +6,157 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+## 后续任务依赖
+
+执行顺序按直接前置串行推进；无共享文件或状态依赖的验证可以并行运行，代码写回仍按单一可审阅任务提交。
+
+```text
+T89 冻结版追溯与唯一指针
+├─ T90 R3 纯语音红线与关键参数复述
+│  ├─ T91 确认超时与倒计时
+│  └─ T93 R2/R3 审计日志
+├─ T92 安全输入与锁屏拒执
+└─ T94 单任务超时
+
+T95 外观模式切换
+T96 媒体控制
+T97 截图范围与保存位置
+```
+
+`T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
+
+<a id="t89"></a>
+
+### T89 修正冻结版追溯、编号漂移与唯一指针 · 修改时间 2026-12-07 00:24:18（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（冻结版需求追溯与文档治理）
+- 范围：采用工作树中的 PRD 路径迁移；建立冻结版与草案的独立编号映射，显式登记 `NFR-*`、`FR-PRIV-*` 漂移和 `⟨F-00⟩`–`⟨F-36⟩` 未回填状态；刷新当前唯一指针并拆分 T90–T97。
+- 明确不做：不补写任何冻结参数，不修改冻结版正文，不修改 T87/T88 既有记录、提交或 tag，不把旧编号 `PASSED` 视为冻结版达标。
+- 直接前置：T55、T88。
+- 写入路径：`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`。
+- 验证入口：链接检查、冻结版占位符与编号集合比对、USS `check-state.py docs`、`git diff --check`、`make test`。
+- 验证结果：当前指针均可打开；追溯矩阵覆盖冻结版 20 个 `NFR-*`、8 个 `FR-PRIV-*` 和 `F-00`–`F-36`；明确 `NFR-04`、`FR-PRIV-04`–`FR-PRIV-07` 等编号语义不可互换；T90–T97 已拆分并写明范围、前置、写入路径、验证入口和预期证据。`check-state.py docs`、`git diff --check` 通过；`make test` 通过 Python 287 项测试及 871 个子用例、Swift 20 项测试。
+- Tag：`task-t89-frozen-prd-traceability`
+- 证据：`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`make test` 输出。
+- 完成时间：2026-12-07 00:24:18（Asia/Shanghai）
+
+<a id="t97"></a>
+
+### T97 实现截图范围、保存位置与失败降级 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-SYS-06、FR-CTX-02
+- 范围：补齐全屏、当前窗口和用户选区截图；用户明确给出桌面、下载或文稿目录时保存为 PNG，未给位置时保持复制到剪贴板；读取或保存前显示目标范围。
+- 明确不做：不后台录屏、不默认全屏捕获、不覆盖已有文件、不保存未脱敏窗口正文、不绕过屏幕录制权限。
+- 直接前置：无；复用 T40 的 ScreenCaptureKit 权限和临时文件清理。
+- 写入路径：`permissions.py`、`native/permission_helper.swift`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/UX.md`、`docs/TEST-REPORT.md`。
+- 验证入口：相关 Python 和 Swift fixture 测试、真实屏幕权限预检、`make test`。
+- 预期证据：三种范围分别生成正确目标；选区取消和保存失败不产生残留文件；权限缺失返回可执行中文降级。
+- 人工依赖：真实选区需要产品负责人用鼠标完成，真实验收时登记 `WAITING_USER`。
+- Tag：完成后创建 `task-t97-screenshot-scopes`。
+
+<a id="t96"></a>
+
+### T96 实现系统媒体播放控制 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-SYS-08
+- 范围：接入播放、暂停、上一首和下一首的 macOS 官方媒体控制路径；只接受固定动作枚举和固定 argv，执行后回读可用状态。
+- 明确不做：不读取媒体库、不控制系统音量以外的播放器内部状态、不下载或安装新依赖。
+- 直接前置：无；复用现有意图和风险分级。
+- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：相关定向测试、真实动作探针、`make test`。
+- 预期证据：四个固定动作映射正确；失败不进入 LLM、不报告假成功；真实媒体状态变化由产品负责人确认。
+- 人工依赖：真实播放/暂停听感需要产品负责人确认，未完成前保持 `WAITING_USER`。
+- Tag：完成后创建 `task-t96-media-control`。
+
+<a id="t95"></a>
+
+### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-SYS-03
+- 范围：把现有 `sys.appearance.toggle` 识别接入可回读的深色/浅色切换；目标模式缺失时只读取并报告当前模式；执行后回读校验。
+- 明确不做：不新增主题编辑器、不改用户强调色、不绕过系统 Automation 权限、不在未授权时假装切换成功。
+- 直接前置：无；复用现有 Automation 权限适配。
+- 写入路径：`permissions.py`、`native/permission_helper.swift`、`main.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：fixture 回读测试、真实 Automation 授权探针、`make test`。
+- 预期证据：dark/light 互转和幂等设置均回读一致；权限缺失明确返回设置路径。
+- 人工依赖：系统 Automation 授权弹窗和真实视觉变化必须由产品负责人确认，登记 `WAITING_USER`。
+- Tag：完成后创建 `task-t95-appearance-toggle`。
+
+<a id="t94"></a>
+
+### T94 实现单任务超时中止与已完成步骤汇报 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-AGENT-05
+- 范围：为单步执行增加可注入时钟的 30 秒硬超时；超时中止后续步骤，保留并报告已完成部分、超时步骤和未执行步骤。
+- 明确不做：不在线程无法终止时假装动作已停止；不为不同动作私设额外超时；不改冻结版仍为 `⟨F-27⟩` 的其他异常参数。
+- 直接前置：T93。
+- 写入路径：`orchestration.py`、`tests/test_orchestration.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`.venv/bin/python -m pytest tests/test_orchestration.py -q`、`make test`。
+- 预期证据：超时、边界值和执行器阻塞三类 fixture 均明确停止或报告无法安全终止。
+- Tag：完成后创建 `task-t94-task-timeout`。
+
+<a id="t93"></a>
+
+### T93 实现 R2/R3 独立审计日志 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-RISK-08
+- 范围：对每个 R2/R3 步骤记录时间、原始转写、规范化转写、意图、风险、关键参数、确认来源、执行状态和结果；使用本地仅当前用户可读写文件。
+- 明确不做：不记录录音、剪贴板正文、密钥、未脱敏屏幕文本或其他无关会话；不提供可把敏感值写进日志的通用字段。
+- 直接前置：T90。
+- 写入路径：新增审计模块、`main.py`、`app_engine.py`、`orchestration.py`、相关测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：定向测试、日志权限和异常写失败测试、`make test`。
+- 预期证据：所有 R2/R3 fixture 都有唯一前后记录；写日志失败时高危动作不执行；敏感字段不入日志。
+- Tag：完成后创建 `task-t93-risk-audit-log`。
+
+<a id="t92"></a>
+
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
+- 范围：原生 helper 暴露安全输入和屏幕锁定状态；录音开始、录音中和执行前检查；安全输入时停止采集并暂停，锁屏时拒绝任何新指令，状态恢复后允许显式恢复。
+- 明确不做：不读取安全输入框内容、不自动猜测锁屏密码、不修改 TCC、不使用 AppleScript/System Events 替代 Computer Use。
+- 直接前置：无；复用现有 helper 权限模型。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`app_engine.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：helper fixture、定向 Python 测试、`make test`。
+- 预期证据：安全输入开始、结束和锁屏切换均有明确状态；录音临时文件被清理；任何锁屏指令都不进入意图执行或 LLM。
+- 人工依赖：真实密码框和锁屏切换由产品负责人现场确认，代码完成后登记 `WAITING_USER`。
+- Tag：完成后创建 `task-t92-runtime-safety-guard`。
+
+<a id="t91"></a>
+
+### T91 实现确认超时、倒计时与自动取消 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-RISK-03、FR-UI-04
+- 范围：高风险确认使用现有 UX 基线的 15 秒窗口；Swift 显示剩余秒数并发送超时取消，Python 在继续编排时再次核对截止时间，超时后不执行待确认步骤。
+- 明确不做：不把 15 秒写入冻结版 `⟨F-24⟩`；不自动确认、不延长等待、不把超时算作用户拒绝以外的确认。
+- 直接前置：T90。
+- 写入路径：`orchestration.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、相关测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：可注入时钟的 Python 超时测试、Swift 倒计时状态测试、`make test`。
+- 预期证据：14.9 秒仍等待、15.0 秒取消；过期确认不能恢复旧会话；界面倒计时归零后卡片关闭。
+- Tag：完成后创建 `task-t91-confirmation-timeout`。
+
+<a id="t90"></a>
+
+### T90 实现 R3 纯语音不可绕过与关键参数复述 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-RISK-01、FR-RISK-02
+- 范围：确认来源分为 voice/terminal 与 GUI 按钮；R3 仅接受当前待确认步骤对应的 GUI 按钮命令，语音、手输文本和重放历史文本均不能确认；R2 保留明确语音确认；确认卡片复述动作、风险、关键参数和影响范围。
+- 明确不做：不放宽 R3 红线、不把“好/嗯/随便”当确认、不让 `submit_text` 单独携带 GUI 权限、不改其他风险等级。
+- 直接前置：T89。
+- 写入路径：`orchestration.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、`tests/test_orchestration.py`、`tests/test_app_engine.py`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：Python 与 Swift 定向测试、协议注入测试、`make test`。
+- 预期证据：voice/terminal 的“确认执行”对 R3 不执行；当前 GUI 按钮只确认当前步骤一次；模糊词、过期和错步令牌全部拒绝。
+- Tag：完成后创建 `task-t90-r3-gui-confirmation`。
+
 <a id="t88"></a>
 
 ### T88 生成冻结版 PRD 未实现需求清单 · 修改时间 2026-12-07 00:07:01（Asia/Shanghai）
