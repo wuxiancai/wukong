@@ -23,6 +23,9 @@ class FakeResponse:
 
 
 class LLMTest(unittest.TestCase):
+    def setUp(self) -> None:
+        main._llm_circuit_open_until = 0.0
+
     def test_env_file_loads_without_overriding_existing_values(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             env_path = Path(temp_dir) / ".env"
@@ -69,10 +72,10 @@ class LLMTest(unittest.TestCase):
         )
         captured_request = None
 
-        def fake_urlopen(request: object, timeout: int) -> FakeResponse:
+        def fake_urlopen(request: object, timeout: float) -> FakeResponse:
             nonlocal captured_request
             captured_request = request
-            self.assertEqual(timeout, 60)
+            self.assertEqual(timeout, 5)
             return FakeResponse(
                 {"choices": [{"message": {"content": "你好，我是大圣。"}}]}
             )
@@ -139,6 +142,56 @@ class LLMTest(unittest.TestCase):
             models = main.list_llm_models(config)
 
         self.assertEqual(models, ["qwen-max", "qwen-plus"])
+
+    def test_failed_chat_opens_circuit_before_second_request(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        with (
+            patch("main.urlopen", side_effect=main.URLError("offline")),
+            self.assertRaisesRegex(RuntimeError, "无法连接 LLM API"),
+        ):
+            main.chat_completion("第一轮", config)
+
+        with (
+            patch("main.urlopen") as urlopen,
+            self.assertRaisesRegex(RuntimeError, "熔断"),
+        ):
+            main.chat_completion("第二轮", config)
+
+        urlopen.assert_not_called()
+
+    def test_circuit_expires_and_success_resets_it(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        main._llm_circuit_open_until = 100.0
+        with (
+            patch("main.time.monotonic", return_value=90.0),
+            patch("main.urlopen") as blocked,
+            self.assertRaisesRegex(RuntimeError, "熔断"),
+        ):
+            main.chat_completion("请求", config)
+        blocked.assert_not_called()
+
+        with (
+            patch("main.time.monotonic", return_value=101.0),
+            patch(
+                "main.urlopen",
+                return_value=FakeResponse(
+                    {"choices": [{"message": {"content": "恢复"}}]}
+                ),
+            ),
+        ):
+            self.assertEqual(main.chat_completion("请求", config), "恢复")
+
+        self.assertEqual(main._llm_circuit_open_until, 0.0)
 
 
 if __name__ == "__main__":

@@ -149,6 +149,9 @@ DEFAULT_SYSTEM_PROMPT = (
     "你是一个运行在 macOS 终端中的中文语音助手。"
     "请用简洁、自然、适合直接朗读的中文回答，默认不超过 60 个字。"
 )
+LLM_REQUEST_TIMEOUT_SECONDS = 5.0
+LLM_CIRCUIT_OPEN_SECONDS = 30.0
+_llm_circuit_open_until = 0.0
 DETAIL_FOLLOWUP_PHRASES = frozenset(
     {"详细点", "说详细点", "再详细点", "详细一点", "展开说说", "具体说说"}
 )
@@ -550,7 +553,7 @@ def request_json(
     try:
         with urlopen(
             request,
-            timeout=effective_command_timeout(60),
+            timeout=effective_command_timeout(LLM_REQUEST_TIMEOUT_SECONDS),
         ) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
@@ -566,32 +569,58 @@ def request_json(
     return result
 
 
+def _ensure_llm_circuit_closed() -> None:
+    if time.monotonic() < _llm_circuit_open_until:
+        raise RuntimeError(
+            "LLM 服务暂时不可用，已熔断 30 秒；本地命令仍可执行"
+        )
+
+
+def _mark_llm_request_failed() -> None:
+    global _llm_circuit_open_until
+    _llm_circuit_open_until = (
+        time.monotonic() + LLM_CIRCUIT_OPEN_SECONDS
+    )
+
+
+def _mark_llm_request_succeeded() -> None:
+    global _llm_circuit_open_until
+    _llm_circuit_open_until = 0.0
+
+
 def chat_completion(text: str, config: LLMConfig | None = None) -> str:
     """向 OpenAI 兼容接口发送一轮对话并返回助手文字。"""
     text = text.strip()
     if not text:
         raise RuntimeError("对话文本不能为空")
     config = config or get_llm_config()
+    _ensure_llm_circuit_closed()
     system_prompt = os.getenv("LLM_SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT).strip()
-    result = request_json(
-        "POST",
-        f"{config.base_url}/chat/completions",
-        api_key=config.api_key,
-        payload={
-            "model": config.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": text},
-            ],
-            "stream": False,
-        },
-    )
     try:
+        result = request_json(
+            "POST",
+            f"{config.base_url}/chat/completions",
+            api_key=config.api_key,
+            payload={
+                "model": config.model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": text},
+                ],
+                "stream": False,
+            },
+        )
         content = result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
+        _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
+    except RuntimeError:
+        _mark_llm_request_failed()
+        raise
     if not isinstance(content, str) or not content.strip():
+        _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回了空回复")
+    _mark_llm_request_succeeded()
     return content.strip()
 
 
@@ -606,26 +635,33 @@ def chat_from_system_prompt(
     if not system_prompt or not user_text:
         raise RuntimeError("LLM 上下文不能为空")
     config = config or get_llm_config()
-    result = request_json(
-        "POST",
-        f"{config.base_url}/chat/completions",
-        api_key=config.api_key,
-        payload={
-            "model": config.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_text},
-            ],
-            "temperature": 0,
-            "stream": False,
-        },
-    )
+    _ensure_llm_circuit_closed()
     try:
+        result = request_json(
+            "POST",
+            f"{config.base_url}/chat/completions",
+            api_key=config.api_key,
+            payload={
+                "model": config.model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_text},
+                ],
+                "temperature": 0,
+                "stream": False,
+            },
+        )
         content = result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
+        _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
+    except RuntimeError:
+        _mark_llm_request_failed()
+        raise
     if not isinstance(content, str) or not content.strip():
+        _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回了空回复")
+    _mark_llm_request_succeeded()
     return content.strip()
 
 

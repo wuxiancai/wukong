@@ -27,17 +27,19 @@ T97 截图范围与保存位置
 
 <a id="t101"></a>
 
-### T101 增加云端请求超时与短时熔断 · 修改时间 2026-12-07 00:55:49（Asia/Shanghai）
+### T101 增加云端请求超时与短时熔断 · 修改时间 2026-12-07 00:57:11（Asia/Shanghai）
 
-- 状态：PENDING
-- PRD 需求：FR-AGENT-06（异常恢复关联）；冻结版 §8 云端超时与服务熔断
-- 范围：普通问答和上下文问答使用可配置的本机请求超时；网络/服务连续失败后短时熔断，熔断期不再发请求，并返回明确中文错误；成功响应重置熔断。
+- 状态：PASSED
+- PRD 需求：无直接对应（冻结版 §8 云端超时与服务熔断；`⟨F-27⟩` 数值未冻结）
+- 范围：普通问答和上下文问答使用有界本机请求超时；任一网络/服务失败后进入 30 秒熔断，熔断期不再发请求，并返回明确中文错误；成功响应重置熔断。
 - 明确不做：不补写冻结版 `⟨F-27⟩` 的最终超时/熔断秒数；不切换 LLM 供应商、不新增依赖、不保存失败响应正文或凭据。
 - 直接前置：无。
 - 写入路径：`main.py`、`tests/test_llm.py`、`tests/test_pipeline.py`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
 - 验证入口：定向 pytest、模拟网络错误与时钟的熔断测试、`make test`。
-- 预期证据：请求使用有界 timeout；失败后下一次快速失败且不发网络请求；熔断窗口结束允许重试；成功会清空熔断。
-- Tag：完成后创建 `task-t101-llm-circuit-breaker`。
+- 验证结果：请求 timeout 从 60 秒收紧为 5 秒并继续受任务剩余 deadline 压缩；网络/服务失败后写 30 秒熔断截止时间，下一次调用在配置读取后立即失败且不调用 `urlopen`；熔断到期允许重试，成功响应清零。`tests/test_llm.py` 8 项通过；完整 `make test` 通过 Python 332 项及 875 个子用例、Swift 25 项测试。
+- Tag：`task-t101-llm-circuit-breaker`
+- 证据：`main.py`、`tests/test_llm.py`、`make test`。
+- 完成时间：2026-12-07 00:57:11（Asia/Shanghai）
 
 <a id="t100"></a>
 
@@ -51,6 +53,7 @@ T97 截图范围与保存位置
 - 写入路径：`main.py`、`tests/test_pipeline.py`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
 - 验证入口：定向 pytest、现有连续会话回归、`make test`。
 - 验证结果：普通问答保存最近问题与回复；明确追问使用专用 300 字系统提示并包含原问题和上一条回复；无上下文不调用 LLM；待确认编排中的“详细点”按无效确认处理并停止任务，不执行高风险步骤。定向 4 项与完整 `make test` 通过，Python 330 项及 875 个子用例、Swift 25 项测试。
+- 实现提交：`34c6400`
 - Tag：`task-t100-detailed-followup`
 - 证据：`main.py`、`tests/test_pipeline.py`、README、`make test`。
 - 完成时间：2026-12-07 00:55:27（Asia/Shanghai）
@@ -67,6 +70,7 @@ T97 截图范围与保存位置
 - 写入路径：`operation_timeout.py`、`orchestration.py`、`fastpath.py`、`permissions.py`、`main.py`、`tests/test_orchestration.py`、`tests/test_fastpath.py`、`tests/test_permissions.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`、`README.md`。
 - 验证入口：可注入时钟的超时 fixture、子进程 timeout 压缩测试、`make test`。
 - 验证结果：任务启动时建立 30 秒 deadline；每个受控子进程取自身超时与剩余时间的较小值；步骤返回值晚于 deadline 时覆盖为超时失败，不启动后续步骤；失败报告保留已完成与未执行清单。可注入时钟 fixture 和子进程 timeout 压缩测试通过；`make test` 通过 Python 326 项及 875 个子用例、Swift 25 项测试。
+- 实现提交：`a874967`
 - Tag：`task-t94-task-timeout`
 - 证据：`operation_timeout.py`、`orchestration.py`、`tests/test_orchestration.py`、`tests/test_fastpath.py`、`make test`。
 - 完成时间：2026-12-07 00:53:26（Asia/Shanghai）
@@ -83,6 +87,7 @@ T97 截图范围与保存位置
 - 写入路径：`macos/DaShengApp/Sources/DaShengApp/HistoryStore.swift`、`Models.swift`、`SettingsView.swift`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/UX.md`、`README.md`。
 - 验证入口：Swift 定向测试、真实设置切换和磁盘检查、`make test`。
 - 验证进展：新增“保留 7 天 / 不保存转写”设置并持久化；不保存模式立即清空内存条目并删除历史 JSON，后续 `add` 不写盘；7 天模式在加载、新增和切换时删除过期项；最近 100 条上限、单条删除和一键清空保持。
+- 实现提交：`fe5ee1a`
 - 验证结果：新增 3 项保留策略测试，现有历史上限测试改为注入独立 UserDefaults；Swift Package 25 项测试通过，Python 323 项及 875 个子用例保持通过；截图、外观和媒体提交后的完整回归基线见 `TEST-REPORT.md`。
 - 当前等待：产品负责人需要在设置页切换“不保存转写”，确认 `~/Library/Application Support/DaSheng/history.json` 被删除且后续无新文件；再切回“保留 7 天”，确认新记录重新写入且重启后选择保持。操作前先备份需要保留的现有历史。
 - Tag：不创建，保持 `WAITING_USER`。
@@ -100,6 +105,7 @@ T97 截图范围与保存位置
 - 写入路径：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
 - 验证入口：定向 pytest、真实 `say` 听感、`make test`。
 - 验证进展：`speak_text` 增加有界 `rate` 参数，0.8–1.6 线性映射到固定基准 175 词/分钟；默认 1.0 不附加 `-r`；headless engine 将 UI 偏好传入 say，阻塞和可打断朗读共用同一命令构造。
+- 实现提交：`c998942`
 - 验证结果：定向 5 项通过；完整 `make test` 通过 Python 323 项及 875 个子用例、Swift 22 项测试；Swift 设置页文案已改为真实应用语速。
 - 当前等待：产品负责人需要分别以 0.8x、1.0x、1.6x 播放同一句，确认慢速可理解、标准接近旧行为、快速仍可听清；再确认非法滑块范围不能产生设置。
 - Tag：不创建，保持 `WAITING_USER`。
@@ -117,6 +123,7 @@ T97 截图范围与保存位置
 - 写入路径：`permissions.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`tests/fixtures/intent_cases.json`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
 - 验证入口：定向 pytest、选区取消 fixture、保存目录临时 fixture、`make test`。
 - 验证进展：未指定范围时改为当前窗口；全屏和选区使用固定 `/usr/sbin/screencapture` 参数；截图先写入 0600 临时 PNG，再复制剪贴板或原子移动到目标目录；目标目录不支持、目录缺失、用户取消和空文件均安全失败；文件名冲突自动追加序号。
+- 实现提交：`e03bddc`
 - 验证结果：截图与意图定向测试 7 项通过；`make test` 通过 Python 318 项及 875 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
 - 当前等待：产品负责人需要真实执行并检查：当前窗口截图到剪贴板、全屏保存到桌面、拖选区域后保存、按 Esc 取消选区不产生文件；同时确认屏幕录制权限撤销后的中文降级。
 - Tag：不创建，保持 `WAITING_USER`。
@@ -134,6 +141,7 @@ T97 截图范围与保存位置
 - 写入路径：`permissions.py`、`native/permission_helper.swift`、`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
 - 验证入口：helper 编译、非法动作实测、定向 Python 测试、`make test`。
 - 验证进展：helper 编译通过；非法动作实测返回 `INVALID_MEDIA_ACTION` 且未发送媒体键；play/pause 映射固定播放键，next/prev 映射固定媒体键；权限缺失返回可执行的辅助功能授权提示。
+- 实现提交：`c8439f4`
 - 验证结果：媒体定向测试 5 项及 4 个子用例通过；`make test` 通过 Python 312 项及 875 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
 - 当前等待：产品负责人需要在正在播放的媒体中分别验证播放/暂停、上一首、下一首；播放/暂停每次会切换状态，因此验收时必须记录执行前后状态，不能仅凭回复判断。
 - Tag：不创建，保持 `WAITING_USER`。
@@ -151,6 +159,7 @@ T97 截图范围与保存位置
 - 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
 - 验证入口：定向 Python 测试、真实当前模式读取、幂等命令、`make test`。
 - 验证进展：实现当前模式读取、dark/light/toggle 目标计算、固定 AppleEvents 命令、执行后回读和 Automation 权限中文降级；同模式幂等且无可逆副作用。
+- 实现提交：`4154e12`
 - 验证结果：实际读取当前系统外观为 `light`，真实幂等执行返回“已经是浅色模式”；定向外观测试 7 项通过；`make test` 通过 Python 307 项及 871 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
 - 当前等待：产品负责人需要在系统 Automation 授权弹窗中允许当前终端控制 System Events，然后说“打开深色模式”并确认系统实际变暗，再说“打开浅色模式”并确认恢复；记录首次授权与后续免弹窗结果。
 - Tag：不创建，保持 `WAITING_USER`。
@@ -168,6 +177,7 @@ T97 截图范围与保存位置
 - 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、相关测试、`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
 - 验证入口：`.build/dasheng-permissions runtime-safety`、定向 Python/Swift 测试、`make test`。
 - 验证进展：helper 已返回真实 `screen_locked` 与 `secure_input`；engine 在开始录音、文本注入和 GUI 确认前检查状态，录音期间每 250ms 复核；锁屏或安全输入触发时停止采集、丢弃本轮录音并进入暂停，恢复必须收到显式 `resume_microphone`，状态仍不安全时拒绝恢复。转写完成后再次检查并丢弃安全状态变化期间的文本。
+- 实现提交：`23533a9`
 - 验证结果：`.build/dasheng-permissions runtime-safety` 返回 `{"ok":true,"screen_locked":false,"secure_input":false}`；定向 Python 109 项及 13 个子用例通过；`make test` 通过 Python 301 项及 871 个子用例、Swift 22 项测试。
 - 当前等待：产品负责人需要在 TextEdit 密码或安全输入场景确认 HUD 显示暂停且不继续听写；再锁屏确认新语音/文本命令均被拒绝；重新登录后点击恢复并验证状态回到空闲。
 - Tag：不创建，保持 `WAITING_USER`。
