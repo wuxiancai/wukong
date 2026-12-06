@@ -790,7 +790,13 @@ def handle_status_query(
     now = now or datetime.now().astimezone()
     weekdays = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
 
-    if normalized in {"现在几点", "几点了", "现在什么时间", "whattimeisit"}:
+    if normalized in {
+        "现在几点",
+        "现在几点了",
+        "几点了",
+        "现在什么时间",
+        "whattimeisit",
+    }:
         return f"现在是 {now:%H:%M}"
     if normalized in {"今天几号"}:
         return f"今天是 {now.month}月{now.day}日"

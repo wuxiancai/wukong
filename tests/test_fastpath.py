@@ -184,6 +184,10 @@ class FastpathTest(unittest.TestCase):
             "现在是 09:08",
         )
         self.assertEqual(
+            fastpath.handle_status_query("现在几点了", now=now),
+            "现在是 09:08",
+        )
+        self.assertEqual(
             fastpath.handle_status_query("今天几号", now=now),
             "今天是 12月5日",
         )

@@ -1,14 +1,14 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-06 09:47:31（Asia/Shanghai）
+最后更新：2026-12-06 09:58:16（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和签名公证分发。
-- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP。
+- 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和方案 B 自用分发。
+- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75 已修复真实“现在几点了”漏命中。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 280 项测试及 870 个子用例、Swift 12 项测试通过。
+- 最近完整回归：`make test` 通过，Python 281 项测试及 870 个子用例、Swift 12 项测试通过。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
 - T37 等待真实麦克风命令复测。

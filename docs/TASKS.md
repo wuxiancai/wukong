@@ -6,6 +6,20 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t75"></a>
+### T75 修复真实语音“现在几点了”漏命中状态查询 · 修改时间 2026-12-06 09:58:16（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-10、FR-NLU-02
+- 完成时间：2026-12-06 09:58:16（Asia/Shanghai）
+- 真实失败：产品负责人通过 App 真实说“现在几点了”，HUD 正确完成转写，但没有命中状态查询，错误进入 LLM 并显示缺少 `LLM_API_KEY`。
+- 根因：`fastpath.py`、意图规则和状态槽位映射只覆盖“现在几点/几点了”，没有覆盖自然口语“现在几点了”。
+- 范围：同步补齐三层短语规则；增加快路径和意图匹配回归；重建 App 与方案 B 自用 ZIP。
+- 验证结果：`--classify-text "现在几点了"` 命中 `sys.status.query`、`target=time`、`R025`；engine 文本注入返回“现在是 HH:mm”，不进入 LLM。
+- 自动回归：`make test` 通过，Python 281 项测试及 870 个子用例、Swift 12 项测试通过；App 重新构建，自用 ZIP SHA-256 更新为 `287de2670a9e1a11fde24c1f11756c32f8e59da3b519fecb6073b232996e39df`。
+- Tag：`task-t75-time-query-suffix`
+- 证据：`fastpath.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_intent_matcher.py`、真实 HUD 截图、`docs/LESSONS.md`。
+
 <a id="t74"></a>
 ### T74 完成方案 B 本机自用分发包 · 修改时间 2026-12-06 09:47:31（Asia/Shanghai）
 

@@ -366,7 +366,13 @@ def _media_track(value: str) -> str:
 def _status_target(value: str) -> str:
     if value in {"还剩多少电", "电量多少", "电量还有多少", "电池还剩多少"}:
         return "battery"
-    if value in {"现在几点", "几点了", "现在什么时间", "whattimeisit"}:
+    if value in {
+        "现在几点",
+        "现在几点了",
+        "几点了",
+        "现在什么时间",
+        "whattimeisit",
+    }:
         return "time"
     if value in {"今天几号", "今天星期几", "今天周几"}:
         return "date"
@@ -1055,7 +1061,7 @@ RULES: list[RuleSpec] = [
         "sys.status.query",
         100,
         r"^(?P<target>还剩多少电|电量多少|电量还有多少|电池还剩多少|"
-        r"现在几点|几点了|现在什么时间|今天几号|今天星期几|今天周几|whattimeisit)$",
+        r"现在几点|现在几点了|几点了|现在什么时间|今天几号|今天星期几|今天周几|whattimeisit)$",
         risk="R0",
         slots=(_slot("target", "target", _status_target),),
     ),

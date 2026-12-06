@@ -33,6 +33,14 @@ class IntentMatcherTest(unittest.TestCase):
                         else:
                             self.assertEqual(actual, expected)
 
+    def test_time_query_with_le_suffix_matches_status_query(self) -> None:
+        match = intent_matcher.match_intent("现在几点了")
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "sys.status.query")
+        self.assertEqual(match.slots["target"], "time")
+
     def test_negative_cases_do_not_match(self) -> None:
         for case in self.cases:
             for negative in case["negatives"]:
