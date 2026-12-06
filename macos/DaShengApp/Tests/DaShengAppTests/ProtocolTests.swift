@@ -37,6 +37,15 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(event.final, true)
     }
 
+    func testEngineEventDecodesNestedIntentEvent() throws {
+        let data = #"{"type":"intent","intent":{"intent":"sys.status.query","rid":"R025","risk":"R0","path":"fast"}}"#
+            .data(using: .utf8)!
+        let event = try JSONDecoder().decode(EngineEvent.self, from: data)
+
+        XCTAssertEqual(event.intent?.intent, "sys.status.query")
+        XCTAssertEqual(event.intent?.rid, "R025")
+    }
+
     func testAgentStatusUsesPresentationLabelsNotOnlyColor() {
         XCTAssertEqual(
             AgentStatus.listening.title(language: .simplifiedChinese),

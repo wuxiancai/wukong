@@ -1,6 +1,6 @@
 # DaSheng 本机自用分发报告
 
-最后更新：2026-12-06 09:58:16（Asia/Shanghai）
+最后更新：2026-12-06 10:04:46（Asia/Shanghai）
 
 ## 产品决定
 
@@ -33,7 +33,7 @@ DaSheng-local/
 当前 SHA-256：
 
 ```text
-287de2670a9e1a11fde24c1f11756c32f8e59da3b519fecb6073b232996e39df
+9fdc71ca90148df10dfcaefb45a66d675df15b4f696bd47b5888eae7495ec720
 ```
 
 包大小约 448 MB。

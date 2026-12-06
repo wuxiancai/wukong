@@ -6,6 +6,20 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t76"></a>
+### T76 修复 intent 事件协议导致 HUD 格式错误 · 修改时间 2026-12-06 10:04:46（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-02、FR-NLU-02
+- 完成时间：2026-12-06 10:04:46（Asia/Shanghai）
+- 真实失败：真实麦克风时间查询正常执行和播报，但 HUD 同时显示“语音引擎事件格式错误”。
+- 根因：Python 的 `intent` 事件使用扁平字段，Swift 将其定义为嵌套 `intent` 对象，JSON 解码失败。
+- 范围：Python 事件改为嵌套对象；增加 Python 事件结构和 Swift 解码回归；重建 App 与方案 B 自用 ZIP。
+- 验证结果：Python 与 Swift 定向测试通过；`intent` 事件编码为 `{"type":"intent","intent":{...}}`。
+- 自动回归：`make test` 通过，Python 282 项测试及 870 个子用例、Swift 13 项测试通过；App 重新构建，自用 ZIP SHA-256 更新为 `9fdc71ca90148df10dfcaefb45a66d675df15b4f696bd47b5888eae7495ec720`。
+- Tag：`task-t76-intent-event-schema`
+- 证据：`app_engine.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`docs/LESSONS.md`。
+
 <a id="t75"></a>
 ### T75 修复真实语音“现在几点了”漏命中状态查询 · 修改时间 2026-12-06 09:58:16（Asia/Shanghai）
 

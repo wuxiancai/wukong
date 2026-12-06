@@ -521,7 +521,7 @@ class HeadlessEngine:
                 "risk": match.risk,
                 "path": match.path,
             }
-            emit_event("intent", **self._current_intent)
+            emit_event("intent", intent=self._current_intent)
         return match
 
     def _existing_action_executor(self) -> Any:

@@ -143,3 +143,42 @@ def test_eventing_executor_emits_started_and_finished(monkeypatch) -> None:
             },
         ),
     ]
+
+
+def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+
+    class Match:
+        intent = "sys.status.query"
+        rid = "R025"
+        risk = "R0"
+        path = "fast"
+
+    monkeypatch.setattr(
+        app_engine,
+        "_original_match_intent",
+        lambda text: Match(),
+    )
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    result = engine._match_intent("现在几点了")
+
+    assert result is not None
+    assert events == [
+        (
+            "intent",
+            {
+                "intent": {
+                    "intent": "sys.status.query",
+                    "rid": "R025",
+                    "risk": "R0",
+                    "path": "fast",
+                }
+            },
+        )
+    ]
