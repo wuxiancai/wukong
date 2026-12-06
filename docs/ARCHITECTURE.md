@@ -46,6 +46,7 @@ engine 崩溃或管道断开时，主进程停止音频、关闭确认状态并�
 {"id":"c6","type":"pause_microphone","seconds":900}
 {"id":"c7","type":"shutdown"}
 {"id":"c8","type":"confirm_execution","index":2,"token":"opaque-one-time-token"}
+{"id":"c9","type":"resume_microphone"}
 ```
 
 engine 事件：
@@ -61,6 +62,7 @@ engine 事件：
 {"type":"action_started","index":1,"description":"打开 Terminal","status":"running"}
 {"type":"action_finished","index":1,"status":"success","message":"已打开"}
 {"type":"confirmation_required","index":2,"risk":"R3","token":"opaque-one-time-token","summary":"目标=备忘录","message":"第 2 步需要确认"}
+{"type":"safety_blocked","reason":"secure_input","message":"检测到安全输入，已暂停麦克风与听写"}
 {"type":"undo_available","label":"最近编排"}
 {"type":"error","code":"ENGINE_ERROR","message":"..."}
 ```
@@ -71,6 +73,8 @@ engine 事件：
 - `id` 只用于请求关联；事件允许没有 `id`。
 - 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
 - `confirm_execution` 只接受当前 `confirmation_required` 返回的步骤号和一次性 token；`submit_text`、历史重跑和语音确认不得携带 GUI 授权。
+- engine 在开始录音、文本注入、GUI 确认和录音过程中检查屏幕锁定与 `IsSecureEventInputEnabled()`；任一状态不安全时停止采集并发送 `safety_blocked`。
+- 安全状态恢复后仍需显式 `resume_microphone`；状态仍不安全时恢复命令被拒绝。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
 - `audio_level` 是录音回调计算的真实麦克风电平，限定在 0–1，约每 60ms 最多发送一次；停止录音时发送 0。
 - 日志不能包含录音、剪贴板正文、API Key 或未脱敏屏幕内容。
@@ -151,6 +155,7 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 - ASR 失败：保留错误状态，不删除用户历史中的上一轮结果。
 - 权限缺失：停止当前动作，不自动重复申请；提供对应系统设置入口。
 - 确认超时或界面关闭：取消未执行步骤，已完成步骤保留并显示。
+- 锁屏或安全输入：立即停止麦克风与听写，丢弃当前未完成录音；锁屏期间拒绝任何新指令。
 - HUD 全屏或屏幕共享异常：按 SP-17 降级，允许菜单栏显示状态和手动隐藏。
 - 应用崩溃：下次启动读取本地历史，不恢复未确认的高风险动作。
 

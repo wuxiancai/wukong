@@ -40,6 +40,24 @@ class PermissionUnavailable(RuntimeError):
         self.message = message
 
 
+@dataclass(frozen=True)
+class RuntimeSafetyState:
+    screen_locked: bool
+    secure_input: bool
+
+    @property
+    def safe(self) -> bool:
+        return not self.screen_locked and not self.secure_input
+
+    @property
+    def pause_reason(self) -> str | None:
+        if self.screen_locked:
+            return "screen_locked"
+        if self.secure_input:
+            return "secure_input"
+        return None
+
+
 class NativePermissionRunner:
     def __init__(
         self,
@@ -131,6 +149,21 @@ def permission_status(
 ) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
     return runner.run(["status"])
+
+
+def runtime_safety_state(
+    runner: CommandRunner | None = None,
+) -> RuntimeSafetyState:
+    runner = runner or NativePermissionRunner()
+    result = runner.run(["runtime-safety"])
+    screen_locked = result.get("screen_locked")
+    secure_input = result.get("secure_input")
+    if not isinstance(screen_locked, bool) or not isinstance(secure_input, bool):
+        raise RuntimeError("系统返回的运行时安全状态无效")
+    return RuntimeSafetyState(
+        screen_locked=screen_locked,
+        secure_input=secure_input,
+    )
 
 
 def accessibility_message(error: PermissionUnavailable) -> str:

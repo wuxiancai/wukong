@@ -63,6 +63,25 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(event.level, 0.37)
     }
 
+    @MainActor
+    func testEngineClientPausesForRuntimeSafety() throws {
+        let client = EngineClient()
+        let event = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"safety_paused","reason":"secure_input","message":"检测到安全输入，已暂停麦克风与听写"}"#
+                    .utf8
+            )
+        )
+
+        client.handle(event)
+
+        XCTAssertEqual(event.reason, "secure_input")
+        XCTAssertEqual(client.status, .paused)
+        XCTAssertFalse(client.microphoneActive)
+        XCTAssertEqual(client.errorMessage, "检测到安全输入，已暂停麦克风与听写")
+    }
+
     func testHUDOrbSettingsLoadLightMistPreset() throws {
         let settings = try HUDOrbSettings.loadBundled()
 

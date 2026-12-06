@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 00:35:06（Asia/Shanghai）
+最后更新：2026-12-07 00:38:23（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -9,10 +9,10 @@
 - T88 已生成并迁入 [prd_v1.0.md](prd_v1.0.md)，T89 已建立冻结版/草案编号差异和 `F-00`–`F-36` 未回填清单，见 [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)；该文档不代替产品实现授权。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 最近完整回归：`make test` 通过，Python 295 项测试及 871 个子用例、Swift 21 项测试通过；`scripts/build_macos_app.sh` 通过。
+- 最近完整回归：`make test` 通过，Python 301 项测试及 871 个子用例、Swift 22 项测试通过；`.build/dasheng-permissions runtime-safety` 返回真实未锁定、非安全输入状态。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 下一步：执行 T92 安全输入与锁屏拒执；T90 已实现协议与自动回归，但真实 R3 卡片和按钮仍需产品负责人操作，因此 T91/T93/T94 暂不启动。之后推进 T95–T97。
+- 下一步：执行 T95–T97 的系统控制与截图能力；T90/T92 已实现协议和自动回归，但真实 R3、密码框和锁屏仍待产品负责人验收，因此 T91/T93/T94 暂不启动。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

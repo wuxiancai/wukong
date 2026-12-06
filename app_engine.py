@@ -52,6 +52,14 @@ class EngineAbort(RuntimeError):
     """当前录音或待执行操作被用户中止。"""
 
 
+class RuntimeSafetyPause(EngineAbort):
+    """锁屏或安全输入触发录音中止。"""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 def parse_command(line: str) -> EngineCommand:
     """解析一行协议命令，拒绝空行和非对象 JSON。"""
     raw = json.loads(line)
@@ -176,6 +184,8 @@ class HeadlessEngine:
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token: str | None = None
         self._pending_confirmation_step_index: int | None = None
+        self._safety_pause_reason: str | None = None
+        self._safety_resume = threading.Event()
 
     def run(self) -> int:
         configure_resource_paths()
@@ -232,6 +242,24 @@ class HeadlessEngine:
             "confirm_execution",
             "abort",
         }:
+            if command_type in {
+                "start_recording",
+                "submit_text",
+                "confirm_execution",
+            }:
+                safety = self._read_runtime_safety()
+                if safety is None or not safety.safe:
+                    reason = (
+                        safety.pause_reason
+                        if safety is not None
+                        else "state_check_failed"
+                    )
+                    self._pause_for_safety(reason)
+                    return True
+                if self._safety_pause_reason is not None:
+                    self._safety_pause_reason = None
+                    self._safety_resume.set()
+                    emit_event("safety_resumed")
             text = command.payload.get("text")
             if command_type == "submit_text":
                 if not isinstance(text, str) or not text.strip():
@@ -301,8 +329,20 @@ class HeadlessEngine:
             return True
 
         if command_type == "resume_microphone":
+            safety = self._read_runtime_safety()
+            if safety is None or not safety.safe:
+                reason = (
+                    safety.pause_reason
+                    if safety is not None
+                    else "state_check_failed"
+                )
+                self._pause_for_safety(reason)
+                return True
             self._paused_until = 0.0
+            self._safety_pause_reason = None
+            self._safety_resume.set()
             emit_event("microphone_paused", until=0.0)
+            emit_event("state", value="idle")
             return True
 
         if command_type == "request_permission_status":
@@ -378,13 +418,44 @@ class HeadlessEngine:
             return
         emit_event("permission_status", ok=True, permissions=status)
 
+    def _read_runtime_safety(
+        self,
+    ) -> permissions.RuntimeSafetyState | None:
+        try:
+            return permissions.runtime_safety_state()
+        except Exception as exc:
+            emit_event(
+                "error",
+                code="SAFETY_CHECK_FAILED",
+                message=f"无法读取运行时安全状态：{exc}",
+            )
+            return None
+
+    def _pause_for_safety(self, reason: str) -> None:
+        if reason == "screen_locked":
+            message = "屏幕已锁定，已拒绝新的语音指令"
+        elif reason == "secure_input":
+            message = "检测到安全输入，已暂停麦克风与听写"
+        else:
+            message = "无法确认锁屏和安全输入状态，已暂停语音输入"
+        changed = self._safety_pause_reason != reason
+        if changed:
+            self._safety_resume.clear()
+            self._safety_pause_reason = reason
+            emit_event("safety_blocked", reason=reason, message=message)
+            emit_event("state", value="paused")
+
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
             while self.running:
-                emit_event("state", value="idle")
+                if self._safety_pause_reason is None:
+                    emit_event("state", value="idle")
                 try:
                     keep_running = main.run_voice_turn(self._session_state)
                     self._emit_turn_completed()
+                except RuntimeSafetyPause as exc:
+                    self._pause_for_safety(exc.reason)
+                    keep_running = True
                 except EngineAbort:
                     emit_event("aborted")
                     emit_event("state", value="idle")
@@ -409,6 +480,18 @@ class HeadlessEngine:
         self._current_intent = None
         self._current_reply = ""
         while self.running:
+            safety = self._read_runtime_safety()
+            if safety is None or not safety.safe:
+                reason = (
+                    safety.pause_reason
+                    if safety is not None
+                    else "state_check_failed"
+                )
+                self._pause_for_safety(reason)
+                self._safety_resume.wait(timeout=0.25)
+                continue
+            if self._safety_pause_reason is not None:
+                emit_event("state", value="paused")
             if time.monotonic() < self._paused_until:
                 time.sleep(0.1)
                 continue
@@ -473,7 +556,26 @@ class HeadlessEngine:
             dtype="int16",
             callback=callback,
         ):
+            next_safety_check = time.monotonic() + 0.25
             while self.running:
+                if time.monotonic() >= next_safety_check:
+                    safety = self._read_runtime_safety()
+                    if safety is None or not safety.safe:
+                        reason = (
+                            safety.pause_reason
+                            if safety is not None
+                            else "state_check_failed"
+                        )
+                        emit_event("recording", active=False)
+                        emit_event("audio_level", level=0.0)
+                        emit_event(
+                            "audio_spectrum",
+                            bass=0.0,
+                            mid=0.0,
+                            high=0.0,
+                        )
+                        raise RuntimeSafetyPause(reason)
+                    next_safety_check = time.monotonic() + 0.25
                 try:
                     command = self.commands.get(timeout=0.1)
                 except queue.Empty:

@@ -173,7 +173,7 @@ final class EngineClient: ObservableObject {
 
     func resumeMicrophone() {
         send(type: "resume_microphone")
-        status = .idle
+        errorMessage = nil
     }
 
     func requestPermissionStatus() {
@@ -382,6 +382,13 @@ final class EngineClient: ObservableObject {
                     token: event.token ?? ""
                 )
             }
+        case "safety_blocked", "safety_paused":
+            status = .paused
+            microphoneActive = false
+            audioLevel = 0
+            errorMessage = event.message
+        case "safety_resumed":
+            errorMessage = nil
         case "undo_available":
             undoAvailable = true
             undoHideTask?.cancel()

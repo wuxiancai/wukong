@@ -215,6 +215,18 @@ func commandStatus() -> [String: Any] {
     ]
 }
 
+func commandRuntimeSafety() -> [String: Any] {
+    let session = CGSessionCopyCurrentDictionary() as NSDictionary?
+    let screenLocked = (
+        session?["CGSSessionScreenIsLocked"] as? NSNumber
+    )?.boolValue ?? false
+    return [
+        "ok": true,
+        "screen_locked": screenLocked,
+        "secure_input": IsSecureEventInputEnabled()
+    ]
+}
+
 func requireScreenCapture(prompt: Bool) throws {
     if CGPreflightScreenCaptureAccess() {
         return
@@ -1045,6 +1057,8 @@ struct PermissionHelper {
             switch command {
             case "status":
                 response = commandStatus()
+            case "runtime-safety":
+                response = commandRuntimeSafety()
             case "screen-capture-info":
                 response = try await commandCaptureInfo(arguments)
             case "screen-capture-window":

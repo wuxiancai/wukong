@@ -12,10 +12,21 @@ import main
 from orchestration import StepOutcome
 from screen_context import ScreenContextResult
 from undo import UndoRecord, UndoResult
+from permissions import RuntimeSafetyState
 
 
 class PipelineTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.runtime_safety = self.enterContext(
+            patch.object(
+                main,
+                "runtime_safety_state",
+                return_value=RuntimeSafetyState(
+                    screen_locked=False,
+                    secure_input=False,
+                ),
+            )
+        )
         self.asr_log = self.enterContext(
             patch.object(main, "append_asr_observation")
         )
@@ -98,6 +109,58 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(result["matched"])
         self.assertEqual(result["intent"], "sys.appearance.toggle")
         self.assertEqual(result["risk"], "R1")
+
+    def test_runtime_safety_waits_for_unlock_before_recording(self) -> None:
+        states = [
+            RuntimeSafetyState(screen_locked=True, secure_input=False),
+            RuntimeSafetyState(screen_locked=False, secure_input=True),
+            RuntimeSafetyState(screen_locked=False, secure_input=False),
+            RuntimeSafetyState(screen_locked=False, secure_input=False),
+        ]
+        with (
+            patch.object(main, "runtime_safety_state", side_effect=states),
+            patch.object(main.time, "sleep") as sleep,
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ) as record_audio,
+            patch.object(main, "transcribe_audio", return_value="你好"),
+            patch.object(main, "chat_completion", return_value="你好"),
+            patch.object(main, "speak_text"),
+            redirect_stdout(io.StringIO()),
+        ):
+            main.run_voice_turn(main.SessionState())
+
+        self.assertEqual(sleep.call_count, 2)
+        record_audio.assert_called_once()
+
+    def test_runtime_safety_change_discards_transcript_without_execution(self) -> None:
+        states = [
+            RuntimeSafetyState(screen_locked=False, secure_input=False),
+            RuntimeSafetyState(screen_locked=True, secure_input=False),
+            RuntimeSafetyState(screen_locked=False, secure_input=False),
+        ]
+        output = io.StringIO()
+        with (
+            patch.object(main, "runtime_safety_state", side_effect=states),
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="打开终端"),
+            patch.object(main, "match_intent") as match_intent,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+            redirect_stdout(output),
+        ):
+            main.run_voice_turn(main.SessionState())
+
+        match_intent.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_not_called()
+        self.assertIn("本轮转写已丢弃", output.getvalue())
 
     def test_app_open_skips_other_routes_and_llm(self) -> None:
         audio_path = Path("reports/recording.wav")

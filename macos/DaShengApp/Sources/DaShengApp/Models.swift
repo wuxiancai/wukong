@@ -150,6 +150,7 @@ struct EngineEvent: Decodable, Equatable {
     let mid: Double?
     let high: Double?
     let token: String?
+    let reason: String?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -181,6 +182,7 @@ struct EngineEvent: Decodable, Equatable {
         case mid
         case high
         case token
+        case reason
     }
 }
 

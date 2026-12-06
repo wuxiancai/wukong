@@ -10,12 +10,35 @@ from intent_matcher import IntentMatch
 from permissions import (
     NativePermissionRunner,
     PermissionUnavailable,
+    RuntimeSafetyState,
     handle_accessibility_command,
     handle_automation_command,
     handle_screen_capture_command,
     handle_vision_command,
     redact_sensitive_text,
+    runtime_safety_state,
 )
+
+
+_runtime_safety_patcher = None
+
+
+def setUpModule() -> None:
+    global _runtime_safety_patcher
+    _runtime_safety_patcher = patch.object(
+        main,
+        "runtime_safety_state",
+        return_value=RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    _runtime_safety_patcher.start()
+
+
+def tearDownModule() -> None:
+    if _runtime_safety_patcher is not None:
+        _runtime_safety_patcher.stop()
 
 
 class FakeRunner:
@@ -103,6 +126,35 @@ def match(intent: str, **slots: object) -> IntentMatch:
 
 
 class AccessibilityPermissionTest(unittest.TestCase):
+    def test_runtime_safety_state_parses_lock_and_secure_input(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "screen_locked": True,
+            "secure_input": True,
+        }
+
+        state = runtime_safety_state(runner=runner)
+
+        self.assertEqual(
+            state,
+            RuntimeSafetyState(screen_locked=True, secure_input=True),
+        )
+        self.assertFalse(state.safe)
+        self.assertEqual(state.pause_reason, "screen_locked")
+        runner.run.assert_called_once_with(["runtime-safety"])
+
+    def test_runtime_safety_state_rejects_invalid_native_response(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "screen_locked": "false",
+            "secure_input": False,
+        }
+
+        with self.assertRaisesRegex(RuntimeError, "运行时安全状态"):
+            runtime_safety_state(runner=runner)
+
     def test_missing_permission_returns_actionable_message(self) -> None:
         runner = FakeRunner(
             error={

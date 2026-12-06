@@ -25,6 +25,23 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
+<a id="t92"></a>
+
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-07 00:38:23（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
+- 范围：原生 helper 暴露安全输入和屏幕锁定状态；录音开始、录音中和执行前检查；安全输入时停止采集并暂停，锁屏时拒绝任何新指令，状态恢复后允许显式恢复。
+- 明确不做：不读取安全输入框内容、不自动猜测锁屏密码、不修改 TCC、不使用 AppleScript/System Events 替代 Computer Use。
+- 直接前置：无；复用现有 helper 权限模型。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、相关测试、`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：`.build/dasheng-permissions runtime-safety`、定向 Python/Swift 测试、`make test`。
+- 验证进展：helper 已返回真实 `screen_locked` 与 `secure_input`；engine 在开始录音、文本注入和 GUI 确认前检查状态，录音期间每 250ms 复核；锁屏或安全输入触发时停止采集、丢弃本轮录音并进入暂停，恢复必须收到显式 `resume_microphone`，状态仍不安全时拒绝恢复。转写完成后再次检查并丢弃安全状态变化期间的文本。
+- 验证结果：`.build/dasheng-permissions runtime-safety` 返回 `{"ok":true,"screen_locked":false,"secure_input":false}`；定向 Python 109 项及 13 个子用例通过；`make test` 通过 Python 301 项及 871 个子用例、Swift 22 项测试。
+- 当前等待：产品负责人需要在 TextEdit 密码或安全输入场景确认 HUD 显示暂停且不继续听写；再锁屏确认新语音/文本命令均被拒绝；重新登录后点击恢复并验证状态回到空闲。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`。
+
 <a id="t90"></a>
 
 ### T90 实现 R3 纯语音不可绕过与关键参数复述 · 修改时间 2026-12-07 00:35:06（Asia/Shanghai）
@@ -38,6 +55,7 @@ T97 截图范围与保存位置
 - 验证入口：Python 与 Swift 定向测试、协议注入测试、`make test`。
 - 验证进展：已实现独立 `confirm_execution` 协议、一次性 token、当前步骤绑定、GUI 来源门禁和关键参数复述；`submit_text`、历史重跑和 voice/terminal 来源无法解锁 R3。风险级取声明值与意图推断值中的较高者，`app.quit` 误标 R1 也按 R3 处理。
 - 自动回归：定向 Python 102 项及 36 个子用例通过；新增降级防护后完整 `make test` 通过 Python 295 项及 871 个子用例、Swift 21 项测试；`scripts/build_macos_app.sh` 通过。
+- 实现提交：`11dd956`
 - GUI 验证：Computer Use 已打开新构建 App、设置和“会话历史”窗口，可见“重跑”按钮；但历史行 AX 将“复制/重跑/删除”合并成行描述，坐标点击未生成 R3 卡片。没有观察到真实确认卡片和按钮点击结果，因此不标记通过。
 - 当前等待：产品负责人需要从历史重跑“音量调到30%，锁屏”；确认 HUD 显示 R3、动作和关键参数；先用语音说“确认执行”确认不执行且仍等待；再点击“确认执行”验证系统进入锁屏。完成后重新登录并报告结果。
 - Tag：不创建，保持 `WAITING_USER`。
@@ -131,21 +149,6 @@ T97 截图范围与保存位置
 - 验证入口：定向测试、日志权限和异常写失败测试、`make test`。
 - 预期证据：所有 R2/R3 fixture 都有唯一前后记录；写日志失败时高危动作不执行；敏感字段不入日志。
 - Tag：完成后创建 `task-t93-risk-audit-log`。
-
-<a id="t92"></a>
-
-### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-07 00:22:55（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
-- 范围：原生 helper 暴露安全输入和屏幕锁定状态；录音开始、录音中和执行前检查；安全输入时停止采集并暂停，锁屏时拒绝任何新指令，状态恢复后允许显式恢复。
-- 明确不做：不读取安全输入框内容、不自动猜测锁屏密码、不修改 TCC、不使用 AppleScript/System Events 替代 Computer Use。
-- 直接前置：无；复用现有 helper 权限模型。
-- 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`app_engine.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 验证入口：helper fixture、定向 Python 测试、`make test`。
-- 预期证据：安全输入开始、结束和锁屏切换均有明确状态；录音临时文件被清理；任何锁屏指令都不进入意图执行或 LLM。
-- 人工依赖：真实密码框和锁屏切换由产品负责人现场确认，代码完成后登记 `WAITING_USER`。
-- Tag：完成后创建 `task-t92-runtime-safety-guard`。
 
 <a id="t91"></a>
 

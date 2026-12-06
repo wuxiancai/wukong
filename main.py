@@ -4,6 +4,7 @@ import queue
 import re
 import subprocess
 import sys
+import time
 import wave
 from dataclasses import dataclass
 from datetime import datetime
@@ -77,6 +78,7 @@ from permissions import (
     handle_screen_capture_command,
     handle_vision_command,
     permission_status,
+    runtime_safety_state,
 )
 from asr_normalize import (
     CommandCorrection,
@@ -233,6 +235,25 @@ def append_asr_observation(
         if descriptor >= 0:
             os.close(descriptor)
     return True
+
+
+def wait_for_runtime_safety() -> None:
+    """在安全输入或锁屏期间停止开始新的录音，状态变化时只提示一次。"""
+    last_reason: str | None = None
+    while True:
+        state = runtime_safety_state()
+        if state.safe:
+            if last_reason is not None:
+                print("运行时安全状态已恢复")
+            return
+        reason = state.pause_reason
+        if reason != last_reason:
+            if reason == "screen_locked":
+                print("屏幕已锁定，等待解锁后再开始录音")
+            else:
+                print("检测到安全输入，已暂停麦克风与听写")
+            last_reason = reason
+        time.sleep(0.5)
 
 
 def record_audio(output_path: Path) -> Path:
@@ -842,10 +863,16 @@ def orchestration_executor(session: OrchestrationSession) -> object:
 
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
+    wait_for_runtime_safety()
     with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
         audio_path = record_audio(Path(temp_dir) / "recording.wav")
         print("正在使用本地 Whisper small 转写...")
         transcript = transcribe_audio(audio_path)
+    current_safety = runtime_safety_state()
+    if not current_safety.safe:
+        wait_for_runtime_safety()
+        print("运行时安全状态发生变化，本轮转写已丢弃")
+        return True
     print(f"识别结果：{transcript}")
 
     correction = correct_command_text(transcript)

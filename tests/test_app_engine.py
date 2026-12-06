@@ -30,7 +30,15 @@ def test_parse_command_accepts_abort() -> None:
     assert command.command_type == "abort"
 
 
-def test_engine_accepts_one_time_gui_confirmation_command() -> None:
+def test_engine_accepts_one_time_gui_confirmation_command(monkeypatch) -> None:
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
     command = app_engine.parse_command(
         '{"id":"confirm","type":"confirm_execution",'
         '"index":2,"token":"opaque-token"}'
@@ -42,6 +50,71 @@ def test_engine_accepts_one_time_gui_confirmation_command() -> None:
     assert queued.command_type == "confirm_execution"
     assert queued.payload["index"] == 2
     assert queued.payload["token"] == "opaque-token"
+
+
+def test_engine_rejects_recording_command_while_screen_locked(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=True,
+            secure_input=False,
+        ),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+
+    assert engine._dispatch(app_engine.parse_command(
+        '{"type":"start_recording"}'
+    ))
+
+    assert engine.commands.empty()
+    assert events == [
+        (
+            "safety_blocked",
+            {
+                "reason": "screen_locked",
+                "message": "屏幕已锁定，已拒绝新的语音指令",
+            },
+        ),
+        ("state", {"value": "paused"}),
+    ]
+
+
+def test_engine_rejects_text_submission_during_secure_input(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    monkeypatch.setattr(
+        app_engine.permissions,
+        "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=True,
+        ),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+
+    assert engine._dispatch(app_engine.parse_command(
+        '{"type":"submit_text","text":"打开终端"}'
+    ))
+
+    assert engine.commands.empty()
+    assert events[0] == (
+        "safety_blocked",
+        {
+            "reason": "secure_input",
+            "message": "检测到安全输入，已暂停麦克风与听写",
+        },
+    )
 
 
 def test_engine_passes_gui_confirmation_source_to_current_turn(monkeypatch) -> None:
