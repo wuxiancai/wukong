@@ -7,10 +7,10 @@
 <script>
 const $=id=>document.getElementById(id);
 const modes=[
- ['空闲','IDLE','白色细粒向不同方向散开，在球内各自游走，再汇成一团。',.85],
+ ['空闲','IDLE','一缕白雾在球内游走，边缘逐渐散淡，又缓缓聚浓。',.85],
  ['聆听','LISTENING','声音越强，游动中的粒群越紧密。',1],
  ['识别','RECOGNIZING','细粒沿刚刚经过的路径收束，亮点顺着弯曲的尾迹移动。',1.15],
- ['思考','THINKING','粒群在游动中分出支流，又缓缓汇合。',1.2],
+ ['思考','THINKING','粒雾在游动中卷曲，细薄的边缘绕回较亮的腹部。',1.2],
  ['说话','SPEAKING','粒群随音节舒展，停顿时重新凝聚。',1.12],
  ['错误','ERROR','粒群放慢脚步，余光逐渐变暗。',.48]
 ];
@@ -41,48 +41,48 @@ function waypoint(){
  const az=range(0,tau),z=range(-1,1),r=R*.84*Math.cbrt(Math.random()),xy=r*Math.sqrt(1-z*z);
  return [xy*Math.cos(az),xy*Math.sin(az),r*z];
 }
-let meeting=waypoint(), elapsed=0, duration=0, phase=range(0,tau), accumulator=0;
-const streams=Array.from({length:5},()=>({target:waypoint(),phase:range(0,tau),bend:range(-1,1)}));
+let center=waypoint().map(v=>v*.48), destination=center.slice();
+let elapsed=0, duration=0, phase=range(0,tau), accumulator=0;
 function nextExcursion(){
- meeting=waypoint().map(v=>v*.68);
- duration=range(7,10);elapsed=0;
- // 在不同方位取随机目的地，保证从正面也能看到粒群分开。
- const bearing=range(0,tau);
- streams.forEach((s,i)=>{
-   const a=bearing+(i+range(-.32,.32))*tau/streams.length;
-   const radius=R*range(.43,.75);
-   s.target=[radius*Math.cos(a),radius*Math.sin(a),R*range(-.38,.38)];
-   s.bend=range(-1,1);
- });
+ destination=waypoint().map(v=>v*.63);
+ duration=range(7,11);elapsed=0;
 }
 nextExcursion();
-const dust=Array.from({length:2400},(_,i)=>{
- const delta=waypoint().map(v=>v*.075);
- return {x:meeting[0]+delta[0],y:meeting[1]+delta[1],z:meeting[2]+delta[2],
-   vx:0,vy:0,vz:0,stream:i%streams.length,phase:range(0,tau),
-   side:range(-1,1),lift:range(-1,1),lag:range(.55,1.5),size:range(.62,1.65)};
+// 连续钟形密度使中心自然稠密，边缘只有零散微粒。
+function normal(){
+ return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(range(0,tau));
+}
+const dust=Array.from({length:2400},()=>{
+ const u=normal(),v=normal(),w=normal();
+ return {x:center[0]+9*u,y:center[1]+6*v,z:center[2]+6*w,
+   vx:0,vy:0,vz:0,u,v,w,phase:range(0,tau),side:range(-1,1),
+   lag:range(.65,1.35),size:range(.65,1.55)};
 });
 function advance(dt){
  elapsed+=dt;phase+=dt;
  if(elapsed>=duration)nextExcursion();
- // 目的地先分离、后合一。每颗粒保留速度，在弯曲力场中独立追随。
- const spread=Math.sin(Math.PI*elapsed/duration)**2;
  const [,listen,scan,think,speak]=weights;
- const centers=streams.map(s=>s.target.map((value,k)=>{
-   const wave=Math.sin(phase*(.65+k*.19)+s.phase+k*2);
-   return meeting[k]*(1-spread)+value*spread+wave*(9+spread*(20+think*14))*s.bend;
- }));
- const width=(8+spread*22)*(1-.38*scan-.3*listen+speak*(.22+bass));
+ const spread=Math.sin(Math.PI*elapsed/duration)**2;
+ for(let k=0;k<3;k++)center[k]+=(destination[k]-center[k])*(1-Math.exp(-dt*.45));
+ const heading=.33*phase+.48*Math.sin(.29*phase),cs=Math.cos(heading),sn=Math.sin(heading);
+ const width=(10+spread*43)*(1-.30*listen-.25*scan+speak*(.12+bass*.55));
  for(const p of dust){
-   const center=centers[p.stream],a=phase*.9+p.phase;
-   const dx=center[0]+width*(p.side*Math.cos(a)+p.lift*Math.sin(a*.72))-p.x;
-   const dy=center[1]+width*(p.side*Math.sin(a)-p.lift*Math.cos(a*.72))-p.y;
-   const dz=center[2]+width*p.lift*Math.sin(a*.83)-p.z;
-   const pull=5.3*p.lag,turn=streams[p.stream].bend*(.55+think*.7);
-   p.vx+=(pull*dx-turn*dy-3.2*p.vx)*dt;
-   p.vy+=(pull*dy+turn*dx-3.2*p.vy)*dt;
-   p.vz+=(pull*dz-3.2*p.vz)*dt;
+   // 相邻粒子经历相近的剪切；云缘更疏、更迟回流，弯折处仍与云腹相连。
+   const a=phase*.34+p.w*.31;
+   const u=p.u*Math.cos(a)-p.v*Math.sin(a),v=p.u*Math.sin(a)+p.v*Math.cos(a);
+   const along=width*(u+.15*Math.sin(v*1.4+phase*.6));
+   const across=width*(v*.45+(spread*.52+think*.17)*Math.sin(u*1.38+phase*.7));
+   const drift=spread*4*Math.sin(p.phase+phase*.72);
+   const dx=center[0]+cs*along-sn*across+drift-p.x;
+   const dy=center[1]+sn*along+cs*across-p.y;
+   const dz=center[2]+width*(.47*p.w+.20*Math.sin(u+phase*.5))-p.z;
+   const pull=5*p.lag;
+   p.vx+=(pull*dx-3.3*p.vx)*dt;
+   p.vy+=(pull*dy-3.3*p.vy)*dt;
+   p.vz+=(pull*dz-3.3*p.vz)*dt;
    p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+   const r=Math.hypot(p.x,p.y,p.z);
+   if(r>R*.96){const scale=R*.96/r;p.x*=scale;p.y*=scale;p.z*=scale}
  }
 }
 function draw(now){
