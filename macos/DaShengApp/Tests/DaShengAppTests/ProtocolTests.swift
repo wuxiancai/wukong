@@ -205,4 +205,83 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(client.actions.first?.status, "waiting_confirmation")
         XCTAssertEqual(client.confirmation?.message, "确认执行？")
     }
+
+    @MainActor
+    func testTurnCompletedKeepsPendingConfirmation() throws {
+        let client = EngineClient()
+        let plan = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"plan","steps":[{"index":1,"description":"设定音量","risk":"R1"},{"index":2,"description":"电源与锁屏","risk":"R3"}]}"#
+                    .utf8
+            )
+        )
+        let confirmation = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_required","index":2,"message":"是否锁定屏幕？"}"#
+                    .utf8
+            )
+        )
+        let started = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"action_started","index":1,"description":"设定音量","risk":"R1","status":"running"}"#
+                    .utf8
+            )
+        )
+        let finished = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"action_finished","index":1,"description":"设定音量","status":"success","message":"已设为30%"}"#
+                    .utf8
+            )
+        )
+        let completed = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"turn_completed","transcript":"音量调到30%，锁屏","reply":"等待确认","duration":1.0}"#
+                    .utf8
+            )
+        )
+
+        client.handle(plan)
+        client.handle(started)
+        client.handle(finished)
+        client.handle(plan)
+        client.handle(confirmation)
+        client.handle(completed)
+
+        XCTAssertEqual(client.confirmation?.index, 2)
+        XCTAssertEqual(client.actions[0].status, "success")
+        XCTAssertEqual(client.actions[0].message, "已设为30%")
+        XCTAssertEqual(client.actions[1].status, "waiting_confirmation")
+    }
+
+    @MainActor
+    func testRerunClearsPreviousPlanState() throws {
+        let client = EngineClient()
+        let plan = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"plan","steps":[{"index":1,"description":"设定音量","risk":"R1"}]}"#
+                    .utf8
+            )
+        )
+        let confirmation = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_required","index":1,"message":"确认执行？"}"#
+                    .utf8
+            )
+        )
+
+        client.handle(plan)
+        client.handle(confirmation)
+        client.rerun("音量调到30%，锁屏")
+
+        XCTAssertTrue(client.actions.isEmpty)
+        XCTAssertNil(client.confirmation)
+        XCTAssertFalse(client.undoAvailable)
+    }
 }

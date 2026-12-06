@@ -6,6 +6,23 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t81"></a>
+### T81 修复执行卡片状态覆盖并完成确认撤销验收 · 修改时间 2026-12-06 12:11:18（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-03、FR-UI-04、FR-AGENT-01、FR-AGENT-04
+- 完成时间：2026-12-06 12:11:18（Asia/Shanghai）
+- 真实失败：高风险确认卡片短暂出现后按钮消失；“设定音量”已经完成，但执行卡片仍显示“待执行”。
+- 根因：Swift `turn_completed` 无条件清空 `confirmation`；重复 `plan` 事件又把所有 `actions` 重建为 pending；历史重跑还可能继承上一轮动作状态。
+- 范围：只修 UI 事件状态机。回合结束保留待确认；重复计划按步骤索引保留成功/失败/消息；新命令和历史重跑先清空旧计划和确认状态。
+- 明确不做：不改 Python 意图、编排、风险判定、确认协议或执行器。
+- 直接前置：T67、T80
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`reports/gui_acceptance.md`、`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/LESSONS.md`。
+- 验证结果：历史重跑后确认卡片持续超过 3 秒；“设定音量”显示绿色“成功 / 音量 30%”；“电源与锁屏”显示“待确认”；点击“取消任务”后系统未锁屏；撤销入口正常出现，音量恢复到执行前状态；最终构建麦克风、辅助功能和屏幕录制均显示“已授权”。
+- 自动回归：RED 测试先失败证明 confirmation 被清空、action 被重置；修复后定向测试通过；`make test` 通过，Python 282 项及 870 个子用例、Swift 15 项测试通过；`make verify-app` 通过；`make package-local` 生成 SHA-256 `0c12e9d7693478f02c6b97edbff08d452af28d7f909aea5daa0fc923c078182f` 的 ZIP。
+- Tag：`task-t81-confirmation-action-state`
+- 证据：`reports/gui_acceptance.md`、`reports/distribution.md`、Computer Use 确认卡片截图、定向 RED/GREEN 测试、`.build/local-dist/DaSheng-local.zip`。
+
 <a id="t80"></a>
 ### T80 完成最终自用构建权限恢复 · 修改时间 2026-12-06 11:48:07（Asia/Shanghai）
 

@@ -197,6 +197,9 @@ final class EngineClient: ObservableObject {
     }
 
     func rerun(_ transcript: String) {
+        actions = []
+        confirmation = nil
+        undoAvailable = false
         submit(transcript)
     }
 
@@ -281,20 +284,30 @@ final class EngineClient: ObservableObject {
                 status = .thinking
             }
         case "transcript":
-            transcript = event.text ?? ""
+            let nextTranscript = event.text ?? ""
+            if nextTranscript != currentTranscript,
+               !isContinuationTranscript(nextTranscript) {
+                actions = []
+                confirmation = nil
+            }
+            transcript = nextTranscript
             currentTranscript = transcript
         case "assistant_reply":
             reply = event.text ?? ""
         case "intent":
             currentIntent = event.intent?.intent ?? "未识别"
         case "plan":
+            let previous = Dictionary(
+                uniqueKeysWithValues: actions.map { ($0.id, $0) }
+            )
             actions = (event.steps ?? []).map {
-                HUDAction(
+                let existing = previous[$0.index]
+                return HUDAction(
                     id: $0.index,
                     description: $0.description,
                     risk: $0.risk,
-                    status: "pending",
-                    message: nil
+                    status: existing?.status ?? "pending",
+                    message: existing?.message
                 )
             }
         case "action_started":
@@ -345,7 +358,6 @@ final class EngineClient: ObservableObject {
                     )
                 )
             }
-            confirmation = nil
             currentIntent = "未识别"
         case "audio_state":
             if let eventVolume = event.volume {
@@ -403,6 +415,12 @@ final class EngineClient: ObservableObject {
                 status: status,
                 message: message
             )
+        )
+    }
+
+    private func isContinuationTranscript(_ text: String) -> Bool {
+        ["确认执行", "取消任务", "1", "2"].contains(
+            text.trimmingCharacters(in: .whitespacesAndNewlines)
         )
     }
 

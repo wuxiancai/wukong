@@ -1,5 +1,26 @@
 # 开发经验
 
+## 2026-12-06 12:11:18（Asia/Shanghai）：回合结束和重复计划不能覆盖待确认与步骤结果
+
+**真实问题**
+
+高风险确认卡片短暂出现后按钮消失；已完成的第一步显示“待执行”。历史重跑后还可能继承上一轮动作状态。
+
+**根因**
+
+Swift 在 `turn_completed` 中无条件清空确认状态；Python 在编排推进时重复发送完整 `plan`，Swift 每次都用 pending 重建所有步骤；历史重跑没有先清理上一轮 UI 状态。
+
+**修复**
+
+- `turn_completed` 不再清空仍在等待的确认。
+- 重复 `plan` 按步骤索引合并已有状态和消息。
+- 新命令从 transcript 识别时清空旧计划和确认。
+- 历史重跑入口显式清空 actions、confirmation 和 undo。
+
+**防复发**
+
+事件状态测试必须模拟真实事件序列 `plan → action_started → action_finished → plan → confirmation → turn_completed`，而不是只单独解码事件。验收必须等待超过回合结束，再检查确认按钮仍存在。
+
 ## 2026-12-06 11:42:14（Asia/Shanghai）：跨 App 快捷键应注册系统热键，不应监听全部键盘
 
 **真实失败**
