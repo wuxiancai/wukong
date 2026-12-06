@@ -6,6 +6,45 @@
 
 PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对应时写 `PRD 需求：无直接对应（原因）`。PRD 编号没有出现在本文时，视为尚未建立开发任务。
 
+<a id="t82"></a>
+### T82 完成语音识别与自动化权限首次使用和撤销恢复 · 修改时间 2026-12-06 12:42:59（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PERM-01、FR-PERM-02、FR-PERM-03
+- 完成时间：2026-12-06 12:42:59（Asia/Shanghai）
+- 范围：在最终自用 App 上验证语音识别首次授权、撤销、重新检测和恢复；验证自动化针对一个真实且安全的指定 App 首次授权、撤销和恢复深链。
+- 明确不做：不在启动时批量申请；不修改 TCC 数据库；不给未接通的核心能力新增执行路径。
+- 直接前置：T66、T81
+- 写入路径：`reports/gui_acceptance.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证结果：系统语音识别页初始显示 `DaSheng.app` 与 `DaShengBargeIn.app` 均开启；关闭两项并重启 App 后 PermissionCenter 显示“已拒绝”；重新开启两项并重启后显示“已授权”。自动化页初始没有 DaSheng；通过 App 历史重跑“切换到访达”后新增 `DaSheng.app → 访达.app` 条目，打开 Finder 子开关后再次执行，前台 App 实际变为 Finder。
+- 自动回归：`make test` 通过，Python 282 项及 870 个子用例、Swift 15 项测试通过；`make verify-app` 通过。
+- Tag：`task-t82-speech-automation-permissions`
+- 证据：`reports/gui_acceptance.md`、Computer Use 系统设置与 DaSheng 权限页截图、前台 App 读取结果、事件驱动确认回执。
+
+<a id="t84"></a>
+### T84 完成 T51 可靠流式监听复测 · 修改时间 2026-12-06 12:31:29（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
+- 范围：在现有 Apple Speech 与流式 ASR 接口上复测真实朗读中的“停/取消”检测，记录命中率、P50/P95 和误触发；只有真实条件满足后才通过。
+- 明确不做：不伪造流式结果；不把一次命中当稳定验收；若仍受 AEC 或硬件限制，保持 WAITING_USER。
+- 直接前置：T51、T82
+- 写入路径：`streaming_asr.py`、`barge_in.py`、`native/barge_in_helper.swift`、相关测试、`reports/streaming_stop.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证入口：固定真实朗读脚本、Computer Use 检查停止状态、`make test`。
+- Tag：满足目标时创建 `task-t51-reliable-streaming-stop`，否则不创建。
+
+<a id="t83"></a>
+### T83 完成 T37 真实麦克风命令识别复测 · 修改时间 2026-12-06 12:31:28（Asia/Shanghai）
+
+- 状态：IN_PROGRESS
+- PRD 需求：FR-NLU-02、FR-NLU-05
+- 范围：产品负责人通过真实麦克风依次说“打开深色模式”“打开浅色模式”“打开生声模式”，核对终端意图、低置信纠错护栏和本机观测日志。
+- 明确不做：不修改核心识别逻辑，除非复测出现可定位的真实失败；不上传转写或音频。
+- 直接前置：T37、T81
+- 写入路径：`reports/asr_observations.jsonl`（运行数据不入 Git）、`reports/gui_acceptance.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
+- 验证入口：`python main.py`、`tail -n 20 reports/asr_observations.jsonl`、`make test`。
+- Tag：`task-t37-asr-command-correction`
+
 <a id="t81"></a>
 ### T81 修复执行卡片状态覆盖并完成确认撤销验收 · 修改时间 2026-12-06 12:11:18（Asia/Shanghai）
 
