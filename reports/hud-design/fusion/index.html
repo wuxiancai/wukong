@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大圣 · 灵光</title>
+<style>
+*{box-sizing:border-box}html{background:#060914;color:#eef2ff;color-scheme:dark;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}body{margin:0}main{max-width:1190px;margin:auto;padding:0 clamp(18px,5vw,68px)}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}header{height:76px;border-bottom:1px solid #262d42}header b{letter-spacing:.15em}small,.sub{font:11px/1.5 ui-monospace,monospace;letter-spacing:.13em;color:#9eacc6}.studio{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr);align-items:center;gap:5%;min-height:68vh;padding:25px 0}.view{min-width:0;background:radial-gradient(ellipse,#15234155,transparent 68%);text-align:center}canvas{width:100%;max-width:610px;aspect-ratio:1;display:block;margin:auto}h1{font-size:clamp(38px,5vw,64px);letter-spacing:.1em;margin:0;font-weight:550}.desc{color:#bbc7db;min-height:3.3em;margin:10px 0 24px}.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button,.file{border:1px solid #344059;background:#101624;color:#cdd8ed;border-radius:9px;padding:9px 10px;cursor:pointer;font:inherit;text-align:center}button[aria-pressed=true]{background:#21354d;border-color:#78becd;color:#c5fbff}button:hover,.file:hover{border-color:#8baac4}.audio{border-top:1px solid #2b3142;padding-top:17px;margin-top:20px}input[type=range]{width:100%;accent-color:#86ddee}.audio audio{width:100%;height:32px;margin-top:8px}.file{display:inline-block;font-size:12px;position:relative}.file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.file:focus-within,button:focus-visible{outline:2px solid #91eafa}footer{padding:16px 0;border-top:1px solid #262d42;color:#aab7cf;font-size:12px}footer button{font-size:12px}a{color:#a8dcff}@media(max-width:720px){header{height:54px}.studio{grid-template-columns:1fr;padding:4px 0 18px;gap:0}canvas{max-height:42vh;width:auto;max-width:100%}h1{font-size:32px}.desc{min-height:0;margin:6px 0 12px}}
+</style>
+<main><header><b>大圣 · 灵光</b><small>动态视觉研究</small></header><div class="studio"><section class="view"><canvas width="720" height="720" aria-label="透明玻璃球内的能量核心、粒子与回旋光带"></canvas></section><section><small id="en"></small><h1 id="name"></h1><p class="desc" id="desc"></p><div class="buttons" id="states" aria-label="选择状态"></div><div class="audio"><div class="row"><label for="strength" id="source">模拟语音强度</label><label class="file">使用本地音频<input type="file" id="file" accept="audio/*"></label></div><input type="range" id="strength" min="0" max="100" value="65"><audio id="player" controls hidden></audio><small id="note">聆听与说话响应声音</small></div></section></div><footer><span>独立视觉样稿 · 六态</span><button id="pause">暂停动画</button></footer></main>
+<script>
+const $=id=>document.getElementById(id);
+const modes=[
+ ['空闲','IDLE','光核轻轻呼吸，青色光带在球内缓慢回旋。',.26,.92,-.38,.25],
+ ['聆听','LISTENING','光带向内收拢，细小粒子随声音落向光核。',.63,.72,-.52,.45],
+ ['识别','RECOGNIZING','流光收成窄束，一道亮线从左至右梳过核心。',.82,.65,-.12,.13],
+ ['思考','THINKING','两层光带斜向盘绕，绕过核心后从背面重新浮现。',1.05,.88,-.92,.72],
+ ['说话','SPEAKING','光核向外送出一层层波纹，紫色带尾随音节展开。',.86,1.06,-.25,.62],
+ ['错误','ERROR','光带垂落并断开，缺口边缘留下一小段琥珀色余光。',.09,.76,.34,.17]
+];
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),tau=2*Math.PI;
+let active=0,weights=modes.map((_,i)=>i===0?1:0),t=0,clock=0,last=0,frame=0,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ac,analyser,bins,url='',bass=0,mid=0,high=0;
+function choose(i){active=i;const [name,en,desc]=modes[i];$('name').textContent=name;$('en').textContent=en;$('desc').textContent=desc;
+ Array.from($('states').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));request()}
+modes.forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(i);$('states').append(b)});
+$('pause').onclick=()=>{still=!still;$('pause').textContent=still?'继续动画':'暂停动画';last=0;request()};
+$('strength').oninput=request;
+const player=$('player');
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{if(!ac){ac=new AudioContext();analyser=ac.createAnalyser();analyser.fftSize=1024;bins=new Uint8Array(analyser.frequencyBinCount);ac.createMediaElementSource(player).connect(analyser);analyser.connect(ac.destination)}
+ await ac.resume();player.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);player.src=url;player.hidden=false;$('strength').hidden=true;$('source').textContent='本地音频';$('note').textContent='播放后可切换聆听与说话';choose(4);await player.play()}
+ catch{$('note').textContent='请在播放器中选择可播放的音频并点击播放'}};
+player.onerror=()=>{$('note').textContent='此文件无法播放，请重新选择音频'};
+function bands(){
+ if(url&&analyser){analyser.getByteFrequencyData(bins);const mean=(a,b)=>{const hz=ac.sampleRate/analyser.fftSize;let sum=0,start=Math.ceil(a/hz),end=Math.min(bins.length,Math.ceil(b/hz));for(let i=start;i<end;i++)sum+=bins[i];return sum/(255*Math.max(1,end-start))};return [mean(90,350),mean(350,2200),mean(2200,7000)]}
+ const amount=$('strength').value/100, phrase=Math.max(0,Math.sin(clock*2.6)+.32*Math.sin(clock*5.8));
+ return [phrase*.68,.55*Math.abs(Math.sin(clock*6.5))*phrase,.8*Math.pow(Math.abs(Math.sin(clock*9)),5)*phrase].map(x=>x*amount)
+}
+function request(){if(!frame&&!document.hidden)frame=requestAnimationFrame(draw)}
+function glow(x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
+const dust=Array.from({length:480},(_,i)=>({angle:i*2.399963,depth:Math.sin(i*71.73),seed:(i*.618034)%1}));
+function draw(now){frame=0;const dt=last?Math.min(.06,(now-last)/1000):0;last=now;
+ const mix=still?1:1-Math.exp(-dt*6);weights=weights.map((v,i)=>v+((active===i?1:0)-v)*mix);
+ const param=k=>weights.reduce((s,w,i)=>s+w*modes[i][k],0);
+ if(!still){t+=dt*param(3);clock+=dt}
+ const [,,scan,think,speak,err]=weights,listen=weights[1],voice=listen+speak;
+ const levels=bands();[bass,mid,high]=[bass,mid,high].map((v,i)=>v+(levels[i]*voice-v)*(still?1:1-Math.exp(-dt*13)));
+ c.clearRect(0,0,720,720);c.save();c.translate(360,352);
+ const R=225;glow(0,0,286,'rgba(63,100,201,.19)');
+ const shell=c.createRadialGradient(-52,-61,2,0,0,R);for(const [p,col] of [[0,'#142843'],[.52,'#0a162d'],[.82,'#0e2140'],[.94,'#1c3551'],[.986,'#34536a'],[1,'#101e32']])shell.addColorStop(p,col);
+ c.fillStyle=shell;c.beginPath();c.arc(0,0,R,0,tau);c.fill();c.save();c.clip();c.globalCompositeOperation='screen';
+ glow(-102,-40,155,'rgba(19,120,212,.23)');glow(107,69,145,'rgba(112,39,199,.25)');
+ c.rotate(param(5));const size=param(4)*(1+bass*(speak*.13-listen*.18));
+ // 同一条双回钩光带由前后两层薄膜组成，前缘更亮，折返处露出暗面。
+ for(let layer=0;layer<2;layer++){const gradient=c.createLinearGradient(-180,0,180,0);gradient.addColorStop(0,'#29bed4');gradient.addColorStop(.44,'#69ceff');gradient.addColorStop(.68,'#706bff');gradient.addColorStop(1,'#c282ff');c.strokeStyle=gradient;
+ for(let row=0;row<68;row++){
+ const u=row/67-.5;c.beginPath();
+ for(let j=0;j<=140;j++){const a=j*tau/140,sa=Math.sin(a),ca=Math.cos(a),fold=Math.sin(2*a+.32*Math.sin(.65*t+layer));
+ const x=size*(177*sa+18*Math.sin(2*a+layer)+u*21*ca);
+ const y=size*(fold*(53+param(6)*32+u*(55+mid*50)) + sa*(21*Math.sin(t*.65+layer*2.4)+u*46)+think*48*Math.cos(a+layer*2)+err*43*sa*sa);
+ if(j===0||(err>.55&&j>81&&j<96))c.moveTo(x,y);else c.lineTo(x,y)}
+ c.globalAlpha=(.042+.16*Math.pow(Math.abs(u)*2,7))*(1-.36*err)*(layer?.8:1);c.lineWidth=1.25;c.stroke()}}
+ c.globalAlpha=1;
+ for(const p of dust){const age=(p.seed+t*.18)%1;
+ const rr=listen*(1-age)*191+speak*age*201+(1-listen-speak)*(31+163*p.seed);
+ const a=p.angle+t*(.12+think*.6);const x=rr*Math.cos(a),y=rr*Math.sin(a)*(.52+.31*p.depth);
+ c.fillStyle='rgba(157,217,255,'+(.12+.51*p.seed*(1-.65*err))+')';c.beginPath();c.arc(x,y,.45+.94*p.seed,0,tau);c.fill()}
+ if(scan>.01){const x=((t*.38)%1*2-1)*R;const g=c.createLinearGradient(x-23,0,x+2,0);g.addColorStop(0,'transparent');g.addColorStop(1,'rgba(88,221,255,'+(.32*scan)+')');c.fillStyle=g;c.fillRect(x-23,-R,25,2*R)}
+ if(speak>.01){for(let j=0;j<3;j++){const f=(clock*.48+j/3)%1;c.strokeStyle='rgba(123,170,255,'+((1-f)*speak*(.07+.46*mid))+')';c.lineWidth=1+mid*2;c.beginPath();c.ellipse(0,0,20+f*202,12+f*148,0,0,tau);c.stroke()}}
+ const pulse=(1+.12*Math.sin(2*t)+.65*mid)*(1-.48*err);
+ glow(0,0,53*pulse,'rgba(72,167,255,.83)');glow(0,0,20*pulse,'rgba(150,227,255,.95)');glow(0,0,7*pulse,'white');c.restore();
+ // 明暗不对称的反射弧让外壳与内部光源各自成立。
+ for(const [a,b,col,w] of [[3.57,4.83,'rgba(173,235,255,'+(.39+high*.5)+')',1.9],[.31,1.37,'rgba(173,139,249,.41)',1.35],[-.88,-.62,'rgba(255,186,104,'+err+')',3]]){c.beginPath();c.arc(0,0,R-1,a,b);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+ glow(-116,-159,25,'rgba(173,229,255,'+(.17+.45*high)+')');c.restore();
+ if(!still)request()}
+document.addEventListener('visibilitychange',()=>{last=0;request()});$('pause').textContent=still?'继续动画':'暂停动画';choose(0);
+</script></html>
