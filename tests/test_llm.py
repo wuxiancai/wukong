@@ -126,6 +126,65 @@ class LLMTest(unittest.TestCase):
         self.assertEqual(payload["messages"][0]["content"], "只依据屏幕文字回答。")
         self.assertIn("2026-12-20", payload["messages"][1]["content"])
 
+    def test_cloud_payload_redacts_sensitive_text_before_request(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        captured_request = None
+
+        def fake_urlopen(request: object, timeout: float) -> FakeResponse:
+            nonlocal captured_request
+            captured_request = request
+            return FakeResponse(
+                {"choices": [{"message": {"content": "已处理"}}]}
+            )
+
+        sensitive = "密码: fake-password 银行卡: 6222021234567890123"
+        with patch("main.urlopen", side_effect=fake_urlopen):
+            reply = main.chat_completion(
+                f"请总结以下内容：{sensitive} 不要遗漏普通说明",
+                config,
+            )
+
+        self.assertEqual(reply, "已处理")
+        raw_payload = captured_request.data.decode("utf-8")
+        self.assertNotIn("fake-password", raw_payload)
+        self.assertNotIn("6222021234567890123", raw_payload)
+        self.assertIn("请总结以下内容", raw_payload)
+        self.assertIn("不要遗漏普通说明", raw_payload)
+
+    def test_context_payload_redacts_system_and_user_text(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        captured_request = None
+
+        def fake_urlopen(request: object, timeout: float) -> FakeResponse:
+            nonlocal captured_request
+            captured_request = request
+            return FakeResponse(
+                {"choices": [{"message": {"content": "已处理"}}]}
+            )
+
+        with patch("main.urlopen", side_effect=fake_urlopen):
+            main.chat_from_system_prompt(
+                "系统说明 password: system-secret",
+                "用户内容 API Key: sk-abcdefghijklmnop",
+                config,
+            )
+
+        raw_payload = captured_request.data.decode("utf-8")
+        self.assertNotIn("system-secret", raw_payload)
+        self.assertNotIn("sk-abcdefghijklmnop", raw_payload)
+        self.assertIn("系统说明", raw_payload)
+        self.assertIn("用户内容", raw_payload)
+
     def test_list_models_returns_sorted_ids(self) -> None:
         config = main.LLMConfig(
             provider="qwen",

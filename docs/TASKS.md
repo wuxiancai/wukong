@@ -29,6 +29,22 @@ T101 云端超时与熔断
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t106"></a>
+
+### T106 统一脱敏所有发往 LLM 的文本 · 修改时间 2026-12-07 01:18:12（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-05（冻结版）；对应草案 FR-PRIV-04 的上云脱敏
+- 范围：在最终 HTTP payload 构造前递归脱敏所有字符串字段，覆盖普通问答、上下文问答、详细追问、屏幕/跨 App 上下文；保持请求结构和非敏感内容不变。
+- 明确不做：不把脱敏后的正文写日志或历史；不改变现有脱敏规则；不尝试脱敏二进制数据或 API Key 请求头；不伪称所有敏感信息都能识别。
+- 直接前置：无。
+- 写入路径：`main.py`、`tests/test_llm.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`、`README.md`。
+- 验证入口：普通问答和上下文问答 payload canary 测试、非敏感字段保持测试、`make test`。
+- 验证结果：`request_json` 在序列化前递归脱敏 payload 中所有字符串；普通问答与上下文问答的密码、银行卡号、`sk-*` 密钥 canary 均未出现在 `request.data`，普通说明文本保持。定向 2 项通过；完整 `make test` 通过 Python 342 项及 875 个子用例、Swift 27 项测试。
+- Tag：`task-t106-cloud-payload-redaction`
+- 证据：`main.py`、`tests/test_llm.py`、`make test`。
+- 完成时间：2026-12-07 01:18:12（Asia/Shanghai）
+
 <a id="t105"></a>
 
 ### T105 实现 Wi-Fi 开关与重启安全子集 · 修改时间 2026-12-07 01:16:26（Asia/Shanghai）

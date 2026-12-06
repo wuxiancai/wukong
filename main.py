@@ -80,6 +80,7 @@ from permissions import (
     handle_screen_capture_command,
     handle_vision_command,
     permission_status,
+    redact_sensitive_text,
     runtime_safety_state,
 )
 from operation_timeout import effective_command_timeout
@@ -570,6 +571,8 @@ def request_json(
 ) -> dict[str, object]:
     """调用 OpenAI 兼容 HTTP 接口并返回 JSON 对象。"""
     ensure_cloud_consent()
+    if payload is not None:
+        payload = _redact_payload(payload)
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -596,6 +599,19 @@ def request_json(
     if not isinstance(result, dict):
         raise RuntimeError("LLM API 返回格式不是 JSON 对象")
     return result
+
+
+def _redact_payload(value: object) -> object:
+    if isinstance(value, str):
+        return redact_sensitive_text(value)
+    if isinstance(value, dict):
+        return {
+            key: _redact_payload(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_payload(item) for item in value]
+    return value
 
 
 def _ensure_llm_circuit_closed() -> None:
