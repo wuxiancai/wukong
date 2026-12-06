@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import call, patch
 from zoneinfo import ZoneInfo
 
 import fastpath
@@ -459,6 +459,92 @@ class FastpathTest(unittest.TestCase):
                 fastpath.handle_status_query("我连的什么 Wi-Fi"),
                 "Wi-Fi 已关闭",
             )
+
+    def test_wifi_toggle_is_idempotent(self) -> None:
+        with (
+            patch("fastpath.discover_wifi_interface", return_value="en0"),
+            patch("fastpath.read_wifi_power", return_value="off"),
+            patch("fastpath.run_wifi_setting") as run_setting,
+        ):
+            reply = fastpath.handle_wifi_command(
+                SimpleNamespace(
+                    intent="sys.network.wifi",
+                    slots={"state": "off"},
+                )
+            )
+
+        self.assertEqual(reply, "Wi-Fi 已关闭")
+        run_setting.assert_not_called()
+
+    def test_wifi_toggle_sets_and_verifies_on(self) -> None:
+        with (
+            patch("fastpath.discover_wifi_interface", return_value="en0"),
+            patch(
+                "fastpath.read_wifi_power",
+                side_effect=["off", "on"],
+            ),
+            patch("fastpath.run_wifi_setting") as run_setting,
+        ):
+            reply = fastpath.handle_wifi_command(
+                SimpleNamespace(
+                    intent="sys.network.wifi",
+                    slots={"state": "on"},
+                )
+            )
+
+        self.assertEqual(reply, "Wi-Fi 已开启")
+        run_setting.assert_called_once_with("en0", "on")
+
+    def test_wifi_cycle_turns_off_then_on(self) -> None:
+        with (
+            patch("fastpath.discover_wifi_interface", return_value="en0"),
+            patch(
+                "fastpath.read_wifi_power",
+                side_effect=["on", "off", "on"],
+            ),
+            patch("fastpath.run_wifi_setting") as run_setting,
+        ):
+            reply = fastpath.handle_wifi_command(
+                SimpleNamespace(
+                    intent="sys.network.wifi",
+                    slots={"state": "cycle"},
+                )
+            )
+
+        self.assertEqual(reply, "Wi-Fi 已重启")
+        self.assertEqual(
+            run_setting.call_args_list,
+            [call("en0", "off"), call("en0", "on")],
+        )
+
+    def test_wifi_toggle_rejects_readback_mismatch(self) -> None:
+        with (
+            patch("fastpath.discover_wifi_interface", return_value="en0"),
+            patch(
+                "fastpath.read_wifi_power",
+                side_effect=["off", "off"],
+            ),
+            patch("fastpath.run_wifi_setting"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "未生效"):
+                fastpath.handle_wifi_command(
+                    SimpleNamespace(
+                        intent="sys.network.wifi",
+                        slots={"state": "on"},
+                    )
+                )
+
+    def test_wifi_setting_uses_fixed_networksetup_arguments(self) -> None:
+        with patch(
+            "fastpath.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            fastpath.run_wifi_setting("en0", "off")
+
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/sbin/networksetup", "-setairportpower", "en0", "off"],
+        )
 
     def test_status_query_failure_is_explicit(self) -> None:
         with patch(

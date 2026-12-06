@@ -377,6 +377,47 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已截取整个屏幕并复制到剪贴板")
 
+    def test_wifi_toggle_requires_r2_confirmation(self) -> None:
+        state = main.SessionState()
+        executor = Mock(
+            return_value=StepOutcome.success("Wi-Fi 已关闭")
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["关闭 Wi-Fi", "确认执行"],
+            ),
+            patch.object(
+                main,
+                "ExistingActionExecutor",
+                return_value=executor,
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            executor.assert_not_called()
+            self.assertIsNotNone(state.pending_orchestration)
+            self.assertIn("风险：R2", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        executor.assert_called_once()
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("任务完成：1/1", second_output.getvalue())
+        chat.assert_not_called()
+
     def test_fuzzy_appearance_command_requests_repeat_without_app_open_or_llm(self) -> None:
         with (
             patch.object(

@@ -1103,6 +1103,28 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
+    if intent_match is not None and intent_match.intent == "sys.network.wifi":
+        state_value = str(intent_match.slots.get("state") or "")
+        action_label = {
+            "on": "开启",
+            "off": "关闭",
+            "cycle": "重启",
+        }.get(state_value, "切换")
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    index=1,
+                    intent="sys.network.wifi",
+                    slots={"state": state_value},
+                    description=f"{action_label} Wi-Fi",
+                    risk="R2",
+                ),
+            )
+        )
+        progress = start_plan_session(plan, ExistingActionExecutor())
+        present_orchestration(progress, state, label="命中 Wi-Fi 控制")
+        return True
+
     permission_result = handle_accessibility_command(working_transcript, intent_match)
     if permission_result.handled:
         print("命中辅助功能快路径")

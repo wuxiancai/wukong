@@ -29,6 +29,22 @@ T101 云端超时与熔断
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t105"></a>
+
+### T105 实现 Wi-Fi 开关与重启安全子集 · 修改时间 2026-12-07 01:16:26（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-04
+- 范围：通过固定 `networksetup` 参数开关 Wi-Fi；支持 on/off/cycle；执行前后读取硬件端口和电源状态；网络变化步骤按 R2 单独确认。
+- 明确不做：不读取或修改 Wi-Fi 密码、不切换网络、不做蓝牙、不关闭确认协议、不使用 shell 拼接。
+- 直接前置：无；复用现有 Wi-Fi 设备发现和 orchestration R2 确认。
+- 写入路径：`fastpath.py`、`orchestration_actions.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：固定 argv、幂等、cycle、失败回读和确认流程测试；`make test`。
+- 验证结果：Wi-Fi 设备发现和电源读取复用固定 `networksetup` 命令；on/off 幂等、cycle 先关后开、回读不一致失败、R2 确认计划均通过。真实当前状态为 `en0 on`，幂等同状态执行返回“Wi-Fi 已开启”，未改变网络。定向 6 项与完整 `make test` 通过，Python 340 项及 875 个子用例、Swift 27 项测试。
+- 当前等待：产品负责人需在确认网络可恢复的条件下验证关闭后确实断开、重新开启后恢复、重启后恢复，并确认首次执行先出现 R2 确认卡片。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`fastpath.py`、`orchestration_actions.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、真实 `en0 on` 幂等输出、`make test`。
+
 <a id="t104"></a>
 
 ### T104 增加云端问答显式同意开关 · 修改时间 2026-12-07 01:11:58（Asia/Shanghai）

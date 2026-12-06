@@ -12,6 +12,7 @@ from fastpath import (
     handle_shortcut_run,
     handle_status_query,
     handle_volume_command,
+    handle_wifi_command,
     read_output_audio_state,
 )
 from intent_matcher import IntentMatch
@@ -104,6 +105,7 @@ class ExistingActionExecutor:
             "text.dictate": self._accessibility,
             "text.read_aloud": self._accessibility,
             "sys.screenshot": self._screen_capture,
+            "sys.network.wifi": self._wifi,
             "screen.extract": self._vision_extract,
             "file.find": self._file_find,
             "shortcut.list": self._shortcut_list,
@@ -161,6 +163,16 @@ class ExistingActionExecutor:
         reply = handle_status_query(text)
         if not isinstance(reply, str):
             return StepOutcome.failure("状态查询没有返回结果", retryable=True)
+        return StepOutcome.success(reply, data={"reply": reply})
+
+    def _wifi(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        reply = handle_wifi_command(_intent_match(step))
+        if not isinstance(reply, str):
+            return StepOutcome.failure("Wi-Fi 操作没有返回结果")
         return StepOutcome.success(reply, data={"reply": reply})
 
     def _app_open(
