@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大圣 · 球形 HUD</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,"PingFang SC",sans-serif;color:#e9efff;background:#090c14}*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:0 5vw}header,footer,.tools,.readout{display:flex;align-items:center;justify-content:space-between;gap:16px}header{height:80px;border-bottom:1px solid #242a39}strong{font-size:18px;letter-spacing:.04em}.mark{color:#96b6ff;font-size:24px;margin-right:10px}.mono,small,footer{font-family:ui-monospace,monospace;color:#9daac4;font-size:12px;letter-spacing:.04em}.layout{display:grid;grid-template-columns:minmax(0,1fr) 254px;gap:5%;padding:38px 0}.stage{position:relative;display:grid;place-items:center;min-height:460px;border-radius:20px;background:radial-gradient(ellipse at 50% 46%,#101a34 0%,#0b101d 44%,#090c14 75%);overflow:hidden}.stage.light{background:radial-gradient(ellipse,#fbfdff,#d2dcf3);color:#202e4a}.stage.light .mono{color:#475571}canvas{width:min(100%,530px);aspect-ratio:1;display:block;cursor:pointer;touch-action:manipulation}.readout{position:absolute;bottom:18px;left:22px;right:22px;pointer-events:none}.readout span:first-child{font-size:15px;letter-spacing:.08em}aside{padding:20px 0}h1{font-weight:520;font-size:26px;letter-spacing:.05em;margin:0 0 22px}.states{display:grid;gap:4px}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,canvas:focus-visible{outline:2px solid #9adfff;outline-offset:3px}.state{display:flex;align-items:center;gap:13px;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;padding:11px 14px;font-size:14px;color:#a7b3ca}.state:hover{background:#151b29}.state[aria-pressed=true]{color:#f1f7ff;border-color:#35415a;background:#181f30}.dot{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 9px color-mix(in srgb,var(--c) 40%,transparent)}.state small{margin-left:auto;font-size:10px;letter-spacing:.02em}.tools{justify-content:flex-start;margin-top:20px}.tools button{border:1px solid #32394b;background:transparent;border-radius:7px;padding:7px 12px;font-size:12px}.tools button:hover{background:#202638}footer{border-top:1px solid #242a39;padding:20px 0;flex-wrap:wrap}footer a{color:#aebad0;text-underline-offset:4px}footer a+a{margin-left:16px}@media(max-width:740px){header{height:60px}.layout{grid-template-columns:1fr;gap:8px;padding:14px 0}.stage{min-height:0}canvas{width:min(100%,48vh)}aside{padding:10px 0}h1{font-size:20px;margin-bottom:12px}.states{grid-template-columns:repeat(2,1fr)}.state{padding:9px}.tools{margin-top:10px}}
+</style>
+<main><header><strong><span class="mark" aria-hidden="true">◈</span>大圣语音智能体</strong><span class="mono">HUD / 动态预览</span></header>
+<div class="layout"><section class="stage" aria-label="球体预览"><canvas width="640" height="640" tabindex="0" role="button" aria-label="切换空闲与聆听">动态球体预览</canvas><div class="readout"><span id="caption" aria-live="polite"></span><span class="mono" id="motion"></span></div></section>
+<aside><h1>交互状态</h1><div class="states"></div><div class="tools"><button id="pause"></button><button id="theme">浅色背景</button></div></aside></div>
+<footer><span>悬停或点按球体体验交互</span><span><a href="https://lersent001.github.io/orb/">Liquid Orb Editor ↗</a><a href="https://ai-orb.dubralex.com/">ZAIA Orb ↗</a></span></footer></main>
+<script>
+const states=[
+ // 名称、英文名、左/右色相、扭转幅度、速度、丝带展开幅度
+ ['空闲','Idle',195,258,.42,.48,.85],['空闲悬停','Hover',187,264,.48,.58,.96],
+ ['正在聆听','Listening',176,226,.68,1.12,1.12],['正在识别','Recognizing',200,249,1.25,.95,.65],
+ ['思考中','Thinking',220,278,1.92,.72,.92],['正在回答','Speaking',181,260,.82,1.38,1.22],
+ ['发生错误','Error',333,29,.28,.25,.62]];
+const stage=document.querySelector('.stage'),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const statesBox=document.querySelector('.states'),caption=document.querySelector('#caption'),motion=document.querySelector('#motion'),pause=document.querySelector('#pause'),theme=document.querySelector('#theme');
+let selected=0,hover=false,current=0,light=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=0,frame=0;
+let params=states[0].slice(2);
+states.forEach(([name,en,h],i)=>{const button=document.createElement('button');button.className='state';button.style.setProperty('--c','hsl('+h+' 90% 72%)');button.innerHTML='<i class="dot"></i>'+name+'<small>'+en+'</small>';button.onclick=()=>{selected=i;sync()};statesBox.append(button)});
+function sync(){current=selected===0&&hover?1:selected;caption.textContent=states[current][0];motion.textContent=states[current][1].toUpperCase();Array.from(statesBox.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===current));pause.textContent=paused?'播放动效':'暂停动效';if(paused)params=states[current].slice(2);requestDraw()}
+canvas.onpointerenter=e=>{hover=e.pointerType==='mouse';sync()};canvas.onpointerleave=()=>{hover=false;sync()};canvas.onclick=()=>{selected=current===2?0:2;sync()};canvas.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();canvas.click()}};
+pause.onclick=()=>{paused=!paused;last=0;sync()};theme.onclick=()=>{light=!light;stage.classList.toggle('light',light);theme.textContent=light?'深色背景':'浅色背景';requestDraw()};
+const tau=Math.PI*2;
+function glow(x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)}
+function requestDraw(){if(!frame)frame=requestAnimationFrame(draw)}
+function draw(now){
+ frame=0;const dt=last?Math.min((now-last)/1000,.05):0;last=now;
+ const target=states[current].slice(2);params=params.map((v,i)=>v+(target[i]-v)*(1-Math.exp(-dt*6)));
+ const [left,right,twist,speed,spread]=params;if(!paused)time+=dt*speed;
+ ctx.clearRect(0,0,640,640);ctx.save();ctx.translate(320,307);ctx.globalCompositeOperation=light?'source-over':'screen';
+ glow(-50,0,205,'hsla('+left+',100%,52%,.14)');glow(50,0,200,'hsla('+right+',100%,50%,.16)');
+ // 后层弧线沿球面经纬投影，前层丝带在中心交叉。
+ for(let layer=0;layer<3;layer++){
+ const hue=layer===1?right:left;
+ for(let row=0;row<42;row++){
+ const u=row/41, edge=Math.pow(Math.abs(2*u-1),5);
+ ctx.beginPath();for(let j=0;j<=150;j++){
+ const a=tau*j/150,phase=.24*time+layer*1.95;
+ const x=171*Math.sin(a)*(1+.07*Math.cos(3*a+phase));
+ const y= Math.sin(2*a+.13*Math.sin(phase))*(62+48*u)*spread + Math.sin(a)*(45*Math.cos(phase)+27*(u-.5)) + 20*Math.sin(3*a+phase)*Math.sin(a)*twist;
+ const z=Math.cos(a)*Math.sin(phase+.95*u+twist*Math.cos(a))*79;
+ const scale=490/(490-z);const xx=(x+.26*z)*scale,yy=(y+.27*z)*scale;
+ if(j===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)}
+ ctx.strokeStyle='hsla('+hue+',100%,'+(light?42:64+edge*15)+'%,'+(.06+edge*.23)+')';ctx.lineWidth=.85+1.7*edge;ctx.stroke()}}
+ for(let i=0;i<195;i++){const z=1-2*(i+.5)/195,a=i*2.39996+time*.09,r=178*Math.sqrt(1-z*z),x=r*Math.cos(a),y=z*176,depth=Math.sin(a);ctx.fillStyle='hsla('+(x<0?left:right)+',95%,'+(light?45:79)+'%,'+(.10+.32*(1+depth)/2)+')';ctx.beginPath();ctx.arc(x,y,.55+(i%11===0?1.2:.55)*(1+depth)/2,0,tau);ctx.fill()}
+ const pulse=(1+.13*Math.sin(time*3));glow(0,0,43*pulse,'hsla('+left+',100%,78%,.85)');glow(0,0,16*pulse,'rgba(255,255,255,.98)');ctx.restore();
+ if(!paused&&!document.hidden)requestDraw()}
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)requestDraw()});sync();
+</script>
+</html>
