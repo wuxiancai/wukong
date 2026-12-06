@@ -27,7 +27,7 @@
 ## 03 当前状态
 
 - 当前任务：T84 可靠流式监听复测为 `WAITING_USER`；真实朗读中“停”已连续 4 次命中，但最佳停止延迟约 `2007.3 ms`，仍高于 `200 ms` 目标。
-- 最近完成任务：T87 已移除额外黑色圆形并校准 WebGL 球体半径；T84 仍等待真实延迟方案决策。详细证据只查 [TASKS.md](TASKS.md)。
+- 最近完成任务：T88 已生成冻结版 PRD 未实现需求清单，明确功能、非功能、隐私和编号漂移缺口；T84 仍等待真实延迟方案决策。详细证据只查 [TASKS.md](TASKS.md)。
 - 最近完整回归：`make test` 通过，Python 287 项测试及 871 个子用例、Swift 20 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - WAITING_USER：需要决定接受当前约 2 秒的打断降级，或批准 AEC/真正流式 ASR 的核心改造；外部干净 Mac 验收仍需产品负责人提供环境。
@@ -36,7 +36,7 @@
 - 下一步：完成 T84 未提交证据的验证和本地 commit；T51/T84 在延迟决策或核心改造前保持 `WAITING_USER`，其余独立 UI 与分发工作继续按任务台账推进。
 - 操作等待规则：需要产品负责人操作时，先播放提示音，再在当前回合显示无自动关闭时限的阻塞询问和详细步骤，收到实际回复后继续。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-07 00:05:34（Asia/Shanghai）
+- 修改时间：2026-12-07 00:07:01（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 
@@ -62,6 +62,7 @@
 - 文档规则：[docs/DOCUMENTATION.md](DOCUMENTATION.md)
 - App 架构：[docs/ARCHITECTURE.md](ARCHITECTURE.md)
 - App 交互基线：[docs/UX.md](UX.md)
+- 冻结版未实现需求清单：[prd_v1.0.md](../prd_v1.0.md)
 - Top 50 意图基线：[docs/Top 50 意图清单.md](<Top 50 意图清单.md>)
 - Top 50 原始覆盖证据：[reports/coverage.md](../reports/coverage.md)
 - Accessibility 证据：[reports/accessibility_spike.md](../reports/accessibility_spike.md)

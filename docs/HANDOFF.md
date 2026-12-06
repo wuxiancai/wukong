@@ -1,11 +1,12 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 00:05:34（Asia/Shanghai）
+最后更新：2026-12-07 00:07:01（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和方案 B 自用分发。
 - T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已固化事件驱动等待规则；T79 已完成 SP-17、历史操作和 Carbon 全局快捷键验收；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环；T83/T37 已完成真实麦克风命令复测；T85 已完成第 2 预设柔光薄雾透明球形 HUD；T86 已改为同源 WebGL 单球渲染；T87 已移除额外黑色圆形，并把 WebGL 尺寸恢复为 `1.0`。
+- T88 已生成 [prd_v1.0.md](../prd_v1.0.md)，集中列出冻结版中尚未实现、仅部分实现和冻结参数未回填的需求；该文档不代替产品实现授权。
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - 最近完整回归：`make test` 通过，Python 287 项测试及 871 个子用例、Swift 20 项测试通过；`scripts/build_macos_app.sh` 和 `scripts/verify_macos_app.sh` 通过。
@@ -86,4 +87,4 @@ make test
 3. 读 [WAITING_USER.md](WAITING_USER.md) 查仍需产品负责人处理的条目。
 4. 需要复测时查 [TEST-REPORT.md](TEST-REPORT.md)；需要技术边界时查对应 `reports/` 证据。
 5. App 架构与交互边界见 [ARCHITECTURE.md](ARCHITECTURE.md)、[UX.md](UX.md)。
-6. PRD 需求编号见 [macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)。
+6. PRD 需求编号见 [macOS 语音智能体 PRD.md](<macOS 语音智能体 PRD.md>)；冻结版未实现需求清单见 [prd_v1.0.md](../prd_v1.0.md)。
