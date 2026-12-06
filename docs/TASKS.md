@@ -25,20 +25,37 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
-<a id="t98"></a>
+<a id="t99"></a>
 
-### T98 将语速设置应用到真实本地朗读 · 修改时间 2026-12-07 00:45:48（Asia/Shanghai）
+### T99 增加转写历史保留期限与不保存模式 · 修改时间 2026-12-07 00:47:37（Asia/Shanghai）
 
 - 状态：PENDING
+- PRD 需求：FR-PRIV-03（冻结版）；同时对应草案 FR-PRIV-01 的转写保存部分
+- 范围：为本地会话历史增加“不保存”和 7 天保留模式；启动、切换策略和新增记录时清理过期文本；不保存模式下当前 HUD 仍可显示本轮，但不得写入历史文件。
+- 明确不做：不补写冻结版 `⟨F-25⟩` 的最终期限；不保存音频、屏幕原文或剪贴板正文；不改变最近 100 条硬上限。
+- 直接前置：无。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HistoryStore.swift`、`Models.swift`、`SettingsView.swift`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/UX.md`、`README.md`。
+- 验证入口：Swift 定向测试、真实设置切换和磁盘检查、`make test`。
+- 预期证据：不保存模式不创建或追加历史；7 天模式删除过期项并保留近期项；切换模式立即生效；现有 100 条上限和清空操作保持。
+- 人工依赖：真实设置切换和重启后的磁盘检查可由产品负责人最终确认；冻结期限选择仍保持 `WAITING_USER`。
+- Tag：完成后创建 `task-t99-history-retention`。
+
+<a id="t98"></a>
+
+### T98 将语速设置应用到真实本地朗读 · 修改时间 2026-12-07 00:47:20（Asia/Shanghai）
+
+- 状态：WAITING_USER
 - PRD 需求：FR-VOICE-02
 - 范围：把现有 0.8–1.6 语速偏好接入 `say -r` 实际朗读，并让主链路与 headless engine 使用同一换算；保留默认语速作为未设置值。
 - 明确不做：不把 0.8–1.6 或基准词速写成冻结版 `⟨F-16⟩` 数值；不引入流式 TTS、不更换 Tingting 音色、不新增依赖。
 - 直接前置：无。
 - 写入路径：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
 - 验证入口：定向 pytest、真实 `say` 听感、`make test`。
-- 预期证据：0.8/1.0/1.6 生成稳定且有界的 `say -r` 参数；非法值不进入命令；真实慢速/标准/快速听感由产品负责人确认。
-- 人工依赖：真实语速听感和可理解度需要产品负责人确认，代码完成后登记 `WAITING_USER`。
-- Tag：完成后创建 `task-t98-speech-rate-apply`。
+- 验证进展：`speak_text` 增加有界 `rate` 参数，0.8–1.6 线性映射到固定基准 175 词/分钟；默认 1.0 不附加 `-r`；headless engine 将 UI 偏好传入 say，阻塞和可打断朗读共用同一命令构造。
+- 验证结果：定向 5 项通过；完整 `make test` 通过 Python 323 项及 875 个子用例、Swift 22 项测试；Swift 设置页文案已改为真实应用语速。
+- 当前等待：产品负责人需要分别以 0.8x、1.0x、1.6x 播放同一句，确认慢速可理解、标准接近旧行为、快速仍可听清；再确认非法滑块范围不能产生设置。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_barge_in.py`、`make test`。
 
 <a id="t97"></a>
 

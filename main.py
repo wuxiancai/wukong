@@ -99,6 +99,7 @@ WHISPER_CLI = Path("/opt/homebrew/bin/whisper-cli")
 WHISPER_MODEL_FILENAME = "ggml-small.bin"
 SAY_COMMAND = Path("/usr/bin/say")
 SAY_VOICE = "Tingting"
+SAY_BASE_WORDS_PER_MINUTE = 175
 PBPASTE_COMMAND = Path("/usr/bin/pbpaste")
 LONG_READ_THRESHOLD = 500
 READ_ALOUD_CANDIDATES = (
@@ -380,13 +381,21 @@ def speak_text(
     say_command: Path = SAY_COMMAND,
     voice: str = SAY_VOICE,
     barge_in_helper: Path | None = BARGE_IN_HELPER,
+    rate: float = 1.0,
 ) -> None:
     """使用 macOS say 和固定中文音色朗读文字。"""
     text = text.strip()
     if not text:
         raise RuntimeError("朗读文本不能为空")
+    if not isinstance(rate, (int, float)) or not 0.8 <= float(rate) <= 1.6:
+        raise RuntimeError("语速必须在 0.8–1.6 之间")
     if not say_command.is_file() or not os.access(say_command, os.X_OK):
         raise RuntimeError(f"找不到可执行的 say 命令：{say_command}")
+    command = [str(say_command), "-v", voice]
+    words_per_minute = round(SAY_BASE_WORDS_PER_MINUTE * float(rate))
+    if words_per_minute != SAY_BASE_WORDS_PER_MINUTE:
+        command.extend(["-r", str(words_per_minute)])
+    command.extend(["-f", "-"])
 
     monitor: BargeInMonitor | None = None
     if barge_in_helper is not None and barge_in_helper.exists():
@@ -405,7 +414,7 @@ def speak_text(
     if monitor is None:
         try:
             completed = subprocess.run(
-                [str(say_command), "-v", voice, "-f", "-"],
+                command,
                 input=text,
                 capture_output=True,
                 text=True,
@@ -420,7 +429,7 @@ def speak_text(
     process: subprocess.Popen[str] | None = None
     try:
         process = subprocess.Popen(
-            [str(say_command), "-v", voice, "-f", "-"],
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

@@ -83,8 +83,8 @@ struct SettingsView: View {
                 }
                 Text(
                     language.text(
-                        "语速偏好已保存；当前 say 核心接口在 T57 完成前仍使用默认语速。",
-                        "The speech-rate preference is saved. The current say backend keeps the default rate until T57 is complete."
+                        "语速偏好会应用到本机 say 朗读；详细听感仍需现场验收。",
+                        "The speech-rate preference is applied to local say playback; final listening acceptance is still required."
                     )
                 )
                     .font(.caption)

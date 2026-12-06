@@ -716,6 +716,7 @@ class HeadlessEngine:
                 _original_speak_text(
                     text,
                     barge_in_helper=barge_in.BARGE_IN_HELPER,
+                    rate=self._speech_rate,
                     **kwargs,
                 )
         finally:

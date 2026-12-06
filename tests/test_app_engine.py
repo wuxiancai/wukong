@@ -187,6 +187,24 @@ def test_confirmation_event_exposes_risk_summary_and_token(monkeypatch) -> None:
     assert confirmation["token"] == waiting.session.confirmation_token
 
 
+def test_engine_passes_speech_rate_to_say_backend(monkeypatch) -> None:
+    captured = {}
+
+    def fake_speak(text: str, **kwargs: object) -> None:
+        captured["text"] = text
+        captured.update(kwargs)
+
+    monkeypatch.setattr(app_engine, "_original_speak_text", fake_speak)
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    engine._speech_rate = 1.3
+
+    engine._speak_text("测试语速")
+
+    assert captured["text"] == "测试语速"
+    assert captured["rate"] == 1.3
+    assert captured["barge_in_helper"] == app_engine.barge_in.BARGE_IN_HELPER
+
+
 @pytest.mark.parametrize(
     "line",
     [

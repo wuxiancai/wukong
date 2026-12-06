@@ -158,6 +158,23 @@ class InterruptibleSpeechTest(unittest.TestCase):
         run.assert_called_once()
         self.assertTrue(FailingMonitor.instances[0].closed)
 
+    def test_interruptible_say_includes_nondefault_rate(self) -> None:
+        process = FakeProcess()
+        with (
+            patch("main.BargeInMonitor", FakeMonitor),
+            patch("main.subprocess.Popen", return_value=process) as popen,
+            patch("builtins.print"),
+        ):
+            main.speak_text(
+                "快速朗读",
+                say_command=Path("/usr/bin/say"),
+                barge_in_helper=main.BARGE_IN_HELPER,
+                rate=1.6,
+            )
+
+        self.assertIn("-r", popen.call_args.args[0])
+        self.assertIn("280", popen.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()
