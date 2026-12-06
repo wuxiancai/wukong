@@ -26,9 +26,25 @@ T99 历史保留与不保存模式
 T100 详细追问
 T101 云端超时与熔断
 T107 历史重跑清除待确认编排（T90 + T103）
+└─ T108 刷新本机自用包与校验指针
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t108"></a>
+
+### T108 刷新历史重跑修复后的本机自用包 · 修改时间 2026-12-07 01:26:55（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T107 修复后的冻结构建产物重建与交付指针刷新）
+- 范围：从 T107 最终代码重建 `.build/macos-app/DaSheng.app` 和 `.build/local-dist/DaSheng-local.zip`，验证签名、压缩包完整性和校验值，并更新分发报告中的当前指针。
+- 明确不做：不改变产品代码，不改变安装步骤，不创建 Developer ID 签名或公证，不把旧 ZIP 当当前产物。
+- 直接前置：T107。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`。
+- 验证入口：`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`make package-local`、`codesign --verify --deep --strict`、`unzip -t`、SHA-256 比对。
+- 验证结果：最终 App 构建和验证通过；ZIP 重建后 `unzip -t` 无错误，App 签名严格验证通过。当前 SHA-256 为 `c537d0febfebf6b153a798bfd4a8ee41cda2b7f95c243545c9fc19412c45a38d`，大小为 `463,632,110` 字节，约 442 MiB。
+- Tag：`task-t108-local-package-refresh`
+- 完成时间：2026-12-07 01:26:55（Asia/Shanghai）
 
 <a id="t107"></a>
 

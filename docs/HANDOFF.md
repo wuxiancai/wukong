@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 01:25:02（Asia/Shanghai）
+最后更新：2026-12-07 01:26:55（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -10,6 +10,7 @@
 - T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - T107 已修复历史重跑继承旧确认并吞掉新命令；新构建 App 已在待确认 R3 存在时通过 Computer Use 重跑复验，未执行锁屏。
+- T108 已从 T107 后的代码重建本机自用包；当前 ZIP SHA-256 为 `c537d0febfebf6b153a798bfd4a8ee41cda2b7f95c243545c9fc19412c45a38d`。
 - 最近完整回归：`make test` 通过，Python 345 项及 875 个子用例、Swift 28 项测试。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
