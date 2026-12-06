@@ -28,18 +28,21 @@ pause.onclick=()=>{paused=!paused;last=0;sync()};theme.onclick=()=>{light=!light
 const tau=Math.PI*2;
 function glow(x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)}
 function requestDraw(){if(!frame)frame=requestAnimationFrame(draw)}
-// 同一批粒子在球面、环面和薄盘之间移动，切换状态时保持位置连续。
+// 同一批粒子在球体、环面和薄盘之间移动。初始位置和运动相位均随机，
+// 避免斐波那契分布形成过于整齐的螺旋线。
 const shapes = [[0,0],[0,0],[1,0],[.12,.65],[0,1],[.95,0],[.18,.18]];
 let weights = shapes[0].slice();
-const particles = Array.from({length: 2800}, (_, i) => {
- const height = 1 - 2 * (i + .5) / 2800;
- const longitude = i * 2.39996323;
- const latitude = Math.acos(height);
- const tube = i * 1.75487767;
+let randomState = 24681357;
+function random(){randomState=(randomState*1664525+1013904223)>>>0;return randomState/4294967296}
+const particles = Array.from({length: 4200}, () => {
+ const vertical=random()*2-1, angle=random()*tau, radius=.12+.82*Math.cbrt(random());
+ const equator=Math.sqrt(1-vertical*vertical);
  return {
-   height, radius: Math.sin(latitude), longitude, latitude,
-   ringRadius: .72 + .24 * Math.cos(tube), ringHeight: .24 * Math.sin(tube),
-   discRadius: Math.sqrt((height + 1) / 2), sparkle: (i * .618034) % 1
+   x:radius*equator*Math.cos(angle), y:radius*vertical, z:radius*equator*Math.sin(angle),
+   ringAngle:random()*tau, ringTube:random()*tau,
+   discRadius:Math.sqrt(random())*.88, discAngle:random()*tau,
+   phase:random()*tau, phase2:random()*tau, speed:.55+random()*.9,
+   wander:.45+random()*.9, sparkle:Math.pow(random(),2.2), size:.58+random()*1.05
  };
 });
 function draw(now){
@@ -64,23 +67,47 @@ function draw(now){
  shell.addColorStop(1,'rgba(25,57,90,0)');
  ctx.fillStyle=shell;ctx.beginPath();ctx.arc(0,0,radius,0,tau);ctx.fill();
  ctx.globalCompositeOperation='screen';
- // 细小亮点沿流线聚集，亮度随前后深度和曲面折叠而变化。
+ // 每颗粒子拥有独立随机相位和速度，在湍流中松散聚散。
  const colors=[left,(left+right)/2,right].map(h=>'hsl('+h+' 95% 70%)');
  for(const p of particles){
-   const wave=Math.sin(3*p.longitude+4*p.latitude+time*.65);
-   const fold=Math.sin(6*p.latitude+2.8*wave+time*.46);
-   const radial=p.radius*sphere+p.ringRadius*ring+p.discRadius*disc;
-   const y=p.height*sphere+p.ringHeight*ring+.09*wave*disc;
-   const a=p.longitude+turn+.23*twist*wave;
-   const displacement=1+.026*spread*fold;
-   const x=radial*Math.cos(a)*displacement,z=radial*Math.sin(a)*displacement;
+   const local=time*(.52+p.speed*.72);
+   const breath=1+.038*Math.sin(local*.47+p.phase);
+
+   // 球体内部使用随机散布，边缘只做很轻的呼吸。
+   const sphereX=p.x*breath+.038*Math.sin(local*.31+p.phase2);
+   const sphereY=p.y*breath+.032*Math.cos(local*.26+p.phase);
+   const sphereZ=p.z*breath+.038*Math.sin(local*.23+p.phase+p.phase2*.2);
+
+   // 环形同样不按固定角度排列，每个粒子的管径和高度都略有偏差。
+   const ringAngle=p.ringAngle+local*.42+turn+.16*Math.sin(local*.28+p.phase);
+   const tubeWave=Math.sin(p.ringTube+local*.34+p.phase2);
+   const ringRadius=.66+.22*tubeWave+.035*Math.sin(p.phase2*3+local*.13);
+   const ringX=Math.cos(ringAngle)*ringRadius;
+   const ringY=Math.sin(ringAngle)*(.42+.12*tubeWave)+.09*Math.sin(p.ringTube+local*.22);
+   const ringZ=.30*Math.sin(p.ringTube+local*.19+p.phase*.23);
+
+   // 薄盘中的粒子沿不同半径和角速度旋转，形成松散而非规整的旋涡。
+   const discAngle=p.discAngle+local*.63+3.1*p.discRadius+twist*.12;
+   const discX=Math.cos(discAngle)*p.discRadius;
+   const discY=Math.sin(discAngle)*p.discRadius*.72;
+   const discZ=(p.sparkle-.5)*.20+.055*Math.sin(local*.3+p.phase);
+
+   let x=sphereX*sphere+ringX*ring+discX*disc;
+   let y=sphereY*sphere+ringY*ring+discY*disc;
+   let z=sphereZ*sphere+ringZ*ring+discZ*disc;
+   const turbulence=(.018+.025*spread)*p.wander;
+   x+=turbulence*Math.sin(y*5.1+local*.82+p.phase);
+   y+=turbulence*Math.cos(z*5.7-local*.67+p.phase2);
+   z+=turbulence*Math.sin(x*4.6+local*.73+p.phase2*.7);
+
    const depth=z*cosTilt+y*sinTilt;
    const projectedY=y*cosTilt-z*sinTilt;
    const scale=radius*(1+.065*depth);
-   const ridge=Math.pow((1+fold)/2,4);
-   ctx.globalAlpha=(.22+.75*ridge)*(.43+.55*(depth+1)/2);
-   ctx.fillStyle=colors[x+.34*wave<-.2?0:x+.34*wave>.4?2:1];
-   const size=(.85+1.55*ridge+.48*p.sparkle)*(1+.23*depth);
+   const twinkle=Math.pow(.5+.5*Math.sin(local*1.25+p.phase2+x*3.7),3);
+   const depthLight=.42+.58*(depth+1)/2;
+   ctx.globalAlpha=Math.min(.98,(.12+.70*twinkle+.23*p.sparkle)*depthLight);
+   ctx.fillStyle=colors[x+.24*Math.sin(p.phase)<-.16?0:x>.32?2:1];
+   const size=p.size*(.72+1.22*twinkle)*(1+.20*depth);
    ctx.fillRect(x*scale,projectedY*scale,size,size);
  }
  ctx.globalAlpha=1;
