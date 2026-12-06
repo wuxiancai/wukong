@@ -121,6 +121,21 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(html.contains(".orb-stage canvas{background:transparent!important"))
     }
 
+    func testHistoryRowsExposeAccessibilityActions() throws {
+        let sourceURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/DaShengApp/HistoryView.swift")
+            .standardizedFileURL
+        let source = try String(contentsOf: sourceURL, encoding: .utf8)
+
+        XCTAssertTrue(source.contains("ScrollView"))
+        XCTAssertTrue(source.contains("LazyVStack"))
+        XCTAssertTrue(source.contains(".accessibilityAction("))
+        XCTAssertTrue(source.contains("language.text(\"复制\", \"Copy\")"))
+        XCTAssertTrue(source.contains("language.text(\"重跑\", \"Rerun\")"))
+        XCTAssertTrue(source.contains("language.text(\"删除\", \"Delete\")"))
+    }
+
     @MainActor
     func testEngineTracksTranscribingStateAndAudioLevel() throws {
         let client = EngineClient()

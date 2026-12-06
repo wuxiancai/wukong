@@ -29,6 +29,23 @@ T101 云端超时与熔断
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t103"></a>
+
+### T103 暴露历史行辅助功能操作 · 修改时间 2026-12-07 01:06:17（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-07、FR-UI-10
+- 范围：为历史行增加可由 VoiceOver 和 Computer Use 调用的“复制 / 重跑 / 删除”辅助功能动作，同时保留现有可见按钮和行布局。
+- 明确不做：不改变历史条目的普通鼠标操作，不绕过删除确认，不修改历史数据结构。
+- 直接前置：无；用于恢复 T90 的 GUI 可操作验收路径。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HistoryView.swift`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/GOAL.md`、`docs/HANDOFF.md`。
+- 验证入口：Swift 测试、Computer Use 在历史行执行“重跑”、`make test`。
+- 验证结果：历史容器由 `List` 改为 `ScrollView + LazyVStack`；新构建进程的历史窗口 AX 明确列出每行的“复制 / 重跑 / 删除”独立按钮，行元素也暴露 3 个命名辅助功能动作；Computer Use 点击首行“重跑”后 HUD 进入“思考中”。再次绑定窗口时 AX 曾折叠回行描述，T90 的确认卡片仍未出现，因此 T90 继续 `WAITING_USER`。
+- 自动回归：Swift 定向测试与 `make test` 通过，Python 332 项及 875 个子用例、Swift 26 项测试；`scripts/verify_macos_app.sh` 通过。
+- Tag：`task-t103-history-accessibility-actions`
+- 证据：`HistoryView.swift`、`ProtocolTests.swift`、Computer Use 历史 AX 与重跑后 HUD“思考中”、`make test`、`scripts/verify_macos_app.sh`。
+- 完成时间：2026-12-07 01:06:17（Asia/Shanghai）
+
 <a id="t102"></a>
 
 ### T102 修正 T94/T100/T101 后的当前状态漂移 · 修改时间 2026-12-07 00:59:59（Asia/Shanghai）
@@ -212,6 +229,7 @@ T101 云端超时与熔断
 - 范围：确认来源分为 voice/terminal 与 GUI 按钮；R3 仅接受当前待确认步骤对应的 GUI 按钮命令，语音、手输文本和重放历史文本均不能确认；R2 保留明确语音确认；确认卡片复述动作、风险、关键参数和影响范围。
 - 明确不做：不放宽 R3 红线、不把“好/嗯/随便”当确认、不让 `submit_text` 单独携带 GUI 权限、不改其他风险等级。
 - 直接前置：T89。
+- 验收可操作前置：T103（历史行辅助功能动作）。
 - 写入路径：`orchestration.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、`tests/test_orchestration.py`、`tests/test_app_engine.py`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
 - 验证入口：Python 与 Swift 定向测试、协议注入测试、`make test`。
 - 验证进展：已实现独立 `confirm_execution` 协议、一次性 token、当前步骤绑定、GUI 来源门禁和关键参数复述；`submit_text`、历史重跑和 voice/terminal 来源无法解锁 R3。风险级取声明值与意图推断值中的较高者，`app.quit` 误标 R1 也按 R3 处理。

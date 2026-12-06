@@ -20,16 +20,20 @@ struct HistoryView: View {
                     )
                 )
             } else {
-                List {
-                    ForEach(store.entries) { entry in
-                        HistoryRow(
-                            entry: entry,
-                            copy: { copy(entry.transcript) },
-                            rerun: { rerun(entry.transcript) },
-                            delete: { store.delete(id: entry.id) }
-                        )
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(store.entries) { entry in
+                            HistoryRow(
+                                entry: entry,
+                                copy: { copy(entry.transcript) },
+                                rerun: { rerun(entry.transcript) },
+                                delete: { store.delete(id: entry.id) }
+                            )
+                            Divider()
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Divider()
             HStack {
@@ -103,5 +107,20 @@ private struct HistoryRow: View {
             .font(.caption)
         }
         .padding(.vertical, 4)
+        .accessibilityAction(
+            named: Text(language.text("复制", "Copy"))
+        ) {
+            copy()
+        }
+        .accessibilityAction(
+            named: Text(language.text("重跑", "Rerun"))
+        ) {
+            rerun()
+        }
+        .accessibilityAction(
+            named: Text(language.text("删除", "Delete"))
+        ) {
+            delete()
+        }
     }
 }
