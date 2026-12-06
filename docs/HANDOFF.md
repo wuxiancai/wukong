@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 01:37:34（Asia/Shanghai）
+最后更新：2026-12-07 01:41:00（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -11,7 +11,8 @@
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - 当前 App 包含历史重跑清除旧确认、Thinking 超时本地进度提示和动作族永久红线；草案思考阈值为 3 秒，冻结版 `⟨F-13⟩` 仍未回填。
 - 当前自用 ZIP SHA-256 为 `7383c087790833a4d908dea08c7134f5bcc949ed91685301b3b6965fd83f9a1b`。
-- 最近完整回归：`make test` 通过，Python 348 项及 893 个子用例、Swift 29 项测试。
+- `.build/macos-app/DaSheng.app` 当前包含待真实验收的活动态全局 Esc 候选；分发 ZIP 仍停留在已验收的 T110 版本，T113 通过前不更新最终包指针。
+- 最近完整回归：`make test` 通过，Python 348 项及 893 个子用例、Swift 30 项测试。
 - 当前隐私门槛新增 T111 供应商不训练证据和 T112 全本地问答产品决定，详细步骤只查 [WAITING_USER.md](WAITING_USER.md)。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。

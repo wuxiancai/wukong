@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Combine
 
 enum HotKeyAction: Equatable {
     case abort
@@ -25,10 +26,27 @@ final class GlobalHotKeyMonitor {
     private let engine: EngineClient
     private var localMonitor: Any?
     private var hotKeyRef: EventHotKeyRef?
+    private var abortHotKeyRef: EventHotKeyRef?
     private var eventHandlerRef: EventHandlerRef?
+    private var statusCancellable: AnyCancellable?
+
+    private static let toggleHotKeyID: UInt32 = 1
+    private static let abortHotKeyID: UInt32 = 2
 
     init(engine: EngineClient) {
         self.engine = engine
+    }
+
+    static func requiresGlobalEscape(
+        status: AgentStatus,
+        hasPendingConfirmation: Bool
+    ) -> Bool {
+        if hasPendingConfirmation {
+            return true
+        }
+        return status == .listening
+            || status == .thinking
+            || status == .speaking
     }
 
     func start() {
@@ -41,15 +59,21 @@ final class GlobalHotKeyMonitor {
         )
         InstallEventHandler(
             GetApplicationEventTarget(),
-            { _, _, userData in
+            { _, event, userData in
                 guard let userData else {
+                    return OSStatus(eventNotHandledErr)
+                }
+                let hotKeyID = GlobalHotKeyMonitor.eventHotKeyID(
+                    from: event
+                )
+                guard hotKeyID != 0 else {
                     return OSStatus(eventNotHandledErr)
                 }
                 let monitor = Unmanaged<GlobalHotKeyMonitor>
                     .fromOpaque(userData)
                     .takeUnretainedValue()
                 Task { @MainActor in
-                    monitor.toggleRecording()
+                    monitor.handleHotKey(hotKeyID)
                 }
                 return noErr
             },
@@ -61,7 +85,7 @@ final class GlobalHotKeyMonitor {
 
         let hotKeyID = EventHotKeyID(
             signature: OSType(0x44534847),
-            id: 1
+            id: Self.toggleHotKeyID
         )
         let status = RegisterEventHotKey(
             UInt32(kVK_Space),
@@ -75,6 +99,17 @@ final class GlobalHotKeyMonitor {
             stop()
             return
         }
+        statusCancellable = engine.$status
+            .combineLatest(engine.$confirmation)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] status, confirmation in
+                Task { @MainActor in
+                    self?.updateEscapeHotKey(
+                        status: status,
+                        hasPendingConfirmation: confirmation != nil
+                    )
+                }
+            }
         localMonitor = NSEvent.addLocalMonitorForEvents(
             matching: .keyDown
         ) { [weak self] event in
@@ -92,6 +127,7 @@ final class GlobalHotKeyMonitor {
         if let hotKeyRef {
             UnregisterEventHotKey(hotKeyRef)
         }
+        removeEscapeHotKey()
         if let localMonitor {
             NSEvent.removeMonitor(localMonitor)
         }
@@ -101,6 +137,19 @@ final class GlobalHotKeyMonitor {
         hotKeyRef = nil
         eventHandlerRef = nil
         localMonitor = nil
+        statusCancellable?.cancel()
+        statusCancellable = nil
+    }
+
+    private func handleHotKey(_ hotKeyID: UInt32) {
+        switch hotKeyID {
+        case Self.toggleHotKeyID:
+            toggleRecording()
+        case Self.abortHotKeyID:
+            engine.abort()
+        default:
+            break
+        }
     }
 
     private func toggleRecording() {
@@ -109,5 +158,62 @@ final class GlobalHotKeyMonitor {
         } else if engine.engineReady {
             engine.startRecording()
         }
+    }
+
+    private func updateEscapeHotKey(
+        status: AgentStatus,
+        hasPendingConfirmation: Bool
+    ) {
+        if Self.requiresGlobalEscape(
+            status: status,
+            hasPendingConfirmation: hasPendingConfirmation
+        ) {
+            guard abortHotKeyRef == nil else {
+                return
+            }
+            let hotKeyID = EventHotKeyID(
+                signature: OSType(0x44534847),
+                id: Self.abortHotKeyID
+            )
+            let result = RegisterEventHotKey(
+                UInt32(kVK_Escape),
+                0,
+                hotKeyID,
+                GetApplicationEventTarget(),
+                0,
+                &abortHotKeyRef
+            )
+            if result != noErr {
+                abortHotKeyRef = nil
+            }
+        } else {
+            removeEscapeHotKey()
+        }
+    }
+
+    private func removeEscapeHotKey() {
+        if let abortHotKeyRef {
+            UnregisterEventHotKey(abortHotKeyRef)
+        }
+        abortHotKeyRef = nil
+    }
+
+    private nonisolated static func eventHotKeyID(
+        from event: EventRef?
+    ) -> UInt32 {
+        guard let event else {
+            return 0
+        }
+        var hotKeyID = EventHotKeyID()
+        let result = GetEventParameter(
+            event,
+            EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID),
+            nil,
+            MemoryLayout<EventHotKeyID>.size,
+            nil,
+            &hotKeyID
+        )
+        return result == noErr ? hotKeyID.id : 0
     }
 }

@@ -294,6 +294,46 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testGlobalEscapeOnlyCapturedDuringActiveOrPendingStates() {
+        XCTAssertTrue(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .listening,
+                hasPendingConfirmation: false
+            )
+        )
+        XCTAssertTrue(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .thinking,
+                hasPendingConfirmation: false
+            )
+        )
+        XCTAssertTrue(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .speaking,
+                hasPendingConfirmation: false
+            )
+        )
+        XCTAssertTrue(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .idle,
+                hasPendingConfirmation: true
+            )
+        )
+        XCTAssertFalse(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .idle,
+                hasPendingConfirmation: false
+            )
+        )
+        XCTAssertFalse(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .paused,
+                hasPendingConfirmation: false
+            )
+        )
+    }
+
+    @MainActor
     func testHUDPanelIsBorderlessNonactivatingAndNonkey() {
         let engine = EngineClient()
         let controller = HUDController(engine: engine)
