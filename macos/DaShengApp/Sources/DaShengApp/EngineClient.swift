@@ -421,6 +421,11 @@ final class EngineClient: ObservableObject {
             microphoneActive = false
             audioLevel = 0
             errorMessage = event.message
+        case "microphone_busy":
+            status = .paused
+            microphoneActive = false
+            audioLevel = 0
+            errorMessage = event.message
         case "safety_resumed":
             errorMessage = nil
         case "undo_available":

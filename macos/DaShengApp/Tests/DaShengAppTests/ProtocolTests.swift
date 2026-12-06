@@ -115,6 +115,27 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(client.errorMessage, "检测到安全输入，已暂停麦克风与听写")
     }
 
+    @MainActor
+    func testEngineClientPausesWhenMicrophoneIsBusy() throws {
+        let client = EngineClient()
+        let event = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"microphone_busy","message":"麦克风正在被其他 App 使用，请稍后重试"}"#
+                    .utf8
+            )
+        )
+
+        client.handle(event)
+
+        XCTAssertEqual(client.status, .paused)
+        XCTAssertFalse(client.microphoneActive)
+        XCTAssertEqual(
+            client.errorMessage,
+            "麦克风正在被其他 App 使用，请稍后重试"
+        )
+    }
+
     func testHUDOrbSettingsLoadLightMistPreset() throws {
         let settings = try HUDOrbSettings.loadBundled()
 

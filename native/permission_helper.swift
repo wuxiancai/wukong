@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon
+import CoreAudio
 import CoreGraphics
 import Foundation
 import ScreenCaptureKit
@@ -224,6 +225,57 @@ func commandRuntimeSafety() -> [String: Any] {
         "ok": true,
         "screen_locked": screenLocked,
         "secure_input": IsSecureEventInputEnabled()
+    ]
+}
+
+func commandMicrophoneOccupancy() throws -> [String: Any] {
+    var deviceAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultInputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+    var deviceID = AudioDeviceID(0)
+    var deviceSize = UInt32(MemoryLayout<AudioDeviceID>.size)
+    let deviceStatus = AudioObjectGetPropertyData(
+        AudioObjectID(kAudioObjectSystemObject),
+        &deviceAddress,
+        0,
+        nil,
+        &deviceSize,
+        &deviceID
+    )
+    guard deviceStatus == noErr, deviceID != kAudioObjectUnknown else {
+        throw JSONError(
+            code: "MICROPHONE_DEVICE_NOT_FOUND",
+            message: "找不到默认麦克风设备"
+        )
+    }
+
+    var busyAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+    var busy: UInt32 = 0
+    var busySize = UInt32(MemoryLayout<UInt32>.size)
+    let busyStatus = AudioObjectGetPropertyData(
+        deviceID,
+        &busyAddress,
+        0,
+        nil,
+        &busySize,
+        &busy
+    )
+    guard busyStatus == noErr else {
+        throw JSONError(
+            code: "MICROPHONE_OCCUPANCY_FAILED",
+            message: "无法读取默认麦克风占用状态"
+        )
+    }
+    return [
+        "ok": true,
+        "busy": busy != 0,
+        "device_name": "默认输入设备"
     ]
 }
 
@@ -1097,6 +1149,8 @@ struct PermissionHelper {
                 response = commandStatus()
             case "runtime-safety":
                 response = commandRuntimeSafety()
+            case "microphone-occupancy":
+                response = try commandMicrophoneOccupancy()
             case "media-control":
                 response = try commandMediaControl(arguments)
             case "screen-capture-info":

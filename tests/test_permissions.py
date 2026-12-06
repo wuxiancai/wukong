@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import ANY, Mock, patch
 
 import main
+import permissions
 from fastpath import AppResolution
 from intent_matcher import IntentMatch
 from permissions import (
@@ -173,6 +174,45 @@ class AccessibilityPermissionTest(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "运行时安全状态"):
             runtime_safety_state(runner=runner)
+
+    def test_microphone_occupancy_parses_busy_and_device(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "busy": True,
+            "device_name": "测试麦克风",
+        }
+
+        state = permissions.microphone_occupancy(runner=runner)
+
+        self.assertTrue(state.busy)
+        self.assertEqual(state.device_name, "测试麦克风")
+        runner.run.assert_called_once_with(["microphone-occupancy"])
+
+    def test_microphone_occupancy_rejects_invalid_native_response(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "busy": "false",
+            "device_name": "测试麦克风",
+        }
+
+        with self.assertRaisesRegex(RuntimeError, "麦克风占用状态"):
+            permissions.microphone_occupancy(runner=runner)
+
+    def test_ensure_microphone_available_rejects_busy_device(self) -> None:
+        with patch.object(
+            main,
+            "microphone_occupancy",
+            return_value=permissions.MicrophoneOccupancyState(
+                busy=True,
+                device_name="测试麦克风",
+            ),
+        ):
+            with self.assertRaises(permissions.MicrophoneBusy) as raised:
+                main.ensure_microphone_available()
+
+        self.assertIn("测试麦克风", str(raised.exception))
 
     def test_missing_permission_returns_actionable_message(self) -> None:
         runner = FakeRunner(

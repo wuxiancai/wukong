@@ -33,9 +33,27 @@ T111 确认供应商不用于训练
 T112 全本地问答模式决策
 T113 活动态全局 Esc 中止
 T114 快路径覆盖与误触发基线
+T115 麦克风占用检测与让出
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t115"></a>
+
+### T115 实现麦克风占用检测与让出 · 修改时间 2026-12-07 01:49:33（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-AUD-07
+- 范围：通过现有 CoreAudio 白名单属性读取默认输入设备是否被其他进程使用；在开始录音前检测到占用时拒绝抢麦，终端和 HUD 都用中文提示，稍后可重试。
+- 明确不做：不读取其他 App 的麦克风音频、不枚举或终止占用 App、不新增第三方依赖、不改变 T92 的安全输入/锁屏语义、不宣称真实 Zoom 场景已通过。
+- 直接前置：无；复用现有 Swift helper 和 Python 权限适配器。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、Python/Swift 测试、`Makefile`、`docs/ARCHITECTURE.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`reports/distribution.md`。
+- 验证入口：fake CoreAudio JSON 的 busy/free/invalid 测试、helper 编译和真实 `microphone-occupancy` 查询、主链路不启动采集测试、`make test`、Computer Use/真实设备占用验收。
+- 验证进展：helper 新增 CoreAudio `microphone-occupancy` 命令，真实本机查询返回 `busy=false`；busy fixture 在终端和 headless engine 中都会在打开输入流前拒绝，HUD 收到 `microphone_busy` 后进入暂停并显示中文提示。无效 JSON 会被拒绝，不被当作空闲。
+- 完整回归：`make test` 通过 Python 353 项及 893 个子用例、Swift 31 项测试；App 候选构建通过。
+- 当前等待：产品负责人需要打开 Zoom/会议软件等真实占用麦克风的应用，再在 DaSheng 中开始录音；预期 HUD 显示“麦克风正在被其他 App 使用”且不开始采集；释放占用后再次开始录音应恢复。
+- 未冒充实测：当前空闲设备查询不能证明会议软件占用场景，真实占用验收前不创建完成 tag。
+- Tag：不创建，保持 `WAITING_USER`。
 
 <a id="t111"></a>
 

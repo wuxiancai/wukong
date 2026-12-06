@@ -74,11 +74,13 @@ from cross_app import CrossAppActionExecutor
 from screen_context import handle_screen_context_command
 from undo import UndoRecord, undo_last
 from permissions import (
+    MicrophoneBusy,
     PermissionCommandResult,
     handle_accessibility_command,
     handle_automation_command,
     handle_screen_capture_command,
     handle_vision_command,
+    microphone_occupancy,
     permission_status,
     redact_sensitive_text,
     runtime_safety_state,
@@ -294,6 +296,12 @@ def wait_for_runtime_safety() -> None:
                 print("检测到安全输入，已暂停麦克风与听写")
             last_reason = reason
         time.sleep(0.5)
+
+
+def ensure_microphone_available() -> None:
+    state = microphone_occupancy()
+    if state.busy:
+        raise MicrophoneBusy(state.device_name)
 
 
 def record_audio(output_path: Path) -> Path:
@@ -1420,8 +1428,15 @@ def run_conversation() -> None:
     """持续处理语音回合，直到用户明确退出。"""
     print("连续会话已启动。每轮按两次 Enter；说“退出对话”结束。")
     state = SessionState()
-    while run_voice_turn(state):
-        pass
+    while True:
+        try:
+            ensure_microphone_available()
+        except MicrophoneBusy as exc:
+            print(str(exc))
+            time.sleep(1)
+            continue
+        if not run_voice_turn(state):
+            break
 
 
 def main() -> None:

@@ -54,6 +54,16 @@ class ScreenshotCancelled(RuntimeError):
     """用户取消交互式截图。"""
 
 
+class MicrophoneBusy(RuntimeError):
+    """默认输入设备正被其他进程使用。"""
+
+    def __init__(self, device_name: str) -> None:
+        self.device_name = device_name
+        super().__init__(
+            f"麦克风正在被其他 App 使用（{device_name}），请稍后重试"
+        )
+
+
 @dataclass(frozen=True)
 class RuntimeSafetyState:
     screen_locked: bool
@@ -70,6 +80,12 @@ class RuntimeSafetyState:
         if self.secure_input:
             return "secure_input"
         return None
+
+
+@dataclass(frozen=True)
+class MicrophoneOccupancyState:
+    busy: bool
+    device_name: str
 
 
 class NativePermissionRunner:
@@ -177,6 +193,21 @@ def runtime_safety_state(
     return RuntimeSafetyState(
         screen_locked=screen_locked,
         secure_input=secure_input,
+    )
+
+
+def microphone_occupancy(
+    runner: CommandRunner | None = None,
+) -> MicrophoneOccupancyState:
+    runner = runner or NativePermissionRunner()
+    result = runner.run(["microphone-occupancy"])
+    busy = result.get("busy")
+    device_name = result.get("device_name")
+    if not isinstance(busy, bool) or not isinstance(device_name, str):
+        raise RuntimeError("系统返回的麦克风占用状态无效")
+    return MicrophoneOccupancyState(
+        busy=busy,
+        device_name=device_name,
     )
 
 

@@ -471,8 +471,17 @@ class HeadlessEngine:
                 if self._safety_pause_reason is None:
                     emit_event("state", value="idle")
                 try:
+                    main.ensure_microphone_available()
                     keep_running = main.run_voice_turn(self._session_state)
                     self._emit_turn_completed()
+                except permissions.MicrophoneBusy as exc:
+                    emit_event(
+                        "microphone_busy",
+                        message=str(exc),
+                    )
+                    emit_event("state", value="paused")
+                    time.sleep(1)
+                    keep_running = True
                 except RuntimeSafetyPause as exc:
                     self._pause_for_safety(exc.reason)
                     keep_running = True

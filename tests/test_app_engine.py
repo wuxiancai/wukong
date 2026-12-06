@@ -211,6 +211,41 @@ def test_engine_rejects_text_submission_during_secure_input(monkeypatch) -> None
     )
 
 
+def test_engine_reports_busy_microphone_without_starting_audio(
+    monkeypatch,
+) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+
+    def busy() -> None:
+        engine.running = False
+        raise app_engine.permissions.MicrophoneBusy("测试麦克风")
+
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", busy)
+    monkeypatch.setattr(app_engine.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(
+        app_engine.main,
+        "run_voice_turn",
+        lambda state: (_ for _ in ()).throw(
+            AssertionError("busy microphone must not start a turn")
+        ),
+    )
+
+    engine._voice_loop()
+
+    assert (
+        "microphone_busy",
+        {"message": "麦克风正在被其他 App 使用（测试麦克风），请稍后重试"},
+    ) in events
+    assert events[-2] == ("state", {"value": "paused"})
+    assert events[-1] == ("engine_stopped", {})
+
+
 def test_engine_passes_gui_confirmation_source_to_current_turn(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(
