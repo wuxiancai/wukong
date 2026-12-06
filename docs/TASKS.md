@@ -27,18 +27,20 @@ T97 截图范围与保存位置
 
 <a id="t99"></a>
 
-### T99 增加转写历史保留期限与不保存模式 · 修改时间 2026-12-07 00:47:37（Asia/Shanghai）
+### T99 增加转写历史保留期限与不保存模式 · 修改时间 2026-12-07 00:50:42（Asia/Shanghai）
 
-- 状态：PENDING
+- 状态：WAITING_USER
 - PRD 需求：FR-PRIV-03（冻结版）；同时对应草案 FR-PRIV-01 的转写保存部分
 - 范围：为本地会话历史增加“不保存”和 7 天保留模式；启动、切换策略和新增记录时清理过期文本；不保存模式下当前 HUD 仍可显示本轮，但不得写入历史文件。
 - 明确不做：不补写冻结版 `⟨F-25⟩` 的最终期限；不保存音频、屏幕原文或剪贴板正文；不改变最近 100 条硬上限。
 - 直接前置：无。
 - 写入路径：`macos/DaShengApp/Sources/DaShengApp/HistoryStore.swift`、`Models.swift`、`SettingsView.swift`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/UX.md`、`README.md`。
 - 验证入口：Swift 定向测试、真实设置切换和磁盘检查、`make test`。
-- 预期证据：不保存模式不创建或追加历史；7 天模式删除过期项并保留近期项；切换模式立即生效；现有 100 条上限和清空操作保持。
-- 人工依赖：真实设置切换和重启后的磁盘检查可由产品负责人最终确认；冻结期限选择仍保持 `WAITING_USER`。
-- Tag：完成后创建 `task-t99-history-retention`。
+- 验证进展：新增“保留 7 天 / 不保存转写”设置并持久化；不保存模式立即清空内存条目并删除历史 JSON，后续 `add` 不写盘；7 天模式在加载、新增和切换时删除过期项；最近 100 条上限、单条删除和一键清空保持。
+- 验证结果：新增 3 项保留策略测试，现有历史上限测试改为注入独立 UserDefaults；Swift Package 25 项测试通过，Python 323 项及 875 个子用例保持通过；截图、外观和媒体提交后的完整回归基线见 `TEST-REPORT.md`。
+- 当前等待：产品负责人需要在设置页切换“不保存转写”，确认 `~/Library/Application Support/DaSheng/history.json` 被删除且后续无新文件；再切回“保留 7 天”，确认新记录重新写入且重启后选择保持。操作前先备份需要保留的现有历史。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`HistoryStore.swift`、`Models.swift`、`SettingsView.swift`、`ProtocolTests.swift`、Swift 测试输出。
 
 <a id="t98"></a>
 

@@ -21,6 +21,7 @@ final class EngineClient: ObservableObject {
     @Published var audioMid: Double = 0
     @Published var audioHigh: Double = 0
     @Published var isTranscribing = false
+    @Published var historyRetention: HistoryRetention
     let historyStore = HistoryStore()
 
     private var process: Process?
@@ -33,6 +34,10 @@ final class EngineClient: ObservableObject {
     private var currentIntent = "未识别"
     private var currentTranscript = ""
     private var undoHideTask: Task<Void, Never>?
+
+    init() {
+        historyRetention = historyStore.retention
+    }
 
     func start() {
         guard process == nil else {
@@ -194,6 +199,11 @@ final class EngineClient: ObservableObject {
         let clamped = min(1.6, max(0.8, value))
         speechRate = clamped
         send(type: "set_speech_rate", rate: clamped)
+    }
+
+    func setHistoryRetention(_ value: HistoryRetention) {
+        historyRetention = value
+        historyStore.setRetention(value)
     }
 
     func confirmExecution() {

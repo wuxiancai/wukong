@@ -4,6 +4,13 @@ import XCTest
 @testable import DaShengApp
 
 final class ProtocolTests: XCTestCase {
+    private func makeHistoryDefaults() -> UserDefaults {
+        let suite = "DaShengAppTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
     func testCommandEncodingOmitsNilFields() throws {
         let command = EngineCommand(id: "c1", type: "start_recording")
         let data = try JSONEncoder().encode(command)
@@ -261,7 +268,8 @@ final class ProtocolTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let file = directory.appendingPathComponent("history.json")
-        let store = HistoryStore(fileURL: file)
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
 
         for index in 0..<105 {
             store.add(
@@ -276,7 +284,7 @@ final class ProtocolTests: XCTestCase {
 
         XCTAssertEqual(store.entries.count, 100)
         XCTAssertEqual(store.entries.first?.transcript, "命令 104")
-        let restored = HistoryStore(fileURL: file)
+        let restored = HistoryStore(fileURL: file, userDefaults: defaults)
         XCTAssertEqual(
             restored.entries.map(\.id),
             store.entries.map(\.id)
@@ -288,6 +296,103 @@ final class ProtocolTests: XCTestCase {
 
         restored.clear()
         XCTAssertTrue(restored.entries.isEmpty)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStoreNoSaveModeClearsAndDoesNotWrite() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        store.add(
+            HistoryEntry(
+                transcript: "应被清除",
+                intent: "test.intent",
+                result: "成功",
+                duration: 0.1
+            )
+        )
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+
+        store.setRetention(.off)
+        XCTAssertEqual(store.retention, .off)
+        XCTAssertTrue(store.entries.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        store.add(
+            HistoryEntry(
+                transcript: "不保存",
+                intent: "test.intent",
+                result: "成功",
+                duration: 0.1
+            )
+        )
+        XCTAssertTrue(store.entries.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        let restored = HistoryStore(fileURL: file, userDefaults: defaults)
+        XCTAssertEqual(restored.retention, .off)
+        XCTAssertTrue(restored.entries.isEmpty)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStoreDropsEntriesOlderThanSevenDays() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        let old = HistoryEntry(
+            timestamp: Date().addingTimeInterval(-8 * 24 * 60 * 60),
+            transcript: "过期",
+            intent: "test.intent",
+            result: "旧结果",
+            duration: 0.1
+        )
+        let recent = HistoryEntry(
+            timestamp: Date().addingTimeInterval(-24 * 60 * 60),
+            transcript: "近期",
+            intent: "test.intent",
+            result: "新结果",
+            duration: 0.1
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        try encoder.encode([old, recent]).write(to: file)
+
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        XCTAssertEqual(store.retention, .sevenDays)
+        XCTAssertEqual(store.entries.map(\.transcript), ["近期"])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        let persisted = try decoder.decode(
+            [HistoryEntry].self,
+            from: Data(contentsOf: file)
+        )
+        XCTAssertEqual(persisted.map(\.transcript), ["近期"])
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStorePersistsRetentionChoice() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        store.setRetention(.off)
+        let restored = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        XCTAssertEqual(restored.retention, .off)
         try? FileManager.default.removeItem(at: directory)
     }
 

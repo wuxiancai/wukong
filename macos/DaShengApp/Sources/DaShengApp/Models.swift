@@ -214,6 +214,39 @@ struct ConfirmationState: Equatable {
     let token: String
 }
 
+enum HistoryRetention: String, CaseIterable, Codable, Identifiable {
+    case sevenDays = "seven_days"
+    case off
+
+    var id: String { rawValue }
+
+    func title(language: AppLanguage) -> String {
+        if language == .english {
+            switch self {
+            case .sevenDays:
+                return "Keep for 7 days"
+            case .off:
+                return "Do not save transcripts"
+            }
+        }
+        switch self {
+        case .sevenDays:
+            return "保留 7 天"
+        case .off:
+            return "不保存转写"
+        }
+    }
+
+    var retentionDays: Int? {
+        switch self {
+        case .sevenDays:
+            return 7
+        case .off:
+            return nil
+        }
+    }
+}
+
 struct HistoryEntry: Identifiable, Codable, Equatable {
     let id: UUID
     let timestamp: Date

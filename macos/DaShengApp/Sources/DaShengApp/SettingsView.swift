@@ -41,6 +41,17 @@ struct SettingsView: View {
                         set: { _ in engine.toggleAutoHideDuringScreenShare() }
                     )
                 )
+                Picker(
+                    language.text("历史保留", "History retention"),
+                    selection: Binding(
+                        get: { engine.historyRetention },
+                        set: { engine.setHistoryRetention($0) }
+                    )
+                ) {
+                    ForEach(HistoryRetention.allCases) { option in
+                        Text(option.title(language: language.language)).tag(option)
+                    }
+                }
                 LabeledContent(language.text("系统音量", "System volume")) {
                     HStack {
                         Slider(
