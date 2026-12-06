@@ -149,6 +149,9 @@ DEFAULT_SYSTEM_PROMPT = (
     "你是一个运行在 macOS 终端中的中文语音助手。"
     "请用简洁、自然、适合直接朗读的中文回答，默认不超过 60 个字。"
 )
+DETAIL_FOLLOWUP_PHRASES = frozenset(
+    {"详细点", "说详细点", "再详细点", "详细一点", "展开说说", "具体说说"}
+)
 
 
 @dataclass(frozen=True)
@@ -169,6 +172,7 @@ class SessionState:
     confirmation_source: str = "voice"
     confirmation_token: str | None = None
     confirmation_step_index: int | None = None
+    last_user_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -829,6 +833,33 @@ def handle_session_command(text: str, state: SessionState) -> tuple[str | None, 
     return None, False
 
 
+def is_detail_followup(text: str) -> bool:
+    return normalize_session_phrase(text) in DETAIL_FOLLOWUP_PHRASES
+
+
+def handle_detail_followup(
+    text: str,
+    state: SessionState,
+) -> str | None:
+    if not is_detail_followup(text):
+        return None
+    if state.last_user_text is None or state.last_reply is None:
+        return "还没有可展开的上一轮问答"
+    system_prompt = os.getenv(
+        "LLM_SYSTEM_PROMPT",
+        DEFAULT_SYSTEM_PROMPT,
+    ).strip()
+    system_prompt += (
+        "\n本轮用户要求详细说明：请给出更完整、结构清楚的回答，"
+        "最多约 300 个中文字符，避免重复空话。"
+    )
+    context = (
+        f"用户原问题：{state.last_user_text}\n"
+        f"你上一条回复：{state.last_reply}"
+    )
+    return chat_from_system_prompt(system_prompt, context)
+
+
 def respond(
     text: str,
     state: SessionState,
@@ -943,6 +974,17 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         present_orchestration(progress, state, label="继续多步编排")
         return True
+
+    detail_reply = handle_detail_followup(working_transcript, state)
+    if detail_reply is not None:
+        print("命中详细追问")
+        respond(
+            detail_reply,
+            state,
+            speaking_label="正在朗读详细回答...",
+        )
+        return True
+    state.last_user_text = None
 
     read_aloud = handle_read_aloud_command(working_transcript, state)
     if read_aloud.handled:
@@ -1257,6 +1299,7 @@ def run_voice_turn(state: SessionState) -> bool:
 
     print("进入 LLM 聊天")
     print("正在请求 LLM 回复...")
+    state.last_user_text = working_transcript
     reply = chat_completion(working_transcript)
     respond(reply, state, speaking_label="正在朗读回复...")
     return True

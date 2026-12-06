@@ -25,19 +25,35 @@ T97 截图范围与保存位置
 
 `T95`–`T97` 不依赖其他新增任务；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`，不阻塞代码和本机 fixture 测试。
 
-<a id="t100"></a>
+<a id="t101"></a>
 
-### T100 支持对上一轮回答说“详细一点” · 修改时间 2026-12-07 00:53:38（Asia/Shanghai）
+### T101 增加云端请求超时与短时熔断 · 修改时间 2026-12-07 00:55:49（Asia/Shanghai）
 
 - 状态：PENDING
+- PRD 需求：FR-AGENT-06（异常恢复关联）；冻结版 §8 云端超时与服务熔断
+- 范围：普通问答和上下文问答使用可配置的本机请求超时；网络/服务连续失败后短时熔断，熔断期不再发请求，并返回明确中文错误；成功响应重置熔断。
+- 明确不做：不补写冻结版 `⟨F-27⟩` 的最终超时/熔断秒数；不切换 LLM 供应商、不新增依赖、不保存失败响应正文或凭据。
+- 直接前置：无。
+- 写入路径：`main.py`、`tests/test_llm.py`、`tests/test_pipeline.py`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：定向 pytest、模拟网络错误与时钟的熔断测试、`make test`。
+- 预期证据：请求使用有界 timeout；失败后下一次快速失败且不发网络请求；熔断窗口结束允许重试；成功会清空熔断。
+- Tag：完成后创建 `task-t101-llm-circuit-breaker`。
+
+<a id="t100"></a>
+
+### T100 支持对上一轮回答说“详细一点” · 修改时间 2026-12-07 00:55:27（Asia/Shanghai）
+
+- 状态：PASSED
 - PRD 需求：FR-VOICE-03
 - 范围：记住最近一次普通问答的用户问题与助手回复；无待确认编排时，明确说“详细点 / 说详细点 / 展开说说”会基于这两条上下文请求一次更详细回答，不重新执行原命令。
 - 明确不做：不把操作类回复默认拉长；不在待确认/澄清中绕过状态机；不保存额外敏感上下文到磁盘；不新增供应商。
 - 直接前置：无。
 - 写入路径：`main.py`、`tests/test_pipeline.py`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
 - 验证入口：定向 pytest、现有连续会话回归、`make test`。
-- 预期证据：有问答上下文时只调用一次 LLM 并包含原问题和上一条回复；无上下文不调用 LLM；待确认编排中的“详细点”仍不能绕过确认。
-- Tag：完成后创建 `task-t100-detailed-followup`。
+- 验证结果：普通问答保存最近问题与回复；明确追问使用专用 300 字系统提示并包含原问题和上一条回复；无上下文不调用 LLM；待确认编排中的“详细点”按无效确认处理并停止任务，不执行高风险步骤。定向 4 项与完整 `make test` 通过，Python 330 项及 875 个子用例、Swift 25 项测试。
+- Tag：`task-t100-detailed-followup`
+- 证据：`main.py`、`tests/test_pipeline.py`、README、`make test`。
+- 完成时间：2026-12-07 00:55:27（Asia/Shanghai）
 
 <a id="t94"></a>
 

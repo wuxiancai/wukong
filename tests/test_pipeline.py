@@ -854,6 +854,47 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once_with("已停止任务，未执行后续步骤")
         chat.assert_not_called()
 
+    def test_detail_followup_cannot_bypass_pending_confirmation(self) -> None:
+        executor = Mock(
+            return_value=StepOutcome.success("不应执行")
+        )
+        waiting = main.start_plan_session(
+            main.TaskPlan(
+                (
+                    main.TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    ),
+                )
+            ),
+            executor,
+        )
+        state = main.SessionState(
+            pending_orchestration=waiting.session,
+            last_user_text="什么是 SIP",
+            last_reply="SIP 是系统完整性保护。",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="详细点"),
+            patch.object(main, "chat_from_system_prompt") as detailed,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            main.run_voice_turn(state)
+
+        executor.assert_not_called()
+        detailed.assert_not_called()
+        chat.assert_not_called()
+        self.assertIsNone(state.pending_orchestration)
+
     def test_permanent_redline_returns_rejection_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 
@@ -1349,6 +1390,70 @@ class PipelineTest(unittest.TestCase):
             ],
         )
         self.assertIn("命中会话控制", output.getvalue())
+
+    def test_detail_followup_uses_previous_question_and_reply(self) -> None:
+        state = main.SessionState(
+            last_reply="SIP 是系统完整性保护。",
+            last_user_text="什么是 SIP",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="详细点"),
+            patch.object(
+                main,
+                "chat_from_system_prompt",
+                return_value="更详细的解释",
+            ) as detailed,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            main.run_voice_turn(state)
+
+        chat.assert_not_called()
+        detailed.assert_called_once()
+        system_prompt, user_context = detailed.call_args.args
+        self.assertIn("300", system_prompt)
+        self.assertIn("什么是 SIP", user_context)
+        self.assertIn("SIP 是系统完整性保护", user_context)
+        speak.assert_called_once_with("更详细的解释")
+
+    def test_detail_followup_without_context_does_not_call_llm(self) -> None:
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="详细点"),
+            patch.object(main, "chat_from_system_prompt") as detailed,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            main.run_voice_turn(main.SessionState())
+
+        detailed.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with("还没有可展开的上一轮问答")
+
+    def test_generic_question_sets_followup_context(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="什么是 SIP"),
+            patch.object(main, "chat_completion", return_value="SIP 说明"),
+            patch.object(main, "speak_text"),
+        ):
+            main.run_voice_turn(state)
+
+        self.assertEqual(state.last_user_text, "什么是 SIP")
 
     def test_restore_speech_turns_silent_mode_off(self) -> None:
         audio_path = Path("reports/recording.wav")
