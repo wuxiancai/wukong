@@ -69,6 +69,8 @@ swift run DaShengApp
 
 本机自用构建默认复用已持久化的 Apple Development 签名身份。从旧 ad-hoc 包首次迁移时，麦克风、辅助功能、屏幕录制、语音识别和自动化各需要最后一次授权；之后重建使用同一 designated requirement，不再因 cdhash 变化反复申请。
 
+当前版本不内置全本地自由问答模型：关闭云端问答时只提供本地命令、本地转写和规则路由；复杂自由问答使用用户显式开启的云端接口。
+
 ## 运行环境
 
 - Apple Silicon Mac
