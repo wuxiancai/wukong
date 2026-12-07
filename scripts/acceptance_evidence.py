@@ -22,6 +22,23 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE_ROOT = ROOT / "evidence"
 HELPER = ROOT / ".build" / "dasheng-permissions"
 SHANGHAI = ZoneInfo("Asia/Shanghai")
+AUDIT_EVENT_FIELDS = (
+    "task_id",
+    "step_id",
+    "timestamp_asia_shanghai",
+    "actor",
+    "source",
+    "event",
+    "risk_level",
+    "params",
+    "evidence_paths",
+    "app_build",
+    "device_os",
+    "operator",
+)
+ACTORS = {"owner", "model"}
+SOURCES = {"realtime_voice", "gui", "script"}
+RISK_LEVELS = {"none", "R0", "R1", "R2", "R3"}
 
 
 def timestamp() -> str:
@@ -46,6 +63,20 @@ def atomic_write(path: Path, value: dict[str, object]) -> None:
         output.flush()
         os.fsync(output.fileno())
     temporary.replace(path)
+    os.chmod(path, 0o600)
+
+
+def append_audit_event(path: Path, event: dict[str, object]) -> None:
+    missing = [field for field in AUDIT_EVENT_FIELDS if field not in event]
+    if missing:
+        raise ValueError(f"审计日志缺少字段：{', '.join(missing)}")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(path.parent, 0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as output:
+        output.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+        output.flush()
+        os.fsync(output.fileno())
     os.chmod(path, 0o600)
 
 
@@ -157,14 +188,22 @@ def start(args: argparse.Namespace) -> None:
     os.chmod(directory, 0o700)
     record_path = directory / "record.json"
     event_log = directory / "engine-events.jsonl"
+    audit_log = directory / "acceptance-events.jsonl"
     descriptor = os.open(event_log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    os.close(descriptor)
+    descriptor = os.open(audit_log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     os.close(descriptor)
     record = new_record(args.task_id, args.app_path)
     record["engine_event_log"] = {
         "path": str(event_log),
         "fields": "仅记录运行状态、安全状态、风险级别、步骤序号和执行状态；不记录转写、正文、参数值、确认 token 或录音。",
     }
-    record["evidence_files"] = [str(event_log)]
+    record["acceptance_event_log"] = {
+        "path": str(audit_log),
+        "schema_version": 1,
+        "fields": list(AUDIT_EVENT_FIELDS),
+    }
+    record["evidence_files"] = [str(event_log), str(audit_log)]
     atomic_write(record_path, record)
     print(f"记录文件：{record_path.resolve().relative_to(ROOT.resolve())}")
     if args.app_path is not None:
@@ -246,21 +285,131 @@ def run_probe(record: dict[str, object]) -> dict[str, object]:
     return probes
 
 
+def audit_log_path(record: dict[str, object]) -> Path:
+    metadata = record.get("acceptance_event_log")
+    raw_path = metadata.get("path") if isinstance(metadata, dict) else None
+    if not isinstance(raw_path, str) or not raw_path:
+        raise ValueError("验收记录缺少 acceptance_event_log.path")
+    path = Path(raw_path).resolve()
+    if EVIDENCE_ROOT.resolve() not in path.parents:
+        raise ValueError("验收审计日志必须位于 evidence/ 目录")
+    return path
+
+
+def build_audit_event(
+    record: dict[str, object],
+    *,
+    step_id: object,
+    actor: object,
+    source: object,
+    event: object,
+    risk_level: object,
+    params: object,
+    evidence_paths: list[str],
+) -> dict[str, object]:
+    return {
+        "task_id": record.get("task_id"),
+        "step_id": step_id,
+        "timestamp_asia_shanghai": timestamp(),
+        "actor": actor,
+        "source": source,
+        "event": event,
+        "risk_level": risk_level,
+        "params": params,
+        "evidence_paths": evidence_paths,
+        "app_build": record.get("app_build"),
+        "device_os": record.get("device_and_system"),
+        "operator": record.get("operator"),
+    }
+
+
+def validate_audit_event(event: dict[str, object]) -> None:
+    missing = [
+        field
+        for field in AUDIT_EVENT_FIELDS
+        if field not in event
+        or event[field] is None
+        or (isinstance(event[field], str) and not event[field].strip())
+    ]
+    if missing:
+        raise ValueError(f"审计日志缺少字段：{', '.join(missing)}")
+    if event["actor"] not in ACTORS:
+        raise ValueError("actor 只能是 owner 或 model")
+    if event["source"] not in SOURCES:
+        raise ValueError("source 只能是 realtime_voice、gui 或 script")
+    if event["risk_level"] not in RISK_LEVELS:
+        raise ValueError("risk_level 只能是 none、R0、R1、R2 或 R3")
+    if not isinstance(event["params"], dict):
+        raise ValueError("params 必须是 JSON 对象")
+    if not isinstance(event["evidence_paths"], list):
+        raise ValueError("evidence_paths 必须是列表")
+    if not isinstance(event["app_build"], dict) or not isinstance(event["device_os"], dict):
+        raise ValueError("app_build 和 device_os 必须是对象")
+
+
+def reject_step(record: dict[str, object], args: argparse.Namespace, event_name: str, error: ValueError) -> None:
+    event = build_audit_event(
+        record,
+        step_id=getattr(args, "step_id", None),
+        actor=getattr(args, "actor", "model"),
+        source=getattr(args, "source", "script"),
+        event=event_name,
+        risk_level=getattr(args, "risk_level", "none"),
+        params=getattr(args, "params", {}),
+        evidence_paths=[],
+    )
+    append_audit_event(audit_log_path(record), event)
+    raise error
+
+
 def add_step(args: argparse.Namespace) -> None:
     path, record = load_record(args.record)
     if record.get("ended_at_asia_shanghai") is not None:
         raise ValueError("记录已结束")
+    try:
+        event = build_audit_event(
+            record,
+            step_id=args.step_id,
+            actor=args.actor,
+            source=args.source,
+            event=args.event,
+            risk_level=args.risk_level,
+            params=args.params,
+            evidence_paths=[],
+        )
+        validate_audit_event(event)
+    except (AttributeError, ValueError) as error:
+        if isinstance(error, AttributeError):
+            error = ValueError(f"审计日志缺少字段：{error.name}")
+        reject_step(record, args, "step_rejected_schema", error)
     steps = record["steps"]
     assert isinstance(steps, list)
     if any(item.get("step_id") == args.step_id for item in steps if isinstance(item, dict)):
         raise ValueError(f"步骤 ID 已存在：{args.step_id}")
     workflow_state = record.get("guided_workflow")
-    if isinstance(workflow_state, dict) and workflow_state.get("status") == "running":
+    if isinstance(workflow_state, dict):
+        if workflow_state.get("status") != "running":
+            reject_step(
+                record,
+                args,
+                "step_rejected_state",
+                ValueError("引导已停止；需要帮助、跳过、失败或中止的轮次只能封存为 blocked/fail"),
+            )
         expected_step = workflow_state.get("active_step_id")
         if not expected_step:
-            raise ValueError("请先运行 guide 并完成当前弹窗节点")
+            reject_step(
+                record,
+                args,
+                "step_rejected_state",
+                ValueError("请先运行 guide 并完成当前弹窗节点"),
+            )
         if args.step_id != expected_step:
-            raise ValueError(f"当前工作流等待步骤 {expected_step}，拒绝记录其他步骤")
+            reject_step(
+                record,
+                args,
+                "step_rejected_order",
+                ValueError(f"当前工作流等待步骤 {expected_step}，拒绝记录其他步骤"),
+            )
     evidence: list[str] = []
     references = [item.strip() for item in args.chat_evidence if item.strip()]
     for raw in args.evidence:
@@ -268,8 +417,19 @@ def add_step(args: argparse.Namespace) -> None:
         if not evidence_path.is_file():
             raise ValueError(f"证据文件不存在：{evidence_path}")
         evidence.append(str(evidence_path))
+    audit_path = str(audit_log_path(record))
+    if not any(Path(path).resolve() == Path(audit_path).resolve() for path in evidence):
+        evidence.append(audit_path)
     if args.status == "pass" and (not args.actual.strip() or not (evidence or references)):
         raise ValueError("pass 必须同时提供实际结果和本地证据文件或 Computer Use 截图引用")
+    event["evidence_paths"] = [*evidence, *references]
+    event.update({
+        "status": args.status,
+        "expected": args.expected,
+        "actual": args.actual,
+        "evidence_references": references,
+    })
+    validate_audit_event(event)
     steps.append(
         {
             "step_id": args.step_id,
@@ -280,6 +440,7 @@ def add_step(args: argparse.Namespace) -> None:
             "evidence_files": evidence,
             "evidence_references": references,
             "operator": record["operator"],
+            "audit_event": event,
         }
     )
     files = record["evidence_files"]
@@ -288,12 +449,15 @@ def add_step(args: argparse.Namespace) -> None:
     all_references = record["evidence_references"]
     assert isinstance(all_references, list)
     all_references.extend(item for item in references if item not in all_references)
+    append_audit_event(audit_log_path(record), event)
     atomic_write(path, record)
     print(path.relative_to(ROOT.resolve()))
 
 
 def probe(args: argparse.Namespace) -> None:
     path, record = load_record(args.record)
+    if record.get("ended_at_asia_shanghai") is not None:
+        raise ValueError("记录已结束")
     entries = record["probes"]
     assert isinstance(entries, list)
     entries.append(run_probe(record))
@@ -313,6 +477,7 @@ def prompt(args: argparse.Namespace) -> None:
         path.parent,
     )
     store_prompt_response(record, response)
+    record_prompt_audit_event(record, args.node_id, response)
     atomic_write(path, record)
     print(json.dumps(response, ensure_ascii=False))
 
@@ -348,6 +513,33 @@ def store_prompt_response(record: dict[str, object], response: dict[str, object]
         prompt_path = response.get(key)
         if isinstance(prompt_path, str) and prompt_path not in evidence_files:
             evidence_files.append(prompt_path)
+
+
+def record_prompt_audit_event(
+    record: dict[str, object],
+    step_id: str,
+    response: dict[str, object],
+) -> None:
+    evidence_paths = [
+        str(response[key])
+        for key in ("record_path", "plain_log_path")
+        if isinstance(response.get(key), str)
+    ]
+    event = build_audit_event(
+        record,
+        step_id=step_id,
+        actor="owner",
+        source="gui",
+        event=f"owner_prompt_{response.get('outcome', 'unknown')}",
+        risk_level="none",
+        params={
+            "node_id": response.get("node_id"),
+            "outcome": response.get("outcome"),
+        },
+        evidence_paths=evidence_paths,
+    )
+    validate_audit_event(event)
+    append_audit_event(audit_log_path(record), event)
 
 
 def load_workflow(path: Path, task_id: str) -> tuple[Path, dict[str, object], str]:
@@ -470,6 +662,7 @@ def guide(args: argparse.Namespace) -> None:
         path.parent,
     )
     store_prompt_response(record, response)
+    record_prompt_audit_event(record, str(node["step_id"]), response)
     if response.get("outcome") == "continue":
         state["active_node_id"] = node["node_id"]
         state["active_step_id"] = node["step_id"]
@@ -502,15 +695,123 @@ def finish(args: argparse.Namespace) -> None:
     steps = record["steps"]
     assert isinstance(steps, list)
     if args.outcome == "pass":
-        if not steps or any(step.get("status") != "pass" for step in steps):
-            raise ValueError("所有步骤均需有真实证据并标记 pass 才能结束为 pass")
+        workflow_state = record.get("guided_workflow")
+        if workflow_state is not None and (
+            not isinstance(workflow_state, dict)
+            or workflow_state.get("status") != "complete"
+        ):
+            raise ValueError(
+                "引导式验收未完整完成；所有步骤必须来自完整通过的工作流，"
+                "帮助、跳过、失败或中止的轮次只能封存为 blocked/fail"
+            )
         if not record["evidence_files"]:
             raise ValueError("没有证据文件，不能结束为 pass")
+        if not steps:
+            raise ValueError("所有步骤均需有真实证据并标记 pass 才能结束为 pass")
+        required_steps: set[str] | None = None
+        if isinstance(workflow_state, dict):
+            workflow_path = workflow_state.get("workflow_path")
+            if not isinstance(workflow_path, str):
+                raise ValueError("验收记录缺少工作流路径")
+            workflow_path, workflow, workflow_hash = load_workflow(
+                ROOT / workflow_path,
+                str(record["task_id"]),
+            )
+            if workflow_state.get("workflow_sha256") != workflow_hash:
+                raise ValueError("工作流已变化；请创建新的验收轮次")
+            nodes = workflow["nodes"]
+            assert isinstance(nodes, list)
+            required_steps = {str(node["step_id"]) for node in nodes}
+        recorded_steps = {
+            str(step.get("step_id")): step
+            for step in steps
+            if isinstance(step, dict)
+        }
+        if required_steps is not None:
+            missing_steps = sorted(required_steps - set(recorded_steps))
+            if missing_steps:
+                raise ValueError(f"必验节点未全部记录：{', '.join(missing_steps)}")
+        checked_steps = required_steps if required_steps is not None else set(recorded_steps)
+        if not checked_steps:
+            raise ValueError("所有步骤均需有真实证据并标记 pass 才能结束为 pass")
+        for step_id in sorted(checked_steps):
+            step = recorded_steps[step_id]
+            if step.get("status") != "pass":
+                raise ValueError(f"必验节点 {step_id} 未通过，不能封存为 pass")
+            evidence_files = step.get("evidence_files")
+            evidence_references = step.get("evidence_references")
+            if not isinstance(evidence_files, list) or not isinstance(evidence_references, list):
+                raise ValueError(f"必验节点 {step_id} 证据字段无效")
+            has_screenshot = bool(evidence_references) or any(
+                Path(path).suffix.lower() in {".png", ".jpg", ".jpeg", ".heic", ".webp"}
+                for path in evidence_files
+                if isinstance(path, str)
+            )
+            has_log = bool(evidence_files) and audit_log_path(record).is_file()
+            if not step.get("actual") or not step.get("operator") or not step.get("recorded_at_asia_shanghai"):
+                raise ValueError(f"必验节点 {step_id} 缺少实际结果、时间戳或操作人证据")
+            if not has_screenshot or not has_log:
+                raise ValueError(f"必验节点 {step_id} 缺少截图或日志证据")
     record["ended_at_asia_shanghai"] = timestamp()
     record["outcome"] = args.outcome
     record["summary"] = args.summary
+    if args.outcome in {"pass", "blocked", "fail"}:
+        record["writeback"] = {
+            "status": "pending",
+            "attempts": 0,
+            "last_error": None,
+        }
     atomic_write(path, record)
-    writeback_finished_record(path, record)
+    try:
+        record["writeback"]["attempts"] += 1
+        writeback_finished_record(path, record)
+    except (OSError, ValueError) as error:
+        record["writeback"]["status"] = "failed"
+        record["writeback"]["last_error"] = str(error)
+        record["pending_writeback"] = {
+            "status": "pending",
+            "reason": str(error),
+            "retry_command": (
+                f"./.venv/bin/python scripts/acceptance_evidence.py "
+                f"retry-writeback --record {path.relative_to(ROOT.resolve())}"
+            ),
+        }
+        atomic_write(path, record)
+        print(json.dumps({
+            "record": str(path.relative_to(ROOT.resolve())),
+            "writeback": "pending_writeback",
+            "error": str(error),
+        }, ensure_ascii=False))
+        return
+    record["writeback"]["status"] = "complete"
+    atomic_write(path, record)
+    print(path.relative_to(ROOT.resolve()))
+
+
+def retry_writeback(args: argparse.Namespace) -> None:
+    path, record = load_record(args.record)
+    if record.get("ended_at_asia_shanghai") is None:
+        raise ValueError("记录尚未封存")
+    pending = record.get("pending_writeback")
+    if not isinstance(pending, dict) or pending.get("status") != "pending":
+        raise ValueError("记录没有待重试的回写")
+    writeback = record.get("writeback")
+    if not isinstance(writeback, dict):
+        writeback = {"status": "pending", "attempts": 0, "last_error": None}
+        record["writeback"] = writeback
+    writeback["attempts"] = int(writeback.get("attempts", 0)) + 1
+    try:
+        writeback_finished_record(path, record)
+    except (OSError, ValueError) as error:
+        writeback["status"] = "failed"
+        writeback["last_error"] = str(error)
+        pending["reason"] = str(error)
+        atomic_write(path, record)
+        raise
+    writeback["status"] = "complete"
+    writeback["last_error"] = None
+    record.pop("pending_writeback", None)
+    atomic_write(path, record)
     print(path.relative_to(ROOT.resolve()))
 
 
@@ -587,6 +888,16 @@ def writeback_finished_record(record_path: Path, record: dict[str, object]) -> N
         replace_document(waiting_file, updated_waiting_text)
 
 
+def json_object(raw: str) -> dict[str, object]:
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise argparse.ArgumentTypeError(f"params 必须是 JSON 对象：{error}") from error
+    if not isinstance(value, dict):
+        raise argparse.ArgumentTypeError("params 必须是 JSON 对象")
+    return value
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
@@ -601,6 +912,11 @@ def parser() -> argparse.ArgumentParser:
     step_parser.add_argument("--expected", required=True)
     step_parser.add_argument("--actual", required=True)
     step_parser.add_argument("--status", choices=["pass", "fail", "blocked"], required=True)
+    step_parser.add_argument("--actor", choices=sorted(ACTORS), required=True)
+    step_parser.add_argument("--source", choices=sorted(SOURCES), required=True)
+    step_parser.add_argument("--event", required=True)
+    step_parser.add_argument("--risk-level", choices=sorted(RISK_LEVELS), required=True)
+    step_parser.add_argument("--params", type=json_object, required=True)
     step_parser.add_argument("--evidence", action="append", default=[])
     step_parser.add_argument(
         "--chat-evidence",
@@ -631,6 +947,10 @@ def parser() -> argparse.ArgumentParser:
     finish_parser.add_argument("--outcome", choices=["pass", "fail", "blocked"], required=True)
     finish_parser.add_argument("--summary", required=True)
     finish_parser.set_defaults(run=finish)
+
+    retry_parser = commands.add_parser("retry-writeback", help="重试已封存记录的台账回写")
+    retry_parser.add_argument("--record", type=Path, required=True)
+    retry_parser.set_defaults(run=retry_writeback)
     return root
 
 

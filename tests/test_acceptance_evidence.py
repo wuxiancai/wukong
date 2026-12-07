@@ -26,6 +26,14 @@ class AcceptanceEvidenceTests(unittest.TestCase):
         self.record_path = self.evidence_root / "T-test" / "20261207-120000" / "record.json"
         self.record_path.parent.mkdir(parents=True)
         self.record = acceptance.new_record("T-test", None)
+        self.audit_log_path = self.record_path.parent / "acceptance-events.jsonl"
+        self.audit_log_path.touch(mode=0o600)
+        self.resolved_audit_log_path = self.audit_log_path.resolve()
+        self.record["acceptance_event_log"] = {
+            "path": str(self.resolved_audit_log_path),
+            "schema_version": 1,
+        }
+        self.record["evidence_files"].append(str(self.resolved_audit_log_path))
         acceptance.atomic_write(self.record_path, self.record)
         (self.root / "docs").mkdir()
         (self.root / "docs" / "TASKS.md").write_text(
@@ -41,19 +49,46 @@ class AcceptanceEvidenceTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary.cleanup()
 
+    def _step_args(
+        self,
+        step_id: str,
+        *,
+        expected: str = "Expected result",
+        actual: str = "Observed result",
+        status: str = "pass",
+        evidence: list[str] | None = None,
+        chat_evidence: list[str] | None = None,
+        actor: str = "owner",
+        source: str = "gui",
+        event: str = "step_observed",
+        risk_level: str = "none",
+        params: dict[str, object] | None = None,
+    ) -> types.SimpleNamespace:
+        return types.SimpleNamespace(
+            record=self.record_path,
+            step_id=step_id,
+            expected=expected,
+            actual=actual,
+            status=status,
+            evidence=evidence or [],
+            chat_evidence=chat_evidence or ["Computer Use screenshot: observed result"],
+            actor=actor,
+            source=source,
+            event=event,
+            risk_level=risk_level,
+            params=params or {},
+        )
+
     def test_load_record_rejects_paths_outside_evidence_root(self) -> None:
         with patch.object(acceptance, "EVIDENCE_ROOT", self.evidence_root):
             with self.assertRaisesRegex(ValueError, "evidence"):
                 acceptance.load_record(self.root / "record.json")
 
     def test_pass_step_requires_actual_result_and_real_evidence(self) -> None:
-        args = types.SimpleNamespace(
-            record=self.record_path,
-            step_id="step-1",
+        args = self._step_args(
+            "step-1",
             expected="出现确认卡片",
             actual="",
-            status="pass",
-            evidence=[],
             chat_evidence=[],
         )
         with patch.object(acceptance, "ROOT", self.root), patch.object(
@@ -63,13 +98,10 @@ class AcceptanceEvidenceTests(unittest.TestCase):
                 acceptance.add_step(args)
 
     def test_pass_step_can_reference_computer_use_chat_screenshot(self) -> None:
-        args = types.SimpleNamespace(
-            record=self.record_path,
-            step_id="step-1",
+        args = self._step_args(
+            "step-1",
             expected="卡片出现 R3 和锁屏参数",
             actual="已观察到卡片文字",
-            status="pass",
-            evidence=[],
             chat_evidence=["Computer Use 截图：T90 卡片截图，确认按钮前"],
         )
         with patch.object(acceptance, "ROOT", self.root), patch.object(
@@ -81,7 +113,9 @@ class AcceptanceEvidenceTests(unittest.TestCase):
             stored["steps"][0]["evidence_references"],
             ["Computer Use 截图：T90 卡片截图，确认按钮前"],
         )
-        self.assertEqual(len(stored["evidence_files"]), 0)
+        expected_log = str(self.resolved_audit_log_path)
+        self.assertEqual(stored["evidence_files"], [expected_log])
+        self.assertEqual(stored["steps"][0]["evidence_files"], [expected_log])
 
     def test_record_permissions_are_restricted(self) -> None:
         self.assertEqual(self.record_path.stat().st_mode & 0o777, 0o600)
@@ -176,13 +210,10 @@ class AcceptanceEvidenceTests(unittest.TestCase):
             "plain_log_path": "prompt.txt",
         }
         guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
-        step_args = types.SimpleNamespace(
-            record=self.record_path,
-            step_id="step-one",
+        step_args = self._step_args(
+            "step-one",
             expected="First observable result",
             actual="Observed first result",
-            status="pass",
-            evidence=[],
             chat_evidence=["Computer Use screenshot: first result"],
         )
         with patch.object(acceptance, "ROOT", self.root), patch.object(
@@ -217,13 +248,11 @@ class AcceptanceEvidenceTests(unittest.TestCase):
             return_value={"outcome": "continue", "record_path": "p.json", "plain_log_path": "p.txt"},
         ):
             acceptance.guide(guide_args)
-            wrong_step = types.SimpleNamespace(
-                record=self.record_path,
-                step_id="step-two",
+            wrong_step = self._step_args(
+                "step-two",
                 expected="wrong",
                 actual="wrong",
                 status="blocked",
-                evidence=[],
                 chat_evidence=[],
             )
             with self.assertRaisesRegex(ValueError, "等待步骤 step-one"):
@@ -231,7 +260,15 @@ class AcceptanceEvidenceTests(unittest.TestCase):
 
         second_record = self.root / "evidence" / "T-test" / "20261207-120001" / "record.json"
         second_record.parent.mkdir(parents=True)
-        acceptance.atomic_write(second_record, acceptance.new_record("T-test", None))
+        second_audit_log = second_record.parent / "acceptance-events.jsonl"
+        second_audit_log.touch(mode=0o600)
+        second_data = acceptance.new_record("T-test", None)
+        second_data["acceptance_event_log"] = {
+            "path": str(second_audit_log.resolve()),
+            "schema_version": 1,
+        }
+        second_data["evidence_files"].append(str(second_audit_log.resolve()))
+        acceptance.atomic_write(second_record, second_data)
         second_args = types.SimpleNamespace(record=second_record, workflow=workflow)
         with patch.object(acceptance, "ROOT", self.root), patch.object(
             acceptance, "EVIDENCE_ROOT", self.evidence_root
@@ -243,6 +280,275 @@ class AcceptanceEvidenceTests(unittest.TestCase):
             acceptance.guide(second_args)
         stopped = json.loads(second_record.read_text(encoding="utf-8"))
         self.assertEqual(stopped["guided_workflow"]["status"], "waiting_user")
+
+    def test_add_step_rejects_out_of_order_and_logs_rejection(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(
+            acceptance,
+            "collect_owner_prompt",
+            return_value={"outcome": "continue", "record_path": "p.json", "plain_log_path": "p.txt"},
+        ):
+            acceptance.guide(guide_args)
+            with self.assertRaisesRegex(ValueError, "等待步骤 step-one"):
+                acceptance.add_step(self._step_args("step-two"))
+
+        events = [
+            json.loads(line)
+            for line in self.audit_log_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(events[-1]["event"], "step_rejected_order")
+        self.assertEqual(events[-1]["step_id"], "step-two")
+        self.assertEqual(events[-1]["actor"], "owner")
+        self.assertEqual(events[-1]["source"], "gui")
+
+    def test_add_step_after_help_rejects_pass_and_logs_rejection(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(
+            acceptance,
+            "collect_owner_prompt",
+            return_value={"outcome": "help", "record_path": "help.json", "plain_log_path": "help.txt"},
+        ):
+            acceptance.guide(guide_args)
+            with self.assertRaisesRegex(ValueError, "引导已停止"):
+                acceptance.add_step(self._step_args("step-one"))
+
+        events = [
+            json.loads(line)
+            for line in self.audit_log_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(events[-1]["event"], "step_rejected_state")
+        self.assertEqual(events[-1]["step_id"], "step-one")
+
+    def test_guide_records_owner_prompt_answer_in_audit_schema(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        prompt_response = {
+            "outcome": "continue",
+            "button": "我已确认/继续",
+            "other_opinions": "继续现场核对",
+            "operator": "wuxiancai",
+            "responded_at_asia_shanghai": "2026-12-07T12:00:01+08:00",
+            "record_path": str(self.record_path.parent / "prompt.json"),
+            "plain_log_path": str(self.record_path.parent / "prompt.txt"),
+        }
+        (self.record_path.parent / "prompt.json").touch()
+        (self.record_path.parent / "prompt.txt").touch()
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(acceptance, "collect_owner_prompt", return_value=prompt_response):
+            acceptance.guide(guide_args)
+
+        events = [
+            json.loads(line)
+            for line in self.audit_log_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(events[-1]["event"], "owner_prompt_continue")
+        self.assertEqual(events[-1]["actor"], "owner")
+        self.assertEqual(events[-1]["source"], "gui")
+        self.assertEqual(events[-1]["step_id"], "step-one")
+        self.assertEqual(
+            events[-1]["evidence_paths"],
+            [str(self.record_path.parent / "prompt.json"), str(self.record_path.parent / "prompt.txt")],
+        )
+
+    def test_add_step_rejects_missing_audit_schema_fields(self) -> None:
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ):
+            with self.assertRaisesRegex(ValueError, "actor"):
+                acceptance.add_step(self._step_args("step-1", actor=""))
+
+        stored = json.loads(self.record_path.read_text(encoding="utf-8"))
+        self.assertEqual(stored["steps"], [])
+
+    def test_finish_pass_requires_complete_guided_workflow(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(
+            acceptance,
+            "collect_owner_prompt",
+            return_value={"outcome": "continue", "record_path": "p.json", "plain_log_path": "p.txt"},
+        ):
+            acceptance.guide(guide_args)
+            acceptance.add_step(
+                self._step_args(
+                    "step-one",
+                    expected="First observable result",
+                    actual="Observed first result",
+                    chat_evidence=["Computer Use screenshot: first result"],
+                )
+            )
+            with self.assertRaisesRegex(ValueError, "完整"):
+                acceptance.finish(
+                    types.SimpleNamespace(
+                        record=self.record_path,
+                        outcome="pass",
+                        summary="premature pass",
+                    )
+                )
+
+    def test_finish_pass_rejects_non_pass_terminal_workflow_state(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        prompt_responses = [
+            {"outcome": "continue", "record_path": "p1.json", "plain_log_path": "p1.txt"},
+            {"outcome": "help", "record_path": "p2.json", "plain_log_path": "p2.txt"},
+        ]
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(acceptance, "collect_owner_prompt", side_effect=prompt_responses):
+            acceptance.guide(guide_args)
+            acceptance.add_step(
+                self._step_args(
+                    "step-one",
+                    expected="First observable result",
+                    actual="Observed first result",
+                    chat_evidence=["Computer Use screenshot: first result"],
+                )
+            )
+            acceptance.guide(guide_args)
+            with self.assertRaisesRegex(ValueError, "帮助|跳过|失败|终止|完整"):
+                acceptance.finish(
+                    types.SimpleNamespace(
+                        record=self.record_path,
+                        outcome="pass",
+                        summary="help must not pass",
+                    )
+                )
+
+    def test_finish_pass_requires_step_operator_timestamp_and_evidence(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        prompt_responses = [
+            {"outcome": "continue", "record_path": "p1.json", "plain_log_path": "p1.txt"},
+            {"outcome": "continue", "record_path": "p2.json", "plain_log_path": "p2.txt"},
+            {"outcome": "complete", "record_path": "p3.json", "plain_log_path": "p3.txt"},
+        ]
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(acceptance, "collect_owner_prompt", side_effect=prompt_responses):
+            acceptance.guide(guide_args)
+            acceptance.add_step(
+                self._step_args(
+                    "step-one",
+                    expected="First observable result",
+                    actual="Observed first result",
+                    chat_evidence=["Computer Use screenshot: first result"],
+                )
+            )
+            acceptance.guide(guide_args)
+            acceptance.add_step(
+                self._step_args(
+                    "step-two",
+                    expected="Second observable result",
+                    actual="Observed second result",
+                    chat_evidence=["Computer Use screenshot: second result"],
+                )
+            )
+            acceptance.guide(guide_args)
+            current = json.loads(self.record_path.read_text(encoding="utf-8"))
+            current["steps"][1]["operator"] = ""
+            acceptance.atomic_write(self.record_path, current)
+            with self.assertRaisesRegex(ValueError, "操作人|证据"):
+                acceptance.finish(
+                    types.SimpleNamespace(
+                        record=self.record_path,
+                        outcome="pass",
+                        summary="missing operator",
+                    )
+                )
+
+    def test_finish_pass_allows_non_guided_decision_with_audit_evidence(self) -> None:
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ):
+            acceptance.add_step(
+                self._step_args(
+                    "owner-review",
+                    expected="Owner reviews a standalone decision",
+                    actual="Owner selected A with visible rationale",
+                    chat_evidence=["Computer Use screenshot: owner prompt response"],
+                )
+            )
+            with patch.object(acceptance, "writeback_finished_record"):
+                acceptance.finish(
+                    types.SimpleNamespace(
+                        record=self.record_path,
+                        outcome="pass",
+                        summary="standalone owner decision recorded",
+                    )
+                )
+
+        sealed = json.loads(self.record_path.read_text(encoding="utf-8"))
+        self.assertEqual(sealed["outcome"], "pass")
+        self.assertEqual(sealed["writeback"]["status"], "complete")
+
+    def test_finish_writeback_failure_pending_and_retry_preserves_conclusion(self) -> None:
+        workflow = self._write_two_step_workflow()
+        guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)
+        prompt_responses = [
+            {"outcome": "continue", "record_path": "p1.json", "plain_log_path": "p1.txt"},
+            {"outcome": "continue", "record_path": "p2.json", "plain_log_path": "p2.txt"},
+            {"outcome": "complete", "record_path": "p3.json", "plain_log_path": "p3.txt"},
+        ]
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(acceptance, "collect_owner_prompt", side_effect=prompt_responses):
+            acceptance.guide(guide_args)
+            acceptance.add_step(
+                self._step_args(
+                    "step-one",
+                    expected="First observable result",
+                    actual="Observed first result",
+                    chat_evidence=["Computer Use screenshot: first result"],
+                )
+            )
+            acceptance.guide(guide_args)
+            acceptance.add_step(
+                self._step_args(
+                    "step-two",
+                    expected="Second observable result",
+                    actual="Observed second result",
+                    chat_evidence=["Computer Use screenshot: second result"],
+                )
+            )
+            acceptance.guide(guide_args)
+            with patch.object(
+                acceptance,
+                "writeback_finished_record",
+                side_effect=OSError("document unavailable"),
+            ):
+                acceptance.finish(
+                    types.SimpleNamespace(
+                        record=self.record_path,
+                        outcome="pass",
+                        summary="all required nodes observed",
+                    )
+                )
+
+        sealed = json.loads(self.record_path.read_text(encoding="utf-8"))
+        self.assertEqual(sealed["outcome"], "pass")
+        self.assertEqual(sealed["pending_writeback"]["status"], "pending")
+        ended_at = sealed["ended_at_asia_shanghai"]
+
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ), patch.object(acceptance, "writeback_finished_record") as writeback:
+            acceptance.retry_writeback(types.SimpleNamespace(record=self.record_path))
+        retried = json.loads(self.record_path.read_text(encoding="utf-8"))
+        writeback.assert_called_once()
+        self.assertNotIn("pending_writeback", retried)
+        self.assertEqual(retried["outcome"], "pass")
+        self.assertEqual(retried["ended_at_asia_shanghai"], ended_at)
+        self.assertEqual(retried["writeback"]["attempts"], 2)
 
     def test_probe_never_claims_lock_state_from_undocumented_key(self) -> None:
         helper = self.root / "helper"

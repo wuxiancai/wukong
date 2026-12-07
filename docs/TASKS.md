@@ -45,7 +45,7 @@ T120 WAITING_USER 批量验证流程
 
 <a id="t121"></a>
 
-### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 22:30:00（Asia/Shanghai）
+### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 22:58:00（Asia/Shanghai）
 
 - 状态：PASSED
 - PRD 需求：无直接对应（现场验收流程与证据记录工具）
@@ -54,10 +54,13 @@ T120 WAITING_USER 批量验证流程
 - 直接前置：T120。
 - 写入路径：`scripts/owner_prompt.sh`、`scripts/owner_prompt.swift`、`scripts/acceptance_evidence.py`、`scripts/check_frozen_prd.py`、`scripts/render_frozen_parameter_prompt.py`、`tests/test_acceptance_evidence.py`、`tests/test_frozen_prd_check.py`、`tests/test_frozen_parameter_prompt.py`、`native/permission_helper.swift`、`app_engine.py`、`.gitignore`、`docs/FROZEN-PARAMETERS.csv`、`docs/RELEASE-GATE.md`、`docs/CLEAN-MAC-ACCEPTANCE.md`、`docs/ACCEPTANCE-RUNBOOK.md`、`docs/acceptance-prompts/`、`docs/acceptance-workflows/T90.json`、`docs/TASKS.md`。
 - 验证入口：弹窗 Swift 类型检查、Shell 语法检查、证据记录器单元测试、`make test`、文档一致性检查。
-- 验证结果：原生弹窗不设超时、回车默认“中止”、带其他意见栏；答复同步写 JSON/TXT。验收记录和提示文件使用 `0700/0600`；步骤通过必须具备实际结果与本地证据或截图附件引用。T90 工作流含普通播报打断预检、R3 卡片检查、实时语音锁屏三个顺序节点；当前节点未通过或中止时，guide 停止推进，修改工作流哈希会拒绝续跑。封存会回写现场结果与记录链接，但不改变任务状态或移除等待项。冻结版 §15、F-00–F-36、NFR/S 场景及发布依赖均输出红绿明细。负责人已实际使用继续/帮助/跳过/中止四个弹窗分支并留有 JSON/TXT；截图引用口径答复见 `evidence/T121/20261207-204211/record.json`，中止分支见 `evidence/T121/20261207-203837/record.json`。定向回归14项通过；完整 `make test` 于2026-12-07 21:54:34通过：Python 396项、900个子用例，Swift 35项；USS `check-state.py docs` 与 `git diff --check` 通过。
-- 剩余边界：引导停止后，未封存的记录仍可写入新步骤。封存为 pass 时，工具只核对已记录步骤的状态和证据文件列表，可能漏掉必验节点。按[验收手册的封存步骤](ACCEPTANCE-RUNBOOK.md#封存)人工核对。Computer Use 当前聊天截图不能导出为本地图片，按负责人已确认的聊天附件引用留证。T90/T91 的真实麦克风、R3 确认与锁屏仍是独立现场等待项，不能由本任务通过替代。
-- Tag：`task-t121-owner-acceptance-evidence`
-- 完成时间：2026-12-07 22:02:07（Asia/Shanghai）
+- 验证结果：原生弹窗不设超时、回车默认“中止”、带其他意见栏；答复同步写 JSON/TXT 和 `acceptance-events.jsonl`。验收记录和提示文件使用 `0700/0600`。状态机只允许 `running` 的当前节点写步，越序与停止后会拒绝写步并记录；pass 封存重新核对固定工作流的全部必验节点、实际观察、截图或本地截图引用、统一审计日志、Asia/Shanghai 时间戳和操作人，帮助、跳过、失败或中止的轮次只能封存为 blocked/fail。封存后记录只读；回写失败进入 `pending_writeback`，`retry-writeback` 可幂等补写且不改结论。
+- 复审证据：`audit/SEAM-AUDIT.md` 记录修复前 G1、D1、C1、C2；失败回归覆盖越序拒绝、停止后不可写、缺 schema 字段、提前/非 pass 工作流封存、缺操作人/证据、封存后只读和回写失败重试。修复前 3 个 pass 轮次经产品负责人 2026-12-07 22:54:53 选择 A，保留原文件并追加 `invalidated: 待复核` 与原因；裁决记录见 `evidence/T121/20261207-225127/record.json`。
+- 自动回归：T121 定向 21 项通过；完整 `make test` 于 2026-12-07 22:57:21 通过：Python 405 项、900 个子用例，Swift 35 项。`py_compile`、`step --help`、`retry-writeback --help` 与 `git diff --check` 通过。
+- 剩余边界：Computer Use 当前聊天截图不能导出为本地图片，按负责人已确认的聊天附件引用留证。T90/T91 的真实麦克风、R3 确认与锁屏仍是独立现场等待项，不能由本任务通过替代。
+- 最新现场记录：结果=pass；结束时间=2026-12-07T22:56:06+08:00；证据：[record.json](../evidence/T121/20261207-225127/record.json)。
+- Tag：`task-t121-owner-acceptance-evidence`（初版）；`task-t121-acceptance-integrity-fix`（复审修复）
+- 完成时间：2026-12-07 22:58:00（Asia/Shanghai）
 
 <a id="t91"></a>
 

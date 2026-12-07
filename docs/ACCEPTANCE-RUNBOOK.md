@@ -13,7 +13,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
   --app-path .build/macos-app/DaSheng.app
 ```
 
-终端显示 `evidence/T90/<Asia-Shanghai时间>/record.json`。把实际路径用于本节后续命令。记录包含设备/系统、构建 commit、App bundle SHA-256 和只读状态探针结果；验收日志只允许记录状态字段，不包含转写、参数正文、token 或录音。
+终端显示 `evidence/T90/<Asia-Shanghai时间>/record.json`。把实际路径用于本节后续命令。记录包含设备/系统、构建 commit、App bundle SHA-256 和只读状态探针结果；同时创建 `engine-events.jsonl` 和统一 schema 的 `acceptance-events.jsonl`，均使用 `0600`。验收日志不记录转写、token、录音或未脱敏私密正文。
 
 ## 只读探针
 
@@ -36,7 +36,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
   --body-file docs/acceptance-prompts/T105-scope.md
 ```
 
-命令阻塞到产品负责人在原生弹窗中选择按钮。按钮答复、macOS 用户名、Asia/Shanghai 时间和“其他意见”写入同目录 JSON/TXT。若意见字段要求唯一选择，空白、矛盾或跳过均不得按继续处理。弹窗没有自动同意或超时。
+命令阻塞到产品负责人在原生弹窗中选择按钮。按钮答复、macOS 用户名、Asia/Shanghai 时间和“其他意见”写入同目录 JSON/TXT，并同步追加到 `acceptance-events.jsonl`。若意见字段要求唯一选择，空白、矛盾或跳过均不得按继续处理。弹窗没有自动同意或超时。
 
 ## 顺序引导多节点工作流
 
@@ -59,15 +59,20 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
   --expected 'TTS停止且HUD进入聆听' \
   --actual '按现场实际观察填写' \
   --status pass \
+  --actor owner \
+  --source realtime_voice \
+  --event ordinary_answer_interrupted \
+  --risk-level none \
+  --params '{"utterance":"停"}' \
   --chat-evidence 'Computer Use 附件：T90 普通回答打断后 HUD'
 ./.venv/bin/python scripts/acceptance_evidence.py guide \
   --record evidence/T90/<时间>/record.json \
   --workflow docs/acceptance-workflows/T90.json
 ```
 
-每次 `guide` 都只处理一个节点。若实际结果失败或阻塞，按真实状态记录 `fail`/`blocked`，运行 `finish --outcome fail` 或 `finish --outcome blocked` 封存；不要继续工作流。工具会拒绝重复步骤 ID，续跑时会检查工作流 JSON 是否变化。仅当引导状态为 `running` 时，工具才检查写入的步骤是否为当前节点。若弹窗选择帮助、跳过或中止，即使记录仍可写入，也应停止写步，按实际结果封存。
+每次 `guide` 都只处理一个节点。若实际结果失败或阻塞，按真实状态记录 `fail`/`blocked`，运行 `finish --outcome fail` 或 `finish --outcome blocked` 封存；不要继续工作流。工具会拒绝重复步骤 ID，续跑时会检查工作流 JSON 是否变化。只有 `running` 状态下的当前步骤可写；越序、回写非当前步骤，以及帮助、跳过、失败或中止后继续写步都会被拒绝并记日志。任何终止状态都只能封存为 `blocked` 或 `fail`。
 
-封存记录时，工具会把最新记录结果、时间和 `record.json` 链接自动写回 `docs/TASKS.md` 对应任务；如果该任务仍在 `docs/WAITING_USER.md`，也会更新对应行。该回写只登记现场记录，不改变任务状态、不自动移除等待项，也不会把现场 `pass` 升格为任务完成。
+封存记录时，工具会把最新记录结果、时间和 `record.json` 链接自动写回 `docs/TASKS.md` 对应任务；如果该任务仍在 `docs/WAITING_USER.md`，也会更新对应行。该回写只登记现场记录，不改变任务状态、不自动移除等待项，也不会把现场 `pass` 升格为任务完成。回写失败不会改变已封存结论，会在记录中写入 `pending_writeback` 和可见的重试命令。
 
 ## 写入步骤结果和截图引用
 
@@ -80,6 +85,11 @@ Computer Use 每个界面动作前后各截一张图。工具提供的截图附�
   --expected 'HUD 卡片显示 R3、动作锁屏和前序音量 30%' \
   --actual '按现场实际观察填写，不复制私密窗口正文' \
   --status pass \
+  --actor owner \
+  --source gui \
+  --event confirmation_card_observed \
+  --risk-level R3 \
+  --params '{"action":"lock","previous_volume_percent":30}' \
   --chat-evidence 'Computer Use 附件：T90 确认卡片，确认操作前'
 ```
 
@@ -96,7 +106,20 @@ Computer Use 每个界面动作前后各截一张图。工具提供的截图附�
   --summary '按实际情况填写；仍有未知项时保持 blocked'
 ```
 
-对引导式验收，最后一步写入后再运行一次 `guide`。只有看到 `complete`，并已逐项核对工作流中的每个必验步骤都有对应的 `pass`、实际观察和证据，才可使用 `--outcome pass`。当前 `finish` 只检查已记录的步骤及证据文件列表，漏掉必验节点也可能封存成功。结束后的记录不可继续改写；有后续现场验收时创建新记录。
+对引导式验收，最后一步写入后再运行一次 `guide`。只有看到 `complete`，才可使用 `--outcome pass`。`finish` 会再次核对工作流哈希、全部必验节点、每个节点的 `pass`、实际观察、截图引用或本地截图、统一审计日志、Asia/Shanghai 时间戳和操作人；缺一项即拒绝。封存后的记录只读，后续结论必须创建新轮次。
+
+若封存输出 `pending_writeback`，按记录中的 `retry_command` 运行：
+
+```bash
+./.venv/bin/python scripts/acceptance_evidence.py retry-writeback \
+  --record evidence/T90/<时间>/record.json
+```
+
+重试只补写台账，不改变 `outcome`、结束时间或步骤结论；重复执行不会制造第二份当前结论。
+
+## 统一验收日志
+
+`acceptance-events.jsonl` 的每条记录必须包含：`task_id`、`step_id`、`timestamp_asia_shanghai`、`actor`（`owner`/`model`）、`source`（`realtime_voice`/`gui`/`script`）、`event`、`risk_level`（`none`/`R0`/`R1`/`R2`/`R3`）、`params` JSON 对象、`evidence_paths`、`app_build`、`device_os`、`operator`。缺字段拒收；越序、状态不允许和 schema 拒绝事件也必须落日志。
 
 ## App 状态日志
 
