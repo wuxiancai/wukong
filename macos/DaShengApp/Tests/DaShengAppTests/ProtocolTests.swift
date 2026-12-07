@@ -371,6 +371,61 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testHUDTextAppearanceAdaptsToBackgroundLuminance() {
+        let appearance = HUDTextAppearance()
+
+        XCTAssertTrue(appearance.usesLightText)
+
+        appearance.update(backgroundLuminance: 0.12)
+        XCTAssertTrue(appearance.usesLightText)
+
+        appearance.update(backgroundLuminance: 0.88)
+        XCTAssertFalse(appearance.usesLightText)
+    }
+
+    func testHUDContrastSamplerMeasuresBlackAndWhiteImages() throws {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let blackContext = try XCTUnwrap(
+            CGContext(
+                data: nil,
+                width: 2,
+                height: 2,
+                bitsPerComponent: 8,
+                bytesPerRow: 8,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        blackContext.setFillColor(NSColor.black.cgColor)
+        blackContext.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let black = try XCTUnwrap(blackContext.makeImage())
+
+        let whiteContext = try XCTUnwrap(
+            CGContext(
+                data: nil,
+                width: 2,
+                height: 2,
+                bitsPerComponent: 8,
+                bytesPerRow: 8,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        whiteContext.setFillColor(NSColor.white.cgColor)
+        whiteContext.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let white = try XCTUnwrap(whiteContext.makeImage())
+
+        XCTAssertLessThan(
+            try XCTUnwrap(HUDContrastSampler.averageLuminance(of: black)),
+            0.1
+        )
+        XCTAssertGreaterThan(
+            try XCTUnwrap(HUDContrastSampler.averageLuminance(of: white)),
+            0.9
+        )
+    }
+
+    @MainActor
     func testPermissionCenterChecksAllPermissionKinds() {
         let center = PermissionCenter()
         center.refresh()

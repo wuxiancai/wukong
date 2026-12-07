@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HUDView: View {
     @ObservedObject var engine: EngineClient
+    @ObservedObject var appearance: HUDTextAppearance
     @ObservedObject private var language = AppLanguageStore.shared
     @State private var orbHovered = false
 
@@ -35,7 +36,10 @@ struct HUDView: View {
             HStack(spacing: 7) {
                 Text(orbPhase.title(language: language.language))
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(orbPhase == .error ? .orange : .primary)
+                    .foregroundStyle(
+                        orbPhase == .error ? .orange : appearance.primaryColor
+                    )
+                    .shadow(color: appearance.shadowColor, radius: 1.2)
                 if engine.microphoneActive {
                     Label(
                         language.text("麦克风开启", "Microphone on"),
@@ -55,7 +59,8 @@ struct HUDView: View {
                     systemImage: "clock"
                 )
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(appearance.secondaryColor)
+                .shadow(color: appearance.shadowColor, radius: 1.2)
                 .accessibilityLabel(
                     language.text(
                         "仍在处理，请稍等",
@@ -70,7 +75,8 @@ struct HUDView: View {
                     : engine.transcript
             )
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(appearance.secondaryColor)
+                .shadow(color: appearance.shadowColor, radius: 1.2)
                 .lineLimit(3)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 320)
@@ -78,7 +84,8 @@ struct HUDView: View {
             if !engine.reply.isEmpty {
                 Text(engine.reply)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(appearance.secondaryColor)
+                    .shadow(color: appearance.shadowColor, radius: 1.2)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
@@ -87,7 +94,7 @@ struct HUDView: View {
             if !engine.actions.isEmpty {
                 VStack(spacing: 3) {
                     ForEach(engine.actions) { action in
-                        ActionRow(action: action)
+                        ActionRow(action: action, appearance: appearance)
                     }
                 }
                 .frame(maxWidth: 330)
@@ -113,6 +120,8 @@ struct HUDView: View {
                         .font(.caption)
                         .lineLimit(3)
                         .multilineTextAlignment(.center)
+                        .foregroundStyle(appearance.primaryColor)
+                        .shadow(color: appearance.shadowColor, radius: 1.2)
                     HStack {
                         Button(language.text("取消任务", "Cancel task"), role: .cancel) {
                             engine.cancelExecution()
@@ -136,7 +145,9 @@ struct HUDView: View {
                         language.text("已执行，可撤销", "Completed · Undo"),
                         systemImage: "arrow.uturn.backward"
                     )
-                        .font(.caption)
+                    .font(.caption)
+                    .foregroundStyle(appearance.primaryColor)
+                    .shadow(color: appearance.shadowColor, radius: 1.2)
                     Spacer()
                     Button(language.text("撤销", "Undo")) {
                         engine.undoLast()
@@ -151,6 +162,7 @@ struct HUDView: View {
                 Text(errorMessage)
                     .font(.caption)
                     .foregroundStyle(.red)
+                    .shadow(color: appearance.shadowColor, radius: 1.2)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 330)
@@ -219,6 +231,7 @@ struct HUDView: View {
 
 private struct ActionRow: View {
     let action: HUDAction
+    let appearance: HUDTextAppearance
     @ObservedObject private var language = AppLanguageStore.shared
 
     var body: some View {
@@ -229,11 +242,14 @@ private struct ActionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.description)
                     .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(appearance.primaryColor)
+                    .shadow(color: appearance.shadowColor, radius: 1.2)
                     .lineLimit(2)
                 if let message = action.message, !message.isEmpty {
                     Text(message)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(appearance.secondaryColor)
+                        .shadow(color: appearance.shadowColor, radius: 1.2)
                         .lineLimit(1)
                 }
             }

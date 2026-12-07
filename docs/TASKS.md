@@ -35,9 +35,28 @@ T113 活动态全局 Esc 中止
 T114 快路径覆盖与误触发基线
 T115 麦克风占用检测与让出
 T116 HUD 改为普通窗口层级
+T117 HUD 文字背景自适应
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t117"></a>
+
+### T117 HUD 文字根据背景亮度自动反色 · 修改时间 2026-12-07 08:48:51（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01、FR-UI-10
+- 范围：在 HUD 可见时采样其下方文字区域的平均亮度，深色背景使用白字、浅色背景使用黑字；状态、转写、回复、处理提示、执行卡片和执行结果统一使用自适应前景色。
+- 明确不做：不新增屏幕录制权限弹窗、不读取或保存背景截图、不改 HUD 粒子、球体、布局和错误语义；采样失败时使用白字和深色阴影的安全降级。
+- 直接前置：T116；复用 HUD 面板位置和 `CGWindowListCreateImage` 的窗口下方采样能力。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HUDController.swift`、`HUDView.swift`、Swift 测试、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/distribution.md`。
+- 验证入口：亮度阈值单元测试、HUD 视图层级测试、`swift test`、`make test`、App 构建/签名验证、真实黑/白背景截图检查。
+- 验证结果：背景亮度 `< 0.58` 使用白字，`>= 0.58` 使用黑字；黑/白像素 fixture 均通过。状态、转写、回复、处理提示、执行卡片和结果文字统一使用自适应前景色并带对比阴影；采样无权限或失败时默认白字。
+- 自动回归：`swift test --filter ProtocolTests.testHUDTextAppearanceAdaptsToBackgroundLuminance` 和黑白图像亮度测试通过；`make test` 通过 Python 353 项及 893 个子用例、Swift 33 项测试；App 构建/签名验证通过。
+- Computer Use 限制：CUA 本次连续超时，未完成真实黑/白桌面截图观察；代码级亮度采样、颜色选择和 App 构建已验证。
+- 产物：`make package-local` 重建 ZIP，`unzip -t` 无错误；当前 SHA-256 为 `dee63ad6501367f93b7813271fb677963206e7f5084280ee5badbb4a8a5fab82`，大小为 `463,651,409` 字节。
+- Tag：`task-t117-hud-adaptive-text`
+- 完成时间：2026-12-07 08:48:51（Asia/Shanghai）
 
 <a id="t116"></a>
 

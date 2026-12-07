@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 08:39:10（Asia/Shanghai）
+最后更新：2026-12-07 08:48:51（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -11,7 +11,8 @@
 - 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
 - 当前 App 包含历史重跑清除旧确认、Thinking 超时本地进度提示和动作族永久红线；草案思考阈值为 3 秒，冻结版 `⟨F-13⟩` 仍未回填。
 - HUD 当前为 `.normal` 层级，不再永久置顶；菜单栏“显示 HUD”会显式带到前台。
-- 当前自用 ZIP SHA-256 为 `90117a0ae3159bfd3ac69035e18fc684742c742925a977b361645379a34455fb`。
+- HUD 状态、转写、回复和卡片文字会按背景亮度自动使用白/黑字；采样不可用时白字加深色阴影。
+- 当前自用 ZIP SHA-256 为 `dee63ad6501367f93b7813271fb677963206e7f5084280ee5badbb4a8a5fab82`。
 - `.build/macos-app/DaSheng.app` 当前包含待真实验收的活动态全局 Esc 候选；分发 ZIP 仍停留在已验收的 T110 版本，T113 通过前不更新最终包指针。
 - 当前 NLU 基线：fixture 快路径 71.0%、官方示例 70.9%，300 个 fixture 负例零命中；该均衡 corpus 不代表真实流量。
 - `.build/macos-app/DaSheng.app` 当前还包含待真实会议软件验收的麦克风占用让出候选；分发 ZIP 仍停留在已验收的 T110 版本。

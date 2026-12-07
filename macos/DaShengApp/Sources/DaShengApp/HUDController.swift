@@ -17,16 +17,18 @@ final class HUDController {
     private(set) var panel: HUDWindow
     private let engine: EngineClient
     private let hostingView: NSHostingView<HUDView>
+    private let textAppearance = HUDTextAppearance()
     private var isVisible = false
     private var wantsVisible = false
     private var visibilityTimer: Timer?
     private var moveObserver: NSObjectProtocol?
     private var contentCancellable: AnyCancellable?
     private var resizeTask: Task<Void, Never>?
+    private var contrastTimer: Timer?
 
     init(engine: EngineClient) {
         self.engine = engine
-        let content = HUDView(engine: engine)
+        let content = HUDView(engine: engine, appearance: textAppearance)
         let hostingView = NSHostingView(rootView: content)
         self.hostingView = hostingView
         hostingView.frame = NSRect(x: 0, y: 0, width: 360, height: 330)
@@ -100,12 +102,14 @@ final class HUDController {
         if isVisible {
             panel.orderFrontRegardless()
         }
+        startContrastTimer()
     }
 
     func hide() {
         wantsVisible = false
         panel.orderOut(nil)
         isVisible = false
+        stopContrastTimer()
     }
 
     var usesNonactivatingStyle: Bool {
@@ -115,6 +119,7 @@ final class HUDController {
 
     deinit {
         resizeTask?.cancel()
+        contrastTimer?.invalidate()
         visibilityTimer?.invalidate()
         if let moveObserver {
             NotificationCenter.default.removeObserver(moveObserver)
@@ -158,6 +163,34 @@ final class HUDController {
                 NSPoint(x: clampedOrigin.x, y: oldTop - size.height)
             )
         }
+    }
+
+    private func startContrastTimer() {
+        guard contrastTimer == nil else {
+            refreshContrast()
+            return
+        }
+        refreshContrast()
+        contrastTimer = Timer.scheduledTimer(
+            withTimeInterval: 0.75,
+            repeats: true
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshContrast()
+            }
+        }
+    }
+
+    private func stopContrastTimer() {
+        contrastTimer?.invalidate()
+        contrastTimer = nil
+    }
+
+    private func refreshContrast() {
+        let luminance = HUDContrastSampler.sampleBackgroundLuminance(
+            behind: panel
+        )
+        textAppearance.update(backgroundLuminance: luminance)
     }
 
     private func positionAtTopCenter() {
