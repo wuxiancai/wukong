@@ -38,9 +38,25 @@ T116 HUD 改为普通窗口层级
 T117 HUD 文字背景自适应
 T118 WAITING_USER 清单与任务台账对齐
 T119 稳定本地签名身份
+T120 WAITING_USER 批量验证流程
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t120"></a>
+
+### T120 建立 WAITING_USER 批量验证流程 · 修改时间 2026-12-07 10:44:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（开发验证流程与批次交付治理）
+- 范围：纯验收或文档任务只跑定向检查并立即 commit/tag；代码缺陷先过定向回归；完整 `make test`、final ZIP 和签名/压缩校验集中到 WAITING_USER 批次稳定点。
+- 明确不做：不取消任务级 commit/tag，不取消失败回归，不允许核心共享或高风险改动跳过提交前完整回归，不把旧构建或旧测试结果冒充当前交付。
+- 直接前置：无；产品负责人要求减少每项 WAITING_USER 重复全套测试和重建的时间与 token 消耗。
+- 写入路径：`AGENTS.md`、`docs/DOCUMENTATION.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/LESSONS.md`。
+- 验证入口：USS `check-state.py docs`、`git diff --check`、流程规则一致性检查。
+- 验证结果：`AGENTS.md` 与 `DOCUMENTATION.md` 已同步区分纯验收、代码缺陷、高风险改动和 final 产物；USS `check-state.py docs`、`git diff --check` 与规则关键词检查通过。按新规则本任务未重跑 `make test`。
+- Tag：`task-t120-batched-acceptance-validation`
+- 完成时间：2026-12-07 10:44:26（Asia/Shanghai）
 
 <a id="t119"></a>
 

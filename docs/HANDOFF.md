@@ -24,8 +24,8 @@
 - 当前隐私门槛新增 T111 供应商不训练证据和 T112 全本地问答产品决定，详细步骤只查 [WAITING_USER.md](WAITING_USER.md)。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 当前任务：T119 已完成稳定 Apple Development 签名、连续构建和真实麦克风 TCC 保留验收。
-- 下一步：恢复 T97 截图范围与保存位置；其他权限在首次使用时各完成一次稳定签名授权。
+- 当前任务：T120 已完成，WAITING_USER 纯验收项改为立即 commit/tag，全量回归和 final ZIP 延后到批次收口。
+- 下一步：恢复 T97；代码缺陷仍先跑定向回归，核心或高风险改动仍须提交前全量验证。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

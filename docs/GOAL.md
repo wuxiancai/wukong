@@ -26,7 +26,7 @@
 
 ## 03 当前状态
 
-- 当前任务：T119 已完成稳定 Apple Development 本地签名迁移；后续重建保持同一 designated requirement，不再每次按 cdhash 重授权。
+- 当前任务：T120 已建立 WAITING_USER 批量验证流程；后续纯验收项立即提交，全套回归和 final ZIP 在批次收口集中执行。
 - 最近完成任务：T119 修复重建后重复授权；T96 完成媒体控制真实状态验收；T95 完成深色/浅色外观真实切换。详细证据只查 [TASKS.md](TASKS.md)。
 - 最近完整回归：`make test` 通过，Python 359 项测试及 893 个子用例、Swift 33 项测试通过。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
@@ -36,7 +36,7 @@
 - 下一步：按 [WAITING_USER.md](WAITING_USER.md) 验证 T97 截图范围与保存位置；其他 TCC 权限在稳定签名迁移后各做最后一次授权，之后重建不再随 cdhash 失效。
 - 操作等待规则：需要产品负责人操作时，先播放提示音，再在当前回合显示无自动关闭时限的阻塞询问和详细步骤，收到实际回复后继续。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-07 10:34:46（Asia/Shanghai）
+- 修改时间：2026-12-07 10:44:26（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 
