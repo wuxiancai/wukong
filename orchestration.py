@@ -12,6 +12,7 @@ from operation_timeout import operation_timed_out, task_deadline
 
 
 MAX_STEPS = 5
+CONFIRMATION_TIMEOUT_SECONDS = 30.0
 RISK_ORDER = {"R0": 0, "R1": 1, "R2": 2, "R3": 3}
 HIGH_RISK_INTENTS = frozenset(
     {
@@ -126,6 +127,7 @@ class OrchestrationSession:
     approved_step_index: int | None = None
     confirmation_token: str | None = None
     confirmation_step_index: int | None = None
+    confirmation_deadline: float | None = None
     undo_snapshots: list[Mapping[str, object]] = field(default_factory=list)
 
 
@@ -138,6 +140,7 @@ class OrchestrationProgress:
     success: bool = False
     undo_snapshots: tuple[Mapping[str, object], ...] = ()
     completed: tuple[StepResult, ...] = ()
+    lock_attempted: bool = False
 
 
 class StepExecutor(Protocol):
@@ -277,7 +280,10 @@ PARAMETER_VALUE_LABELS = {
 }
 
 
-def render_confirmation_summary(step: TaskStep) -> str:
+def render_confirmation_summary(
+    step: TaskStep,
+    completed: Sequence[StepResult] = (),
+) -> str:
     """只复述确认所需的关键参数，排除正文和内部字段。"""
     rendered: list[str] = []
     for key, value in step.slots.items():
@@ -292,8 +298,22 @@ def render_confirmation_summary(step: TaskStep) -> str:
         text = PARAMETER_VALUE_LABELS.get(text, text)
         rendered.append(f"{label}={text}")
     if not rendered:
-        return "无额外参数"
-    summary = "；".join(rendered)
+        summary = "无额外参数"
+    else:
+        summary = "；".join(rendered)
+    if _is_r3_lock(step):
+        prior_volume = next(
+            (
+                item
+                for item in reversed(completed)
+                if item.step.intent == "sys.volume.set"
+                and type(item.step.slots.get("value")) is int
+                and 0 <= item.step.slots["value"] <= 100
+            ),
+            None,
+        )
+        if prior_volume is not None:
+            summary = f"{summary}；前序已执行音量={prior_volume.step.slots['value']}%"
     return summary if len(summary) <= 240 else summary[:237] + "..."
 
 
@@ -513,7 +533,11 @@ def _advance_session(
                 ClarificationOption("确认执行", "confirm"),
                 ClarificationOption("取消任务", "cancel"),
             )
-            summary = render_confirmation_summary(step)
+            if session.confirmation_deadline is None:
+                session.confirmation_deadline = (
+                    clock() + CONFIRMATION_TIMEOUT_SECONDS
+                )
+            summary = render_confirmation_summary(step, session.completed)
             if _is_r3_lock(step):
                 instruction = (
                     "R3 锁屏可通过实时语音明确说“确认执行”或点击 HUD 按钮确认；"
@@ -561,6 +585,7 @@ def _advance_session(
                 speech_text="任务失败，已停止",
                 session=None,
                 undo_snapshots=tuple(session.undo_snapshots),
+                lock_attempted=_is_r3_lock(step),
             )
         undo_snapshot = result.outcome.data.get("undo_snapshot")
         if isinstance(undo_snapshot, Mapping):
@@ -682,6 +707,7 @@ def _stop_session(
 ) -> OrchestrationProgress:
     session.confirmation_token = None
     session.confirmation_step_index = None
+    session.confirmation_deadline = None
     completed = (
         "；".join(
             f"{item.step.index}. {item.step.description}"
@@ -711,6 +737,12 @@ def continue_plan_session(
 ) -> OrchestrationProgress:
     if session.pending_kind is None:
         raise ValueError("当前没有等待用户输入的编排")
+    if (
+        session.pending_kind == "confirm"
+        and session.confirmation_deadline is not None
+        and clock() >= session.confirmation_deadline
+    ):
+        return _stop_session(session, "确认已超时，任务已自动取消，未执行待确认步骤")
     normalized = text.strip().casefold()
     if normalized in {
         "停",
@@ -748,7 +780,7 @@ def continue_plan_session(
         if target.risk == "R3" and not (
             is_voice_lock_confirmation or is_valid_gui_confirmation
         ):
-            summary = render_confirmation_summary(target)
+            summary = render_confirmation_summary(target, session.completed)
             instruction = (
                 "锁屏 R3 只接受实时语音明确确认或当前 HUD 按钮确认；"
                 "终端文本无效。"
@@ -770,6 +802,7 @@ def continue_plan_session(
         session.approved_step_index = session.pending_step_index
         session.confirmation_token = None
         session.confirmation_step_index = None
+        session.confirmation_deadline = None
         session.pending_kind = None
         session.pending_step_index = None
         session.pending_options = ()

@@ -924,6 +924,14 @@ class RedactionTest(unittest.TestCase):
         once = redact_sensitive_text("密码=hello 卡号 6222021234567890")
         self.assertEqual(redact_sensitive_text(once), once)
 
+    def test_redacts_api_key_next_to_cjk_characters(self) -> None:
+        text = "确认执行sk-abcdefghijklmnopqrstuvwxyz后继续"
+
+        redacted = redact_sensitive_text(text)
+
+        self.assertNotIn("sk-abcdefghijklmnopqrstuvwxyz", redacted)
+        self.assertIn("[密钥已脱敏]", redacted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,6 +56,7 @@ from fastpath import (
     handle_shortcut_list,
     handle_status_query,
     handle_volume_command,
+    WIFI_CONTROL_DISABLED_MESSAGE,
     is_probable_volume_command,
 )
 from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
@@ -427,8 +428,8 @@ def speak_text(
     voice: str = SAY_VOICE,
     barge_in_helper: Path | None = BARGE_IN_HELPER,
     rate: float = 1.0,
-) -> None:
-    """使用 macOS say 和固定中文音色朗读文字。"""
+) -> bool:
+    """使用 macOS say 朗读；返回是否由停用词提前中止。"""
     text = text.strip()
     if not text:
         raise RuntimeError("朗读文本不能为空")
@@ -469,7 +470,7 @@ def speak_text(
             raise RuntimeError("say 朗读失败") from exc
         if completed.returncode != 0:
             raise RuntimeError("say 朗读失败")
-        return
+        return False
 
     process: subprocess.Popen[str] | None = None
     try:
@@ -494,7 +495,7 @@ def speak_text(
                         process.kill()
                         process.wait(timeout=2)
                     print("朗读已停止")
-                    return
+                    return True
             except BargeInError:
                 break
         if process.stdout is not None:
@@ -504,6 +505,7 @@ def speak_text(
         process.wait()
         if process.returncode != 0:
             raise RuntimeError("say 朗读失败")
+        return False
     except OSError as exc:
         raise RuntimeError("say 朗读失败") from exc
     finally:
@@ -986,15 +988,19 @@ def present_orchestration(
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
         return
-    if any(
-        item.step.intent == "sys.power"
-        and item.step.slots.get("action") == "lock"
-        for item in progress.completed
-    ):
+    if _lock_was_attempted(progress):
         print("[锁屏后] 跳过语音反馈")
         return
     print("正在朗读编排结果...")
     speak_text(progress.speech_text)
+
+
+def _lock_was_attempted(progress: OrchestrationProgress) -> bool:
+    return progress.lock_attempted or any(
+        item.step.intent == "sys.power"
+        and item.step.slots.get("action") == "lock"
+        for item in progress.completed
+    )
 
 
 def orchestration_executor(session: OrchestrationSession) -> object:
@@ -1069,7 +1075,7 @@ def run_voice_turn(state: SessionState) -> bool:
             confirmation_step_index=confirmation_step_index,
         )
         present_orchestration(progress, state, label="继续多步编排")
-        return True
+        return not _lock_was_attempted(progress)
 
     detail_reply = handle_detail_followup(working_transcript, state)
     if detail_reply is not None:
@@ -1135,25 +1141,12 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
 
     if intent_match is not None and intent_match.intent == "sys.network.wifi":
-        state_value = str(intent_match.slots.get("state") or "")
-        action_label = {
-            "on": "开启",
-            "off": "关闭",
-            "cycle": "重启",
-        }.get(state_value, "切换")
-        plan = TaskPlan(
-            (
-                TaskStep(
-                    index=1,
-                    intent="sys.network.wifi",
-                    slots={"state": state_value},
-                    description=f"{action_label} Wi-Fi",
-                    risk="R2",
-                ),
-            )
+        respond(
+            WIFI_CONTROL_DISABLED_MESSAGE,
+            state,
+            speaking_label="正在朗读识别结果...",
+            remember=False,
         )
-        progress = start_plan_session(plan, ExistingActionExecutor())
-        present_orchestration(progress, state, label="命中 Wi-Fi 控制")
         return True
 
     permission_result = handle_accessibility_command(working_transcript, intent_match)
@@ -1245,7 +1238,7 @@ def run_voice_turn(state: SessionState) -> bool:
             return True
         progress = start_plan_session(plan, ExistingActionExecutor())
         present_orchestration(progress, state, label="命中多步编排")
-        return True
+        return not _lock_was_attempted(progress)
 
     if intent_match is not None and intent_match.intent == "agent.cross_app_transfer":
         try:

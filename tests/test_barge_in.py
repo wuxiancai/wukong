@@ -122,16 +122,30 @@ class InterruptibleSpeechTest(unittest.TestCase):
             patch("main.subprocess.Popen", return_value=process),
             patch("builtins.print") as print_output,
         ):
-            main.speak_text(
+            interrupted = main.speak_text(
                 "这是一段很长的朗读",
                 say_command=Path("/usr/bin/say"),
                 barge_in_helper=main.BARGE_IN_HELPER,
             )
 
+        self.assertTrue(interrupted)
         self.assertTrue(process.terminated)
         self.assertEqual(process.written, "这是一段很长的朗读")
         self.assertTrue(FakeMonitor.instances[0].closed)
         print_output.assert_any_call("朗读已停止")
+
+    def test_speech_without_barge_in_returns_not_interrupted(self) -> None:
+        with patch(
+            "main.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ):
+            interrupted = main.speak_text(
+                "普通朗读",
+                say_command=Path("/usr/bin/say"),
+                barge_in_helper=None,
+            )
+
+        self.assertFalse(interrupted)
 
     def test_monitor_permission_failure_falls_back_to_blocking_say(self) -> None:
         class FailingMonitor(FakeMonitor):

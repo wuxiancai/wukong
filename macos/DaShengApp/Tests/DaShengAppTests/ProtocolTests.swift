@@ -4,6 +4,49 @@ import XCTest
 @testable import DaShengApp
 
 final class ProtocolTests: XCTestCase {
+    func testConfirmationCountdownRoundsUpAndExpiresAtDeadline() {
+        let confirmation = ConfirmationState(
+            index: 1,
+            message: "确认执行？",
+            risk: "R2",
+            token: "token",
+            expiresAt: Date(timeIntervalSince1970: 115)
+        )
+
+        XCTAssertEqual(
+            confirmation.remainingSeconds(at: Date(timeIntervalSince1970: 114.9)),
+            1
+        )
+        XCTAssertEqual(
+            confirmation.remainingSeconds(at: Date(timeIntervalSince1970: 115)),
+            0
+        )
+    }
+
+    @MainActor
+    func testEngineClientAutomaticallyCancelsExpiredConfirmation() async throws {
+        let client = EngineClient()
+        let event = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_required","index":1,"risk":"R2","token":"short-lived","timeout_seconds":0.05,"message":"确认执行？"}"#
+                    .utf8
+            )
+        )
+
+        client.handle(event)
+        XCTAssertEqual(client.confirmation?.token, "short-lived")
+        let recording = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(#"{"type":"recording","active":true}"#.utf8)
+        )
+        client.handle(recording)
+        XCTAssertNil(client.confirmation)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(client.errorMessage, "确认超时，待执行步骤已自动取消")
+    }
+
     private func makeHistoryDefaults() -> UserDefaults {
         let suite = "DaShengAppTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -595,6 +638,9 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(client.confirmation?.message, "确认执行？")
         XCTAssertEqual(client.confirmation?.risk, "R3")
         XCTAssertEqual(client.confirmation?.token, "opaque-token")
+        let remaining = client.confirmation?.remainingSeconds(at: Date()) ?? 0
+        XCTAssertGreaterThan(remaining, 29)
+        XCTAssertLessThanOrEqual(remaining, 30)
     }
 
     @MainActor
@@ -647,6 +693,40 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(client.actions[0].status, "success")
         XCTAssertEqual(client.actions[0].message, "已设为30%")
         XCTAssertEqual(client.actions[1].status, "waiting_confirmation")
+    }
+
+    @MainActor
+    func testConfirmationCancelledClearsPendingAction() throws {
+        let client = EngineClient()
+        let plan = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"plan","steps":[{"index":1,"description":"电源与锁屏","risk":"R3"}]}"#
+                    .utf8
+            )
+        )
+        let confirmation = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_required","index":1,"risk":"R3","token":"opaque-token","message":"确认执行？"}"#
+                    .utf8
+            )
+        )
+        let cancelled = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_cancelled","index":1,"token":"opaque-token","message":"播报已打断，待确认任务和原倒计时已取消"}"#
+                    .utf8
+            )
+        )
+
+        client.handle(plan)
+        client.handle(confirmation)
+        client.handle(cancelled)
+
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(client.actions.first?.status, "cancelled")
+        XCTAssertEqual(client.errorMessage, "播报已打断，待确认任务和原倒计时已取消")
     }
 
     @MainActor

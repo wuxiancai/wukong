@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,14 @@ from orchestration import (
     TaskStep,
     start_plan_session,
 )
+
+
+@pytest.fixture(autouse=True)
+def isolate_risk_audit_file(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv(
+        "DASHENG_RISK_AUDIT_PATH",
+        str(tmp_path / "app-support" / "audit.jsonl"),
+    )
 
 
 def test_parse_command_accepts_object_with_type_and_id() -> None:
@@ -57,6 +66,53 @@ def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(
     assert "volume=30%" not in logged
     assert "secret-token" not in logged
     assert "private utterance" not in logged
+
+
+def test_r3_lock_confirmation_event_includes_completed_volume_context(monkeypatch) -> None:
+    progress = start_plan_session(
+        TaskPlan(
+            (
+                TaskStep(1, "sys.volume.set", {"value": 30}, "音量调到30%"),
+                TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R3"),
+            )
+        ),
+        lambda step, shared: StepOutcome.success("已设置"),
+    )
+    events: list[tuple[str, dict[str, object]]] = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+
+    app_engine.HeadlessEngine._emit_confirmation_required(
+        progress.session,
+        15,
+    )
+
+    event_type, event = events[0]
+    assert event_type == "confirmation_required"
+    assert "风险 R3" in event["message"]
+    assert "动作=锁屏" in event["summary"]
+    assert "前序已执行音量=30%" in event["summary"]
+    assert "前序已执行音量=30%" in event["message"]
+
+
+def test_risk_audit_write_failure_prevents_high_risk_executor(monkeypatch) -> None:
+    calls: list[int] = []
+
+    def fail_audit(**fields) -> None:
+        raise app_engine.risk_audit.RiskAuditError("fixture")
+
+    monkeypatch.setattr(app_engine.risk_audit, "append_event", fail_audit)
+    executor = app_engine.EventingExecutor(
+        lambda step, shared: calls.append(step.index)
+    )
+
+    with pytest.raises(app_engine.risk_audit.RiskAuditError):
+        executor(TaskStep(1, "app.quit", {"app": "Notes"}, "退出 Notes", "R3"), {})
+
+    assert calls == []
 
 
 def test_engine_accepts_one_time_gui_confirmation_command(monkeypatch) -> None:
@@ -387,6 +443,85 @@ def test_confirmation_event_exposes_risk_summary_and_token(monkeypatch) -> None:
     assert confirmation["risk"] == "R3"
     assert confirmation["summary"] == "动作=锁屏"
     assert confirmation["token"] == waiting.session.confirmation_token
+    assert 0 < confirmation["timeout_seconds"] <= 30
+    assert "30秒" in confirmation["message"]
+    assert len(confirmation["message"]) <= 80
+    audit_path = Path(os.environ["DASHENG_RISK_AUDIT_PATH"])
+    audit = json.loads(audit_path.read_text().splitlines()[0])
+    assert audit["event"] == "confirmation_requested"
+    assert audit["confirmation_source"] == "pending"
+    assert audit["risk"] == "R3"
+
+
+def test_terminal_r3_confirmation_is_audited_but_does_not_execute(monkeypatch) -> None:
+    monkeypatch.setattr(
+        app_engine,
+        "_original_present_orchestration",
+        lambda progress, state, *, label: None,
+    )
+    calls: list[int] = []
+    waiting = start_plan_session(
+        TaskPlan((TaskStep(1, "app.quit", {"app": "Notes"}, "退出 Notes", "R3"),)),
+        lambda step, shared: calls.append(step.index) or StepOutcome.success("执行"),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._current_transcript = "退出 Notes"
+    engine._present_orchestration(
+        waiting,
+        app_engine.main.SessionState(),
+        label="测试确认",
+    )
+
+    progress = engine._continue_plan_session(
+        waiting.session,
+        "确认执行",
+        lambda step, shared: calls.append(step.index) or StepOutcome.success("执行"),
+        confirmation_source="terminal",
+    )
+
+    audit_path = Path(os.environ["DASHENG_RISK_AUDIT_PATH"])
+    events = [json.loads(line) for line in audit_path.read_text().splitlines()]
+    response = next(item for item in events if item["event"] == "confirmation_response_received")
+    assert response["confirmation_source"] == "terminal"
+    assert any(item["event"] == "confirmation_resolved" for item in events)
+    assert not progress.success
+    assert calls == []
+
+
+def test_expire_confirmation_command_clears_only_the_matching_expired_session(
+    monkeypatch,
+) -> None:
+    import time
+
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    progress = start_plan_session(
+        TaskPlan((TaskStep(1, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),)),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    session = progress.session
+    session.confirmation_deadline = time.monotonic() - 0.01
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.pending_orchestration = session
+
+    assert engine._dispatch(
+        app_engine.parse_command(
+            '{"type":"expire_confirmation","token":"'
+            + session.confirmation_token
+            + '"}'
+        )
+    )
+
+    assert engine._session_state.pending_orchestration is None
+    assert any(kind == "confirmation_expired" for kind, _ in events)
+    assert any(
+        kind == "action_finished" and fields["status"] == "cancelled"
+        for kind, fields in events
+    )
 
 
 def test_engine_passes_speech_rate_to_say_backend(monkeypatch) -> None:
@@ -405,6 +540,96 @@ def test_engine_passes_speech_rate_to_say_backend(monkeypatch) -> None:
     assert captured["text"] == "测试语速"
     assert captured["rate"] == 1.3
     assert captured["barge_in_helper"] == app_engine.barge_in.BARGE_IN_HELPER
+
+
+def test_interrupted_pending_r3_prompt_cancels_action_and_starts_live_recording(
+    monkeypatch,
+) -> None:
+    progress = start_plan_session(
+        TaskPlan((TaskStep(1, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),)),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    engine._session_state.pending_orchestration = progress.session
+    monkeypatch.setattr(app_engine, "_original_speak_text", lambda *args, **kwargs: True)
+    monkeypatch.setattr(
+        engine,
+        "_read_runtime_safety",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: None)
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+
+    engine._speak_text("确认卡片播报")
+
+    command = engine.commands.get_nowait()
+    assert command.command_type == "start_recording"
+    assert engine._session_state.pending_orchestration is None
+    cancelled = next(item for item in events if item[0] == "confirmation_cancelled")
+    assert cancelled[1]["index"] == 1
+    assert cancelled[1]["message"] == "播报已打断，待确认任务和原倒计时已取消"
+
+
+def test_interrupted_speech_starts_next_recording_without_active_confirmation(
+    monkeypatch,
+) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    monkeypatch.setattr(app_engine, "_original_speak_text", lambda *args, **kwargs: True)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        engine,
+        "_read_runtime_safety",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: None)
+
+    engine._speak_text("普通回答")
+
+    command = engine.commands.get_nowait()
+    assert command.command_type == "start_recording"
+    assert engine._session_state.pending_orchestration is None
+
+
+def test_interrupted_confirmation_after_deadline_cancels_and_starts_next_recording(
+    monkeypatch,
+) -> None:
+    import time
+
+    progress = start_plan_session(
+        TaskPlan((TaskStep(1, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),)),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    progress.session.confirmation_deadline = time.monotonic() - 0.01
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    engine._session_state.pending_orchestration = progress.session
+    monkeypatch.setattr(app_engine, "_original_speak_text", lambda *args, **kwargs: True)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        engine,
+        "_read_runtime_safety",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            screen_locked=False,
+            secure_input=False,
+        ),
+    )
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: None)
+
+    engine._speak_text("确认卡片播报")
+
+    command = engine.commands.get_nowait()
+    assert command.command_type == "start_recording"
+    assert engine._session_state.pending_orchestration is None
 
 
 def test_engine_updates_cloud_consent(monkeypatch) -> None:

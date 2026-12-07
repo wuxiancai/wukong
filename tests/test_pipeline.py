@@ -123,6 +123,41 @@ class PipelineTest(unittest.TestCase):
         speak.assert_not_called()
         self.assertIn("[锁屏后] 跳过语音反馈", output.getvalue())
 
+    def test_lock_attempt_failure_does_not_speak_after_lock_shortcut(self) -> None:
+        waiting = main.start_plan_session(
+            main.TaskPlan(
+                (
+                    main.TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    ),
+                )
+            ),
+            lambda step, shared: main.StepOutcome.failure(
+                "已发送锁屏快捷键，但系统未确认屏幕已锁定"
+            ),
+        )
+        progress = main.continue_plan_session(
+            waiting.session,
+            "确认执行",
+            lambda step, shared: main.StepOutcome.failure(
+                "已发送锁屏快捷键，但系统未确认屏幕已锁定"
+            ),
+            confirmation_source="voice",
+        )
+        state = main.SessionState()
+        output = io.StringIO()
+
+        with patch.object(main, "speak_text") as speak, redirect_stdout(output):
+            main.present_orchestration(progress, state, label="锁屏验收")
+
+        self.assertTrue(progress.lock_attempted)
+        speak.assert_not_called()
+        self.assertIn("[锁屏后] 跳过语音反馈", output.getvalue())
+
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()
         with (
@@ -441,11 +476,10 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(intent_match.slots["destination"], "Desktop")
         speak.assert_called_once_with("已截取整个屏幕并保存到桌面")
 
-    def test_wifi_toggle_requires_r2_confirmation(self) -> None:
+    def test_wifi_control_is_recognized_without_execution_authorization(self) -> None:
         state = main.SessionState()
-        executor = Mock(
-            return_value=StepOutcome.success("Wi-Fi 已关闭")
-        )
+        executor = Mock(return_value=StepOutcome.success("意外执行"))
+        reply = Mock()
         with (
             patch.object(
                 main,
@@ -455,31 +489,23 @@ class PipelineTest(unittest.TestCase):
             patch.object(
                 main,
                 "transcribe_audio",
-                side_effect=["关闭 Wi-Fi", "确认执行"],
+                return_value="关闭 Wi-Fi",
             ),
             patch.object(
                 main,
                 "ExistingActionExecutor",
                 return_value=executor,
             ),
+            patch.object(main, "respond", reply),
             patch.object(main, "chat_completion") as chat,
-            patch.object(main, "speak_text"),
         ):
-            first_output = io.StringIO()
-            with redirect_stdout(first_output):
-                main.run_voice_turn(state)
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(main.run_voice_turn(state))
 
-            executor.assert_not_called()
-            self.assertIsNotNone(state.pending_orchestration)
-            self.assertIn("风险：R2", first_output.getvalue())
-
-            second_output = io.StringIO()
-            with redirect_stdout(second_output):
-                main.run_voice_turn(state)
-
-        executor.assert_called_once()
+        executor.assert_not_called()
         self.assertIsNone(state.pending_orchestration)
-        self.assertIn("任务完成：1/1", second_output.getvalue())
+        self.assertIn("仅完成识别", reply.call_args.args[0])
+        self.assertIn("未执行网络切换", reply.call_args.args[0])
         chat.assert_not_called()
 
     def test_fuzzy_appearance_command_requests_repeat_without_app_open_or_llm(self) -> None:

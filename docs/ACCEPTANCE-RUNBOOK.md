@@ -121,6 +121,10 @@ Computer Use 每个界面动作前后各截一张图。工具提供的截图附�
 
 `acceptance-events.jsonl` 的每条记录必须包含：`task_id`、`step_id`、`timestamp_asia_shanghai`、`actor`（`owner`/`model`）、`source`（`realtime_voice`/`gui`/`script`）、`event`、`risk_level`（`none`/`R0`/`R1`/`R2`/`R3`）、`params` JSON 对象、`evidence_paths`、`app_build`、`device_os`、`operator`。缺字段拒收；越序、状态不允许和 schema 拒绝事件也必须落日志。
 
+## 本人确认优先
+
+真实设备动作若产品负责人已在当前会话明确确认实际结果，而 Computer Use 因系统锁屏、权限或截图接口故障无法保存画面，以产品负责人的明确文字确认为准。记录原话、时间、相关终端/日志证据和截图失败原因后可按实际结果验收；不得为了补截图再次执行有副作用的动作。
+
 ## App 状态日志
 
 创建记录时若指定 `--app-path`，命令会打印可由 Computer Use 在终端启动的命令。该命令通过 `DASHENG_ACCEPTANCE_LOG` 仅记录允许字段到本次证据目录。它不是风险审计日志，也不会收录对话正文。生产 R2/R3 审计写入 App Support 下的独立文件。

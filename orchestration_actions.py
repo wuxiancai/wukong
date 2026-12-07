@@ -13,7 +13,7 @@ from fastpath import (
     handle_status_query,
     lock_screen,
     handle_volume_command,
-    handle_wifi_command,
+    WIFI_CONTROL_DISABLED_MESSAGE,
     read_output_audio_state,
 )
 from intent_matcher import IntentMatch
@@ -24,7 +24,6 @@ from permissions import (
     handle_screen_capture_command,
     handle_vision_command,
     frontmost_window_info,
-    runtime_safety_state,
 )
 
 
@@ -108,7 +107,6 @@ class ExistingActionExecutor:
             "text.dictate": self._accessibility,
             "text.read_aloud": self._accessibility,
             "sys.screenshot": self._screen_capture,
-            "sys.network.wifi": self._wifi,
             "screen.extract": self._vision_extract,
             "file.find": self._file_find,
             "shortcut.list": self._shortcut_list,
@@ -123,6 +121,8 @@ class ExistingActionExecutor:
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
+        if step.intent == "sys.network.wifi":
+            return StepOutcome.failure(WIFI_CONTROL_DISABLED_MESSAGE)
         handler = self._handlers.get(step.intent)
         if handler is None:
             return StepOutcome.failure(f"步骤类型 {step.intent} 尚未接入执行")
@@ -164,12 +164,10 @@ class ExistingActionExecutor:
             return StepOutcome.failure("当前只支持锁屏，不支持睡眠或关闭显示器")
         try:
             lock_screen()
-            safety = runtime_safety_state()
         except (OSError, RuntimeError) as exc:
             return StepOutcome.failure(str(exc))
-        if not safety.screen_locked:
-            return StepOutcome.failure("已发送锁屏快捷键，但系统未确认屏幕已锁定")
-        return StepOutcome.success("系统已锁定屏幕", data={"reply": "系统已锁定屏幕"})
+        message = "已发送锁屏快捷键；系统锁定状态需现场核对"
+        return StepOutcome.success(message, data={"reply": message})
 
     def _status(
         self,
@@ -182,16 +180,6 @@ class ExistingActionExecutor:
         reply = handle_status_query(text)
         if not isinstance(reply, str):
             return StepOutcome.failure("状态查询没有返回结果", retryable=True)
-        return StepOutcome.success(reply, data={"reply": reply})
-
-    def _wifi(
-        self,
-        step: TaskStep,
-        shared: Mapping[str, object],
-    ) -> StepOutcome:
-        reply = handle_wifi_command(_intent_match(step))
-        if not isinstance(reply, str):
-            return StepOutcome.failure("Wi-Fi 操作没有返回结果")
         return StepOutcome.success(reply, data={"reply": reply})
 
     def _app_open(

@@ -43,6 +43,59 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t93"></a>
+
+### T93 实现 R2/R3 独立审计日志 · 修改时间 2026-12-08 00:05:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-08
+- 范围：对每个 R2/R3 步骤记录时间、原始转写、规范化转写、意图、风险、关键参数、确认来源、执行状态和结果；使用本地仅当前用户可读写文件。
+- 明确不做：不记录录音、剪贴板正文、密钥、未脱敏屏幕文本或其他无关会话；不提供可把敏感值写进日志的通用字段。
+- 直接前置：T90。
+- 写入路径：`risk_audit.py`、`app_engine.py`、`orchestration.py`、`permissions.py`、`tests/test_risk_audit.py`、`tests/test_app_engine.py`、`tests/test_permissions.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：定向测试、日志权限和异常写失败测试、`make test`。
+- 实现进展：使用私有目录 `Application Support/DaSheng/audit/` 和 `0600` JSONL；记录请求确认、确认来源与转写、动作前后及失败/超时；已知敏感值经共用脱敏；审计写入失败会阻止执行器进入高风险动作。中文相邻 API Key 的脱敏回归已修。
+- 自动回归：当前代码完整 `make test` 于 2026-12-08 00:05 前后通过：Python 410 项、910 个子用例，Swift 36 项；包含权限、异常写失败、敏感值脱敏与真实来源字段回归。
+- 链路核对：使用与实际 T90 相同的“音量30%→锁屏R3→实时语音确认”编排链，执行器替换为无副作用测试替身，未再次锁屏。生成 2 条 R3 审计：`action_started`/`action_finished` 具有同一 `audit_id`、`step_index=2`、`intent=sys.power`、`risk=R3`、关键参数、`confirmation_source=voice`、执行状态与结果；目录 `0700`、文件 `0600`。证据：[risk-events.jsonl](../evidence/T93/20261208-000500/risk-events.jsonl)、[核对输出](../evidence/T93/20261208-000500/t93-audit-check.txt)。
+- Tag：`task-t93-risk-audit-log`
+- 完成时间：2026-12-08 00:05:00（Asia/Shanghai）
+
+
+
+
+
+<a id="t90"></a>
+
+### T90 实现 R3 锁屏实时语音确认例外与关键参数复述 · 修改时间 2026-12-08 00:05:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-01、FR-RISK-02
+- 范围：保留来源区分与 GUI 一次性 token；经产品负责人于 2026-12-07 明确授权，仅多步编排 `sys.power` 且 `action=lock` 的 R3 步骤接受实时麦克风明确说“确认执行”，并发送固定 Control-Command-Q 锁屏快捷键；不声称由未文档化属性自动证明系统锁定。确认卡片复述动作、风险、关键参数和影响范围。
+- 明确不做：其他 R3 仍拒绝语音确认；终端文本、历史重跑和模糊确认词不能放行锁屏；不开放睡眠、关闭显示器或其他电源动作；锁屏必须是计划最后一步；锁屏尝试后跳过朗读并结束语音引擎，避免登录窗口前继续录音。
+- 直接前置：T89。
+- 验收可操作前置：T103（历史行辅助功能动作）。
+- 写入路径：`orchestration.py`、`orchestration_actions.py`、`fastpath.py`、`main.py`、`macos/DaShengApp/Sources/DaShengApp/HUDView.swift`、相关 Python 测试、`docs/macOS 语音智能体 PRD.md`、`docs/PRD-TRACEABILITY.md`、`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/LESSONS.md`。
+- 验证入口：编排来源与动作边界定向测试、完整 `make test`、`scripts/build_macos_app.sh`、Computer Use 查看卡片，产品负责人真实麦克风与重新登录验收。
+- 验证进展：R3 锁屏仅接受实时 voice 来源或有效 GUI token；terminal、历史重跑和其他 R3 的 voice 仍被拒绝；锁屏执行限定 `action=lock`。确认摘要和 Swift HUD 事件现共同复述前序已执行音量；回归核对 R3、动作“锁屏”和 `30%` 上下文。锁屏尝试后的成功与失败路径均不朗读。
+- 自动回归：定向 Python 203 项及 81 个子用例通过；本批完整 `make test` 通过 Python 389 项、900 个子用例和 Swift 35 项；本批最新 App 构建、签名、资源/转写与 ZIP 完整性核验通过。ZIP SHA-256：`a515c3af2fcda55fa34d76be5c47eaf99d6f64d317be3d79bbae9fee292dd83f`，大小 `464028501` 字节。
+- 现场前授权链只读核对（2026-12-07 22:59）：最终判定在 `orchestration.py:726`，实时语音仅通过 `orchestration.py:769` 的 `_is_r3_lock` 放行；终端文本/历史重跑在 `app_engine.py:370`、`app_engine.py:379` 标记为 terminal，GUI 仅在 `app_engine.py:383` 携带当前 token，真实录音在 `app_engine.py:644` 标记为 voice。负例：`test_r3_lock_terminal_text_does_not_authorize_voice_confirmation`、`test_r3_lock_history_rerun_and_script_sources_do_not_authorize`、`test_other_r3_voice_confirmation_still_requires_gui`、`test_r3_gui_confirmation_requires_current_token_and_step`。未改 R2/R3 业务判定。
+- 初版实现提交：`11dd956`
+- 本次规则调整提交：`c79dd98`
+- 现场验证：Computer Use 观察到启动后的 DaSheng HUD；随后 app 窗口截图接口返回 unavailable，尚未打开/定位会话历史卡片，也未进行确认或锁屏。已保存桌面与 AX 观察引用。公开状态探针于 2026-12-07 17:27 返回 `unknown`；生产运行时既有逻辑仍使用未列出的 `CGSSessionScreenIsLocked` 键，不能将其当作公开证据。
+- 产品决定（2026-12-07 17:38:53）：弹窗按钮为“我已确认/继续”，原始意见 `a`（按唯一选项 A 解释）：保留当前仅自用的实时语音锁屏例外；冻结版 §7.1 GUI-only 基线不变；正式发布前用 ECR 记录差异。原始答复见 `evidence/T90/20261207-172116/prompt-20261207-173853-rules.json` 和同名 `.txt`。
+- 产品决定（2026-12-07 17:45:39）：弹窗按钮为“我已确认/继续”，原始意见 `a`（按唯一选项 A 解释）：仅允许尝试用 Computer Use 实际看到的锁屏/登录画面作为 T90 视觉证据；若不可捕获则仍为 blocked。公开探针继续记为 `unknown`，T92 锁屏分支保持 blocked。原始答复见 `evidence/T90/20261207-172116/prompt-20261207-174539-lock-signal.json` 和同名 `.txt`。
+- Computer Use 复试：2026-12-07 已再次遇到 DaSheng 窗口 screenshot unavailable、AX 仅有应用 About/Settings 菜单、SystemUIServer 两次 timeoutReached；没有打开历史、重跑、确认或锁屏。证据见 `evidence/T90/20261207-172116/record.json`。
+- 本次现场进展（2026-12-07 18:14–18:26，Asia/Shanghai）：Computer Use 成功从“窗口 > 会话历史”打开历史；卡片显示 R3、动作=锁屏、前序音量=30%。重跑后 HUD 显示前序音量步骤成功、锁屏待确认。系统设置声音页读取输出音量 30%、未静音；18:32:12 `.venv` 只读探针显示安全输入=false、锁屏状态=unknown、控制台会话=true、麦克风未占用、Wi-Fi en0=on、输出音量30%且未静音。截图作为聊天附件引用，API 无本地导出能力。
+- 本次实时现场结果：产品负责人在 `live-lock` 弹窗报告说“确认执行”未锁屏，随后单独说“锁屏”只得到识别提示；弹窗从 18:18:09 到 18:22:33 才提交，HUD 已显示确认超时自动取消。T91 当前 UX 草案窗口为 15 秒，故未证明语音是在有效多步卡片窗口内确认；没有真实锁屏，T90 仍未通过。单句锁屏仅识别符合当前授权边界，不据此新增单步执行能力。弹窗与步骤记录见 `evidence/T90/20261207-172116/record.json` 和 `prompt-20261207-182233-live-lock.json`。
+- 本轮现场进展（2026-12-07 20:13–20:20，Asia/Shanghai）：20:13 探针为安全输入=false、锁屏 `unknown`、控制台会话=true、麦克风未占用、输出音量30%且未静音。Computer Use 启动已构建 App，打开会话历史并定位“音量调到30%，锁屏”计划，卡片第2步显示 R3/动作=锁屏；截图为聊天附件。产品负责人在 `live-lock-retry-2` 弹窗于20:17:06选择继续；之后新 HUD 显示音量30%成功，R3锁屏步骤待执行并自动超时取消。负责人报告体验约10秒、尚未读完提示；没有形成可证明的实时确认，也没有锁屏。20:20:22 探针仍为音量30%、麦克风未占用、安全输入=false、锁屏`unknown`。确认窗口代码常量 `orchestration.py:15` 为15秒，UX/F-24 草案也为15秒；本地引擎事件日志无记录，无法精确测出本次实际边界。此次未改阈值、未重试过期卡片。证据追加至 `evidence/T90/20261207-172116/record.json`。
+- 本轮现场进展（2026-12-07 20:45–20:56，Asia/Shanghai）：20:45只读探针为安全输入=false、锁屏`unknown`、前台会话true、麦克风未占用、en0=on、音量30%未静音；目标 App 中麦克风与语音识别均显示已授权。Computer Use 从最新历史行重跑新计划，HUD显示音量30%成功及 R3 锁屏待确认；截图时剩余8秒。负责人现场报告说“停”后 HUD 显示空闲，随后说“确认执行”无效。本次没有有效确认或锁屏；20:56:18探针仍为安全输入=false、麦克风未占用、音量30%，锁屏`unknown`。引擎状态日志为空，不能证明停播至录音的精确时序。记录：[evidence/T90/20261207-204520/record.json](../evidence/T90/20261207-204520/record.json)，截图为当前聊天附件。
+- 本轮新构建现场（2026-12-07 21:20–21:35，Asia/Shanghai）：负责人弹窗明确同意重建，旧 `.build/macos-app` 改名保留于 `.build/macos-app.previous-20261207-211908`。新 App 构建和 `verify_macos_app.sh` 均退出0；Bundle SHA-256 `e4a145d9c5807ec02176605d7ed05593e10f69bcc97c71b4b4c155c5f033a379`，设备 MacBookAir10,1 / arm64 / macOS 26.5.1。Computer Use 打开历史并重跑两步计划，HUD 显示音量30%成功、R3/锁屏待确认、剩余10秒；卡片随后消失，HUD 回到空闲并显示缺少 `LLM_API_KEY`。负责人本轮聊天报告仍无法打断正在播报的回答；未记录实时确认、锁屏或登录画面，不能判通过。完整记录：[evidence/T90/20261207-212228/record.json](../evidence/T90/20261207-212228/record.json)，构建核验：[build-verification.md](../evidence/T90/20261207-212228/build-verification.md)，授权答复：[重建授权记录](../evidence/T90/20261207-211908/prompt-20261207-212014-rebuild-app-approval.json)。
+- 最终现场结果（2026-12-08 00:00–00:03，Asia/Shanghai）：项目根 `.env` 已以 `0600` 复制到 App 专用 `Application Support/DaSheng/.env`，密钥只验证可用性，未出现在仓库、日志或历史。最终 App 完成普通回答“停”后自动聆听和 30 秒 R3 卡片检查。终端真实麦克风识别为“确认执行”，两步计划 2/2 通过并触发真实 macOS 锁屏；负责人确认“已经锁屏了，我刚解锁了屏幕”。Computer Use 的 loginwindow 捕获返回 SCStreamError，无登录截图；负责人裁定本人确认优先且不得重复锁屏。旧 blocked 记录保留不改。
+- 最新现场记录：结果=pass；结束时间=2026-12-08T00:03:40+08:00；证据：[负责人确认记录](../evidence/T90/20261208-000340/record.json)、[终端执行输出](../evidence/T90/20261208-000038/terminal-lock.txt)、[未截图 blocked 记录](../evidence/T90/20261208-000038/record.json)。
+- Tag：`task-t90-r3-live-voice-lock`
+- 完成时间：2026-12-08 00:05:00（Asia/Shanghai）
+- 证据：`test_r3_lock_voice_confirmation_executes_pending_step`、`test_r3_lock_terminal_text_does_not_authorize_voice_confirmation`、`test_r3_lock_history_rerun_and_script_sources_do_not_authorize`、`test_r3_lock_approximate_confirmation_variants_do_not_authorize`、`test_other_r3_voice_confirmation_still_requires_gui`、真实终端输出、`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`。
+
 <a id="t121"></a>
 
 ### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 23:04:05（Asia/Shanghai）
@@ -69,67 +122,18 @@ T120 WAITING_USER 批量验证流程
 
 - 状态：WAITING_USER
 - PRD 需求：FR-RISK-03、FR-UI-04、FR-VOICE-04
-- 范围：高风险确认使用现有 UX 基线的 15 秒窗口；Swift 显示剩余秒数并发送超时取消，Python 在继续编排时再次核对截止时间，超时后不执行待确认步骤。产品负责人于 2026-12-07 20:59:33 弹窗授权：仍有效的 R2/R3 确认卡片播报被本人说“停”打断后，Headless Engine 自动进入下一轮真实麦克风录音；“停”不是确认，期限不暂停或重置。
-- 明确不做：不把 15 秒写入冻结版 `⟨F-24⟩`；不自动确认、不延长等待、不把超时算作用户拒绝以外的确认。
+- 范围：高风险确认使用 30 秒临时窗口；Swift 显示剩余秒数并发送超时取消，Python 在继续编排时再次核对截止时间，超时后不执行待确认步骤。产品负责人于 2026-12-07 23:38:33 选择 B：临时改为 30 秒，`F-24` 仍未冻结签字。任何 TTS 被“停”打断后立即进入下一轮真实麦克风；若存在 R2/R3 待确认步骤，同时取消该动作和原倒计时。
+- 明确不做：不把 30 秒写入冻结版 `⟨F-24⟩`；不自动确认、不把“停”当成确认、不保留被打断的待执行意图。
 - 直接前置：T90。
 - 写入路径：`orchestration.py`、`app_engine.py`、`main.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、相关测试、`docs/UX.md`、`docs/LESSONS.md`、`reports/streaming_stop.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
 - 验证入口：可注入时钟的 Python 超时测试、Swift 倒计时状态测试、TTS 中断后接续录音的定向回归、HUD 显示与自动取消的现场检查、`make test`。
-- 自动化进展：Python 14.9 秒仍等待、15 秒拒绝；Swift 倒计时归零自动取消，并在录音/转写临时隐藏卡片时保留截止计时。朗读中断函数返回显式结果；有效 R2/R3 确认被中断后经现有安全与麦克风占用检查排入录音；无待确认/过期不排入。定向 Python 回归 46 项通过（`tests/test_app_engine.py`、`tests/test_barge_in.py`、`tests/test_speech.py`）；当前代码完整 `make test` 于 2026-12-07 21:09:50–21:09:51 通过：Python 393 项、900 个子用例，Swift 35 项。新 App 的 HUD/麦克风接续和 14.9/15.0 秒边界现场验收仍待产品负责人。
+- 自动化进展（2026-12-07）：Python 29.9 秒仍等待、30 秒拒绝；Swift 默认倒计时从 30 秒开始，归零自动取消。朗读中断函数返回显式结果；普通回答和 R2/R3 播报被打断后均自动排入下一轮真实麦克风；待确认动作同时取消。当前代码完整 `make test` 通过 Python 410 项、910 个子用例，Swift 36 项。30 秒现场边界和真实锁屏仍待验收。
 - 负责人现场反馈（2026-12-07 20:30:35）：意见为“保持15秒”，并询问朗读中能否打断；弹窗按钮为“我需要帮助”，故只记作体验偏好，不作 F-24 冻结签字。约2秒停播仍是 T51/T84 接受的真实测量。
 - 根因与现场证据（2026-12-07）：T90 新卡片实际显示 R3/锁屏/前序音量30%及剩余8秒。负责人报告说“停”后 HUD 空闲，随后“确认执行”无效；本次未确认、未锁屏，事后探针显示麦克风未占用、音量30%、锁屏unknown。代码核对发现原实现没有自动开始下一轮录音。证据：[T90 记录](../evidence/T90/20261207-204520/record.json)、[T91 答复](../evidence/T91/20261207-205729/record.json)。
-- 当前缺口：2026-12-07 新构建中 R3 卡片可见，超过剩余10秒后 HUD 回到空闲；负责人本轮报告仍无法打断正在播报的回答，因此没有实时语音确认。HUD 随后显示缺少 `LLM_API_KEY`，本轮未能复现一段可重复的普通回答并定位中断失败根因。真实停播接续、14.9/15.0秒边界和 F-24 冻结值/六方签字仍待解决；冻结列保持待确认，不以偏好代填。记录：[T90 新构建现场记录](../evidence/T90/20261207-212228/record.json)。
-- 预期证据：14.9 秒仍等待、15.0 秒取消；过期确认不能恢复旧会话；界面倒计时归零后卡片关闭。
+- 当前缺口：最新构建已现场确认普通回答被“停”打断后自动聆听；真实锁屏仍受 ASR 与现场授权影响。30.0 秒界面边界和 F-24 六方签字仍待完成；冻结列保持待确认，不以临时值代填。
+- 预期证据：29.9 秒仍等待、30.0 秒取消；“停”取消待确认动作和倒计时；过期确认不能恢复旧会话；界面倒计时归零后卡片关闭。
+- 最新现场记录：结果=pass；结束时间=2026-12-07T23:40:09+08:00；证据：[record.json](../evidence/T91/20261207-233712/record.json)。
 - Tag：完成后创建 `task-t91-confirmation-timeout`。
-
-
-
-<a id="t90"></a>
-
-### T90 实现 R3 锁屏实时语音确认例外与关键参数复述 · 修改时间 2026-12-07 21:35:11（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-RISK-01、FR-RISK-02
-- 范围：保留来源区分与 GUI 一次性 token；经产品负责人于 2026-12-07 明确授权，仅多步编排 `sys.power` 且 `action=lock` 的 R3 步骤接受实时麦克风明确说“确认执行”，并发送固定 Control-Command-Q 锁屏快捷键；不声称由未文档化属性自动证明系统锁定。确认卡片复述动作、风险、关键参数和影响范围。
-- 明确不做：其他 R3 仍拒绝语音确认；终端文本、历史重跑和模糊确认词不能放行锁屏；不开放睡眠、关闭显示器或其他电源动作；锁屏必须是计划最后一步；锁屏尝试后跳过朗读并结束语音引擎，避免登录窗口前继续录音。
-- 直接前置：T89。
-- 验收可操作前置：T103（历史行辅助功能动作）。
-- 写入路径：`orchestration.py`、`orchestration_actions.py`、`fastpath.py`、`main.py`、`macos/DaShengApp/Sources/DaShengApp/HUDView.swift`、相关 Python 测试、`docs/macOS 语音智能体 PRD.md`、`docs/PRD-TRACEABILITY.md`、`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/LESSONS.md`。
-- 验证入口：编排来源与动作边界定向测试、完整 `make test`、`scripts/build_macos_app.sh`、Computer Use 查看卡片，产品负责人真实麦克风与重新登录验收。
-- 验证进展：R3 锁屏仅接受实时 voice 来源或有效 GUI token；terminal、历史重跑和其他 R3 的 voice 仍被拒绝；锁屏执行限定 `action=lock`。确认摘要和 Swift HUD 事件现共同复述前序已执行音量；回归核对 R3、动作“锁屏”和 `30%` 上下文。锁屏尝试后的成功与失败路径均不朗读。
-- 自动回归：定向 Python 203 项及 81 个子用例通过；本批完整 `make test` 通过 Python 389 项、900 个子用例和 Swift 35 项；本批最新 App 构建、签名、资源/转写与 ZIP 完整性核验通过。ZIP SHA-256：`a515c3af2fcda55fa34d76be5c47eaf99d6f64d317be3d79bbae9fee292dd83f`，大小 `464028501` 字节。
-- 现场前授权链只读核对（2026-12-07 22:59）：最终判定在 `orchestration.py:726`，实时语音仅通过 `orchestration.py:769` 的 `_is_r3_lock` 放行；终端文本/历史重跑在 `app_engine.py:370`、`app_engine.py:379` 标记为 terminal，GUI 仅在 `app_engine.py:383` 携带当前 token，真实录音在 `app_engine.py:644` 标记为 voice。负例：`test_r3_lock_terminal_text_does_not_authorize_voice_confirmation`、`test_r3_lock_history_rerun_and_script_sources_do_not_authorize`、`test_other_r3_voice_confirmation_still_requires_gui`、`test_r3_gui_confirmation_requires_current_token_and_step`。未改 R2/R3 业务判定。
-- 初版实现提交：`11dd956`
-- 本次规则调整提交：`c79dd98`
-- 现场验证：Computer Use 观察到启动后的 DaSheng HUD；随后 app 窗口截图接口返回 unavailable，尚未打开/定位会话历史卡片，也未进行确认或锁屏。已保存桌面与 AX 观察引用。公开状态探针于 2026-12-07 17:27 返回 `unknown`；生产运行时既有逻辑仍使用未列出的 `CGSSessionScreenIsLocked` 键，不能将其当作公开证据。
-- 产品决定（2026-12-07 17:38:53）：弹窗按钮为“我已确认/继续”，原始意见 `a`（按唯一选项 A 解释）：保留当前仅自用的实时语音锁屏例外；冻结版 §7.1 GUI-only 基线不变；正式发布前用 ECR 记录差异。原始答复见 `evidence/T90/20261207-172116/prompt-20261207-173853-rules.json` 和同名 `.txt`。
-- 产品决定（2026-12-07 17:45:39）：弹窗按钮为“我已确认/继续”，原始意见 `a`（按唯一选项 A 解释）：仅允许尝试用 Computer Use 实际看到的锁屏/登录画面作为 T90 视觉证据；若不可捕获则仍为 blocked。公开探针继续记为 `unknown`，T92 锁屏分支保持 blocked。原始答复见 `evidence/T90/20261207-172116/prompt-20261207-174539-lock-signal.json` 和同名 `.txt`。
-- Computer Use 复试：2026-12-07 已再次遇到 DaSheng 窗口 screenshot unavailable、AX 仅有应用 About/Settings 菜单、SystemUIServer 两次 timeoutReached；没有打开历史、重跑、确认或锁屏。证据见 `evidence/T90/20261207-172116/record.json`。
-- 本次现场进展（2026-12-07 18:14–18:26，Asia/Shanghai）：Computer Use 成功从“窗口 > 会话历史”打开历史；卡片显示 R3、动作=锁屏、前序音量=30%。重跑后 HUD 显示前序音量步骤成功、锁屏待确认。系统设置声音页读取输出音量 30%、未静音；18:32:12 `.venv` 只读探针显示安全输入=false、锁屏状态=unknown、控制台会话=true、麦克风未占用、Wi-Fi en0=on、输出音量30%且未静音。截图作为聊天附件引用，API 无本地导出能力。
-- 本次实时现场结果：产品负责人在 `live-lock` 弹窗报告说“确认执行”未锁屏，随后单独说“锁屏”只得到识别提示；弹窗从 18:18:09 到 18:22:33 才提交，HUD 已显示确认超时自动取消。T91 当前 UX 草案窗口为 15 秒，故未证明语音是在有效多步卡片窗口内确认；没有真实锁屏，T90 仍未通过。单句锁屏仅识别符合当前授权边界，不据此新增单步执行能力。弹窗与步骤记录见 `evidence/T90/20261207-172116/record.json` 和 `prompt-20261207-182233-live-lock.json`。
-- 本轮现场进展（2026-12-07 20:13–20:20，Asia/Shanghai）：20:13 探针为安全输入=false、锁屏 `unknown`、控制台会话=true、麦克风未占用、输出音量30%且未静音。Computer Use 启动已构建 App，打开会话历史并定位“音量调到30%，锁屏”计划，卡片第2步显示 R3/动作=锁屏；截图为聊天附件。产品负责人在 `live-lock-retry-2` 弹窗于20:17:06选择继续；之后新 HUD 显示音量30%成功，R3锁屏步骤待执行并自动超时取消。负责人报告体验约10秒、尚未读完提示；没有形成可证明的实时确认，也没有锁屏。20:20:22 探针仍为音量30%、麦克风未占用、安全输入=false、锁屏`unknown`。确认窗口代码常量 `orchestration.py:15` 为15秒，UX/F-24 草案也为15秒；本地引擎事件日志无记录，无法精确测出本次实际边界。此次未改阈值、未重试过期卡片。证据追加至 `evidence/T90/20261207-172116/record.json`。
-- 本轮现场进展（2026-12-07 20:45–20:56，Asia/Shanghai）：20:45只读探针为安全输入=false、锁屏`unknown`、前台会话true、麦克风未占用、en0=on、音量30%未静音；目标 App 中麦克风与语音识别均显示已授权。Computer Use 从最新历史行重跑新计划，HUD显示音量30%成功及 R3 锁屏待确认；截图时剩余8秒。负责人现场报告说“停”后 HUD 显示空闲，随后说“确认执行”无效。本次没有有效确认或锁屏；20:56:18探针仍为安全输入=false、麦克风未占用、音量30%，锁屏`unknown`。引擎状态日志为空，不能证明停播至录音的精确时序。记录：[evidence/T90/20261207-204520/record.json](../evidence/T90/20261207-204520/record.json)，截图为当前聊天附件。
-- 本轮新构建现场（2026-12-07 21:20–21:35，Asia/Shanghai）：负责人弹窗明确同意重建，旧 `.build/macos-app` 改名保留于 `.build/macos-app.previous-20261207-211908`。新 App 构建和 `verify_macos_app.sh` 均退出0；Bundle SHA-256 `e4a145d9c5807ec02176605d7ed05593e10f69bcc97c71b4b4c155c5f033a379`，设备 MacBookAir10,1 / arm64 / macOS 26.5.1。Computer Use 打开历史并重跑两步计划，HUD 显示音量30%成功、R3/锁屏待确认、剩余10秒；卡片随后消失，HUD 回到空闲并显示缺少 `LLM_API_KEY`。负责人本轮聊天报告仍无法打断正在播报的回答；未记录实时确认、锁屏或登录画面，不能判通过。完整记录：[evidence/T90/20261207-212228/record.json](../evidence/T90/20261207-212228/record.json)，构建核验：[build-verification.md](../evidence/T90/20261207-212228/build-verification.md)，授权答复：[重建授权记录](../evidence/T90/20261207-211908/prompt-20261207-212014-rebuild-app-approval.json)。
-- 当前等待：T90/T91 现场链路保持 `WAITING_USER`：负责人报告仍无法打断播报；本轮 App 未复现可中断的普通回答，且 HUD 显示缺少 `LLM_API_KEY`。先由后续开发定位/恢复可重复语音回答与中断行为，再单独弹窗引导负责人实时确认；只有实际锁屏并由 Computer Use 看见锁屏/登录画面才算现场通过。不得自动重锁或用 `unknown` 代替截图。F-24 冻结来源/六方签字及 T91 真实倒计时边界仍缺。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`tests/test_fastpath.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、Computer Use 新构建 App 卡片现场检查、`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`。
-
-<a id="t93"></a>
-
-### T93 实现 R2/R3 独立审计日志 · 修改时间 2026-12-07 21:12:05（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-RISK-08
-- 范围：对每个 R2/R3 步骤记录时间、原始转写、规范化转写、意图、风险、关键参数、确认来源、执行状态和结果；使用本地仅当前用户可读写文件。
-- 明确不做：不记录录音、剪贴板正文、密钥、未脱敏屏幕文本或其他无关会话；不提供可把敏感值写进日志的通用字段。
-- 直接前置：T90。
-- 写入路径：`risk_audit.py`、`app_engine.py`、`orchestration.py`、`permissions.py`、`tests/test_risk_audit.py`、`tests/test_app_engine.py`、`tests/test_permissions.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 验证入口：定向测试、日志权限和异常写失败测试、`make test`。
-- 实现进展：使用私有目录 `Application Support/DaSheng/audit/` 和 `0600` JSONL；记录请求确认、确认来源与转写、动作前后及失败/超时；已知敏感值经共用脱敏；审计写入失败会阻止执行器进入高风险动作。中文相邻 API Key 的脱敏回归已修。
-- 自动回归：当前代码完整 `make test` 于 2026-12-07 21:09:50–21:09:51 通过：Python 393 项、900 个子用例，Swift 35 项。
-- 当前缺口：需在真实 T90 链路核对记录字段；T90 已完成规则和证据口径裁决，仍等待卡片可见性、真实语音与现场锁屏验收。
-- Tag：完成后创建 `task-t93-risk-audit-log`。
-
-
 
 
 

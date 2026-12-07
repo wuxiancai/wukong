@@ -25,6 +25,7 @@ import barge_in
 import fastpath
 import permissions
 from orchestration import render_confirmation_summary
+import risk_audit
 
 
 EVENT_STREAM: TextIO = sys.stdout
@@ -41,10 +42,12 @@ _original_orchestration_executor = main.orchestration_executor
 _original_existing_action_executor = main.ExistingActionExecutor
 _original_permission_runner_class = permissions.NativePermissionRunner
 _original_append_asr_observation = main.append_asr_observation
+_original_continue_plan_session = main.continue_plan_session
 ACCEPTANCE_EVENT_FIELDS = {
     "state": ("value",),
     "recording": ("active",),
     "confirmation_required": ("index", "risk", "timeout_seconds"),
+    "confirmation_cancelled": ("index",),
     "confirmation_expired": ("index",),
     "action_started": ("index", "risk"),
     "action_finished": ("index", "risk", "status"),
@@ -117,7 +120,10 @@ def _write_acceptance_event(event_type: str, fields: dict[str, Any]) -> None:
         **safe_fields,
     }
     try:
-        descriptor = os.open(log_path, os.O_WRONLY | os.O_APPEND)
+        descriptor = os.open(
+            log_path,
+            os.O_WRONLY | os.O_APPEND,
+        )
         try:
             os.fchmod(descriptor, 0o600)
             os.write(
@@ -127,7 +133,10 @@ def _write_acceptance_event(event_type: str, fields: dict[str, Any]) -> None:
         finally:
             os.close(descriptor)
     except OSError as error:
-        _real_print(f"验收状态日志写入失败：{error}", file=ERROR_STREAM)
+        _real_print(
+            f"验收状态日志写入失败：{error}",
+            file=ERROR_STREAM,
+        )
 
 
 def microphone_level(indata: Any) -> float:
@@ -226,6 +235,9 @@ class HeadlessEngine:
         self._turn_started = 0.0
         self._current_transcript = ""
         self._current_intent: dict[str, Any] | None = None
+        self._active_confirmation_source = "unknown"
+        self._risk_audit_ids: dict[int, str] = {}
+        self._risk_audit_contexts: dict[int, dict[str, str]] = {}
         self._current_reply = ""
         self._speech_rate = 1.0
         self._cloud_consent = False
@@ -278,12 +290,57 @@ class HeadlessEngine:
         main.speak_text = self._speak_text
         main.match_intent = self._match_intent
         main.orchestration_executor = self._orchestration_executor
+        main.continue_plan_session = self._continue_plan_session
         main.ExistingActionExecutor = self._existing_action_executor
         main.append_asr_observation = self._append_asr_observation
         builtins.print = self._silent_print
 
     def _dispatch(self, command: EngineCommand) -> bool:
         command_type = command.command_type
+        if command_type == "expire_confirmation":
+            session = self._session_state.pending_orchestration
+            token = command.payload.get("token")
+            if (
+                session is None
+                or session.pending_kind != "confirm"
+                or not isinstance(token, str)
+                or token != session.confirmation_token
+            ):
+                return True
+            deadline = session.confirmation_deadline
+            if deadline is None:
+                return True
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                self._emit_confirmation_required(session, remaining)
+                return True
+            step = session.plan.steps[session.pending_step_index - 1]
+            if step.risk in {"R2", "R3"}:
+                self._append_risk_audit(
+                    step,
+                    session,
+                    event="confirmation_resolved",
+                    source="pending",
+                    status="expired",
+                    result="确认超时，待执行步骤未执行",
+                )
+            self._session_state.pending_orchestration = None
+            emit_event(
+                "action_finished",
+                index=step.index,
+                description=step.description,
+                risk=step.risk,
+                status="cancelled",
+                message="确认超时，待执行步骤未执行",
+            )
+            emit_event(
+                "confirmation_expired",
+                index=step.index,
+                token=token,
+                message="确认超时，待执行步骤已自动取消",
+            )
+            return True
+
         if command_type in {
             "start_recording",
             "stop_recording",
@@ -717,6 +774,7 @@ class HeadlessEngine:
         self._session_state.confirmation_source = (
             self._pending_confirmation_source
         )
+        self._active_confirmation_source = self._pending_confirmation_source
         self._session_state.confirmation_token = (
             self._pending_confirmation_token
         )
@@ -773,15 +831,27 @@ class HeadlessEngine:
                 pending_step_index=session.pending_step_index,
             )
             if session.pending_kind == "confirm":
-                step = session.plan.steps[session.pending_step_index - 1]
-                emit_event(
-                    "confirmation_required",
-                    index=session.pending_step_index,
-                    risk=step.risk,
-                    token=session.confirmation_token,
-                    summary=render_confirmation_summary(step),
-                    message=progress.message,
+                if session.pending_step_index is not None:
+                    step = session.plan.steps[session.pending_step_index - 1]
+                    if step.risk in {"R2", "R3"}:
+                        self._risk_audit_ids[step.index] = risk_audit.new_audit_id()
+                        self._risk_audit_contexts.pop(step.index, None)
+                        self._risk_context(step, session)
+                        self._append_risk_audit(
+                            step,
+                            session,
+                            event="confirmation_requested",
+                            source="pending",
+                            status="waiting_confirmation",
+                            result="待产品负责人确认",
+                        )
+                remaining = max(
+                    0.0,
+                    session.confirmation_deadline - time.monotonic()
+                    if session.confirmation_deadline is not None
+                    else 0.0,
                 )
+                self._emit_confirmation_required(session, remaining)
         if progress.undo_snapshots:
             emit_event(
                 "undo_available",
@@ -789,18 +859,58 @@ class HeadlessEngine:
             )
         _original_present_orchestration(progress, state, label=label)
 
+    @staticmethod
+    def _emit_confirmation_required(session: Any, remaining: float) -> None:
+        if session.pending_step_index is None:
+            return
+        step = session.plan.steps[session.pending_step_index - 1]
+        emit_event(
+            "confirmation_required",
+            index=session.pending_step_index,
+            risk=step.risk,
+            token=session.confirmation_token,
+            summary=render_confirmation_summary(step, session.completed),
+            timeout_seconds=round(max(0.0, remaining), 3),
+            message=(
+                f"{step.description}，风险 {step.risk}；"
+                f"{render_confirmation_summary(step, session.completed)}。"
+                "请在30秒内说“确认执行”，否则自动取消。"
+            ),
+        )
+
     def _speak_text(self, text: str, **kwargs: Any) -> None:
         emit_event("state", value="speaking")
+        interrupted = False
         try:
             if self.speech_enabled:
-                _original_speak_text(
+                interrupted = _original_speak_text(
                     text,
                     barge_in_helper=barge_in.BARGE_IN_HELPER,
                     rate=self._speech_rate,
                     **kwargs,
-                )
+                ) is True
         finally:
             emit_event("state", value="idle")
+
+        if not interrupted:
+            return
+        session = self._session_state.pending_orchestration
+        if (
+            session is not None
+            and session.pending_kind == "confirm"
+            and session.pending_step_index is not None
+            and 1 <= session.pending_step_index <= len(session.plan.steps)
+        ):
+            step = session.plan.steps[session.pending_step_index - 1]
+            emit_event(
+                "confirmation_cancelled",
+                index=step.index,
+                token=session.confirmation_token,
+                message="播报已打断，待确认任务和原倒计时已取消",
+            )
+            self._session_state.pending_orchestration = None
+        # “停”只结束朗读；随后继续监听，不把该词当成确认或新指令。
+        self._dispatch(EngineCommand("start_recording", None, {}))
 
     def _match_intent(self, text: str) -> Any:
         match = _original_match_intent(text)
@@ -815,10 +925,115 @@ class HeadlessEngine:
         return match
 
     def _existing_action_executor(self) -> Any:
-        return EventingExecutor(_original_existing_action_executor())
+        return EventingExecutor(
+            _original_existing_action_executor(),
+            audit_context=lambda step: self._risk_context(step),
+        )
 
     def _orchestration_executor(self, session: Any) -> Any:
-        return EventingExecutor(_original_orchestration_executor(session))
+        return EventingExecutor(
+            _original_orchestration_executor(session),
+            audit_context=lambda step: self._risk_context(step, session),
+        )
+
+    def _risk_context(self, step: Any, session: Any | None = None) -> dict[str, Any]:
+        audit_id = self._risk_audit_ids.setdefault(step.index, risk_audit.new_audit_id())
+        context = self._risk_audit_contexts.get(step.index)
+        if context is None:
+            completed = session.completed if session is not None else ()
+            context = {
+                "transcript": self._current_transcript,
+                "normalized_transcript": main.normalize_asr_text(
+                    self._current_transcript
+                ),
+                "intent": step.intent,
+                "key_parameters": render_confirmation_summary(step, completed),
+            }
+            self._risk_audit_contexts[step.index] = context
+        return {
+            **context,
+            "audit_id": audit_id,
+            "confirmation_source": self._active_confirmation_source,
+        }
+
+    def _append_risk_audit(
+        self,
+        step: Any,
+        session: Any | None,
+        *,
+        event: str,
+        source: str,
+        status: str,
+        result: str = "",
+        confirmation_transcript: str = "",
+    ) -> None:
+        context = self._risk_context(step, session)
+        risk_audit.append_event(
+            event=event,
+            audit_id=context["audit_id"],
+            step_index=step.index,
+            transcript=context["transcript"],
+            normalized_transcript=context["normalized_transcript"],
+            intent=context["intent"],
+            risk=step.risk,
+            key_parameters=context["key_parameters"],
+            confirmation_source=source,
+            status=status,
+            result=result,
+            confirmation_transcript=confirmation_transcript,
+        )
+
+    def _continue_plan_session(
+        self,
+        session: Any,
+        text: str,
+        executor: Any,
+        **options: Any,
+    ) -> Any:
+        step = (
+            session.plan.steps[session.pending_step_index - 1]
+            if session.pending_step_index is not None
+            else None
+        )
+        source = options.get("confirmation_source", "unknown")
+        previous_source = self._active_confirmation_source
+        was_confirmation = session.pending_kind == "confirm"
+        self._active_confirmation_source = (
+            source if isinstance(source, str) else "unknown"
+        )
+        if step is not None and was_confirmation and step.risk in {"R2", "R3"}:
+            self._append_risk_audit(
+                step,
+                session,
+                event="confirmation_response_received",
+                source=self._active_confirmation_source,
+                status="response_received",
+                result="确认判定前记录",
+                confirmation_transcript=self._current_transcript or text,
+            )
+        try:
+            progress = _original_continue_plan_session(
+                session,
+                text,
+                executor,
+                **options,
+            )
+            if step is not None and was_confirmation and step.risk in {"R2", "R3"}:
+                accepted = any(
+                    item.step.index == step.index for item in progress.completed
+                )
+                self._append_risk_audit(
+                    step,
+                    session,
+                    event="confirmation_resolved",
+                    source=self._active_confirmation_source,
+                    status="accepted" if accepted else "rejected_or_cancelled",
+                    result=progress.message,
+                    confirmation_transcript=self._current_transcript or text,
+                )
+            return progress
+        finally:
+            self._active_confirmation_source = previous_source
 
     def _emit_turn_completed(self) -> None:
         if not self._current_transcript and not self._current_reply:
@@ -853,12 +1068,35 @@ class HeadlessEngine:
 
 
 class EventingExecutor:
-    """包装现有执行器，仅发送步骤事件。"""
+    """包装执行器；R2/R3 先持久化审计起始记录，再进入动作。"""
 
-    def __init__(self, inner: Any) -> None:
+    def __init__(self, inner: Any, audit_context: Any | None = None) -> None:
         self.inner = inner
+        self.audit_context = audit_context
+
+    def _audit(self, step: Any, *, event: str, status: str, result: str = "") -> None:
+        if step.risk not in {"R2", "R3"}:
+            return
+        context = self.audit_context(step) if self.audit_context else {}
+        risk_audit.append_event(
+            event=event,
+            audit_id=context.get("audit_id") or risk_audit.new_audit_id(),
+            step_index=step.index,
+            transcript=context.get("transcript", ""),
+            normalized_transcript=context.get("normalized_transcript", ""),
+            intent=context.get("intent", step.intent),
+            risk=step.risk,
+            key_parameters=context.get(
+                "key_parameters",
+                render_confirmation_summary(step),
+            ),
+            confirmation_source=context.get("confirmation_source", "unknown"),
+            status=status,
+            result=result,
+        )
 
     def __call__(self, step: Any, shared: Any) -> Any:
+        self._audit(step, event="action_started", status="running")
         emit_event(
             "action_started",
             index=step.index,
@@ -866,12 +1104,28 @@ class EventingExecutor:
             risk=step.risk,
             status="running",
         )
-        outcome = self.inner(step, shared)
+        try:
+            outcome = self.inner(step, shared)
+        except Exception:
+            self._audit(
+                step,
+                event="action_finished",
+                status="failure",
+                result="执行抛出异常",
+            )
+            raise
+        status = "success" if outcome.ok and outcome.validated else "failure"
+        self._audit(
+            step,
+            event="action_finished",
+            status=status,
+            result=outcome.message,
+        )
         emit_event(
             "action_finished",
             index=step.index,
             description=step.description,
-            status="success" if outcome.ok and outcome.validated else "failure",
+            status=status,
             message=outcome.message,
         )
         return outcome

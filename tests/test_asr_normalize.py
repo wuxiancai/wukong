@@ -120,6 +120,12 @@ class AsrNormalizeTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, prompt)
 
+    def test_prompt_hints_include_confirmation_and_stop_phrases(self) -> None:
+        prompt = asr_normalize.build_asr_prompt_hints()
+        for phrase in ("确认执行", "停", "停止", "停下", "暂停", "stop"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, prompt)
+
     def test_corrects_fuzzy_appearance_command_without_global_alias(self) -> None:
         for raw in ("打开生声模式", "打开 生声 模式"):
             with self.subTest(raw=raw):

@@ -1,6 +1,6 @@
 # DaSheng macOS App 架构
 
-最后更新：2026-12-07 13:35:59（Asia/Shanghai）
+最后更新：2026-12-07 16:42:49（Asia/Shanghai）
 
 ## 目标与边界
 
@@ -161,8 +161,9 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 - ASR 失败：保留错误状态，不删除用户历史中的上一轮结果。
 - 权限缺失：停止当前动作，不自动重复申请；提供对应系统设置入口。
 - 确认超时或界面关闭：取消未执行步骤，已完成步骤保留并显示。
-- 锁屏或安全输入：立即停止麦克风与听写，丢弃当前未完成录音；锁屏期间拒绝任何新指令。
-- `ExistingActionExecutor` 仅为 `sys.power` 的 `action=lock` 发送固定 Control-Command-Q 快捷键并检查系统锁定状态；睡眠和关闭显示器仍未接入。
+- 安全输入：公开 `IsSecureEventInputEnabled()` 为 true 时停止麦克风与听写、丢弃当前未完成录音，并要求显式恢复。
+- 锁屏：公开探针目前返回 `unknown`；生产 `runtime-safety` 仍使用未列入 Apple 标准会话属性的 `CGSSessionScreenIsLocked` 键，因此不能宣称锁屏自动检测或拒执已由公开 API 验证。T92 锁屏分支保持 blocked。
+- `ExistingActionExecutor` 仅为 `sys.power` 的 `action=lock` 发送固定 Control-Command-Q 快捷键；执行结果只表示快捷键已发送，锁屏状态需现场核对。语音引擎在锁屏尝试后退出且不朗读，防止该会话继续采集；睡眠和关闭显示器仍未接入。
 - HUD 全屏或屏幕共享异常：按 SP-17 降级，允许菜单栏显示状态和手动隐藏。
 - 应用崩溃：下次启动读取本地历史，不恢复未确认的高风险动作。
 

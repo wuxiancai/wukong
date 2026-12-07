@@ -19,7 +19,7 @@ class FrozenParameterPromptTests(unittest.TestCase):
         row = prompt_renderer.load_parameter("F-24")
         body = prompt_renderer.render(row)
         self.assertIn("冻结值=待产品负责人确认", body)
-        self.assertIn("草案参考值=15 秒（草案/UX 基线；未经冻结）", body)
+        self.assertIn("草案参考值=30 秒（临时交互值/非冻结值/待签字）", body)
         self.assertIn("草案参考值不转为冻结值", body)
         for section in prompt_renderer.SECTION_LABELS:
             self.assertIn(section, body)

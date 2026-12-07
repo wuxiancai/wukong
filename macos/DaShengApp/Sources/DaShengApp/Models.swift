@@ -151,6 +151,7 @@ struct EngineEvent: Decodable, Equatable {
     let high: Double?
     let token: String?
     let reason: String?
+    let timeoutSeconds: Double?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -183,6 +184,7 @@ struct EngineEvent: Decodable, Equatable {
         case high
         case token
         case reason
+        case timeoutSeconds = "timeout_seconds"
     }
 }
 
@@ -212,6 +214,11 @@ struct ConfirmationState: Equatable {
     let message: String
     let risk: String
     let token: String
+    let expiresAt: Date
+
+    func remainingSeconds(at date: Date) -> Int {
+        max(0, Int(ceil(expiresAt.timeIntervalSince(date))))
+    }
 }
 
 enum HistoryRetention: String, CaseIterable, Codable, Identifiable {

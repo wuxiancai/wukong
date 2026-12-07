@@ -122,6 +122,23 @@ struct HUDView: View {
                         .multilineTextAlignment(.center)
                         .foregroundStyle(appearance.primaryColor)
                         .shadow(color: appearance.shadowColor, radius: 1.2)
+                    TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                        let remaining = confirmation.remainingSeconds(at: timeline.date)
+                        Text(
+                            language.text(
+                                "剩余确认时间：\(remaining) 秒（超时自动取消）",
+                                "\(remaining)s left · expires automatically"
+                            )
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(appearance.secondaryColor)
+                        .accessibilityLabel(
+                            language.text(
+                                "剩余确认时间：\(remaining) 秒，超时自动取消",
+                                "\(remaining) seconds remain; confirmation expires automatically"
+                            )
+                        )
+                    }
                     HStack {
                         Button(language.text("取消任务", "Cancel task"), role: .cancel) {
                             engine.cancelExecution()

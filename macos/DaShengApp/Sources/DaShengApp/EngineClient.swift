@@ -16,7 +16,13 @@ final class EngineClient: ObservableObject {
     @Published var isMuted = false
     @Published var autoHideDuringScreenShare = true
     @Published var actions: [HUDAction] = []
-    @Published var confirmation: ConfirmationState?
+    @Published var confirmation: ConfirmationState? {
+        didSet {
+            if let confirmation, oldValue != confirmation {
+                scheduleConfirmationTimeout(for: confirmation)
+            }
+        }
+    }
     @Published var undoAvailable = false
     @Published var volume: Double = 50
     @Published var speechRate: Double = 1.0
@@ -37,6 +43,9 @@ final class EngineClient: ObservableObject {
     private var outputBuffer = Data()
     private var errorBuffer = Data()
     private var shouldStop = false
+    private var confirmationTimeoutTask: Task<Void, Never>?
+    private var activeConfirmationToken: String?
+    private var activeConfirmationIndex: Int?
     private var currentIntent = "未识别"
     private var currentTranscript = ""
     private var undoHideTask: Task<Void, Never>?
@@ -238,10 +247,46 @@ final class EngineClient: ObservableObject {
             index: current.index,
             token: current.token
         )
+        clearConfirmationTimeout()
         confirmation = nil
     }
 
+    private func scheduleConfirmationTimeout(for current: ConfirmationState) {
+        confirmationTimeoutTask?.cancel()
+        activeConfirmationToken = current.token
+        activeConfirmationIndex = current.index
+        let delay = max(0, current.expiresAt.timeIntervalSinceNow)
+        let nanoseconds = UInt64(delay * 1_000_000_000)
+        confirmationTimeoutTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled,
+                  let self,
+                  self.activeConfirmationToken == current.token else {
+                return
+            }
+            self.expireConfirmation(current)
+        }
+    }
+
+    private func expireConfirmation(_ current: ConfirmationState) {
+        guard activeConfirmationToken == current.token else {
+            return
+        }
+        send(type: "expire_confirmation", token: current.token)
+        errorMessage = "确认超时，待执行步骤已自动取消"
+        clearConfirmationTimeout()
+        confirmation = nil
+    }
+
+    private func clearConfirmationTimeout() {
+        confirmationTimeoutTask?.cancel()
+        confirmationTimeoutTask = nil
+        activeConfirmationToken = nil
+        activeConfirmationIndex = nil
+    }
+
     func cancelExecution() {
+        clearConfirmationTimeout()
         submit("取消任务")
         confirmation = nil
     }
@@ -252,6 +297,7 @@ final class EngineClient: ObservableObject {
     }
 
     func rerun(_ transcript: String) {
+        clearConfirmationTimeout()
         actions = []
         confirmation = nil
         undoAvailable = false
@@ -389,6 +435,9 @@ final class EngineClient: ObservableObject {
                 )
             }
         case "action_started":
+            if event.index == activeConfirmationIndex {
+                clearConfirmationTimeout()
+            }
             updateAction(
                 index: event.index,
                 description: event.description,
@@ -413,9 +462,37 @@ final class EngineClient: ObservableObject {
                     index: index,
                     message: event.message ?? "高风险操作等待确认",
                     risk: event.risk ?? "R2",
-                    token: event.token ?? ""
+                    token: event.token ?? "",
+                    expiresAt: Date().addingTimeInterval(
+                        max(0, event.timeoutSeconds ?? 30)
+                    )
                 )
             }
+        case "confirmation_expired":
+            if activeConfirmationToken == event.token {
+                clearConfirmationTimeout()
+            }
+            if confirmation?.token == event.token {
+                confirmation = nil
+            }
+            errorMessage = event.message ?? "确认超时，待执行步骤已自动取消"
+        case "confirmation_cancelled":
+            if activeConfirmationToken == event.token {
+                clearConfirmationTimeout()
+            }
+            if confirmation?.token == event.token {
+                confirmation = nil
+            }
+            if let index = event.index {
+                updateAction(
+                    index: index,
+                    description: actions.first(where: { $0.id == index })?.description ?? "待确认动作",
+                    risk: actions.first(where: { $0.id == index })?.risk ?? "R3",
+                    status: "cancelled",
+                    message: event.message
+                )
+            }
+            errorMessage = event.message ?? "播报已打断，待确认任务已取消"
         case "safety_blocked", "safety_paused":
             status = .paused
             microphoneActive = false
