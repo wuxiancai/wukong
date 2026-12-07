@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-08 00:14:24（Asia/Shanghai）
+最后更新：2026-12-08 00:25:41（Asia/Shanghai）
 
 ## 记录边界
 
@@ -10,6 +10,7 @@
 
 - 最近完整回归：`make test`，2026-12-08 00:14:24（Asia/Shanghai）。
 - 结果：Python 410 项测试通过，910 个子用例通过；Swift Package 36 项测试通过。
+- 本机构建：`.build/macos-app/DaSheng.app` Bundle SHA-256 为 `2fcb3c26a577ef3796dd55fcc8740c3daa26f856bf1d4c7f88129f5a37f9e047`；自用 ZIP SHA-256 为 `6d4fd9864081d2f21054d9f3818572e06611b989084a5e0f6e42697b00898076`，大小 `464,030,077` 字节。
 - 批次状态：当前代码完整 `make test` 已通过；新的 `.build/macos-app/DaSheng.app` 已重建并通过签名、Info.plist、资源与 Whisper 转写核验。旧构建保留于 `.build/macos-app.previous-20261207-211908`；本机 ZIP 仍是旧代码版本，批次收口前需刷新。当前 App 的现场 HUD 显示缺少 `LLM_API_KEY`，因此本轮未形成可重复的语音回答验收。新构建细节见 `evidence/T90/20261207-212228/build-verification.md`。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。

@@ -43,6 +43,22 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t122"></a>
+
+### T122 刷新最新安全修复后的本机自用包 · 修改时间 2026-12-08 00:25:41（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T90/T91/T93/T105 完成后的本机构建产物刷新）
+- 范围：从最新代码和已验收 App 重建本机自用 ZIP，严格验证 App 签名、ZIP 完整性、压缩包内 App 签名、执行文件/HUD 资源一致性和 SHA-256，并刷新分发报告。
+- 明确不做：不启用 Developer ID、不公证、不改变产品功能、不把旧包继续当当前产物。
+- 直接前置：T90、T91、T93、T105。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make test`、`scripts/verify_macos_app.sh`、`make package-local`、`unzip -t`、压缩包 App 的 `codesign --verify --deep --strict`、`shasum -a 256 -c`、ZIP 内执行文件与 HUD 资源哈希比对。
+- 验证结果：完整 `make test` 通过 Python 410 项、910 个子用例，Swift 36 项。`make package-local` 成功；`unzip -t` 无错误；SHA 清单校验 OK；解包后的 App 严格签名验证通过；ZIP 内外可执行文件 SHA-256 均为 `bdfcd7589fb36495c75c24445f6585afdb43474986680fb4793feaaa9b6cba7e`；HUD 配置 SHA-256 均为 `b8b225b8aeee07be1e20d98dca8e1853ff58575fea77bf9e2f8bc516c05528ac`。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip`，大小 `464,030,077` 字节；SHA-256 `6d4fd9864081d2f21054d9f3818572e06611b989084a5e0f6e42697b00898076`。App Bundle SHA-256 `2fcb3c26a577ef3796dd55fcc8740c3daa26f856bf1d4c7f88129f5a37f9e047`。
+- Tag：`task-t122-refresh-local-package`
+- 完成时间：2026-12-08 00:25:41（Asia/Shanghai）
+
 <a id="t105"></a>
 
 ### T105 Wi-Fi 开关与重启安全子集 · 修改时间 2026-12-08 00:12:34（Asia/Shanghai）
