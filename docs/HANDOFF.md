@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 08:48:51（Asia/Shanghai）
+最后更新：2026-12-07 09:33:04（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -21,7 +21,8 @@
 - 当前隐私门槛新增 T111 供应商不训练证据和 T112 全本地问答产品决定，详细步骤只查 [WAITING_USER.md](WAITING_USER.md)。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 下一步：当前没有依赖已满足的自动开发项；先集中完成 T90/T92/T95–T99/T104/T105 的现场验收，T90 通过后再启动 T91/T93。
+- 当前任务：T118 已完成等待清单与任务台账对齐，机械回归纳入 `make test`。
+- 下一步：按 [WAITING_USER.md](WAITING_USER.md) 从 T113 开始现场验收，不设置自动等待时限。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

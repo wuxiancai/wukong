@@ -36,9 +36,25 @@ T114 快路径覆盖与误触发基线
 T115 麦克风占用检测与让出
 T116 HUD 改为普通窗口层级
 T117 HUD 文字背景自适应
+T118 WAITING_USER 清单与任务台账对齐
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t118"></a>
+
+### T118 WAITING_USER 清单与任务台账对齐 · 修改时间 2026-12-07 09:33:04（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（等待清单与任务台账的一致性治理）
+- 范围：补回 `WAITING_USER.md` 漏掉的 T51/T84，并增加机械回归，保证任务台账中的所有 `WAITING_USER` 都出现在清单中，清单不再保留非等待任务。
+- 明确不做：不改变 T51/T84 的技术结论、验收证据或等待条件，不推进任何产品能力，不修改用户已有未提交文件。
+- 直接前置：无；处理恢复开发时发现的当前文档漂移。
+- 写入路径：`tests/test_waiting_user_inventory.py`、`docs/WAITING_USER.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：定向等待清单回归、`make test`、USS `check-state.py docs`、`git diff --check`。
+- 验证结果：定向回归在修复前失败并指出 `WAITING_USER.md` 漏掉 T51/T84；补回明确任务标识后通过。`make test` 通过 Python 354 项及 893 个子用例、Swift 33 项测试；等待清单与台账双向集合一致。
+- Tag：`task-t118-waiting-user-inventory`
+- 完成时间：2026-12-07 09:33:04（Asia/Shanghai）
 
 <a id="t117"></a>
 
