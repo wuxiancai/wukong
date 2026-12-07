@@ -357,6 +357,33 @@ class AcceptanceEvidenceTests(unittest.TestCase):
             [str(self.record_path.parent / "prompt.json"), str(self.record_path.parent / "prompt.txt")],
         )
 
+    def test_collect_owner_prompt_passes_project_relative_evidence_directory(self) -> None:
+        body_path = self.root / "docs" / "acceptance-prompts" / "node.md"
+        body_path.parent.mkdir(parents=True)
+        body_path.write_text("body", encoding="utf-8")
+        completed = types.SimpleNamespace(
+            stdout=json.dumps({"outcome": "continue"}),
+            stderr="",
+        )
+
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance.subprocess, "run", return_value=completed
+        ) as run:
+            acceptance.collect_owner_prompt(
+                self.record,
+                "node-one",
+                "Node One",
+                body_path,
+                self.record_path.parent,
+            )
+
+        command_args = run.call_args.args[0]
+        evidence_index = command_args.index("--evidence-dir") + 1
+        self.assertEqual(
+            command_args[evidence_index],
+            "evidence/T-test/20261207-120000",
+        )
+
     def test_add_step_rejects_missing_audit_schema_fields(self) -> None:
         with patch.object(acceptance, "ROOT", self.root), patch.object(
             acceptance, "EVIDENCE_ROOT", self.evidence_root

@@ -45,7 +45,7 @@ T120 WAITING_USER 批量验证流程
 
 <a id="t121"></a>
 
-### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 22:58:00（Asia/Shanghai）
+### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 23:04:05（Asia/Shanghai）
 
 - 状态：PASSED
 - PRD 需求：无直接对应（现场验收流程与证据记录工具）
@@ -57,10 +57,11 @@ T120 WAITING_USER 批量验证流程
 - 验证结果：原生弹窗不设超时、回车默认“中止”、带其他意见栏；答复同步写 JSON/TXT 和 `acceptance-events.jsonl`。验收记录和提示文件使用 `0700/0600`。状态机只允许 `running` 的当前节点写步，越序与停止后会拒绝写步并记录；pass 封存重新核对固定工作流的全部必验节点、实际观察、截图或本地截图引用、统一审计日志、Asia/Shanghai 时间戳和操作人，帮助、跳过、失败或中止的轮次只能封存为 blocked/fail。封存后记录只读；回写失败进入 `pending_writeback`，`retry-writeback` 可幂等补写且不改结论。
 - 复审证据：`audit/SEAM-AUDIT.md` 记录修复前 G1、D1、C1、C2；失败回归覆盖越序拒绝、停止后不可写、缺 schema 字段、提前/非 pass 工作流封存、缺操作人/证据、封存后只读和回写失败重试。修复前 3 个 pass 轮次经产品负责人 2026-12-07 22:54:53 选择 A，保留原文件并追加 `invalidated: 待复核` 与原因；裁决记录见 `evidence/T121/20261207-225127/record.json`。
 - 自动回归：T121 定向 21 项通过；完整 `make test` 于 2026-12-07 22:57:21 通过：Python 405 项、900 个子用例，Swift 35 项。`py_compile`、`step --help`、`retry-writeback --help` 与 `git diff --check` 通过。
+- 引导集成修复：首次真实启动 `guide` 时发现弹窗子进程收到绝对证据目录，而 `owner_prompt.sh` 只接受 `evidence/<task>/...` 相对路径，导致现场无法弹窗。新增失败回归 `test_collect_owner_prompt_passes_project_relative_evidence_directory`，改为传项目相对目录；重新跑 T121 定向 23 项通过，完整 `make test` 于 2026-12-07 23:03:56 通过：Python 408 项、902 个子用例，Swift 35 项。
 - 剩余边界：Computer Use 当前聊天截图不能导出为本地图片，按负责人已确认的聊天附件引用留证。T90/T91 的真实麦克风、R3 确认与锁屏仍是独立现场等待项，不能由本任务通过替代。
 - 最新现场记录：结果=pass；结束时间=2026-12-07T22:56:06+08:00；证据：[record.json](../evidence/T121/20261207-225127/record.json)。
-- Tag：`task-t121-owner-acceptance-evidence`（初版）；`task-t121-acceptance-integrity-fix`（复审修复）
-- 完成时间：2026-12-07 22:58:00（Asia/Shanghai）
+- Tag：`task-t121-owner-acceptance-evidence`（初版）；`task-t121-acceptance-integrity-fix`（复审修复）；`task-t121-prompt-path-integration`（真实引导集成修复）
+- 完成时间：2026-12-07 23:04:05（Asia/Shanghai）
 
 <a id="t91"></a>
 

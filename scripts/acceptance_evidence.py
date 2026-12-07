@@ -489,13 +489,14 @@ def collect_owner_prompt(
     body_path: Path,
     evidence_directory: Path,
 ) -> dict[str, object]:
+    relative_evidence_directory = evidence_directory.resolve().relative_to(ROOT.resolve())
     command_args = [
         str(ROOT / "scripts" / "owner_prompt.sh"),
         "--task-id", str(record["task_id"]),
         "--node-id", node_id,
         "--title", title,
         "--body-file", str(body_path),
-        "--evidence-dir", str(evidence_directory),
+        "--evidence-dir", relative_evidence_directory.as_posix(),
     ]
     completed = subprocess.run(command_args, capture_output=True, text=True, check=True)
     response = json.loads(completed.stdout)

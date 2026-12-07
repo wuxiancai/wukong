@@ -30,7 +30,7 @@
 
 - 当前任务：继续处理 [WAITING_USER.md](WAITING_USER.md) 中仍开放的验收项。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
-- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 407 项、902 个子用例，Swift 35 项。新 `.app` 已构建并通过独立校验；本机 ZIP 尚未按当前代码刷新。
+- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 408 项、902 个子用例，Swift 35 项。新 `.app` 已构建并通过独立校验；本机 ZIP 尚未按当前代码刷新。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - 前置：当前完整回归和构建核验见 [TEST-REPORT.md](TEST-REPORT.md)；产品负责人待处理节点只查 [WAITING_USER.md](WAITING_USER.md)。
 - WAITING_USER：T90/T91 的代码和自动回归已通过，新 App 构建/校验也通过。现场卡片曾显示 R3/锁屏/音量30%，之后回到空闲；负责人报告仍无法打断播报，当前 App HUD 显示缺少 `LLM_API_KEY`，本轮没有实时确认或锁屏。语音打断恢复后才继续真实验收；14.9/15秒现场边界和 F-24 冻结来源/签字仍缺。T111 已确认按量付费 `jarvis` Key 映射并获授权将本机模型改为 `qwen3.8-flash`；官方平台 API 不训练说明已核对，但账户合同适用范围和 Chat Completions 区域仍缺，FR-PRIV-08 未通过。T121 已修复步骤状态机、完整封存、统一审计 schema 与幂等回写，修复前 3 个 pass 轮次已按负责人决定保留并标记 `invalidated: 待复核`；Computer Use 聊天截图仍按附件引用保存。外部干净 Mac 仍需产品负责人提供环境；F-00–F-36、NFR/S 场景与六方签字仍待真实来源与负责人。
@@ -38,7 +38,7 @@
 - 下一步：完成 T121 收尾提交后，先只读核对现场 App、配置来源与 R3 最终授权链；再预检普通回答稳定生成和“停”打断。只有预检通过后才进入 T90/T91 现场步骤。保留新构建和旧构建备份。
 - 操作等待规则：需要产品负责人操作时，先播放提示音，再在当前回合显示无自动关闭时限的阻塞询问和详细步骤，收到实际回复后继续。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-07 23:00:20（Asia/Shanghai）
+- 修改时间：2026-12-07 23:04:05（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 
