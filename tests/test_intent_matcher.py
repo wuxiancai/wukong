@@ -104,6 +104,22 @@ class IntentMatcherTest(unittest.TestCase):
         self.assertEqual(match.intent, "text.dictate")
         self.assertEqual(match.slots["content"], "打开 Safari 然后搜索天气")
 
+    def test_dictation_mode_control_commands_are_not_passthrough_text(self) -> None:
+        cases = {
+            "删掉上一句": "text.edit.delete",
+            "撤销": "text.edit.undo",
+            "重复上一句": "text.edit.repeat",
+        }
+        for utterance, expected_intent in cases.items():
+            with self.subTest(utterance=utterance):
+                match = intent_matcher.match_intent(
+                    utterance,
+                    {"mode": "dictate"},
+                )
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, expected_intent)
+
     def test_repeat_last_dictation_has_its_own_r1_intent(self) -> None:
         for utterance in (
             "重复上一句",

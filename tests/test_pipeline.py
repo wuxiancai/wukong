@@ -348,6 +348,154 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once()
         self.assertIn("命中意图识别：text.dictate", output.getvalue())
 
+    def test_dictation_mode_starts_without_writing_text(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="开始听写"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertTrue(state.dictation_mode)
+        self.permission_command.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已进入口述模式，说“退出口述”结束")
+
+    def test_dictation_mode_writes_raw_transcript_without_llm_or_alias(self) -> None:
+        transcript = "打开 Safari 然后搜索天气"
+        state = main.SessionState(dictation_mode=True)
+        correction = main.CommandCorrection(
+            original_text=transcript,
+            canonical_text="打开终端",
+            candidate="打开终端",
+            confidence="low",
+            reason="fixture",
+        )
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已写入当前选中位置",
+            speech_text="已写入当前选中位置",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value=transcript),
+            patch.object(main, "correct_command_text", return_value=correction),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        intent_match = self.permission_command.call_args.args[1]
+        self.assertEqual(intent_match.intent, "text.dictate")
+        self.assertEqual(intent_match.slots["content"], transcript)
+        self.alias_resolver.assert_not_called()
+        self.assertEqual(state.last_inserted_text, transcript)
+        chat.assert_not_called()
+        speak.assert_called_once_with("已写入当前选中位置")
+
+    def test_dictation_mode_punctuation_uses_existing_r038_mapping(self) -> None:
+        state = main.SessionState(dictation_mode=True)
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已写入当前选中位置",
+            speech_text="已写入当前选中位置",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="逗号"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        intent_match = self.permission_command.call_args.args[1]
+        self.assertEqual(intent_match.intent, "text.dictate")
+        self.assertEqual(intent_match.rid, "R038")
+        self.assertEqual(intent_match.slots["content"], "，")
+        chat.assert_not_called()
+
+    def test_dictation_mode_delete_command_does_not_become_text(self) -> None:
+        state = main.SessionState(dictation_mode=True)
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已删除上一句",
+            speech_text="已删除上一句",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="删掉上一句"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        intent_match = self.permission_command.call_args.args[1]
+        self.assertEqual(intent_match.intent, "text.edit.delete")
+        self.assertEqual(intent_match.slots["unit"], "sentence")
+        chat.assert_not_called()
+
+    def test_dictation_mode_exit_restores_command_routing(self) -> None:
+        state = main.SessionState(dictation_mode=True)
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["退出口述", "现在几点"],
+            ),
+            patch.object(
+                main,
+                "handle_status_query",
+                return_value="现在是 10:00",
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+                main.run_voice_turn(state)
+
+        self.assertFalse(state.dictation_mode)
+        restored_match = self.permission_command.call_args.args[1]
+        self.assertEqual(restored_match.intent, "sys.status.query")
+        self.assertEqual(
+            speak.call_args_list,
+            [
+                call("已退出口述模式，恢复普通命令"),
+                call("现在是 10:00"),
+            ],
+        )
+        chat.assert_not_called()
+
     def test_unimplemented_intent_returns_recognition_notice_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 

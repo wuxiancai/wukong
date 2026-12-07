@@ -209,6 +209,7 @@ class SessionState:
     confirmation_step_index: int | None = None
     last_user_text: str | None = None
     last_inserted_text: str | None = None
+    dictation_mode: bool = False
 
 
 @dataclass(frozen=True)
@@ -1025,19 +1026,26 @@ def run_voice_turn(state: SessionState) -> bool:
     print(f"识别结果：{transcript}")
 
     correction = correct_command_text(transcript)
-    working_transcript = (
-        correction.canonical_text
-        if correction.confidence in {"exact", "high", "low"}
-        else transcript
-    )
-    intent_match = match_intent(working_transcript)
+    if state.dictation_mode:
+        working_transcript = transcript
+        intent_match = match_intent(
+            working_transcript,
+            {"mode": "dictate"},
+        )
+    else:
+        working_transcript = (
+            correction.canonical_text
+            if correction.confidence in {"exact", "high", "low"}
+            else transcript
+        )
+        intent_match = match_intent(working_transcript)
     if should_record_asr_observation(transcript, correction, intent_match):
         try:
             append_asr_observation(transcript, correction, intent_match)
         except OSError:
             print("ASR 观测日志写入失败，不影响本轮")
 
-    if correction.confidence == "low":
+    if not state.dictation_mode and correction.confidence == "low":
         print(
             f"ASR候选纠正：{correction.canonical_text}（低置信）"
         )
@@ -1047,18 +1055,23 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         respond(prompt, state, speaking_label="正在朗读确认提示...")
         return True
-    if correction.confidence == "high" and correction.canonical_text != transcript:
+    if (
+        not state.dictation_mode
+        and correction.confidence == "high"
+        and correction.canonical_text != transcript
+    ):
         print(f"ASR命令归一：{transcript} -> {correction.canonical_text}")
 
-    try:
-        alias_target = resolve_alias(working_transcript)
-    except AliasError:
-        alias_target = None
-        print("语音别名文件读取失败，继续使用普通命令")
-    if alias_target is not None:
-        print(f"命中语音别名：{working_transcript} -> {alias_target}")
-        working_transcript = alias_target
-        intent_match = match_intent(working_transcript)
+    if not state.dictation_mode:
+        try:
+            alias_target = resolve_alias(working_transcript)
+        except AliasError:
+            alias_target = None
+            print("语音别名文件读取失败，继续使用普通命令")
+        if alias_target is not None:
+            print(f"命中语音别名：{working_transcript} -> {alias_target}")
+            working_transcript = alias_target
+            intent_match = match_intent(working_transcript)
 
     if state.pending_orchestration is not None:
         confirmation_source = state.confirmation_source
@@ -1078,45 +1091,65 @@ def run_voice_turn(state: SessionState) -> bool:
         present_orchestration(progress, state, label="继续多步编排")
         return not _lock_was_attempted(progress)
 
-    detail_reply = handle_detail_followup(working_transcript, state)
-    if detail_reply is not None:
-        print("命中详细追问")
-        respond(
-            detail_reply,
-            state,
-            speaking_label="正在朗读详细回答...",
-        )
-        return True
-    state.last_user_text = None
+    if intent_match is not None and intent_match.intent == "text.dictate":
+        mode = intent_match.slots.get("mode")
+        if mode in {"on", "off"}:
+            state.dictation_mode = mode == "on"
+            message = (
+                "已进入口述模式，说“退出口述”结束"
+                if state.dictation_mode
+                else "已退出口述模式，恢复普通命令"
+            )
+            respond(
+                message,
+                state,
+                speaking_label="正在朗读口述模式提示...",
+            )
+            return True
 
-    read_aloud = handle_read_aloud_command(working_transcript, state)
-    if read_aloud.handled:
-        print("命中剪贴板朗读")
-        if read_aloud.message is not None:
-            print(f"助手回复：{read_aloud.message}")
-        if read_aloud.speech_text is not None:
-            print("正在朗读...")
-            speak_text(read_aloud.speech_text)
-        return True
+    if not state.dictation_mode:
+        detail_reply = handle_detail_followup(working_transcript, state)
+        if detail_reply is not None:
+            print("命中详细追问")
+            respond(
+                detail_reply,
+                state,
+                speaking_label="正在朗读详细回答...",
+            )
+            return True
+        state.last_user_text = None
 
-    was_silent = state.silent_mode
-    session_reply, should_exit = handle_session_command(working_transcript, state)
-    if should_exit:
-        print("已退出连续会话。")
-        return False
-    if session_reply is not None:
-        print("命中会话控制")
-        if not was_silent and state.silent_mode:
-            print("[静音模式] 已开启")
-        elif was_silent and not state.silent_mode:
-            print("[静音模式] 已关闭")
-        respond(
-            session_reply,
+        read_aloud = handle_read_aloud_command(working_transcript, state)
+        if read_aloud.handled:
+            print("命中剪贴板朗读")
+            if read_aloud.message is not None:
+                print(f"助手回复：{read_aloud.message}")
+            if read_aloud.speech_text is not None:
+                print("正在朗读...")
+                speak_text(read_aloud.speech_text)
+            return True
+
+        was_silent = state.silent_mode
+        session_reply, should_exit = handle_session_command(
+            working_transcript,
             state,
-            speaking_label="正在朗读会话提示...",
-            remember=False,
         )
-        return True
+        if should_exit:
+            print("已退出连续会话。")
+            return False
+        if session_reply is not None:
+            print("命中会话控制")
+            if not was_silent and state.silent_mode:
+                print("[静音模式] 已开启")
+            elif was_silent and not state.silent_mode:
+                print("[静音模式] 已关闭")
+            respond(
+                session_reply,
+                state,
+                speaking_label="正在朗读会话提示...",
+                remember=False,
+            )
+            return True
 
     try:
         appearance_reply = handle_appearance_command(intent_match)
