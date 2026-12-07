@@ -43,6 +43,22 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t111"></a>
+
+### T111 确认 LLM 供应商与模型的不训练策略 · 修改时间 2026-12-07 11:02:25（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-PRIV-08
+- 范围：确认当前 `maas.qianwenaiapi.com` 接口、账户和模型使用条款明确承诺不使用 API 输入输出训练模型，并保存可复核的供应商证据、账户套餐和查询日期。
+- 明确不做：不根据同品牌页面猜测账户级策略，不擅自更换供应商，不把“未用于训练”写成没有证据的代码常量。
+- 直接前置：T104。
+- 写入路径：`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`reports/provider-privacy.md`；完成后按证据可能需要 `.env.example`、README 或云端门禁代码。
+- 验证入口：供应商控制台或官方条款中的账户级“不用于训练”证据；接口域名、运营主体、账户套餐、模型、日期和适用区域一致。
+- 验证进展：已核对公开政策并写入 `reports/provider-privacy.md`。Model Studio 官方页面明确不将客户数据用于训练；但当前默认域名 `maas.qianwenaiapi.com` 不在 Model Studio 文档域名内，Qwen 消费服务条款反而允许未退出时使用内容训练。
+- 本轮确认：产品负责人口头表示“已确认当前账户不训练”，但无法提供条款 URL、套餐、控制台页面或证据摘要。随后在风险说明后明确选择保持云端问答开启并接受不确定性，因此不能标记通过。
+- 当前等待：补充账户级不训练证据，或切换到明确支持该策略的供应商/套餐，或永久关闭云端问答。
+- Tag：不创建，保持 `WAITING_USER`。
+
 <a id="t112"></a>
 
 ### T112 决定并实现全本地问答模式 · 修改时间 2026-12-07 10:54:53（Asia/Shanghai）
@@ -257,22 +273,6 @@ T120 WAITING_USER 批量验证流程
 - 产物：`make package-local` 重建 ZIP，`unzip -t` 无错误；当前 SHA-256 为 `90117a0ae3159bfd3ac69035e18fc684742c742925a977b361645379a34455fb`。
 - Tag：`task-t116-hud-normal-window-level`
 - 完成时间：2026-12-07 08:39:10（Asia/Shanghai）
-
-<a id="t111"></a>
-
-### T111 确认 LLM 供应商与模型的不训练策略 · 修改时间 2026-12-07 01:45:28（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-PRIV-08
-- 范围：确认当前 `maas.qianwenaiapi.com` 接口、账户和模型使用条款明确承诺不使用 API 输入输出训练模型，并保存可复核的供应商证据、账户套餐和查询日期。
-- 明确不做：不根据同品牌页面猜测账户级策略，不擅自更换供应商，不把“未用于训练”写成没有证据的代码常量。
-- 直接前置：T104。
-- 写入路径：`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`reports/provider-privacy.md`；完成后按证据可能需要 `.env.example`、README 或云端门禁代码。
-- 验证入口：供应商控制台或官方条款中的账户级“不用于训练”证据；接口域名、运营主体、账户套餐、模型、日期和适用区域一致。
-- 验证进展：已核对公开政策并写入 `reports/provider-privacy.md`。Model Studio 官方页面明确不将客户数据用于训练；但当前默认域名 `maas.qianwenaiapi.com` 不在 Model Studio 文档域名内，Qwen 消费服务条款反而允许未退出时使用内容训练。不能据此完成 FR-PRIV-08。
-- 当前等待：产品负责人需确认默认接口对应的实际运营主体/服务条款，并确认当前账户已关闭训练用途；若无法确认，改用一个明确支持“不用于训练”的接口/套餐，或保持云端问答永久关闭。
-- 解锁条件：确认不训练策略；若无法确认，产品负责人需选择支持该策略的供应商/套餐，或永久关闭云端问答。
-- Tag：不创建，保持 `WAITING_USER`。
 
 <a id="t114"></a>
 
