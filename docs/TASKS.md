@@ -41,6 +41,25 @@ T118 WAITING_USER 清单与任务台账对齐
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t96"></a>
+
+### T96 实现系统媒体播放控制 · 修改时间 2026-12-07 10:11:56（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-08
+- 范围：接入播放/暂停、上一首和下一首的固定系统媒体键；只接受固定动作枚举和固定 helper argv；播放/暂停只陈述“已发送媒体播放/暂停键”，不伪装成播放器绝对状态回读。
+- 明确不做：不读取媒体库、不控制系统音量以外的播放器内部状态、不下载或安装新依赖、不根据单次结果宣称当前必为播放或暂停。
+- 直接前置：无；复用现有 Accessibility helper 和风险分级。
+- 写入路径：`permissions.py`、`native/permission_helper.swift`、`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/prd_v1.0.md`、`reports/distribution.md`。
+- 验证入口：helper 编译、非法动作实测、定向 Python 测试、`make test`、真实媒体播放状态与语音命令验收。
+- 验证进展：helper 编译通过；非法动作实测返回 `INVALID_MEDIA_ACTION` 且未发送媒体键；play/pause 映射固定播放键，next/prev 映射固定媒体键；权限缺失返回可执行的辅助功能授权提示。
+- 真实验收：产品负责人先在媒体 App 播放至少 3 首的列表，再用真实麦克风依次执行“暂停播放”“继续播放”“下一首”“上一首”；每次都通过 Option+Space 启停录音，并确认回复与播放器实际状态/曲目变化一致，最终选择“四项都通过”。
+- 最终核验：DaSheng 回到空闲，未继续占用麦克风。
+- 自动回归：当前 `make test` 通过 Python 355 项及 893 个子用例、Swift 33 项测试。
+- 产物验证：`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh` 通过；`make package-local` 重建 ZIP，`unzip -t` 无错误；SHA-256 为 `aaf9e22e8a203264da275154fab6f1aa52bbf75bcf36b9f7f08d0a52dc0d8dce`，大小为 `463,650,469` 字节。
+- Tag：`task-t96-media-controls`
+- 完成时间：2026-12-07 10:11:56（Asia/Shanghai）
+
 <a id="t95"></a>
 
 ### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 09:53:16（Asia/Shanghai）
@@ -450,24 +469,6 @@ T118 WAITING_USER 清单与任务台账对齐
 - 当前等待：产品负责人需要真实执行并检查：当前窗口截图到剪贴板、全屏保存到桌面、拖选区域后保存、按 Esc 取消选区不产生文件；同时确认屏幕录制权限撤销后的中文降级。
 - Tag：不创建，保持 `WAITING_USER`。
 - 证据：`permissions.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`make test`。
-
-<a id="t96"></a>
-
-### T96 实现系统媒体播放控制 · 修改时间 2026-12-07 00:42:46（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-08
-- 范围：接入播放/暂停、上一首和下一首的固定系统媒体键；只接受固定动作枚举和固定 helper argv；播放/暂停只陈述“已发送媒体播放/暂停键”，不伪装成播放器绝对状态回读。
-- 明确不做：不读取媒体库、不控制系统音量以外的播放器内部状态、不下载或安装新依赖、不根据单次结果宣称当前必为播放或暂停。
-- 直接前置：无；复用现有 Accessibility helper 和风险分级。
-- 写入路径：`permissions.py`、`native/permission_helper.swift`、`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
-- 验证入口：helper 编译、非法动作实测、定向 Python 测试、`make test`。
-- 验证进展：helper 编译通过；非法动作实测返回 `INVALID_MEDIA_ACTION` 且未发送媒体键；play/pause 映射固定播放键，next/prev 映射固定媒体键；权限缺失返回可执行的辅助功能授权提示。
-- 实现提交：`c8439f4`
-- 验证结果：媒体定向测试 5 项及 4 个子用例通过；`make test` 通过 Python 312 项及 875 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
-- 当前等待：产品负责人需要在正在播放的媒体中分别验证播放/暂停、上一首、下一首；播放/暂停每次会切换状态，因此验收时必须记录执行前后状态，不能仅凭回复判断。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`native/permission_helper.swift`、`permissions.py`、`fastpath.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、实际非法动作输出、`make test`。
 
 <a id="t92"></a>
 
