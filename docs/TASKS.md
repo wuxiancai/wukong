@@ -34,9 +34,28 @@ T112 全本地问答模式决策
 T113 活动态全局 Esc 中止
 T114 快路径覆盖与误触发基线
 T115 麦克风占用检测与让出
+T116 HUD 改为普通窗口层级
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t116"></a>
+
+### T116 将 HUD 改为非置顶的普通窗口 · 修改时间 2026-12-07 08:39:10（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01、FR-UI-09、FR-UI-10
+- 范围：把 HUD 从 `.floating` 普通化到 `.normal`，关闭 `isFloatingPanel`；其他 App 激活后可盖住 HUD，同时保留非激活面板、拖动、位置记忆、屏幕共享自动隐藏和菜单栏重新显示能力。
+- 明确不做：不改变 HUD 视觉、不改变语音/engine 协议、不移除屏幕共享自动隐藏、不新增置顶开关。
+- 直接前置：无；用户明确要求 HUD 不再永远遮挡其他 App。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HUDController.swift`、`macos/DaShengApp/Sources/DaShengApp/DaShengApp.swift`、Swift 测试、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/distribution.md`。
+- 验证入口：`swift test` 的 HUD 层级/非激活测试、`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、Computer Use 切换其他 App 后观察、`make package-local`。
+- 验证结果：HUD 面板改为 `level = .normal`、`isFloatingPanel = false`；原有非激活、无阴影、非 key/main、可拖动和屏幕共享测试保持通过。菜单栏“显示 HUD”改为显式 `show()`，已显示但被其他 App 覆盖时会重新带到前台。
+- 自动回归：`swift test --filter ProtocolTests.testHUDPanelIsBorderlessNonactivatingAndNonkey` 通过；`make test` 通过 Python 353 项及 893 个子用例、Swift 31 项测试；`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh` 通过。
+- Computer Use 限制：现场 CUA 连续超时，未能完成跨 App 截图观察；窗口层级由 AppKit 断言直接验证，未改变 HUD 内容或事件协议。
+- 产物：`make package-local` 重建 ZIP，`unzip -t` 无错误；当前 SHA-256 为 `90117a0ae3159bfd3ac69035e18fc684742c742925a977b361645379a34455fb`。
+- Tag：`task-t116-hud-normal-window-level`
+- 完成时间：2026-12-07 08:39:10（Asia/Shanghai）
 
 <a id="t115"></a>
 

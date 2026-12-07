@@ -77,6 +77,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showHUD() {
-        hudController?.toggle()
+        hudController?.show()
     }
 }

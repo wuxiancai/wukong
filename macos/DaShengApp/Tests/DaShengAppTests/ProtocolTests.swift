@@ -363,6 +363,8 @@ final class ProtocolTests: XCTestCase {
         XCTAssertFalse(controller.panel.canBecomeKey)
         XCTAssertFalse(controller.panel.canBecomeMain)
         XCTAssertFalse(controller.panel.hasShadow)
+        XCTAssertEqual(controller.panel.level, .normal)
+        XCTAssertFalse(controller.panel.isFloatingPanel)
         XCTAssertEqual(controller.panel.frame.width, 360, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(controller.panel.frame.height, 330)
         XCTAssertTrue(controller.panel.collectionBehavior.contains(.fullScreenAuxiliary))

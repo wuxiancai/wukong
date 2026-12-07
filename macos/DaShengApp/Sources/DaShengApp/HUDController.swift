@@ -41,7 +41,7 @@ final class HUDController {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = .floating
+        panel.level = .normal
         panel.collectionBehavior = [
             .canJoinAllSpaces,
             .fullScreenAuxiliary,
@@ -51,7 +51,7 @@ final class HUDController {
         panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .utilityWindow
-        panel.isFloatingPanel = true
+        panel.isFloatingPanel = false
         panel.worksWhenModal = true
 
         restorePosition()
@@ -97,6 +97,9 @@ final class HUDController {
     func show() {
         wantsVisible = true
         refreshVisibility()
+        if isVisible {
+            panel.orderFrontRegardless()
+        }
     }
 
     func hide() {

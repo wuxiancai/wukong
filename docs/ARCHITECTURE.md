@@ -97,7 +97,7 @@ engine 事件：
 
 HUD 的六种视觉状态不新增业务状态值：`recognizing` 由 `transcribing.active=true` 派生，转写结束后回到真实的 `thinking`。`speaking` 当前只同步真实开始与结束，因为既有 `/usr/bin/say` 调用没有输出音量采样接口，不能用模拟振幅冒充真实播放电平。
 
-球体由 `HUDOrbView` 在 `WKWebView` 中加载与 `ai-orb-replica.html` 相同的 WebGL 渲染器。Swift 将版本化 `HUDOrbSettings.json` 注入页面，并把真实语音状态、音频电平和频谱传给 `window.__zaiaOrb`。画布和页面背景保持 100% 透明，原生层不再绘制黑色圆形；WebGL 尺寸倍率固定为 `1.0`，第 2 预设当前整体亮度为 `0.13`。窗口本身保持透明，不绘制矩形背景或窗口阴影。
+球体由 `HUDOrbView` 在 `WKWebView` 中加载与 `ai-orb-replica.html` 相同的 WebGL 渲染器。Swift 将版本化 `HUDOrbSettings.json` 注入页面，并把真实语音状态、音频电平和频谱传给 `window.__zaiaOrb`。画布和页面背景保持 100% 透明，原生层不再绘制黑色圆形；WebGL 尺寸倍率固定为 `1.0`，第 2 预设当前整体亮度为 `0.13`。HUD 使用 `.normal` 窗口层级和非 floating panel，不永久占据其他 App 上方；菜单栏入口可显式将 HUD 带到前台。窗口本身保持透明，不绘制矩形背景或窗口阴影。
 
 ## 资源与路径
 
