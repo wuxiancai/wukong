@@ -1,6 +1,6 @@
-# DaSheng ad-hoc App 打包验证
+# DaSheng 本机稳定签名 App 打包验证
 
-最后更新：2026-12-06 04:22:19（Asia/Shanghai）
+最后更新：2026-12-07 10:34:46（Asia/Shanghai）
 
 ## 构建
 
@@ -41,7 +41,8 @@ DaSheng.app/Contents/
 - bundled whisper-cli 使用 App 内模型，固定中文 WAV 输出“你好,我是大盛,现在测试中文语音转写。”
 - `whisper-cli`、whisper/ggml/omp 动态库不再包含 `/opt/homebrew` 绝对依赖。
 - `codesign --verify --deep --strict` 通过。
-- 主 App 与 engine 使用 `adhoc,runtime` 签名。
+- 主 App、engine 和 barge-in helper 使用 hardened runtime；本机默认使用持久化 Apple Development 身份。
+- 主 App 与 barge-in helper 的 designated requirement 绑定 bundle ID 和证书，不绑定 cdhash。
 - App 启动后 Swift 主进程和 bundled engine 形成正确父子进程，退出后无孤儿进程。
 - 运行期转写日志、临时 WAV 和 `.env` 改到 `~/Library/Application Support/DaSheng`，不会写入 App 包或破坏签名。
 
@@ -64,7 +65,7 @@ scripts/verify_macos_app.sh
 
 ## 当前限制
 
-- ad-hoc 签名不满足 Gatekeeper 对外分发要求，`spctl` 当前预期拒绝。
+- Apple Development 签名仍不满足 Gatekeeper 对外分发要求，未做公开分发或公证评估。
 - 尚未 Developer ID 签名和公证。
-- 真实麦克风、系统权限弹窗、GUI 视觉和干净 Mac 尚未现场验收。
+- 稳定签名已完成两次连续构建 requirement 对比和一次麦克风 TCC 重建保留验收；其他 TCC 权限需在首次使用时各自最后一次授权。
 

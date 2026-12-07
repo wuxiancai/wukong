@@ -1,6 +1,6 @@
 # DaSheng macOS App 架构
 
-最后更新：2026-12-06 22:02:16（Asia/Shanghai）
+最后更新：2026-12-07 10:34:46（Asia/Shanghai）
 
 ## 目标与边界
 
@@ -129,6 +129,10 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 
 默认不加入 `get-task-allow`、JIT、unsigned executable memory 或全局 DYLD 环境变量权限。若真实签名验证证明必须放宽，必须在 `reports/distribution.md` 记录失败证据、最小权限和验证结果。
 
+本机自用构建默认调用 `scripts/resolve_codesign_identity.sh` 选择有效 Apple Development 身份，并把证书 SHA-1 持久化到 Git 忽略的 `.signing/codesign-identity`。主 App 与 `DaShengBargeIn.app` 的 designated requirement 均绑定各自 bundle ID 和证书，不绑定 cdhash，因此代码内容重建不会改变 TCC 身份。显式设置 `DASHENG_CODESIGN_IDENTITY=adhoc` 才使用 ad-hoc 回退。
+
+从旧 ad-hoc 包迁移到稳定签名时，macOS 会把权限视为新身份，必须为麦克风、辅助功能、屏幕录制、语音识别和自动化分别完成最后一次授权；授权后同一证书和 bundle ID 下重建应保留权限。
+
 `Info.plist` 包含：
 
 - `NSMicrophoneUsageDescription`
@@ -141,12 +145,12 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 
 ## 构建与签名顺序
 
-1. 在独立构建虚拟环境安装固定版本构建工具和运行依赖。
+1. 在独立构建虚拟环境安装固定版本构建工具和运行依赖，并解析或复用持久化代码签名身份。
 2. 构建 Swift 主程序、权限 helper、barge-in helper 和 Python onedir engine。
 3. 复制模型、whisper-cli 及其动态库，修正 `@rpath` 和安装名。
 4. 签名最深层动态库和 helper，再签名 Python engine 内部可执行文件，最后签名主 App。
 5. 使用 `codesign --verify --deep --strict` 验证签名结构。
-6. 构建 DMG，Developer ID 签名并提交公证。
+6. 本机自用包使用 Apple Development 签名；只有正式公开分发才构建 DMG、使用 Developer ID 并提交公证。
 7. `stapler staple`、`stapler validate`、`spctl` 和干净环境验收。
 
 构建脚本不得接收明文密码。公证凭据通过 `notarytool` 的本机 Keychain profile 提供；缺少证书或凭据时任务标记 `WAITING_USER`，仍可完成 ad-hoc 构建和脚本测试。
@@ -176,13 +180,13 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 - Swift：`swift test` 覆盖事件解码、状态机、历史持久化和权限映射。
 - Python：新增 engine 协议单元测试；现有 `make test` 全部通过。
 - HUD 配置：Swift 测试必须成功解码第 2 套柔光薄雾 JSON，并校验 `audio_level` 事件与状态映射。
-- 构建：ad-hoc 包、`codesign --verify --deep --strict`、启动和退出清理。
+- 构建：稳定 Apple Development 包、`codesign --verify --deep --strict`、designated requirement 对比、启动和退出清理。
 - UI：SP-17 焦点、全屏、多屏、屏幕共享、VoiceOver、Esc 和 CPU 检查。
 - 分发：Developer ID、notarytool、stapler、spctl、DMG 安装和新用户账户验收。
 
 ## 未决技术风险
 
-- Python 子进程、`osascript` 和 Swift helper 在最终 App 代码身份下是否被 TCC 归到 DaSheng，需要实机验证。
+- Apple Development 证书续期或替换会改变代码身份，届时每种 TCC 权限仍需重新授权一次。
 - PyInstaller onedir 运行时能否在最小 entitlements 下通过公证。
 - whisper-cli Homebrew 动态库必须重新布局并重签名。
 

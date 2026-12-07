@@ -37,9 +37,31 @@ T115 麦克风占用检测与让出
 T116 HUD 改为普通窗口层级
 T117 HUD 文字背景自适应
 T118 WAITING_USER 清单与任务台账对齐
+T119 稳定本地签名身份
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t119"></a>
+
+### T119 稳定本地签名身份，避免重建后重复授权 · 修改时间 2026-12-07 10:34:46（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（本机自用构建签名与 TCC 权限稳定性）
+- 范围：本地构建默认选择并持久化首个有效 Apple Development 身份；支持显式身份和 ad-hoc 回退；连续重建后 designated requirement 保持稳定，首次迁移后不再因 cdhash 变化重复授权。
+- 明确不做：不申请 Developer ID、不公证、不公开发布、不修改 TCC 数据库、不绕过系统权限弹窗、不覆盖用户已有的安装文档改动。
+- 直接前置：无；用户确认使用现有 Apple Development 证书解决 ad-hoc cdhash 每次变化导致的重复授权。
+- 写入路径：`scripts/resolve_codesign_identity.sh`、`scripts/build_macos_app.sh`、`tests/test_distribution_scripts.py`、`tests/test_pipeline.py`、`.gitignore`、`README.md`、`docs/安装大圣（自用版）.md`、`docs/ARCHITECTURE.md`、`docs/LESSONS.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`reports/distribution.md`、`reports/app_bundle.md`、`reports/code_signing_stability.md`。
+- 验证入口：身份解析回归、显式 ad-hoc 回退、两次连续构建的 designated requirement 对比、首次迁移后真实 TCC 授权、重建后免重复授权、`make test`、`scripts/verify_macos_app.sh`、`make package-local`。
+- 根因：ad-hoc 签名的 designated requirement 直接绑定当前 cdhash；只要重建产物变化，TCC 就把新包视为不同 App。
+- 身份修复：构建默认解析首个有效 Apple Development 身份并把 SHA-1 写入已被 Git 忽略的 `.signing/codesign-identity`（权限 `0600`）；后续构建复用该身份。`DASHENG_CODESIGN_IDENTITY=adhoc` 可显式回退。
+- 身份验证：修复前 designated requirement 为 `cdhash H"d327c2e6..."`；改为 Apple Development 后为 `identifier "com.dasheng.voice-agent" and anchor apple generic and certificate leaf[subject.CN]=...`，不含 cdhash。主 App 和 `com.dasheng.voice-agent.barge-in` 均使用同一 Team ID `HFWNA4T469`。
+- 连续构建：第一次稳定签名 cdhash 为 `0e1ed28a5e09c2a15426907c50ee3205bcb65e79`，第二次为 `6c327c44a9bac99483602d047b98094c3f51e9b9`；两次 designated requirement 完全一致。
+- 真实 TCC 验收：产品负责人给稳定签名 App 授权麦克风后，设置显示“麦克风：已授权”；再次完整重建并重新启动，设置仍显示“已授权”，没有再次弹窗。辅助功能、屏幕录制、语音识别和自动化使用同一稳定代码身份，迁移后各自只需最后一次授权。
+- 自动回归：身份解析定向测试 9 项通过；修正连续会话测试对真实麦克风占用的外部依赖后，`make test` 通过 Python 359 项及 893 个子用例、Swift 33 项测试。
+- 产物验证：`scripts/verify_macos_app.sh` 通过；`make package-local` 重建 ZIP，`unzip -t` 无错误；ZIP 内 App 为 Apple Development 签名，SHA-256 为 `e08f57fb7213683c93e54b74f75bc193d7a7c630948a8f5871d8b6c59fc094ba`，大小为 `463,970,454` 字节。
+- Tag：`task-t119-stable-codesign-identity`
+- 完成时间：2026-12-07 10:34:46（Asia/Shanghai）
 
 <a id="t96"></a>
 

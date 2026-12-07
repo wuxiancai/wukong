@@ -8,7 +8,7 @@ APP="$BUILD/DaSheng.app"
 CONTENTS="$APP/Contents"
 RESOURCES="$CONTENTS/Resources"
 PYTHON_BIN="/opt/homebrew/opt/python@3.12/bin/python3.12"
-SIGN_IDENTITY="${DASHENG_CODESIGN_IDENTITY:--}"
+SIGN_IDENTITY="$("$ROOT/scripts/resolve_codesign_identity.sh")"
 if [ "$SIGN_IDENTITY" = "-" ]; then
     TIMESTAMP_ARG=(--timestamp=none)
 else
@@ -163,4 +163,5 @@ codesign --force --options runtime "${TIMESTAMP_ARG[@]}" \
 
 codesign --verify --deep --strict --verbose=2 "$APP"
 
+printf 'Signed with: %s\n' "$SIGN_IDENTITY"
 printf 'Built: %s\n' "$APP"

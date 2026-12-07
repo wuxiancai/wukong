@@ -1,5 +1,26 @@
 # 开发经验
 
+## 2026-12-07 10:34:46（Asia/Shanghai）：ad-hoc 签名会让每次重建变成新的 TCC 身份
+
+**真实问题**
+
+每次重建自用包后，麦克风、辅助功能、屏幕录制、语音识别和自动化权限都需要重新申请。只替换同路径 App 并不能保留授权。
+
+**根因**
+
+旧构建使用 ad-hoc 签名，`codesign -d -r-` 的 designated requirement 是 `cdhash H"..."`。TCC 以代码 requirement 识别 App；构建内容一变，cdhash 就变，权限记录自然失效。
+
+**修复**
+
+- 增加签名身份解析器，优先选择有效 Apple Development 身份并把 SHA-1 持久化到 `.signing/codesign-identity`。
+- 构建、所有嵌套 Mach-O 和 helper 统一使用该身份；ad-hoc 仅作为显式回退。
+- 连续两次构建得到不同 cdhash，但 designated requirement 完全一致。
+- 真实授权麦克风后再次完整重建，设置仍显示“已授权”且未弹窗。
+
+**防复发**
+
+发布或更新前必须同时记录 cdhash 与 designated requirement；只有 requirement 保持稳定才算签名身份稳定。签名证书续期、替换或强制回退 ad-hoc 时，要明确提醒用户权限会重新授权一次。
+
 ## 2026-12-07 09:46:03（Asia/Shanghai）：忙碌检查必须在命令消费边界，不能只放在回合开始前
 
 **真实失败**

@@ -27,6 +27,9 @@ class PipelineTest(unittest.TestCase):
                 ),
             )
         )
+        self.microphone_available = self.enterContext(
+            patch.object(main, "ensure_microphone_available")
+        )
         self.asr_log = self.enterContext(
             patch.object(main, "append_asr_observation")
         )

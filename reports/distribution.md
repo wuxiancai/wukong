@@ -1,13 +1,13 @@
 # DaSheng 本机自用分发报告
 
-最后更新：2026-12-07 10:11:56（Asia/Shanghai）
+最后更新：2026-12-07 10:34:46（Asia/Shanghai）
 
 ## 产品决定
 
 产品负责人使用免费 Apple ID，明确选择方案 B：
 
 - 不加入 Apple Developer Program。
-- 不申请 Developer ID、Team ID 或 App 专用密码。
+- 不申请 Developer ID 或 App 专用密码；本机自用构建使用已经存在的 Apple Development 身份。
 - 不执行 Apple 公证。
 - 只在自己或愿意手动指导的受信任 Mac 上使用。
 
@@ -33,10 +33,10 @@ DaSheng-local/
 当前 SHA-256：
 
 ```text
-aaf9e22e8a203264da275154fab6f1aa52bbf75bcf36b9f7f08d0a52dc0d8dce
+e08f57fb7213683c93e54b74f75bc193d7a7c630948a8f5871d8b6c59fc094ba
 ```
 
-包大小 `463,650,469` 字节，约 442 MiB。
+包大小 `463,970,454` 字节，约 442 MiB。
 
 ## 构建与验证
 
@@ -48,7 +48,8 @@ make package-local
 
 验证结果：
 
-- App 使用 Hardened Runtime 和 ad-hoc 签名。
+- App 和语音识别 helper 使用 Hardened Runtime 与 Apple Development 签名。
+- designated requirement 绑定 bundle ID 和证书，不随构建 cdhash 变化。
 - `codesign --verify --deep --strict` 通过。
 - bundled Python engine 和 Whisper 中文转写通过。
 - 不包含 `/opt/homebrew` 绝对动态库依赖。
@@ -73,7 +74,8 @@ make package-local
 
 - 没有 Apple 公证，不能保证其他用户无警告安装。
 - 新 macOS 可能要求进入系统设置手动放行。
-- 每次重新构建后代码身份可能变化，TCC 权限可能需要重新授予。
+- 从旧 ad-hoc 包迁移到稳定签名时，每项 TCC 权限需要最后一次重新授权；之后同一证书和 bundle ID 下重建不应再次重置。
+- 替换或更新签名证书会改变代码身份，仍需重新授权一次。
 - 本机自用包不能宣称是公开测试版、正式版或公证包。
 - 未来如改为公开分发，需要重新授权方案 A，加入 Apple Developer Program 后再启用 `scripts/notarize_macos_app.sh`。
 

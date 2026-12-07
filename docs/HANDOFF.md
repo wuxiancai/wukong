@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 10:11:56（Asia/Shanghai）
+最后更新：2026-12-07 10:34:46（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -12,19 +12,20 @@
 - 当前 App 包含历史重跑清除旧确认、Thinking 超时本地进度提示和动作族永久红线；草案思考阈值为 3 秒，冻结版 `⟨F-13⟩` 仍未回填。
 - HUD 当前为 `.normal` 层级，不再永久置顶；菜单栏“显示 HUD”会显式带到前台。
 - HUD 状态、转写、回复和卡片文字会按背景亮度自动使用白/黑字；采样不可用时白字加深色阴影。
-- 当前自用 ZIP SHA-256 为 `aaf9e22e8a203264da275154fab6f1aa52bbf75bcf36b9f7f08d0a52dc0d8dce`。
+- 当前自用 ZIP SHA-256 为 `e08f57fb7213683c93e54b74f75bc193d7a7c630948a8f5871d8b6c59fc094ba`。
+- 自用构建默认使用已持久化的 Apple Development 身份，designated requirement 绑定 bundle ID 与证书，不再绑定 cdhash；首次迁移后各项 TCC 权限只需最后一次授权。
 - `.build/macos-app/DaSheng.app` 已包含通过物理键盘验收的活动态全局 `Esc`，分发 ZIP 已从当前代码重建。
 - 当前 NLU 基线：fixture 快路径 71.0%、官方示例 70.9%，300 个 fixture 负例零命中；该均衡 corpus 不代表真实流量。
 - `.build/macos-app/DaSheng.app` 已包含通过 QuickTime 真实验收的麦克风占用让出，忙碌开始命令不会再残留到释放后执行。
 - `.build/macos-app/DaSheng.app` 已通过深色/浅色外观真实语音切换和 System Events Automation 授权验收。
 - `.build/macos-app/DaSheng.app` 已通过真实媒体暂停、继续、下一首和上一首验收。
 - 供应商隐私公开证据见 [provider-privacy.md](../reports/provider-privacy.md)；当前默认接口仍不能确认不训练，云端同意继续默认关闭。
-- 最近完整回归：`make test` 通过，Python 355 项及 893 个子用例、Swift 33 项测试。
+- 最近完整回归：`make test` 通过，Python 359 项及 893 个子用例、Swift 33 项测试。
 - 当前隐私门槛新增 T111 供应商不训练证据和 T112 全本地问答产品决定，详细步骤只查 [WAITING_USER.md](WAITING_USER.md)。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 当前任务：T96 已完成媒体控制真实状态验收，最新自用包已重建。
-- 下一步：按 [WAITING_USER.md](WAITING_USER.md) 验证 T97 截图范围与保存位置，不设置自动等待时限。
+- 当前任务：T119 已完成稳定 Apple Development 签名、连续构建和真实麦克风 TCC 保留验收。
+- 下一步：恢复 T97 截图范围与保存位置；其他权限在首次使用时各完成一次稳定签名授权。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 
