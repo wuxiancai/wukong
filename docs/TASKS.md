@@ -45,17 +45,17 @@ T120 WAITING_USER 批量验证流程
 
 <a id="t121"></a>
 
-### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 22:02:07（Asia/Shanghai）
+### T121 实现现场验收弹窗与证据记录器 · 修改时间 2026-12-07 22:30:00（Asia/Shanghai）
 
 - 状态：PASSED
 - PRD 需求：无直接对应（现场验收流程与证据记录工具）
-- 范围：实现无自动关闭、四按钮、带“其他意见”输入框的原生确认弹窗；逐节点保存 JSON 与纯文本答复；建立验收 JSON、只读设备/麦克风/安全输入/Wi-Fi/音量探针和结果记录 CLI；按固定工作流逐个弹窗并阻止越序写步；封存时把真实结果链接回写 TASKS/仍开放的 WAITING_USER；允许引用 Computer Use 聊天截图附件。
+- 范围：实现无自动关闭、四按钮、带“其他意见”输入框的原生确认弹窗；逐节点保存 JSON 与纯文本答复；建立验收 JSON、只读设备/麦克风/安全输入/Wi-Fi/音量探针和结果记录 CLI；按固定工作流逐个弹窗，在引导运行中拒绝写入非当前步骤；封存时把记录中的结果和证据链接回写 TASKS/仍开放的 WAITING_USER；允许引用 Computer Use 聊天截图附件。
 - 明确不做：不代替 Computer Use 操作 GUI，不代替产品负责人实时确认，不输入密码、不切换网络、不读取密码；截图仅能作为 Computer Use 聊天附件，当前 API 无法导出到本地证据目录。
 - 直接前置：T120。
 - 写入路径：`scripts/owner_prompt.sh`、`scripts/owner_prompt.swift`、`scripts/acceptance_evidence.py`、`scripts/check_frozen_prd.py`、`scripts/render_frozen_parameter_prompt.py`、`tests/test_acceptance_evidence.py`、`tests/test_frozen_prd_check.py`、`tests/test_frozen_parameter_prompt.py`、`native/permission_helper.swift`、`app_engine.py`、`.gitignore`、`docs/FROZEN-PARAMETERS.csv`、`docs/RELEASE-GATE.md`、`docs/CLEAN-MAC-ACCEPTANCE.md`、`docs/ACCEPTANCE-RUNBOOK.md`、`docs/acceptance-prompts/`、`docs/acceptance-workflows/T90.json`、`docs/TASKS.md`。
 - 验证入口：弹窗 Swift 类型检查、Shell 语法检查、证据记录器单元测试、`make test`、文档一致性检查。
-- 验证结果：原生弹窗不设超时、回车默认“中止”、带其他意见栏；答复同步写 JSON/TXT。验收记录和提示文件使用 `0700/0600`；步骤通过必须具备实际结果与本地证据或截图附件引用。T90 工作流含普通播报打断预检、R3 卡片检查、实时语音锁屏三个顺序节点；当前节点未通过或中止时不会前进，修改工作流哈希会拒绝续跑。封存会回写现场结果与记录链接，但不改变任务状态或移除等待项。冻结版 §15、F-00–F-36、NFR/S 场景及发布依赖均输出红绿明细。负责人已实际使用继续/帮助/跳过/中止四个弹窗分支并留有 JSON/TXT；截图引用口径答复见 `evidence/T121/20261207-204211/record.json`，中止分支见 `evidence/T121/20261207-203837/record.json`。定向回归14项通过；完整 `make test` 于2026-12-07 21:54:34通过：Python 396项、900个子用例，Swift 35项；USS `check-state.py docs` 与 `git diff --check` 通过。
-- 剩余边界：Computer Use 当前聊天截图不能导出为本地图片，按负责人已确认的聊天附件引用留证。T90/T91 的真实麦克风、R3 确认与锁屏仍是独立现场等待项，不能由本任务通过替代。
+- 验证结果：原生弹窗不设超时、回车默认“中止”、带其他意见栏；答复同步写 JSON/TXT。验收记录和提示文件使用 `0700/0600`；步骤通过必须具备实际结果与本地证据或截图附件引用。T90 工作流含普通播报打断预检、R3 卡片检查、实时语音锁屏三个顺序节点；当前节点未通过或中止时，guide 停止推进，修改工作流哈希会拒绝续跑。封存会回写现场结果与记录链接，但不改变任务状态或移除等待项。冻结版 §15、F-00–F-36、NFR/S 场景及发布依赖均输出红绿明细。负责人已实际使用继续/帮助/跳过/中止四个弹窗分支并留有 JSON/TXT；截图引用口径答复见 `evidence/T121/20261207-204211/record.json`，中止分支见 `evidence/T121/20261207-203837/record.json`。定向回归14项通过；完整 `make test` 于2026-12-07 21:54:34通过：Python 396项、900个子用例，Swift 35项；USS `check-state.py docs` 与 `git diff --check` 通过。
+- 剩余边界：引导停止后，未封存的记录仍可写入新步骤。封存为 pass 时，工具只核对已记录步骤的状态和证据文件列表，可能漏掉必验节点。按[验收手册的封存步骤](ACCEPTANCE-RUNBOOK.md#封存)人工核对。Computer Use 当前聊天截图不能导出为本地图片，按负责人已确认的聊天附件引用留证。T90/T91 的真实麦克风、R3 确认与锁屏仍是独立现场等待项，不能由本任务通过替代。
 - Tag：`task-t121-owner-acceptance-evidence`
 - 完成时间：2026-12-07 22:02:07（Asia/Shanghai）
 

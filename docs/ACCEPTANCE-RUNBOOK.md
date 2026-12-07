@@ -65,7 +65,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
   --workflow docs/acceptance-workflows/T90.json
 ```
 
-每次 `guide` 都只处理一个节点。若实际结果失败或阻塞，按真实状态记录 `fail`/`blocked`，运行 `finish --outcome fail` 或 `finish --outcome blocked` 封存；不要继续工作流。重复步骤 ID、跳过预期步骤、修改已开始工作流的 JSON 或在弹窗节点外写入步骤都会被拒绝。
+每次 `guide` 都只处理一个节点。若实际结果失败或阻塞，按真实状态记录 `fail`/`blocked`，运行 `finish --outcome fail` 或 `finish --outcome blocked` 封存；不要继续工作流。工具会拒绝重复步骤 ID，续跑时会检查工作流 JSON 是否变化。仅当引导状态为 `running` 时，工具才检查写入的步骤是否为当前节点。若弹窗选择帮助、跳过或中止，即使记录仍可写入，也应停止写步，按实际结果封存。
 
 封存记录时，工具会把最新记录结果、时间和 `record.json` 链接自动写回 `docs/TASKS.md` 对应任务；如果该任务仍在 `docs/WAITING_USER.md`，也会更新对应行。该回写只登记现场记录，不改变任务状态、不自动移除等待项，也不会把现场 `pass` 升格为任务完成。
 
@@ -87,7 +87,7 @@ Computer Use 每个界面动作前后各截一张图。工具提供的截图附�
 
 ## 封存
 
-全部现场节点结束后执行：
+例如，现场验收遇到阻塞时，执行以下命令封存本轮记录：
 
 ```bash
 ./.venv/bin/python scripts/acceptance_evidence.py finish \
@@ -96,7 +96,7 @@ Computer Use 每个界面动作前后各截一张图。工具提供的截图附�
   --summary '按实际情况填写；仍有未知项时保持 blocked'
 ```
 
-只有每一步都有真实结果和证据时，才可将 `--outcome pass`。结束后的记录不可继续改写；有后续现场验收时创建新记录。
+对引导式验收，最后一步写入后再运行一次 `guide`。只有看到 `complete`，并已逐项核对工作流中的每个必验步骤都有对应的 `pass`、实际观察和证据，才可使用 `--outcome pass`。当前 `finish` 只检查已记录的步骤及证据文件列表，漏掉必验节点也可能封存成功。结束后的记录不可继续改写；有后续现场验收时创建新记录。
 
 ## App 状态日志
 
