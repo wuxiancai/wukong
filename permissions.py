@@ -804,7 +804,7 @@ def handle_accessibility_command(
                     speech_text=message,
                     kind="accessibility",
                 )
-            replace_text_value(
+            replacement = replace_text_value(
                 edited.text,
                 context_token=current.context_token,
                 selection_start=edited.selection_start,
@@ -818,6 +818,8 @@ def handle_accessibility_command(
                 "all": "已删除当前控件全部文本",
             }
             message = labels[unit]
+            if replacement.get("cursor_restored") is False:
+                message += "，但无法恢复光标，请检查光标位置"
             return PermissionCommandResult(
                 handled=True,
                 message=message,

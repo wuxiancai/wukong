@@ -153,17 +153,24 @@ func stringOffset(fromUTF16 offset: Int, in text: String) -> Int? {
     guard offset >= 0, offset <= (text as NSString).length else {
         return nil
     }
-    guard let range = Range(NSRange(location: offset, length: 0), in: text) else {
+    let utf16Index = text.utf16.index(text.utf16.startIndex, offsetBy: offset)
+    guard let scalarIndex = utf16Index.samePosition(in: text.unicodeScalars) else {
         return nil
     }
-    return text.distance(from: text.startIndex, to: range.lowerBound)
+    return text.unicodeScalars.distance(
+        from: text.unicodeScalars.startIndex,
+        to: scalarIndex
+    )
 }
 
 func utf16Offset(fromStringOffset offset: Int, in text: String) -> Int? {
-    guard offset >= 0, offset <= text.count else {
+    guard offset >= 0, offset <= text.unicodeScalars.count else {
         return nil
     }
-    let index = text.index(text.startIndex, offsetBy: offset)
+    let index = text.unicodeScalars.index(
+        text.unicodeScalars.startIndex,
+        offsetBy: offset
+    )
     return NSRange(index..<index, in: text).location
 }
 
@@ -218,14 +225,68 @@ func sha256Hex(_ text: String) -> String {
 
 func textContextToken(
     pid: pid_t,
+    elementFingerprint: String,
     role: String,
     text: String,
     selectionStart: Int,
     selectionLength: Int
 ) -> String {
     sha256Hex(
-        "\(pid)|\(role)|\(sha256Hex(text))|\(selectionStart)|\(selectionLength)"
+        "\(pid)|\(elementFingerprint)|\(role)|\(sha256Hex(text))|"
+            + "\(selectionStart)|\(selectionLength)"
     )
+}
+
+func elementFingerprint(pid: pid_t, element: AXUIElement) -> String? {
+    var components: [String] = []
+    var current = element
+    var windowElement: AXUIElement?
+
+    for _ in 0..<64 {
+        let role = attributeString(current, kAXRoleAttribute as String) ?? ""
+        let identifier = attributeString(
+            current,
+            kAXIdentifierAttribute as String
+        ) ?? ""
+        if role == "AXWindow" {
+            windowElement = current
+        }
+        guard
+            let parentValue = attribute(current, kAXParentAttribute as String),
+            CFGetTypeID(parentValue) == AXUIElementGetTypeID()
+        else {
+            components.append("\(role)#\(identifier)#root")
+            break
+        }
+        let parent = unsafeBitCast(parentValue, to: AXUIElement.self)
+        let children = attributeElements(parent, kAXChildrenAttribute as String)
+        guard let index = children.firstIndex(where: { CFEqual($0, current) }) else {
+            return nil
+        }
+        components.append("\(role)#\(identifier)#\(index)")
+        current = parent
+    }
+    guard
+        !components.isEmpty,
+        CFEqual(current, applicationElement(pid: pid))
+    else {
+        return nil
+    }
+    guard let windowElement else {
+        return nil
+    }
+    let windowIndex = windows(pid: pid).firstIndex {
+        CFEqual($0, windowElement)
+    } ?? -1
+    let point = pointValue(windowElement, kAXPositionAttribute as String) ?? .zero
+    let size = sizeValue(windowElement, kAXSizeAttribute as String) ?? .zero
+    let windowNumber = attributeInt(windowElement, "AXWindowNumber") ?? -1
+    let title = attributeString(windowElement, kAXTitleAttribute as String) ?? ""
+    return [
+        "window=\(windowIndex):\(windowNumber):\(title):"
+            + "\(Int(point.x)):\(Int(point.y)):\(Int(size.width)):\(Int(size.height))",
+        "path=\(components.reversed().joined(separator: "/"))"
+    ].joined(separator: "|")
 }
 
 func setPoint(_ element: AXUIElement, _ name: String, _ point: CGPoint) throws {
@@ -932,6 +993,12 @@ func focusedTextContext(
         )
     }
     let role = attributeString(element, kAXRoleAttribute as String) ?? ""
+    guard let fingerprint = elementFingerprint(pid: pid, element: element) else {
+        throw JSONError(
+            code: "AX_TEXT_CONTEXT_UNAVAILABLE",
+            message: "无法稳定识别当前文本控件"
+        )
+    }
     return (
         element,
         role,
@@ -940,6 +1007,7 @@ func focusedTextContext(
         selection.length,
         textContextToken(
             pid: pid,
+            elementFingerprint: fingerprint,
             role: role,
             text: text,
             selectionStart: selection.start,
@@ -998,24 +1066,22 @@ func commandReplaceTextValue(_ arguments: [String]) throws -> [String: Any] {
     guard writeResult == .success else {
         throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "当前控件不允许写回文本")
     }
+    let cursorRestored: Bool
     do {
         try setRange(
             current.element,
             kAXSelectedTextRangeAttribute as String,
             selection
         )
+        cursorRestored = true
     } catch {
-        _ = AXUIElementSetAttributeValue(
-            current.element,
-            kAXValueAttribute as CFString,
-            current.text as CFString
-        )
-        throw error
+        cursorRestored = false
     }
     return [
         "ok": true,
         "pid": Int(pid),
-        "characters": replacement.count
+        "characters": replacement.count,
+        "cursor_restored": cursorRestored
     ]
 }
 
@@ -1050,7 +1116,9 @@ func findMenuItemByShortcut(
 
 func commandTextHistory(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
+    try requireSafeEventInput()
     let pid = targetPID(arguments)
+    _ = try focusedTextContext(pid: pid)
     let action = requiredArgument("--action", in: arguments)
     guard action == "undo" || action == "redo" else {
         usage("文本历史动作必须是 undo 或 redo")

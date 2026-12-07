@@ -517,6 +517,37 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertTrue(result.succeeded)
         history.assert_called_once_with("redo", runner=ANY)
 
+    def test_text_edit_reports_cursor_restore_fallback_without_claiming_rollback(self) -> None:
+        context = TextSelectionContext(
+            role="AXTextArea",
+            text="第一句。第二句。",
+            selection_start=8,
+            selection_length=0,
+            context_token="context-token",
+        )
+        with (
+            patch.object(permissions, "read_text_context", return_value=context),
+            patch.object(
+                permissions,
+                "replace_text_value",
+                return_value={"ok": True, "cursor_restored": False},
+            ),
+        ):
+            result = handle_accessibility_command(
+                "删掉上一句",
+                match(
+                    "text.edit.delete",
+                    unit="sentence",
+                    count=1,
+                    direction="back",
+                ),
+            )
+
+        self.assertTrue(result.handled)
+        self.assertTrue(result.succeeded)
+        self.assertIn("无法恢复光标", result.message or "")
+        self.assertNotIn("原文未改变", result.message or "")
+
     def test_window_and_resize_commands_use_accessibility(self) -> None:
         runner = FakeRunner()
 

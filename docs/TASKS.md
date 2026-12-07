@@ -46,22 +46,22 @@ T123 冻结版安全文本编辑
 
 <a id="t123"></a>
 
-### T123 实现冻结版安全文本编辑 · 修改时间 2026-12-08 00:59:17（Asia/Shanghai）
+### T123 实现冻结版安全文本编辑 · 修改时间 2026-12-08 01:18:09（Asia/Shanghai）
 
 - 状态：PASSED
 - PRD 需求：FR-TXT-03
 - 范围：在当前前台标准 AX 可编辑控件中执行删除上一句、删除上一段、删除最后 N 个字符、全部删除、撤销、重做和重复最近一次成功口述；不改剪贴板、不模拟退格、不注入坐标，不在日志、审计或历史中保存读取到的文本正文。
 - 明确不做：不实现改写、翻译、长口述分段；不改变 R2/R3 判定、确认来源、30 秒确认窗口或 F-24 临时值；不把上下文变化、安全输入或无标准 AX 文本值降级为盲删。
 - 直接前置：现有 Accessibility 文本读写与 R2/R3 编排基线。
-- 写入路径：`text_editing.py`、`permissions.py`、`native/permission_helper.swift`、`main.py`、`intent_matcher.py`、`orchestration.py`、`orchestration_actions.py`、`tests/test_text_editing.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、`tests/test_orchestration.py`、`tests/test_intent_coverage_report.py`、`tests/fixtures/intent_cases.json`、`tools/generate_intent_coverage.py`、`reports/coverage.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 写入路径：`text_editing.py`、`permissions.py`、`native/permission_helper.swift`、`native/accessibility_fixture.swift`、`main.py`、`intent_matcher.py`、`orchestration.py`、`orchestration_actions.py`、`tests/test_text_editing.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、`tests/test_orchestration.py`、`tests/test_native_text_edit.py`、`tests/test_intent_coverage_report.py`、`tests/fixtures/intent_cases.json`、`tools/generate_intent_coverage.py`、`reports/coverage.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
 - 验证入口：`.venv/bin/python -m pytest -q tests/test_text_editing.py tests/test_permissions.py tests/test_pipeline.py tests/test_intent_matcher.py tests/test_orchestration.py`、`make test`、`scripts/verify_macos_app.sh`、Computer Use TextEdit 现场检查、产品负责人真实语音闭环。
-- 验证结果：上下文令牌覆盖 PID、角色、文本摘要和选区；写前重新校验，安全输入和上下文变化均无写回；删除全部在单步和多动作计划中仍为 R2，必须确认后才调用执行器。只有成功 `text.dictate` 更新 `last_inserted_text`，重复命令只再次写入该内容。撤销/重做使用当前编辑菜单等价快捷键。
-- 自动回归：定向执行层回归 `204 passed, 805 subtests passed`；最终完整 `make test` 通过 Python 437 项、924 个子用例，Swift 36 项。负例覆盖 `test_delete_all_requires_r2_confirmation`、`test_text_edit_context_changed_keeps_original_text`、`test_unsafe_secure_field_never_calls_replace`、`test_repeat_inserts_last_successful_dictation_only`、`test_delete_all_remains_r2_inside_multi_action_plan`。
+- 验证结果：上下文令牌覆盖 PID、角色、文本摘要、选区和窗口/控件路径指纹；UTF-16 与 Python Unicode 标量双向转换保留组合字符和 ZWJ Emoji。写前重新校验，安全输入、相同文本框切换或上下文变化均无写回；删除全部在单步和多动作计划中仍为 R2，必须确认后才调用执行器。只有成功 `text.dictate` 更新 `last_inserted_text`，重复命令只再次写入该内容。撤销/重做主路径先验证安全输入和标准文本焦点。
+- 自动回归：定向执行层回归 `204 passed, 805 subtests passed`；审查修复后的完整 `make test` 通过 Python 446 项、924 个子用例，Swift 36 项。负例覆盖 `test_delete_all_requires_r2_confirmation`、`test_text_edit_context_changed_keeps_original_text`、`test_unsafe_secure_field_never_calls_replace`、`test_repeat_inserts_last_successful_dictation_only`、`test_delete_all_remains_r2_inside_multi_action_plan`、`test_identical_text_fields_cannot_reuse_context_token_after_focus_change`、`test_text_history_rejects_non_text_focus`、`test_text_history_rejects_secure_field`。
 - GUI 现场：Computer Use 在 TextEdit 固定文本上逐步观察到删除上一句、撤销、重做、删除上一段、删除最后三个字、首次口述写入和重复写入；固定文本仅删除目标边界，不触碰其他文本。证据：[验收摘要](../evidence/T123/acceptance-summary.md)、[删除句子](../evidence/T123/textedit-delete-sentence.png)、[撤销](../evidence/T123/textedit-undo.png)、[重做](../evidence/T123/textedit-redo.png)、[删除段落](../evidence/T123/textedit-delete-paragraph.png)、[删除三个字符](../evidence/T123/textedit-delete-3-chars.png)、[重复写入](../evidence/T123/textedit-repeat-dictation.png)。
-- 真实语音：本机合成语音被 Whisper 误识别为“删掉上依据”，只记否定结果，不作通过证据。产品负责人本人真实说“删掉上一句”，最新 App HUD 显示同文，TextEdit 只删除末尾“第二段。”；负责人于 2026-12-08T00:57:38+08:00 实际提交“我已确认/继续”。证据：[本人语音 HUD](../evidence/T123/app-owner-voice-delete-sentence.png)、[本人语音后的 TextEdit](../evidence/T123/textedit-owner-voice-delete-sentence.png)、[弹窗记录](../evidence/T123/20261208-005124/prompt-20261208-005738-voice-check.json)。
-- 当前构建：`.build/macos-app/DaSheng.app` 已从本任务代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 留到批次收口刷新，不把 T122 旧 ZIP 当作 T123 当前交付物。
+- 真实语音：本机合成语音被 Whisper 误识别为“删掉上依据”，只记否定结果，不作通过证据。独立审查修复前，产品负责人本人真实语音已验证一次；修复 Unicode 和控件令牌后又重新构建 App 并复核，HUD 识别“删除上一句”，TextEdit 只删除末尾“第二段。”，负责人于 2026-12-08T01:17:34+08:00 实际提交“我已确认/继续”。证据：[修复后本人语音 HUD](../evidence/T123/app-review-fix-owner-voice.png)、[修复后 TextEdit](../evidence/T123/textedit-review-fix-owner-voice.png)、[弹窗记录](../evidence/T123/20261208-011411/prompt-20261208-011734-review-fix-voice.json)。
+- 当前构建：`.build/macos-app/DaSheng.app` 已从审查修复后的任务代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 留到批次收口刷新，不把 T122 旧 ZIP 当作 T123 当前交付物。
 - Tag：`task-t123-safe-text-editing`
-- 完成时间：2026-12-08 00:59:17（Asia/Shanghai）
+- 完成时间：2026-12-08 01:18:09（Asia/Shanghai）
 
 <a id="t122"></a>
 

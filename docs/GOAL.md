@@ -31,7 +31,7 @@
 
 - 当前任务：T123 已完成；下一冻结切片建议为按住说话生命周期，需先完成设计与产品裁决。发布期三类等待项只查 [WAITING_USER.md](WAITING_USER.md)。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
-- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 437 项、924 个子用例，Swift 36 项。最新 `.app` 已按当前代码重建并完成签名与资源核验；本机 ZIP 待批次收口刷新。
+- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 446 项、924 个子用例，Swift 36 项。最新 `.app` 已按当前代码重建并完成签名与资源核验；本机 ZIP 待批次收口刷新。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - 前置：当前完整回归和构建核验见 [TEST-REPORT.md](TEST-REPORT.md)；产品负责人待处理节点只查 [WAITING_USER.md](WAITING_USER.md)。
 - T123 的安全文本编辑已通过自动回归、Computer Use TextEdit 检查和本人真实语音闭环；完成证据与限制只查 [TASKS.md](TASKS.md)。
@@ -39,7 +39,7 @@
 - 下一步：T57 按住说话生命周期是当前推荐切片，但会改变 HUD/录音交互，需产品负责人先确认设计与权限边界。按产品负责人决定，T111 账户材料、外部 Mac 和 F-00–F-36/NFR/S 签字保留 `WAITING_USER`，待正式发布版阶段处理。
 - 操作等待规则：需要产品负责人操作时，先播放提示音，再在当前回合显示无自动关闭时限的阻塞询问和详细步骤，收到实际回复后继续。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-08 00:59:17（Asia/Shanghai）
+- 修改时间：2026-12-08 01:18:09（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 

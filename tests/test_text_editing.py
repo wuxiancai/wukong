@@ -46,6 +46,33 @@ class TextEditingTest(unittest.TestCase):
             TextEditResult("First!   ", len("First!   "), 0),
         )
 
+    def test_delete_sentence_treats_consecutive_endings_as_one_sentence(self) -> None:
+        text = "A.!?"
+        context = TextEditContext(text, len(text), 0, "token")
+
+        self.assertEqual(
+            delete_sentence(context),
+            TextEditResult("", 0, 0),
+        )
+
+    def test_delete_sentence_includes_trailing_space_after_sentence(self) -> None:
+        text = "First. Second. "
+        context = TextEditContext(text, len(text), 0, "token")
+
+        self.assertEqual(
+            delete_sentence(context),
+            TextEditResult("First. ", len("First. "), 0),
+        )
+
+    def test_delete_sentence_includes_trailing_newline_after_sentence(self) -> None:
+        text = "First. Second.\n"
+        context = TextEditContext(text, len(text), 0, "token")
+
+        self.assertEqual(
+            delete_sentence(context),
+            TextEditResult("First. ", len("First. "), 0),
+        )
+
     def test_delete_paragraph_keeps_previous_paragraph(self) -> None:
         text = "第一段\n第二段"
         context = TextEditContext(text, len(text), 0, "token")

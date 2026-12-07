@@ -63,8 +63,13 @@ def delete_sentence(context: TextEditContext) -> TextEditResult:
         return TextEditResult(context.text, 0, 0)
 
     search_end = context.selection_start
-    if context.text[search_end - 1] in SENTENCE_ENDINGS:
+    while search_end > 0 and context.text[search_end - 1].isspace():
         search_end -= 1
+    ending_end = search_end
+    while search_end > 0 and context.text[search_end - 1] in SENTENCE_ENDINGS:
+        search_end -= 1
+    if search_end == ending_end:
+        search_end = context.selection_start
 
     boundary = 0
     for index in range(search_end - 1, -1, -1):
