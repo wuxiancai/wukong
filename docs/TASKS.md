@@ -43,6 +43,25 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t98"></a>
+
+### T98 将语速设置应用到真实本地朗读 · 修改时间 2026-12-07 12:23:15（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-VOICE-02
+- 范围：把现有 0.8–1.6 语速偏好接入 `say -r` 实际朗读，并让主链路与 headless engine 使用同一换算；保留默认语速作为未设置值。
+- 明确不做：不把 0.8–1.6 或基准词速写成冻结版 `⟨F-16⟩` 数值；不引入流式 TTS、不更换 Tingting 音色、不新增依赖。
+- 直接前置：无。
+- 写入路径：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
+- 验证入口：定向 pytest、真实 `say` 听感、`make test`。
+- 验证进展：`speak_text` 增加有界 `rate` 参数，0.8–1.6 线性映射到固定基准 175 词/分钟；默认 1.0 不附加 `-r`；headless engine 将 UI 偏好传入 say，阻塞和可打断朗读共用同一命令构造。
+- 实现提交：`c998942`
+- 验证结果：定向 5 项通过；完整 `make test` 通过 Python 323 项及 875 个子用例、Swift 22 项测试；Swift 设置页文案已改为真实应用语速。
+- 验收结果：产品负责人确认 T98 已验收通过，三档真实听感及 0.8–1.6x 设置范围均接受。
+- Tag：`task-t98-real-speech-rate`
+- 证据：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_barge_in.py`、`make test`、产品负责人验收确认。
+- 完成时间：2026-12-07 12:23:15（Asia/Shanghai）
+
 <a id="t97"></a>
 
 ### T97 实现截图范围、保存位置与失败降级 · 修改时间 2026-12-07 11:37:05（Asia/Shanghai）
@@ -525,24 +544,6 @@ T120 WAITING_USER 批量验证流程
 - Tag：`task-t94-task-timeout`
 - 证据：`operation_timeout.py`、`orchestration.py`、`tests/test_orchestration.py`、`tests/test_fastpath.py`、`make test`。
 - 完成时间：2026-12-07 00:53:26（Asia/Shanghai）
-
-<a id="t98"></a>
-
-### T98 将语速设置应用到真实本地朗读 · 修改时间 2026-12-07 00:47:20（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-VOICE-02
-- 范围：把现有 0.8–1.6 语速偏好接入 `say -r` 实际朗读，并让主链路与 headless engine 使用同一换算；保留默认语速作为未设置值。
-- 明确不做：不把 0.8–1.6 或基准词速写成冻结版 `⟨F-16⟩` 数值；不引入流式 TTS、不更换 Tingting 音色、不新增依赖。
-- 直接前置：无。
-- 写入路径：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/TEST-REPORT.md`。
-- 验证入口：定向 pytest、真实 `say` 听感、`make test`。
-- 验证进展：`speak_text` 增加有界 `rate` 参数，0.8–1.6 线性映射到固定基准 175 词/分钟；默认 1.0 不附加 `-r`；headless engine 将 UI 偏好传入 say，阻塞和可打断朗读共用同一命令构造。
-- 实现提交：`c998942`
-- 验证结果：定向 5 项通过；完整 `make test` 通过 Python 323 项及 875 个子用例、Swift 22 项测试；Swift 设置页文案已改为真实应用语速。
-- 当前等待：产品负责人需要分别以 0.8x、1.0x、1.6x 播放同一句，确认慢速可理解、标准接近旧行为、快速仍可听清；再确认非法滑块范围不能产生设置。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_barge_in.py`、`make test`。
 
 <a id="t92"></a>
 
