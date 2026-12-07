@@ -1,6 +1,6 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 10:34:46（Asia/Shanghai）
+最后更新：2026-12-07 10:47:47（Asia/Shanghai）
 
 ## 当前检查点
 
@@ -19,13 +19,13 @@
 - `.build/macos-app/DaSheng.app` 已包含通过 QuickTime 真实验收的麦克风占用让出，忙碌开始命令不会再残留到释放后执行。
 - `.build/macos-app/DaSheng.app` 已通过深色/浅色外观真实语音切换和 System Events Automation 授权验收。
 - `.build/macos-app/DaSheng.app` 已通过真实媒体暂停、继续、下一首和上一首验收。
-- 供应商隐私公开证据见 [provider-privacy.md](../reports/provider-privacy.md)；当前默认接口仍不能确认不训练，云端同意继续默认关闭。
+- 供应商隐私公开证据见 [provider-privacy.md](../reports/provider-privacy.md)；当前默认接口仍不能确认不训练。产品负责人已明确开启本机云端问答，T111 仍独立等待账户级证据。
 - 最近完整回归：`make test` 通过，Python 359 项及 893 个子用例、Swift 33 项测试。
 - 当前隐私门槛新增 T111 供应商不训练证据和 T112 全本地问答产品决定，详细步骤只查 [WAITING_USER.md](WAITING_USER.md)。
 - 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
 - 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 当前任务：T120 已完成，WAITING_USER 纯验收项改为立即 commit/tag，全量回归和 final ZIP 延后到批次收口。
-- 下一步：恢复 T97；代码缺陷仍先跑定向回归，核心或高风险改动仍须提交前全量验证。
+- 当前任务：T104 已完成云端问答同意、重启持久化和显式终端调用验收。
+- 下一步：处理 T99；T97 因系统报告麦克风占用而暂不进行真实语音截图。
 - Top 50 `agent.stop` / T51 的真实短词命中已恢复，但 `2007.3 ms` 最佳延迟仍高于 `200 ms` 目标。
 - T35 因流式识别门槛未通过而保持 `BLOCKED`。
 

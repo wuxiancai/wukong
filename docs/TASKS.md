@@ -43,6 +43,24 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t104"></a>
+
+### T104 增加云端问答显式同意开关 · 修改时间 2026-12-07 10:47:47（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-04（冻结版）；对应草案 FR-PRIV-03 的首次上云同意
+- 范围：App 设置增加“允许云端问答”，默认关闭并持久化；关闭时普通问答、上下文问答、屏幕问答、跨 App 变换和模型列表均不得发起 LLM 网络请求；本地快路径继续可用。
+- 明确不做：不实现新的本地大模型、不补写 `⟨F-25⟩`、不记录同意以外的数据类别、不接入遥测。
+- 直接前置：无。
+- 写入路径：`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`SettingsView.swift`、Python/Swift 测试、`.env.example`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/prd_v1.0.md`。
+- 验证入口：关闭时 mock `urlopen` 断言零调用；开启后再调用；Engine 命令切换；真实设置持久化；`make test`。
+- 验证进展：App 新增“允许云端问答”持久化开关，默认关闭并在 `engine_ready` 后同步；Python 在 `request_json` 统一门禁，普通问答、屏幕上下文、跨 App 变换和模型列表均无法绕过。关闭时普通问答返回可执行设置提示，本地命令不受影响。终端模式使用 `.env` 的 `DASHENG_CLOUD_CONSENT=1` 显式开启。
+- 产品决定：产品负责人明确选择允许本机云端问答，并知悉当前默认供应商的账户级不训练证据仍未确认；T111 继续独立等待。
+- 真实验收：App 初始开关为关闭；手动开启后完全退出并重新启动，设置仍为开启。终端使用 `DASHENG_CLOUD_CONSENT=1 .venv/bin/python main.py --ask-text '只回复：2'` 得到“助手回复：2”，测试句不包含私人信息。
+- 自动回归：关闭同意时 `urlopen` 零调用；协议切换与命令编码测试此前已通过；本轮纯验收按批次规则未重跑完整 `make test`。
+- Tag：`task-t104-cloud-question-consent`
+- 完成时间：2026-12-07 10:47:47（Asia/Shanghai）
+
 <a id="t120"></a>
 
 ### T120 建立 WAITING_USER 批量验证流程 · 修改时间 2026-12-07 10:44:26（Asia/Shanghai）
@@ -353,23 +371,6 @@ T120 WAITING_USER 批量验证流程
 - 当前等待：产品负责人需在确认网络可恢复的条件下验证关闭后确实断开、重新开启后恢复、重启后恢复，并确认首次执行先出现 R2 确认卡片。
 - Tag：不创建，保持 `WAITING_USER`。
 - 证据：`fastpath.py`、`orchestration_actions.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、真实 `en0 on` 幂等输出、`make test`。
-
-<a id="t104"></a>
-
-### T104 增加云端问答显式同意开关 · 修改时间 2026-12-07 01:11:58（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-PRIV-04（冻结版）；对应草案 FR-PRIV-03 的首次上云同意
-- 范围：App 设置增加“允许云端问答”，默认关闭并持久化；关闭时普通问答、上下文问答、屏幕问答、跨 App 变换和模型列表均不得发起 LLM 网络请求；本地快路径继续可用。
-- 明确不做：不实现新的本地大模型、不补写 `⟨F-25⟩`、不记录同意以外的数据类别、不接入遥测。
-- 直接前置：无。
-- 写入路径：`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`SettingsView.swift`、Python/Swift 测试、`.env.example`、`README.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/UX.md`。
-- 验证入口：关闭时 mock `urlopen` 断言零调用；开启后再调用；Engine 命令切换；`make test`。
-- 验证进展：App 新增“允许云端问答”持久化开关，默认关闭并在 `engine_ready` 后同步；Python 在 `request_json` 统一门禁，普通问答、屏幕上下文、跨 App 变换和模型列表均无法绕过。关闭时普通问答返回可执行设置提示，本地命令不受影响。终端模式使用 `.env` 的 `DASHENG_CLOUD_CONSENT=1` 显式开启。
-- 验证结果：关闭同意时 `urlopen` 零调用；协议切换与命令编码测试通过；完整 `make test` 通过 Python 334 项及 875 个子用例、Swift 27 项测试。
-- 当前等待：产品负责人需要在 App 设置中保持默认关闭，完成普通问答/屏幕问答并确认无网络请求；再手动开启、重启 App，确认设置保持且复杂问答恢复。该项是用户同意决定，不代替全本地问答能力。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`main.py`、`app_engine.py`、`EngineClient.swift`、`SettingsView.swift`、`tests/test_llm.py`、`tests/test_app_engine.py`、`ProtocolTests.swift`、`make test`。
 
 <a id="t103"></a>
 
