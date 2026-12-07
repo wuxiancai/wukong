@@ -16,6 +16,7 @@ from intent_matcher import INTENT_CATALOG, match_intent  # noqa: E402
 FIXTURE_PATH = PROJECT_ROOT / "tests" / "fixtures" / "intent_cases.json"
 TOP50_PATH = PROJECT_ROOT / "docs" / "Top 50 意图清单.md"
 REPORT_PATH = PROJECT_ROOT / "reports" / "coverage.md"
+TOP50_INTENT_COUNT = 50
 EXECUTION_LABELS = {
     "existing": "已接入现有执行",
     "partial_existing": "部分执行已接入",
@@ -166,14 +167,21 @@ def main() -> None:
         "",
         "## 范围",
         "",
-        "- 本报告覆盖 `docs/Top 50 意图清单.md` 的全部 50 项意图。",
+        (
+            "- 本报告覆盖 `docs/Top 50 意图清单.md` 的全部 50 项意图，"
+            f"并包含 {len(INTENT_CATALOG) - TOP50_INTENT_COUNT} 项冻结版补充意图。"
+        ),
         "- 实现范围是归一化、护栏、意图匹配、槽位、风险与路径识别，不因识别直接执行系统操作。",
         "- `80 条规则` 缺失或仅有部分的意图，按 Top 50 示例补充“仅识别、不执行”规则，并在“规则来源”列标明。",
         "- 既有音量、状态、朗读、应用和文件等执行入口保持原逻辑；未接入执行的意图只返回安全识别提示。",
         "",
         "## 汇总",
         "",
-        f"- 意图：{len(cases)}/50",
+        (
+            f"- Top 50 意图：{TOP50_INTENT_COUNT}/{TOP50_INTENT_COUNT}；"
+            f"补充意图：{len(INTENT_CATALOG) - TOP50_INTENT_COUNT}；"
+            f"回归 fixture：{len(cases)}"
+        ),
         f"- 正例：{total_positive}",
         f"- 负例：{total_negative}",
         f"- 测试样本合计：{total_positive + total_negative}",
@@ -189,7 +197,10 @@ def main() -> None:
         f"- Fixture 负例：{fixture_path['negative']}；任何意图命中 "
         f"{fixture_path['negative_any_match']}；fast 命中 {fixture_path['negative_fast']}"
         f"（{negative_fast_pct:.2f}%）。",
-        "- 该 corpus 按 50 个意图均衡取样，不代表真实用户请求分布；0 个 fixture 误触发不等于线上误触发率为 0。",
+        (
+            "- 该 corpus 按 Top 50 意图均衡取样并加入冻结版补充意图，"
+            "不代表真实用户请求分布；0 个 fixture 误触发不等于线上误触发率为 0。"
+        ),
         "- 冻结版 `⟨F-20⟩` 快路径阈值和 `⟨F-28⟩` 负样本规模尚未回填，本报告只建立可复现测量基线。",
         "",
         "## 明细",
@@ -237,7 +248,10 @@ def main() -> None:
             ".venv/bin/python tools/generate_intent_coverage.py",
             "```",
             "",
-            "预期：50 项均有 2 个正例和 6 个负例；完整回归全绿；本文件由脚本重新生成且内容一致。",
+            (
+                f"预期：{len(INTENT_CATALOG)} 项均有 2 个正例和 6 个负例；"
+                "完整回归全绿；本文件由脚本重新生成且内容一致。"
+            ),
         ]
     )
     REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")

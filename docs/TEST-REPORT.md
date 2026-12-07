@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-08 00:25:41（Asia/Shanghai）
+最后更新：2026-12-08 01:00:10（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,10 +8,10 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-08 00:14:24（Asia/Shanghai）。
-- 结果：Python 410 项测试通过，910 个子用例通过；Swift Package 36 项测试通过。
-- 本机构建：`.build/macos-app/DaSheng.app` Bundle SHA-256 为 `2fcb3c26a577ef3796dd55fcc8740c3daa26f856bf1d4c7f88129f5a37f9e047`；自用 ZIP SHA-256 为 `6d4fd9864081d2f21054d9f3818572e06611b989084a5e0f6e42697b00898076`，大小 `464,030,077` 字节。
-- 批次状态：当前代码完整 `make test` 已通过；新的 `.build/macos-app/DaSheng.app` 已重建并通过签名、Info.plist、资源与 Whisper 转写核验。旧构建保留于 `.build/macos-app.previous-20261207-211908`；本机 ZIP 仍是旧代码版本，批次收口前需刷新。当前 App 的现场 HUD 显示缺少 `LLM_API_KEY`，因此本轮未形成可重复的语音回答验收。新构建细节见 `evidence/T90/20261207-212228/build-verification.md`。
+- 最近完整回归：`make test`，2026-12-08 01:00:10（Asia/Shanghai）。
+- 结果：Python 437 项测试通过，924 个子用例通过；Swift Package 36 项测试通过。
+- 本机构建：`.build/macos-app/DaSheng.app` 已从 T123 代码重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。T122 ZIP 早于 T123，批次收口前不得作为当前交付物。
+- 批次状态：T123 的自动回归、TextEdit Computer Use 检查和本人真实语音闭环已通过；T122 本机 ZIP 待批次收口刷新。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -33,7 +33,7 @@ make test
 预期：
 
 ```text
-410 passed, 910 subtests passed
+437 passed, 924 subtests passed
 ```
 
 文档一致性：
@@ -89,8 +89,6 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 ## 当前已知缺口
 
-- T90：新构建历史重跑显示 R3/锁屏/音量30%待确认卡片，截图时剩余10秒；之后 HUD 回到空闲。负责人报告仍无法打断播报；未观察到实时确认、系统锁屏或重新登录。屏幕锁定探针为 `unknown`，不作证据。
-- T91/T93：当前代码完整自动回归和新 App 构建核验通过。负责人报告无法打断播报，且当前 HUD 缺少 `LLM_API_KEY`，真实停播接续/实时确认及审计字段现场核对保持等待。
 - T92：真实系统安全输入在活动录音中已触发自动停止；公开探针在输入期间为 true、麦克风未占用，取消后探针回 false；负责人显式恢复后 HUD 空闲且暂停提示清除。锁屏拒执仍因公开状态探针为 `unknown` 而 blocked，产品负责人选择继续保持 blocked；现场细节见 `TASKS.md`。
 - T111：当前供应商接口缺少账户级不训练证据，产品决定尚待弹窗记录。
 - 冻结参数 `F-00`–`F-36`、§15 自检证据、NFR/S 场景数据与六方签字仍未齐全。
