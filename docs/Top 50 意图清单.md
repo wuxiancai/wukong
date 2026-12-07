@@ -79,7 +79,7 @@
 - **边界**："换个主题"→ toggle；已处于目标态 → 回复"已经是深色了"，幂等不报错
 
 ### 06 `sys.network.wifi` ｜ Wi-Fi 开关
-- **风险** R1 ｜ **路径** Fast ｜ **离线** ✅ ｜ **实现** `networksetup -setairportpower en0 on/off`
+- **风险** R2 ｜ **路径** Fast ｜ **离线** ✅ ｜ **实现** 仅识别；当前不执行网络切换
 - **槽位** `state:enum(on|off|toggle)`
 - **说法**
   - "关掉 Wi-Fi"

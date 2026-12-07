@@ -67,7 +67,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "sys.volume.mute": IntentMeta(3, "L1", "静音", "existing", "R008-R009"),
     "sys.brightness.set": IntentMeta(4, "L1", "屏幕亮度", "recognized_only", "R010-R012"),
     "sys.appearance.toggle": IntentMeta(5, "L1", "外观模式", "existing", "R013-R015"),
-    "sys.network.wifi": IntentMeta(6, "L1", "Wi-Fi 开关", "existing", "R016"),
+    "sys.network.wifi": IntentMeta(6, "L1", "Wi-Fi 开关", "recognized_only", "R016"),
     "sys.network.bluetooth": IntentMeta(7, "L1", "蓝牙开关", "recognized_only", "R017"),
     "sys.focus.set": IntentMeta(8, "L1", "专注模式", "recognized_only", "R018-R019"),
     "sys.screenshot": IntentMeta(9, "L1", "截图", "existing", "R020-R021"),

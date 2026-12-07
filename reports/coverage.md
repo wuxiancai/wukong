@@ -1,6 +1,6 @@
 # Top 50 意图覆盖报告
 
-生成时间：2026-12-07 01:43:29 +0800（Asia/Shanghai）
+生成时间：2026-12-07 17:07:41 +0800（Asia/Shanghai）
 
 ## 范围
 
@@ -35,7 +35,7 @@
 | 03 | L1 | `sys.volume.mute` | 静音 | COMPLETE | 已接入现有执行 | R008-R009 | 5 | 2 | 6 | 8 |
 | 04 | L1 | `sys.brightness.set` | 屏幕亮度 | COMPLETE | 仅识别，不执行 | R010-R012 | 5 | 2 | 6 | 8 |
 | 05 | L1 | `sys.appearance.toggle` | 外观模式 | COMPLETE | 已接入现有执行 | R013-R015 | 5 | 2 | 6 | 8 |
-| 06 | L1 | `sys.network.wifi` | Wi-Fi 开关 | COMPLETE | 已接入现有执行 | R016 | 5 | 2 | 6 | 8 |
+| 06 | L1 | `sys.network.wifi` | Wi-Fi 开关 | COMPLETE | 仅识别，不执行 | R016 | 5 | 2 | 6 | 8 |
 | 07 | L1 | `sys.network.bluetooth` | 蓝牙开关 | COMPLETE | 仅识别，不执行 | R017 | 5 | 2 | 6 | 8 |
 | 08 | L1 | `sys.focus.set` | 专注模式 | COMPLETE | 仅识别，不执行 | R018-R019 | 5 | 2 | 6 | 8 |
 | 09 | L1 | `sys.screenshot` | 截图 | COMPLETE | 已接入现有执行 | R020-R021 | 5 | 2 | 6 | 8 |

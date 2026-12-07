@@ -33,6 +33,9 @@ TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
 NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
+WIFI_CONTROL_DISABLED_MESSAGE = (
+    "已识别 Wi-Fi 控制请求；当前仅完成识别，未执行网络切换。"
+)
 SEARCH_URLS = {
     "google": "https://www.google.com/search?q={}",
     "bing": "https://www.bing.com/search?q={}",
@@ -887,50 +890,6 @@ def read_wifi_power(interface: str) -> str:
     if re.search(r":\s*On\b", power, re.IGNORECASE):
         return "on"
     raise RuntimeError("Wi-Fi 状态读取失败")
-
-
-def run_wifi_setting(interface: str, state: str) -> None:
-    if state not in {"on", "off"}:
-        raise ValueError("Wi-Fi 状态必须是 on 或 off")
-    try:
-        completed = subprocess.run(
-            [str(NETWORKSETUP), "-setairportpower", interface, state],
-            capture_output=True,
-            text=True,
-            timeout=effective_command_timeout(10),
-            check=False,
-        )
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        raise RuntimeError("Wi-Fi 操作失败：系统命令异常") from exc
-    if completed.returncode != 0:
-        raise RuntimeError("Wi-Fi 操作失败：请稍后重试")
-
-
-def handle_wifi_command(intent_match: object) -> str | None:
-    if getattr(intent_match, "intent", None) != "sys.network.wifi":
-        return None
-    slots = getattr(intent_match, "slots", None)
-    state = slots.get("state") if isinstance(slots, dict) else None
-    if state not in {"on", "off", "cycle"}:
-        return "Wi-Fi 状态参数无效"
-
-    interface = discover_wifi_interface()
-    current = read_wifi_power(interface)
-    if state == "cycle":
-        run_wifi_setting(interface, "off")
-        if read_wifi_power(interface) != "off":
-            raise RuntimeError("Wi-Fi 关闭操作未生效")
-        run_wifi_setting(interface, "on")
-        if read_wifi_power(interface) != "on":
-            raise RuntimeError("Wi-Fi 开启操作未生效")
-        return "Wi-Fi 已重启"
-
-    if current == state:
-        return "Wi-Fi 已开启" if state == "on" else "Wi-Fi 已关闭"
-    run_wifi_setting(interface, state)
-    if read_wifi_power(interface) != state:
-        raise RuntimeError("Wi-Fi 开关操作未生效")
-    return "Wi-Fi 已开启" if state == "on" else "Wi-Fi 已关闭"
 
 
 def query_wifi_ssid() -> str:

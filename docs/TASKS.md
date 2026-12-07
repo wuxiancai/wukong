@@ -43,6 +43,23 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t105"></a>
+
+### T105 Wi-Fi 开关与重启安全子集 · 修改时间 2026-12-08 00:12:34（Asia/Shanghai）
+
+- 状态：EXCLUDED
+- PRD 需求：FR-SYS-04
+- 范围：产品负责人于 2026-12-07 17:00:29 明确回复“T105 永久搁置。不开发。”撤下 Wi-Fi 开关/重启执行；保留已授权的只读 Wi-Fi 状态查询与 R016 识别，识别后明确提示“仅完成识别，未执行网络切换”。
+- 明确不做：不关闭、开启或重启 Wi-Fi；不迁移到 CoreWLAN；不实现蓝牙控制；不采集或保存网络凭据。
+- 直接前置：无。
+- 写入路径：`fastpath.py`、`orchestration_actions.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：R016 识别仍命中；单步语音明确提示仅识别且不生成 R2 确认；多步入口 fail-closed；只读 Wi-Fi 状态查询仍可用；`make test`。
+- 验证进展：代码已撤下 Wi-Fi 写入命令和编排 handler；单步路径不再生成执行确认卡片，多步路径返回“仅完成识别”失败；覆盖报告已更新为仅识别。定向回归 `219 passed, 832 subtests passed`；本批完整回归通过 Python 389 项、900 个子用例和 Swift 35 项。
+- 答复证据：`evidence/T105/20261207-165339/record.json`；弹窗按钮为“跳过并记录”，意见原文“T105 永久搁置。不开发。”；只读快照记录 `en0 on`、音量 30%，未切换网络。Computer Use 超时，未生成 GUI 截图。
+- 最新现场记录：结果=pass；结束时间=2026-12-08T00:12:44+08:00；证据：[record.json](../evidence/T105/20261208-001146/record.json)。
+- 最终措辞决定（2026-12-08 00:12:34）：产品负责人选择 A——T105 永久排除 Wi-Fi/蓝牙写入；当前自用交付不受阻；冻结版 `FR-SYS-04` 仍未实现，不能宣称完整符合 v1.0，Release Gate 保留范围例外。
+- Tag：不创建，任务按产品负责人决定标为 `EXCLUDED`。
+
 <a id="t91"></a>
 
 ### T91 实现确认超时、倒计时与自动取消 · 修改时间 2026-12-08 00:07:19（Asia/Shanghai）
@@ -176,21 +193,6 @@ T120 WAITING_USER 批量验证流程
 - 验收工具 fail-closed（2026-12-07 22:59）：T92 pass 封存现在要求探针给出可验收的 `locked` 状态；公开信号 `unknown` 或无探针时直接拒绝 pass，结论只能为“无法判定/blocked”。失败回归 `test_finish_pass_rejects_t92_when_screen_lock_signal_is_unknown`，未改生产 R2/R3 判定；真机锁屏检出仍待现场验收。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
-
-<a id="t105"></a>
-
-### T105 Wi-Fi 开关与重启安全子集 · 修改时间 2026-12-07 17:30:00（Asia/Shanghai）
-
-- 状态：EXCLUDED
-- PRD 需求：FR-SYS-04
-- 范围：产品负责人于 2026-12-07 17:00:29 明确回复“T105 永久搁置。不开发。”撤下 Wi-Fi 开关/重启执行；保留已授权的只读 Wi-Fi 状态查询与 R016 识别，识别后明确提示“仅完成识别，未执行网络切换”。
-- 明确不做：不关闭、开启或重启 Wi-Fi；不迁移到 CoreWLAN；不实现蓝牙控制；不采集或保存网络凭据。
-- 直接前置：无。
-- 写入路径：`fastpath.py`、`orchestration_actions.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：R016 识别仍命中；单步语音明确提示仅识别且不生成 R2 确认；多步入口 fail-closed；只读 Wi-Fi 状态查询仍可用；`make test`。
-- 验证进展：代码已撤下 Wi-Fi 写入命令和编排 handler；单步路径不再生成执行确认卡片，多步路径返回“仅完成识别”失败；覆盖报告已更新为仅识别。定向回归 `219 passed, 832 subtests passed`；本批完整回归通过 Python 389 项、900 个子用例和 Swift 35 项。
-- 答复证据：`evidence/T105/20261207-165339/record.json`；弹窗按钮为“跳过并记录”，意见原文“T105 永久搁置。不开发。”；只读快照记录 `en0 on`、音量 30%，未切换网络。Computer Use 超时，未生成 GUI 截图。
-- Tag：不创建，任务按产品负责人决定标为 `EXCLUDED`。
 
 <a id="t98"></a>
 
