@@ -41,6 +41,25 @@ T118 WAITING_USER 清单与任务台账对齐
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t95"></a>
+
+### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 09:53:16（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-03
+- 范围：把现有 `sys.appearance.toggle` 识别接入可回读的深色/浅色切换；目标模式缺失时只读取并报告当前模式；执行后回读校验。
+- 明确不做：不新增主题编辑器、不改用户强调色、不绕过系统 Automation 权限、不在未授权时假装切换成功。
+- 直接前置：无；复用现有 Automation 权限适配和固定 `osascript` 系统命令。
+- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/prd_v1.0.md`、`reports/distribution.md`。
+- 验证入口：定向 Python 测试、真实当前模式读取、幂等命令、`make test`、真实语音深色/浅色切换、Automation 授权和最终回读。
+- 验证进展：实现当前模式读取、dark/light/toggle 目标计算、固定 AppleEvents 命令、执行后回读和 Automation 权限中文降级；同模式幂等且无可逆副作用。
+- 真实验收：开始前 `defaults read -g AppleInterfaceStyle` 为浅色。产品负责人用真实麦克风说“打开深色模式”，在 Automation 提示中允许控制 System Events，确认系统变暗；再真实说“打开浅色模式”，确认系统恢复浅色且授权不再弹出，最终选择“两项都通过”。
+- 最终核验：系统外观回读为 `Light`；DaSheng 回到空闲，未继续占用麦克风。
+- 自动回归：当前 `make test` 通过 Python 355 项及 893 个子用例、Swift 33 项测试。
+- 产物验证：`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh` 通过；`make package-local` 重建 ZIP，`unzip -t` 无错误；SHA-256 为 `8c78f6dd5a28d444a28bf6689d838f913b72845812dc664e40b68469b27e090c`，大小为 `463,649,671` 字节。
+- Tag：`task-t95-appearance-switch`
+- 完成时间：2026-12-07 09:53:16（Asia/Shanghai）
+
 <a id="t115"></a>
 
 ### T115 实现麦克风占用检测与让出 · 修改时间 2026-12-07 09:46:03（Asia/Shanghai）
@@ -449,24 +468,6 @@ T118 WAITING_USER 清单与任务台账对齐
 - 当前等待：产品负责人需要在正在播放的媒体中分别验证播放/暂停、上一首、下一首；播放/暂停每次会切换状态，因此验收时必须记录执行前后状态，不能仅凭回复判断。
 - Tag：不创建，保持 `WAITING_USER`。
 - 证据：`native/permission_helper.swift`、`permissions.py`、`fastpath.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、实际非法动作输出、`make test`。
-
-<a id="t95"></a>
-
-### T95 实现系统深色与浅色外观切换 · 修改时间 2026-12-07 00:41:06（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-03
-- 范围：把现有 `sys.appearance.toggle` 识别接入可回读的深色/浅色切换；目标模式缺失时只读取并报告当前模式；执行后回读校验。
-- 明确不做：不新增主题编辑器、不改用户强调色、不绕过系统 Automation 权限、不在未授权时假装切换成功。
-- 直接前置：无；复用现有 Automation 权限适配和固定 `osascript` 系统命令。
-- 写入路径：`fastpath.py`、`main.py`、`intent_matcher.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
-- 验证入口：定向 Python 测试、真实当前模式读取、幂等命令、`make test`。
-- 验证进展：实现当前模式读取、dark/light/toggle 目标计算、固定 AppleEvents 命令、执行后回读和 Automation 权限中文降级；同模式幂等且无可逆副作用。
-- 实现提交：`4154e12`
-- 验证结果：实际读取当前系统外观为 `light`，真实幂等执行返回“已经是浅色模式”；定向外观测试 7 项通过；`make test` 通过 Python 307 项及 871 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
-- 当前等待：产品负责人需要在系统 Automation 授权弹窗中允许当前终端控制 System Events，然后说“打开深色模式”并确认系统实际变暗，再说“打开浅色模式”并确认恢复；记录首次授权与后续免弹窗结果。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`fastpath.py`、`tests/test_fastpath.py`、`tests/test_pipeline.py`、`reports/coverage.md`、实际 `light` 回读与幂等输出、`make test`。
 
 <a id="t92"></a>
 
