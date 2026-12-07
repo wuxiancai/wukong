@@ -45,7 +45,7 @@ T120 WAITING_USER 批量验证流程
 
 <a id="t90"></a>
 
-### T90 实现 R3 锁屏实时语音确认例外与关键参数复述 · 修改时间 2026-12-07 13:32:49（Asia/Shanghai）
+### T90 实现 R3 锁屏实时语音确认例外与关键参数复述 · 修改时间 2026-12-07 13:37:04（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - PRD 需求：FR-RISK-01、FR-RISK-02
@@ -58,6 +58,7 @@ T120 WAITING_USER 批量验证流程
 - 验证进展：R3 锁屏仅接受实时 voice 来源或有效 GUI token；terminal、历史重跑和其他 R3 的 voice 仍被拒绝；锁屏执行限定 `action=lock`，状态核验失败时按失败停止，并禁止计划在锁屏后继续其他步骤或朗读。真实麦克风、系统锁屏和重新登录仍待产品负责人验收。
 - 自动回归：定向 Python 203 项及 81 个子用例通过；完整 `make test` 通过 Python 370 项及 900 个子用例、Swift 33 项测试；`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，签名身份与 designated requirement 有效。
 - 初版实现提交：`11dd956`
+- 本次规则调整提交：`c79dd98`
 - 现场验证：新构建 App 已通过签名和资源校验；Computer Use 确认 HUD 显示“R3 锁屏可通过实时语音明确说‘确认执行’或点击 HUD 按钮确认；终端文本不算语音确认”，并复述关键参数“动作=锁屏”。真实麦克风确认、系统锁定和重新登录验收待完成。未代替产品负责人说出确认词或触发锁屏。
 - 当前等待：产品负责人从历史重跑“音量调到30%，锁屏”，检查 R3 动作和关键参数，实时说“确认执行”后确认系统锁屏，重新登录并报告结果。
 - Tag：不创建，保持 `WAITING_USER`。
