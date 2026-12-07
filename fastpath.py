@@ -672,6 +672,18 @@ def run_osascript(expression: str) -> str:
     return completed.stdout.strip()
 
 
+def lock_screen() -> None:
+    """用 macOS 的 Control-Command-Q 快捷键锁定当前屏幕。"""
+    expression = (
+        'tell application "System Events" to key code 12 '
+        "using {control down, command down}"
+    )
+    try:
+        run_osascript(expression)
+    except (OSError, RuntimeError) as exc:
+        raise RuntimeError("锁屏失败，请检查 System Events 自动化与辅助功能权限") from exc
+
+
 def read_system_appearance() -> str:
     try:
         completed = subprocess.run(

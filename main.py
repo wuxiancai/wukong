@@ -986,6 +986,13 @@ def present_orchestration(
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
         return
+    if any(
+        item.step.intent == "sys.power"
+        and item.step.slots.get("action") == "lock"
+        for item in progress.completed
+    ):
+        print("[锁屏后] 跳过语音反馈")
+        return
     print("正在朗读编排结果...")
     speak_text(progress.speech_text)
 

@@ -11,6 +11,7 @@ from fastpath import (
     handle_shortcut_list,
     handle_shortcut_run,
     handle_status_query,
+    lock_screen,
     handle_volume_command,
     handle_wifi_command,
     read_output_audio_state,
@@ -23,6 +24,7 @@ from permissions import (
     handle_screen_capture_command,
     handle_vision_command,
     frontmost_window_info,
+    runtime_safety_state,
 )
 
 
@@ -96,6 +98,7 @@ class ExistingActionExecutor:
             "sys.volume.set": self._volume,
             "sys.volume.relative": self._volume,
             "sys.volume.mute": self._volume,
+            "sys.power": self._power,
             "sys.status.query": self._status,
             "app.open": self._app_open,
             "app.switch": self._app_switch,
@@ -151,6 +154,22 @@ class ExistingActionExecutor:
                 },
             },
         )
+
+    def _power(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        if step.slots.get("action") != "lock":
+            return StepOutcome.failure("当前只支持锁屏，不支持睡眠或关闭显示器")
+        try:
+            lock_screen()
+            safety = runtime_safety_state()
+        except (OSError, RuntimeError) as exc:
+            return StepOutcome.failure(str(exc))
+        if not safety.screen_locked:
+            return StepOutcome.failure("已发送锁屏快捷键，但系统未确认屏幕已锁定")
+        return StepOutcome.success("系统已锁定屏幕", data={"reply": "系统已锁定屏幕"})
 
     def _status(
         self,

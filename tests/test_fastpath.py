@@ -11,6 +11,23 @@ import fastpath
 
 
 class FastpathTest(unittest.TestCase):
+    def test_lock_screen_uses_fixed_macos_shortcut(self) -> None:
+        with patch("fastpath.run_osascript") as run:
+            fastpath.lock_screen()
+
+        run.assert_called_once_with(
+            'tell application "System Events" to key code 12 '
+            "using {control down, command down}"
+        )
+
+    def test_lock_screen_reports_automation_failure(self) -> None:
+        with patch(
+            "fastpath.run_osascript",
+            side_effect=RuntimeError("denied"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "System Events"):
+                fastpath.lock_screen()
+
     def test_sets_absolute_volume(self) -> None:
         calls: list[list[str]] = []
 

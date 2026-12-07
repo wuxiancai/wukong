@@ -1,6 +1,6 @@
 # DaSheng macOS App 架构
 
-最后更新：2026-12-07 10:34:46（Asia/Shanghai）
+最后更新：2026-12-07 13:35:59（Asia/Shanghai）
 
 ## 目标与边界
 
@@ -73,8 +73,8 @@ engine 事件：
 - 每行必须是完整 UTF-8 JSON 对象。
 - `id` 只用于请求关联；事件允许没有 `id`。
 - 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
-- `confirm_execution` 只接受当前 `confirmation_required` 返回的步骤号和一次性 token；`submit_text`、历史重跑和语音确认不得携带 GUI 授权。
-- `rerun_text` 表示历史重跑开始新的用户回合；engine 先清除上一轮待确认或待澄清编排，再按普通文本来源处理新命令。该命令不携带 GUI 来源、步骤号或 token，不能确认任何 R3 操作。
+- `confirm_execution` 只接受当前 `confirmation_required` 返回的步骤号和一次性 token；它是 GUI 确认通道。实时麦克风语音可以单独确认 `sys.power` 的 R3 锁屏步骤，不携带 GUI 授权；终端文本和历史重跑不能代替实时语音。
+- `rerun_text` 表示历史重跑开始新的用户回合；engine 先清除上一轮待确认或待澄清编排，再按普通文本来源处理新命令。该命令不携带 GUI 来源、步骤号或 token，不能确认 R3 操作；R3 锁屏仍须来自实时麦克风。
 - engine 在开始录音、文本注入、GUI 确认和录音过程中检查屏幕锁定与 `IsSecureEventInputEnabled()`；任一状态不安全时停止采集并发送 `safety_blocked`。
 - 安全状态恢复后仍需显式 `resume_microphone`；状态仍不安全时恢复命令被拒绝。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
@@ -162,13 +162,14 @@ Python engine 在启动时通过 App 环境变量或自身位置解析资源根�
 - 权限缺失：停止当前动作，不自动重复申请；提供对应系统设置入口。
 - 确认超时或界面关闭：取消未执行步骤，已完成步骤保留并显示。
 - 锁屏或安全输入：立即停止麦克风与听写，丢弃当前未完成录音；锁屏期间拒绝任何新指令。
+- `ExistingActionExecutor` 仅为 `sys.power` 的 `action=lock` 发送固定 Control-Command-Q 快捷键并检查系统锁定状态；睡眠和关闭显示器仍未接入。
 - HUD 全屏或屏幕共享异常：按 SP-17 降级，允许菜单栏显示状态和手动隐藏。
 - 应用崩溃：下次启动读取本地历史，不恢复未确认的高风险动作。
 
 ## 不变量
 
 - UI 不能绕过现有执行器直接调用系统命令。
-- 高风险步骤必须经现有确认状态；R3 点击确认卡片发送 `confirm_execution`，R2 可使用语音明确确认或 HUD 按钮。
+- 高风险步骤必须经现有确认状态；R3 默认点击确认卡片发送 `confirm_execution`，R2 可使用语音明确确认或 HUD 按钮；R3 `sys.power` 锁屏也接受实时麦克风的明确语音确认。其他 R3 不接受语音放行。
 - R2/R3 确认卡片必须复述风险级、关键参数和影响范围；R3 的一次性 token 在对应步骤执行前消费，不能跨步骤或重放。
 - 原始音频只用于一次本地转写，完成后删除。
 - 未脱敏屏幕文本不进入 UI 历史或 LLM。

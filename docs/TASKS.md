@@ -12,7 +12,7 @@ PRD 覆盖规则：每个任务必须写 `PRD 需求：FR-*`，没有直接对�
 
 ```text
 T89 冻结版追溯与唯一指针
-├─ T90 R3 纯语音红线与关键参数复述
+├─ T90 R3 锁屏语音确认例外与关键参数复述
 │  ├─ T91 确认超时与倒计时
 │  └─ T93 R2/R3 审计日志
 └─ T92 安全输入与锁屏拒执
@@ -42,6 +42,26 @@ T120 WAITING_USER 批量验证流程
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t90"></a>
+
+### T90 实现 R3 锁屏实时语音确认例外与关键参数复述 · 修改时间 2026-12-07 13:32:49（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-RISK-01、FR-RISK-02
+- 范围：保留来源区分与 GUI 一次性 token；经产品负责人于 2026-12-07 明确授权，仅多步编排 `sys.power` 且 `action=lock` 的 R3 步骤接受实时麦克风明确说“确认执行”，并使用固定 Control-Command-Q 快捷键锁屏及检查系统锁定状态；确认卡片复述动作、风险、关键参数和影响范围。
+- 明确不做：其他 R3 仍拒绝语音确认；终端文本、历史重跑和模糊确认词不能放行锁屏；不开放睡眠、关闭显示器或其他电源动作；锁屏必须是计划最后一步，锁屏后不朗读。
+- 直接前置：T89。
+- 验收可操作前置：T103（历史行辅助功能动作）。
+- 写入路径：`orchestration.py`、`orchestration_actions.py`、`fastpath.py`、`main.py`、`macos/DaShengApp/Sources/DaShengApp/HUDView.swift`、相关 Python 测试、`docs/macOS 语音智能体 PRD.md`、`docs/PRD-TRACEABILITY.md`、`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`docs/GOAL.md`、`docs/WAITING_USER.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/LESSONS.md`。
+- 验证入口：编排来源与动作边界定向测试、完整 `make test`、`scripts/build_macos_app.sh`、Computer Use 查看卡片，产品负责人真实麦克风与重新登录验收。
+- 验证进展：R3 锁屏仅接受实时 voice 来源或有效 GUI token；terminal、历史重跑和其他 R3 的 voice 仍被拒绝；锁屏执行限定 `action=lock`，状态核验失败时按失败停止，并禁止计划在锁屏后继续其他步骤或朗读。真实麦克风、系统锁屏和重新登录仍待产品负责人验收。
+- 自动回归：定向 Python 203 项及 81 个子用例通过；完整 `make test` 通过 Python 370 项及 900 个子用例、Swift 33 项测试；`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，签名身份与 designated requirement 有效。
+- 初版实现提交：`11dd956`
+- 现场验证：新构建 App 已通过签名和资源校验；Computer Use 确认 HUD 显示“R3 锁屏可通过实时语音明确说‘确认执行’或点击 HUD 按钮确认；终端文本不算语音确认”，并复述关键参数“动作=锁屏”。真实麦克风确认、系统锁定和重新登录验收待完成。未代替产品负责人说出确认词或触发锁屏。
+- 当前等待：产品负责人从历史重跑“音量调到30%，锁屏”，检查 R3 动作和关键参数，实时说“确认执行”后确认系统锁屏，重新登录并报告结果。
+- Tag：不创建，保持 `WAITING_USER`。
+- 证据：`tests/test_fastpath.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、Computer Use 新构建 App 卡片现场检查、`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`。
 
 <a id="t98"></a>
 
@@ -562,26 +582,6 @@ T120 WAITING_USER 批量验证流程
 - 当前等待：产品负责人需要在 TextEdit 密码或安全输入场景确认 HUD 显示暂停且不继续听写；再锁屏确认新语音/文本命令均被拒绝；重新登录后点击恢复并验证状态回到空闲。
 - Tag：不创建，保持 `WAITING_USER`。
 - 证据：`native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`。
-
-<a id="t90"></a>
-
-### T90 实现 R3 纯语音不可绕过与关键参数复述 · 修改时间 2026-12-07 00:35:06（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-RISK-01、FR-RISK-02
-- 范围：确认来源分为 voice/terminal 与 GUI 按钮；R3 仅接受当前待确认步骤对应的 GUI 按钮命令，语音、手输文本和重放历史文本均不能确认；R2 保留明确语音确认；确认卡片复述动作、风险、关键参数和影响范围。
-- 明确不做：不放宽 R3 红线、不把“好/嗯/随便”当确认、不让 `submit_text` 单独携带 GUI 权限、不改其他风险等级。
-- 直接前置：T89。
-- 验收可操作前置：T103（历史行辅助功能动作）。
-- 写入路径：`orchestration.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、`HUDView.swift`、`tests/test_orchestration.py`、`tests/test_app_engine.py`、Swift 测试、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
-- 验证入口：Python 与 Swift 定向测试、协议注入测试、`make test`。
-- 验证进展：已实现独立 `confirm_execution` 协议、一次性 token、当前步骤绑定、GUI 来源门禁和关键参数复述；`submit_text`、历史重跑和 voice/terminal 来源无法解锁 R3。风险级取声明值与意图推断值中的较高者，`app.quit` 误标 R1 也按 R3 处理。
-- 自动回归：定向 Python 102 项及 36 个子用例通过；新增降级防护后完整 `make test` 通过 Python 295 项及 871 个子用例、Swift 21 项测试；`scripts/build_macos_app.sh` 通过。
-- 实现提交：`11dd956`
-- GUI 验证：Computer Use 已打开新构建 App、设置和“会话历史”窗口，可见“重跑”按钮；但历史行 AX 将“复制/重跑/删除”合并成行描述，坐标点击未生成 R3 卡片。没有观察到真实确认卡片和按钮点击结果，因此不标记通过。
-- 当前等待：产品负责人需要从历史重跑“音量调到30%，锁屏”；确认 HUD 显示 R3、动作和关键参数；先用语音说“确认执行”确认不执行且仍等待；再点击“确认执行”验证系统进入锁屏。完成后重新登录并报告结果。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`tests/test_orchestration.py`、`tests/test_app_engine.py`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`docs/ARCHITECTURE.md`、`docs/UX.md`、Computer Use 历史窗口与按钮截图、`make test`、`scripts/build_macos_app.sh`。
 
 <a id="t89"></a>
 

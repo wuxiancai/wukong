@@ -6,6 +6,7 @@ import wave
 from contextlib import redirect_stdout
 from pathlib import Path
 from subprocess import CompletedProcess
+from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 import main
@@ -40,6 +41,7 @@ class PipelineTest(unittest.TestCase):
                 return_value=main.PermissionCommandResult(handled=False),
             )
         )
+
         self.automation_command = self.enterContext(
             patch.object(
                 main,
@@ -93,6 +95,33 @@ class PipelineTest(unittest.TestCase):
         self.alias_resolver = self.enterContext(
             patch.object(main, "resolve_alias", return_value=None)
         )
+
+    def test_lock_completion_does_not_speak_after_screen_is_locked(self) -> None:
+        progress = main.OrchestrationProgress(
+            message="已锁定屏幕",
+            speech_text="任务全部完成",
+            session=None,
+            success=True,
+            completed=(
+                SimpleNamespace(
+                    step=main.TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    )
+                ),
+            ),
+        )
+        state = main.SessionState()
+        output = io.StringIO()
+
+        with patch.object(main, "speak_text") as speak, redirect_stdout(output):
+            main.present_orchestration(progress, state, label="锁屏验收")
+
+        speak.assert_not_called()
+        self.assertIn("[锁屏后] 跳过语音反馈", output.getvalue())
 
     def test_classify_text_cli_prints_intent_without_execution(self) -> None:
         output = io.StringIO()
@@ -597,7 +626,7 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成：2/2 步全部通过校验", rendered)
         speak.assert_called_once_with("任务全部完成")
 
-    def test_r3_voice_confirmation_does_not_execute_pending_step(self) -> None:
+    def test_r3_lock_voice_confirmation_executes_pending_step(self) -> None:
         executor = Mock(
             side_effect=lambda step, shared: StepOutcome.success(
                 f"{step.description}完成"
@@ -614,7 +643,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(
                 main,
                 "transcribe_audio",
-                side_effect=["静音、锁屏", "1"],
+                side_effect=["静音、锁屏", "确认执行"],
             ),
             patch.object(
                 main,
@@ -631,20 +660,15 @@ class PipelineTest(unittest.TestCase):
             self.assertIsNotNone(state.pending_orchestration)
             self.assertIn("第 2 步", first_output.getvalue())
             self.assertIn("确认执行", first_output.getvalue())
-            first_token = state.pending_orchestration.confirmation_token
 
             second_output = io.StringIO()
             with redirect_stdout(second_output):
                 main.run_voice_turn(state)
 
-        self.assertIsNotNone(state.pending_orchestration)
-        self.assertEqual(
-            state.pending_orchestration.confirmation_token,
-            first_token,
-        )
-        self.assertEqual(executor.call_count, 1)
+        self.assertIsNone(state.pending_orchestration)
+        self.assertEqual(executor.call_count, 2)
         self.assertIn("继续多步编排", second_output.getvalue())
-        self.assertIn("语音确认无效", second_output.getvalue())
+        self.assertIn("任务完成：2/2 步全部通过校验", second_output.getvalue())
         chat.assert_not_called()
 
     def test_screen_qa_uses_screen_context_without_generic_chat(self) -> None:

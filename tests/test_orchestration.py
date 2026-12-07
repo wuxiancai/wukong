@@ -18,7 +18,7 @@ from orchestration import (
     execute_plan,
 )
 from orchestration_actions import ExistingActionExecutor
-from permissions import PermissionCommandResult
+from permissions import PermissionCommandResult, RuntimeSafetyState
 from alias_store import AliasSaveResult
 from intent_matcher import match_intent
 
@@ -146,8 +146,8 @@ class MultiActionPlanTest(unittest.TestCase):
 
         plan = TaskPlan(
             (
-                TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),
-                TaskStep(2, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),
+                TaskStep(1, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),
+                TaskStep(2, "app.quit", {"app": "Finder"}, "退出 Finder", "R3"),
             )
         )
         first = start_plan_session(plan, executor)
@@ -158,7 +158,7 @@ class MultiActionPlanTest(unittest.TestCase):
         first_token = first.session.confirmation_token
         self.assertTrue(first_token)
         self.assertIn("风险：R3", first.message)
-        self.assertIn("动作=锁屏", first.message)
+        self.assertIn("App=Notes", first.message)
         self.assertIn("语音确认无效", first.message)
 
         second = continue_plan_session(
@@ -183,7 +183,7 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertTrue(done.success)
         self.assertEqual(calls, [1, 2])
 
-    def test_r3_voice_confirmation_is_rejected_without_unlocking_step(self) -> None:
+    def test_r3_lock_voice_confirmation_executes_pending_step(self) -> None:
         calls: list[int] = []
 
         def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
@@ -205,22 +205,92 @@ class MultiActionPlanTest(unittest.TestCase):
             executor,
         )
 
+        completed = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="voice",
+        )
+
+        self.assertTrue(completed.success)
+        self.assertIsNone(completed.session)
+        self.assertEqual(calls, [1])
+
+    def test_r3_lock_terminal_text_does_not_authorize_voice_confirmation(self) -> None:
+        calls: list[int] = []
+        executor = lambda item, shared: (
+            calls.append(item.index) or StepOutcome.success("不应执行")
+        )
+        waiting = start_plan_session(
+            TaskPlan(
+                (TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),)
+            ),
+            executor,
+        )
+
+        rejected = continue_plan_session(
+            waiting.session,
+            "确认执行",
+            executor,
+            confirmation_source="terminal",
+        )
+
+        self.assertTrue(rejected.waiting)
+        self.assertEqual(calls, [])
+        self.assertIn("终端文本无效", rejected.message)
+
+    def test_other_r3_voice_confirmation_still_requires_gui(self) -> None:
+        calls: list[int] = []
+        executor = lambda item, shared: (
+            calls.append(item.index) or StepOutcome.success("不应执行")
+        )
+        waiting = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(
+                        1,
+                        "app.quit",
+                        {"app": "Notes"},
+                        "退出备忘录",
+                        "R3",
+                    ),
+                )
+            ),
+            executor,
+        )
+
         rejected = continue_plan_session(
             waiting.session,
             "确认执行",
             executor,
             confirmation_source="voice",
-            confirmation_token=waiting.session.confirmation_token,
         )
 
         self.assertTrue(rejected.waiting)
-        self.assertIsNotNone(rejected.session)
         self.assertEqual(calls, [])
         self.assertIn("语音确认无效", rejected.message)
-        self.assertEqual(
-            rejected.session.confirmation_token,
-            waiting.session.confirmation_token,
+
+    def test_lock_step_must_be_last_in_plan(self) -> None:
+        calls: list[int] = []
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            calls.append(item.index)
+            return StepOutcome.success("不应执行")
+
+        progress = start_plan_session(
+            TaskPlan(
+                (
+                    TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),
+                    TaskStep(2, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),
+                )
+            ),
+            executor,
         )
+
+        self.assertFalse(progress.success)
+        self.assertIsNone(progress.session)
+        self.assertIn("锁屏必须是计划最后一步", progress.message)
+        self.assertEqual(calls, [])
 
     def test_r3_intent_cannot_be_downgraded_by_task_risk_field(self) -> None:
         calls: list[int] = []
@@ -310,16 +380,16 @@ class MultiActionPlanTest(unittest.TestCase):
             (
                 TaskStep(
                     1,
-                    "sys.power",
-                    {"action": "lock"},
-                    "锁屏",
+                    "app.quit",
+                    {"app": "Notes"},
+                    "退出备忘录",
                     "R3",
                 ),
                 TaskStep(
                     2,
-                    "app.quit",
-                    {"app": "Notes"},
-                    "退出备忘录",
+                    "sys.power",
+                    {"action": "lock"},
+                    "锁屏",
                     "R3",
                 ),
             )
@@ -692,6 +762,74 @@ class ExecutePlanTest(unittest.TestCase):
 
 
 class ExistingActionExecutorTest(unittest.TestCase):
+    def test_lock_step_requires_system_lock_state_to_be_verified(self) -> None:
+        executor = ExistingActionExecutor()
+        item = TaskStep(
+            index=1,
+            intent="sys.power",
+            slots={"action": "lock"},
+            description="锁屏",
+            risk="R3",
+        )
+
+        with (
+            patch("orchestration_actions.lock_screen") as lock,
+            patch(
+                "orchestration_actions.runtime_safety_state",
+                return_value=RuntimeSafetyState(
+                    screen_locked=True,
+                    secure_input=False,
+                ),
+            ),
+        ):
+            outcome = executor(item, {})
+
+        self.assertTrue(outcome.ok)
+        self.assertIn("已锁定", outcome.message)
+        lock.assert_called_once_with()
+
+    def test_lock_step_fails_if_system_does_not_report_locked(self) -> None:
+        executor = ExistingActionExecutor()
+        item = TaskStep(
+            index=1,
+            intent="sys.power",
+            slots={"action": "lock"},
+            description="锁屏",
+            risk="R3",
+        )
+
+        with (
+            patch("orchestration_actions.lock_screen"),
+            patch(
+                "orchestration_actions.runtime_safety_state",
+                return_value=RuntimeSafetyState(
+                    screen_locked=False,
+                    secure_input=False,
+                ),
+            ),
+        ):
+            outcome = executor(item, {})
+
+        self.assertFalse(outcome.ok)
+        self.assertIn("未确认屏幕已锁定", outcome.message)
+
+    def test_power_executor_rejects_sleep_and_display_off(self) -> None:
+        executor = ExistingActionExecutor()
+        item = TaskStep(
+            index=1,
+            intent="sys.power",
+            slots={"action": "sleep"},
+            description="睡眠",
+            risk="R3",
+        )
+
+        with patch("orchestration_actions.lock_screen") as lock:
+            outcome = executor(item, {})
+
+        self.assertFalse(outcome.ok)
+        self.assertIn("只支持锁屏", outcome.message)
+        lock.assert_not_called()
+
     def test_volume_step_uses_existing_safe_handler_and_reports_result(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(

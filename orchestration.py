@@ -137,6 +137,7 @@ class OrchestrationProgress:
     waiting: bool = False
     success: bool = False
     undo_snapshots: tuple[Mapping[str, object], ...] = ()
+    completed: tuple[StepResult, ...] = ()
 
 
 class StepExecutor(Protocol):
@@ -223,6 +224,14 @@ def _step_risk(intent: str) -> str:
 
 def _requires_confirmation(step: TaskStep) -> bool:
     return step.risk in {"R2", "R3"} or step.intent in HIGH_RISK_INTENTS
+
+
+def _is_r3_lock(step: TaskStep) -> bool:
+    return (
+        step.risk == "R3"
+        and step.intent == "sys.power"
+        and step.slots.get("action") == "lock"
+    )
 
 
 def _effective_step_risk(step: TaskStep) -> str:
@@ -488,6 +497,11 @@ def _advance_session(
     deadline = clock() + timeout_seconds
     while session.cursor < len(session.plan.steps):
         step = session.plan.steps[session.cursor]
+        if _is_r3_lock(step) and step.index != len(session.plan.steps):
+            return _stop_session(
+                session,
+                "锁屏必须是计划最后一步，后续步骤已取消",
+            )
         if _requires_confirmation(step) and (
             session.approved_step_index != step.index
         ):
@@ -500,7 +514,12 @@ def _advance_session(
                 ClarificationOption("取消任务", "cancel"),
             )
             summary = render_confirmation_summary(step)
-            if step.risk == "R3":
+            if _is_r3_lock(step):
+                instruction = (
+                    "R3 锁屏可通过实时语音明确说“确认执行”或点击 HUD 按钮确认；"
+                    "终端文本不算语音确认。"
+                )
+            elif step.risk == "R3":
                 instruction = (
                     "R3 必须在 HUD 中点击“确认执行”，语音确认无效。"
                 )
@@ -556,6 +575,7 @@ def _advance_session(
         session=None,
         success=True,
         undo_snapshots=tuple(session.undo_snapshots),
+        completed=tuple(session.completed),
     )
 
 
@@ -714,21 +734,37 @@ def continue_plan_session(
         if session.pending_step_index is None:
             return _stop_session(session, "高风险步骤状态无效，任务已停止")
         target = session.plan.steps[session.pending_step_index - 1]
-        if target.risk == "R3" and (
-            confirmation_source != "gui"
-            or confirmation_token != session.confirmation_token
-            or (
-                confirmation_step_index is not None
-                and confirmation_step_index != target.index
+        is_voice_lock_confirmation = (
+            _is_r3_lock(target) and confirmation_source == "voice"
+        )
+        is_valid_gui_confirmation = (
+            confirmation_source == "gui"
+            and confirmation_token == session.confirmation_token
+            and (
+                confirmation_step_index is None
+                or confirmation_step_index == target.index
             )
+        )
+        if target.risk == "R3" and not (
+            is_voice_lock_confirmation or is_valid_gui_confirmation
         ):
             summary = render_confirmation_summary(target)
+            instruction = (
+                "锁屏 R3 只接受实时语音明确确认或当前 HUD 按钮确认；"
+                "终端文本无效。"
+                if _is_r3_lock(target)
+                else "语音确认无效。"
+            )
+            policy = (
+                "R3 锁屏确认未通过。"
+                if _is_r3_lock(target)
+                else "R3 高风险操作只接受当前 HUD 确认卡片的一次性按钮确认。"
+            )
             return _render_waiting(
                 session,
                 (
-                    f"R3 高风险操作只接受当前 HUD 确认卡片的一次性按钮确认。"
-                    f"当前步骤：{target.index}，风险：R3，关键参数：{summary}。"
-                    "语音确认无效，任务仍在等待确认。"
+                    f"{policy}当前步骤：{target.index}，风险：R3，关键参数：{summary}。"
+                    f"{instruction}任务仍在等待确认。"
                 ),
             )
         session.approved_step_index = session.pending_step_index

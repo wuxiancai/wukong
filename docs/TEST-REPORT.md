@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-07 11:37:05（Asia/Shanghai）
+最后更新：2026-12-07 13:35:59（Asia/Shanghai）
 
 ## 记录边界
 
@@ -9,8 +9,8 @@
 ## 当前基线
 
 - 最近完整回归：`make test`。
-- 结果：Python 359 项测试通过，893 个子用例通过；Swift Package 33 项测试通过。
-- 批次状态：T97 的截图 ASR 修复只运行了定向回归；完整 `make test` 和 final ZIP 按批次规则延后，上述 359 是最近一次完整基线，不是 T97 修复后的全量结果。
+- 结果：Python 370 项测试通过，900 个子用例通过；Swift Package 33 项测试通过。
+- 批次状态：T90 R3 锁屏实时语音确认变更后的完整 `make test` 已通过；本次重建的 `.build/macos-app/DaSheng.app` 通过签名和资源核验。真实麦克风锁屏验收仍等待产品负责人现场完成；final ZIP 按批次规则延后。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -32,7 +32,7 @@ make test
 预期：
 
 ```text
-359 passed, 893 subtests passed
+370 passed, 900 subtests passed
 ```
 
 文档一致性：
