@@ -1,0 +1,104 @@
+"""不访问 GUI 的文本删除和光标位置计算。"""
+
+from dataclasses import dataclass
+
+
+SENTENCE_ENDINGS = frozenset("。！？.!?")
+
+
+@dataclass(frozen=True)
+class TextEditContext:
+    text: str
+    selection_start: int
+    selection_length: int
+    context_token: str
+
+
+@dataclass(frozen=True)
+class TextEditResult:
+    text: str
+    selection_start: int
+    selection_length: int
+
+
+def _validate_context(context: TextEditContext) -> None:
+    if not 0 <= context.selection_start <= len(context.text):
+        raise ValueError("选区起点超出文本范围")
+    if context.selection_length < 0:
+        raise ValueError("选区长度不能为负数")
+    if context.selection_start + context.selection_length > len(context.text):
+        raise ValueError("选区长度超出文本范围")
+
+
+def _delete_range(context: TextEditContext, start: int, end: int) -> TextEditResult:
+    if start >= end:
+        return TextEditResult(
+            context.text,
+            context.selection_start,
+            context.selection_length,
+        )
+    return TextEditResult(
+        context.text[:start] + context.text[end:],
+        start,
+        0,
+    )
+
+
+def _delete_selection(context: TextEditContext) -> TextEditResult | None:
+    if context.selection_length == 0:
+        return None
+    return _delete_range(
+        context,
+        context.selection_start,
+        context.selection_start + context.selection_length,
+    )
+
+
+def delete_sentence(context: TextEditContext) -> TextEditResult:
+    _validate_context(context)
+    selected = _delete_selection(context)
+    if selected is not None:
+        return selected
+    if context.selection_start == 0:
+        return TextEditResult(context.text, 0, 0)
+
+    search_end = context.selection_start
+    if context.text[search_end - 1] in SENTENCE_ENDINGS:
+        search_end -= 1
+
+    boundary = 0
+    for index in range(search_end - 1, -1, -1):
+        if context.text[index] in SENTENCE_ENDINGS:
+            boundary = index + 1
+            break
+    while boundary < context.selection_start and context.text[boundary].isspace():
+        boundary += 1
+    return _delete_range(context, boundary, context.selection_start)
+
+
+def delete_paragraph(context: TextEditContext) -> TextEditResult:
+    _validate_context(context)
+    selected = _delete_selection(context)
+    if selected is not None:
+        return selected
+    if context.selection_start == 0:
+        return TextEditResult(context.text, 0, 0)
+
+    boundary = context.text.rfind("\n", 0, context.selection_start) + 1
+    return _delete_range(context, boundary, context.selection_start)
+
+
+def delete_characters(context: TextEditContext, count: int) -> TextEditResult:
+    _validate_context(context)
+    if count < 0:
+        raise ValueError("count 不能为负数")
+    selected = _delete_selection(context)
+    if selected is not None:
+        return selected
+    start = max(0, context.selection_start - count)
+    return _delete_range(context, start, context.selection_start)
+
+
+def delete_all(context: TextEditContext) -> TextEditResult:
+    _validate_context(context)
+    return TextEditResult("", 0, 0)
