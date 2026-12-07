@@ -41,6 +41,24 @@ T118 WAITING_USER 清单与任务台账对齐
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t113"></a>
+
+### T113 实现活动态全局 Esc 中止 · 修改时间 2026-12-07 09:40:02（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-STATE-02
+- 范围：在录音、识别/思考、朗读或待确认期间通过现有 Carbon 系统热键临时注册无修饰 `Esc`，回调发送中止命令；回到空闲且无待确认后立即注销，避免占用其他 App 的 `Esc`。
+- 明确不做：不常驻抢占 `Esc`，不引入 Accessibility/Input Monitoring 新权限，不使用脚本注入键盘事件，不补写冻结版 `⟨F-13⟩` 延迟值。
+- 直接前置：T79；复用已验证可用的 Carbon 热键机制。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/GlobalHotKeyMonitor.swift`、Swift 测试、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/UX.md`、`reports/distribution.md`。
+- 验证入口：活动/空闲与待确认状态选择测试、`make test`、Computer Use 跨 App 按键验证、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`make package-local`。
+- 验证进展：实现按 `status` 与 `confirmation` 组合动态注册/注销无修饰 `Esc`，Carbon 回调按 hotkey ID 区分录音切换和中止；选择器测试覆盖 listening/thinking/speaking/待确认要求捕获，idle/paused 无确认不捕获。
+- 真实验收：Computer Use 启动候选 App、开始聆听并聚焦 TextEdit；产品负责人用物理键盘按第一次 `Esc`，选择“两步都通过”。Computer Use 随后确认 DaSheng 为“空闲 点击球体开始说话”，TextEdit AX 文本仍为测试前原文；第二次 `Esc` 由 TextEdit 正常处理。
+- 自动回归：当前 `make test` 通过 Python 354 项及 893 个子用例、Swift 33 项测试。
+- 产物验证：`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh` 通过；`make package-local` 重建 ZIP，`unzip -t` 无错误；SHA-256 为 `b2804b249976f2f9aacbaf8497fbeed6e65c270cdce15131e33e2baff6276469`，大小为 `463,651,846` 字节。
+- Tag：`task-t113-global-escape`
+- 完成时间：2026-12-07 09:40:02（Asia/Shanghai）
+
 <a id="t118"></a>
 
 ### T118 WAITING_USER 清单与任务台账对齐 · 修改时间 2026-12-07 09:33:04（Asia/Shanghai）
@@ -141,22 +159,6 @@ T118 WAITING_USER 清单与任务台账对齐
 - 未冒充实测：corpus 按 50 个意图均衡取样，不代表真实请求分布；`⟨F-20⟩` 阈值和 `⟨F-28⟩` 负样本规模未回填，不能宣称 NFR-09/10 冻结达标。
 - Tag：完成后创建 `task-t114-fastpath-baseline`。
 - 完成时间：2026-12-07 01:43:29（Asia/Shanghai）
-
-<a id="t113"></a>
-
-### T113 实现活动态全局 Esc 中止 · 修改时间 2026-12-07 01:41:00（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-STATE-02
-- 范围：在录音、识别/思考、朗读或待确认期间通过现有 Carbon 系统热键临时注册无修饰 `Esc`，回调发送中止命令；回到空闲且无待确认后立即注销，避免占用其他 App 的 `Esc`。
-- 明确不做：不常驻抢占 `Esc`，不引入 Accessibility/Input Monitoring 新权限，不使用脚本注入键盘事件，不补写冻结版 `⟨F-13⟩` 延迟值。
-- 直接前置：T79；复用已验证可用的 Carbon 热键机制。
-- 写入路径：`macos/DaShengApp/Sources/DaShengApp/GlobalHotKeyMonitor.swift`、Swift 测试、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`；验收后再刷新 UX 和分发产物。
-- 验证入口：活动/空闲与待确认状态选择测试、`make test`、Computer Use 跨 App 按键验证、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`make package-local`。
-- 验证进展：实现按 `status` 与 `confirmation` 组合动态注册/注销无修饰 `Esc`，Carbon 回调按 hotkey ID 区分录音切换和中止；选择器测试覆盖 listening/thinking/speaking/待确认要求捕获，idle/paused 无确认不捕获。完整 `make test` 通过 Python 348 项及 893 个子用例、Swift 30 项测试；App 构建通过。
-- Computer Use 结果：真实录音后切到 TextEdit 发送合成 `Esc` 没有触发 Carbon 系统热键；回到 DaSheng 使用本地 `Esc` 可正常中止。合成按键与此前 `Option+Space` 的 CUA 限制一致，不能作为真实键盘通过证据。
-- 当前等待：产品负责人需要在 DaSheng 正在录音时切到 TextEdit，物理按一次 `Esc`；预期 HUD 回到空闲且 TextEdit 文档不被修改。再在 DaSheng 空闲时于 TextEdit 按 `Esc`，预期按键仍由 TextEdit 正常处理。通过后才重建 ZIP 并创建 tag。
-- Tag：不创建，保持 `WAITING_USER`。
 
 <a id="t112"></a>
 
