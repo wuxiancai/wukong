@@ -43,6 +43,37 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t84"></a>
+
+### T84 复测 T51 可靠流式监听 · 修改时间 2026-12-07 11:04:11（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
+- 范围：在现有 Apple Speech 与流式 ASR 接口上复测真实朗读中的“停/取消”检测，记录命中率、P50/P95 和误触发，并由产品负责人决定当前版本是否接受未达 200 ms 目标的降级。
+- 明确不做：不伪造流式结果；不把一次命中当稳定验收；不宣称约 2 秒延迟达到 200 ms 冻结目标。
+- 直接前置：T51、T82
+- 写入路径：`streaming_asr.py`、`barge_in.py`、`native/barge_in_helper.swift`、相关测试、`reports/streaming_stop.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/prd_v1.0.md`。
+- 验证入口：固定真实朗读脚本、Computer Use 检查停止状态、`make test`、产品负责人降级决定。
+- 验证结果：最终 ad-hoc 构建在真实 TTS 朗读中连续 `4/4` 命中；“停”单字在安静环境和同时播放 TTS 时均可触发停止。最佳 `cue-to-exit=2007.3 ms`。
+- 产品决定：当前自用版本接受约 2 秒停止延迟，不宣称达到 200 ms；AEC、独立麦克风或真正流式 ASR 作为后续版本核心改造，不在当前版本继续阻塞。
+- 自动回归：`tests/test_barge_in.py` 定向 5 项及历史完整回归通过；本轮为产品接受决定，按批次规则未重跑完整套件。
+- Tag：`task-t84-streaming-stop-accepted`
+- 完成时间：2026-12-07 11:04:11（Asia/Shanghai）
+
+<a id="t51"></a>
+
+### T51 流式中止与朗读中打断 · 修改时间 2026-12-07 11:04:11（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
+- 范围：实现 Top 50 `45 agent.stop`；提供统一流式 ASR 接口、开发期 Whisper 分块后端、本地 Apple Speech 实时关键词监测，并在朗读中检测“停/停止/取消”后终止 `say`。
+- 明确不做：不上传音频、不使用云端 ASR、不承诺无 AEC 条件下的零误触发；不把接受的约 2 秒延迟写成 200 ms 达标。
+- 直接前置：T50；复用现有流式接口和本地 barge-in bundle。
+- 写入路径：`streaming_asr.py`、`barge_in.py`、`main.py`、`native/barge_in_helper.swift`、`reports/streaming_stop.md`、测试、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/prd_v1.0.md`。
+- 验证结果：真实短词命中 `4/4`，单说“停”可用；当前版本由产品负责人接受约 2 秒降级，核心低延迟改造进入后续版本。
+- Tag：`task-t51-barge-in-accepted`
+- 完成时间：2026-12-07 11:04:11（Asia/Shanghai）
+
 <a id="t111"></a>
 
 ### T111 确认 LLM 供应商与模型的不训练策略 · 修改时间 2026-12-07 11:02:25（Asia/Shanghai）
@@ -659,41 +690,6 @@ T120 WAITING_USER 批量验证流程
 - Tag：`task-t85-orb-preset2-hud`
 - 证据：`reports/hud_sphere_preset2.md`、`macos/DaShengApp/Resources/HUDOrbSettings.json`、`.build/macos-app/DaSheng.app`、Computer Use AX 状态与截图、`make test`。
 - 完成时间：2026-12-06 22:02:16（Asia/Shanghai）
-
-<a id="t84"></a>
-
-### T84 复测 T51 可靠流式监听 · 修改时间 2026-12-06 13:22:51（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
-- 范围：在现有 Apple Speech 与流式 ASR 接口上复测真实朗读中的“停/取消”检测，记录命中率、P50/P95 和误触发；只有真实条件满足后才通过。
-- 明确不做：不伪造流式结果；不把一次命中当稳定验收；若仍受 AEC 或硬件限制，保持 WAITING_USER。
-- 直接前置：T51、T82
-- 写入路径：`streaming_asr.py`、`barge_in.py`、`native/barge_in_helper.swift`、相关测试、`reports/streaming_stop.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
-- 验证入口：固定真实朗读脚本、Computer Use 检查停止状态、`make test`。
-- 验证结果：最终 ad-hoc 构建在真实 TTS 朗读中连续 `4/4` 命中；“停”单字在安静环境和同时播放 TTS 时均可触发停止。三轮长朗读从开始监听到结束分别约 `16.33 s`、`14.68 s`、`16.63 s`。
-- 性能结论：按对齐提示音测得最佳 `cue-to-exit=2007.3 ms`，仍明显高于 PRD 的 `200 ms` 目标，因此不把 T84 标记为通过，也不创建完成 tag。
-- 修复：监听提示由 `.search` 改为 `.dictation`，关闭自动标点，保留最后一段识别文本供超时诊断；Python 侧记录最后一条 JSONL 消息。
-- 权限恢复：重建后已重新开启 `DaSheng.app` 与 `DaShengBargeIn.app` 的语音识别；打包内 `DaShengBargeIn.app` 实测返回 `{"ok":true,"on_device":true,"status":"ready"}`。自动化页中 `DaSheng.app → 访达.app` 仍为开启。
-- 自动回归：`tests/test_barge_in.py` 定向测试 5 项通过；`make test` 通过，Python 285 项及 871 个子用例、Swift 15 项测试通过；`make verify-app` 通过。
-- Tag：不创建，保持 `WAITING_USER`
-- 证据：`reports/streaming_stop.md`、`reports/gui_acceptance.md`、`tests/test_barge_in.py`、`.build/local-dist/DaSheng-local.zip`。
-
-<a id="t51"></a>
-
-### T51 流式中止与朗读中打断 · 修改时间 2026-12-06 13:22:51（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-VOICE-04、FR-AUD-06、FR-AGENT-06
-- 范围：实现 Top 50 `45 agent.stop`；提供统一流式 ASR 接口、开发期 Whisper 分块后端、本地 Apple Speech 实时关键词监测，并在朗读中检测“停/停止/取消”后终止 `say`。
-- 明确不做：不上传音频、不使用云端 ASR、不承诺无 AEC 条件下的零误触发；没有流式后端时降级为普通阻塞朗读。
-- 直接前置：T50；产品负责人要求开发期使用 Whisper，正式版换模型，并要求保留所有流式方案接口。
-- 写入路径：`streaming_asr.py`、`barge_in.py`、`main.py`、`native/barge_in_helper.swift`、`native/barge_in_info.plist`、`Makefile`、`.gitignore`、`reports/streaming_stop.md`、`tests/test_streaming_asr.py`、`tests/test_barge_in.py`、`tests/test_speech.py`、`tests/test_pipeline.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/WAITING_USER.md`、`docs/TEST-REPORT.md`、`docs/SAFE-FEATURE-BACKLOG.md`、`README.md`。
-- 验证入口：`.venv/bin/python -m pytest tests/test_streaming_asr.py tests/test_barge_in.py tests/test_pipeline.py -q`、`make test`、真实朗读中说“停”。
-- 验证进展：统一流式 ASR 接口、Whisper 分块后端、Apple Speech 本地关键词监听、Mac `.app` TCC bundle、JSONL/pid 协议和 `say` 终止链路均已完成；T84 最新真实复测 `4/4` 命中，单说“停”可用，最佳 `cue-to-exit=2007.3 ms`。
-- 当前等待：真实短词命中已恢复，但最佳停止延迟仍高于 `200 ms` 目标。需要产品负责人决定是否接受约 2 秒的降级，或批准可靠 AEC、独立麦克风输入、真正流式 ASR 等核心改造后复测。
-- Tag：不创建，保持 `WAITING_USER`
-- 证据：`reports/streaming_stop.md`、`tests/test_barge_in.py`、`tests/test_streaming_asr.py`、真实 TCC 与朗读记录。
 
 <a id="t83"></a>
 

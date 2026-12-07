@@ -223,7 +223,7 @@ python spikes/permission_spike.py automation --prompt
 
 已实现可替换流式 ASR 接口、Whisper 分块后端和 Apple Speech 本地关键词监听。朗读时会启动 `.app` bundle 形式的本地监听器，若检测到“停/停止/取消”会终止 `say`；等待确认或澄清的编排也可以直接取消。
 
-当前真实限制：扬声器播放自身 TTS 时，Apple Speech 无法稳定分离用户口令。一次真实检测耗时约 21 秒，后续两轮未稳定命中，因此“朗读中立即打断”仍标记为等待验收。详情见 [流式中止报告](reports/streaming_stop.md)。
+当前真实限制：扬声器播放自身 TTS 时，Apple Speech 的最短停止延迟约 2 秒。短词“停”已连续命中，但未达到 200 ms 目标；当前自用版本接受该降级，低延迟 AEC、独立麦克风或真正流式 ASR 转入后续版本。详情见 [流式中止报告](reports/streaming_stop.md)。
 
 ## 撤销最近动作
 
