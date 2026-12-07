@@ -296,6 +296,13 @@ class HeadlessEngine:
                 self._pending_confirmation_source = "gui"
                 self._pending_confirmation_token = token
                 self._pending_confirmation_step_index = index
+            if command_type == "start_recording":
+                try:
+                    main.ensure_microphone_available()
+                except permissions.MicrophoneBusy as exc:
+                    emit_event("microphone_busy", message=str(exc))
+                    emit_event("state", value="paused")
+                    return True
             if command_type == "abort":
                 self._session_state.pending_orchestration = None
                 emit_event("state", value="idle")
@@ -471,17 +478,8 @@ class HeadlessEngine:
                 if self._safety_pause_reason is None:
                     emit_event("state", value="idle")
                 try:
-                    main.ensure_microphone_available()
                     keep_running = main.run_voice_turn(self._session_state)
                     self._emit_turn_completed()
-                except permissions.MicrophoneBusy as exc:
-                    emit_event(
-                        "microphone_busy",
-                        message=str(exc),
-                    )
-                    emit_event("state", value="paused")
-                    time.sleep(1)
-                    keep_running = True
                 except RuntimeSafetyPause as exc:
                     self._pause_for_safety(exc.reason)
                     keep_running = True
@@ -541,6 +539,12 @@ class HeadlessEngine:
                 self._pending_confirmation_step_index = command.payload.get("index")
                 return output_path
             if command.command_type == "start_recording":
+                try:
+                    main.ensure_microphone_available()
+                except permissions.MicrophoneBusy as exc:
+                    emit_event("microphone_busy", message=str(exc))
+                    emit_event("state", value="paused")
+                    continue
                 self._pending_confirmation_source = "voice"
                 break
             if command.command_type == "abort":
