@@ -402,6 +402,121 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner.inputs,
         )
 
+    def test_delete_sentence_executes_from_current_ax_text_context(self) -> None:
+        context = TextSelectionContext(
+            role="AXTextArea",
+            text="第一句。第二句。",
+            selection_start=8,
+            selection_length=0,
+            context_token="context-token",
+        )
+        with (
+            patch.object(permissions, "read_text_context", return_value=context),
+            patch.object(
+                permissions,
+                "replace_text_value",
+                return_value={"ok": True},
+            ) as replace,
+        ):
+            result = handle_accessibility_command(
+                "删掉上一句",
+                match(
+                    "text.edit.delete",
+                    unit="sentence",
+                    count=1,
+                    direction="back",
+                ),
+            )
+
+        self.assertTrue(result.handled)
+        self.assertTrue(result.succeeded)
+        replace.assert_called_once_with(
+            "第一句。",
+            context_token="context-token",
+            selection_start=4,
+            selection_length=0,
+            runner=ANY,
+        )
+
+    def test_text_edit_context_changed_keeps_original_text(self) -> None:
+        context = TextSelectionContext(
+            role="AXTextArea",
+            text="第一句。第二句。",
+            selection_start=8,
+            selection_length=0,
+            context_token="stale-token",
+        )
+        with (
+            patch.object(permissions, "read_text_context", return_value=context),
+            patch.object(
+                permissions,
+                "replace_text_value",
+                side_effect=PermissionUnavailable(
+                    "accessibility",
+                    "AX_TEXT_CONTEXT_CHANGED",
+                    "光标或文本已变化",
+                ),
+            ) as replace,
+        ):
+            result = handle_accessibility_command(
+                "删掉上一句",
+                match(
+                    "text.edit.delete",
+                    unit="sentence",
+                    count=1,
+                    direction="back",
+                ),
+            )
+
+        self.assertTrue(result.handled)
+        self.assertFalse(result.succeeded)
+        self.assertIn("光标或文本已变化", result.message or "")
+        self.assertEqual(context.text, "第一句。第二句。")
+        replace.assert_called_once()
+
+    def test_unsafe_secure_field_never_calls_replace(self) -> None:
+        with (
+            patch.object(
+                permissions,
+                "read_text_context",
+                side_effect=PermissionUnavailable(
+                    "accessibility",
+                    "SECURE_FIELD",
+                    "安全输入框中的内容不读取",
+                ),
+            ),
+            patch.object(permissions, "replace_text_value") as replace,
+        ):
+            result = handle_accessibility_command(
+                "删掉上一句",
+                match(
+                    "text.edit.delete",
+                    unit="sentence",
+                    count=1,
+                    direction="back",
+                ),
+            )
+
+        self.assertTrue(result.handled)
+        self.assertFalse(result.succeeded)
+        self.assertIn("安全输入框", result.message or "")
+        replace.assert_not_called()
+
+    def test_text_history_uses_selected_editor_action(self) -> None:
+        with patch.object(
+            permissions,
+            "text_history",
+            return_value={"ok": True},
+        ) as history:
+            result = handle_accessibility_command(
+                "重做",
+                match("text.edit.undo", action="redo", count=1),
+            )
+
+        self.assertTrue(result.handled)
+        self.assertTrue(result.succeeded)
+        history.assert_called_once_with("redo", runner=ANY)
+
     def test_window_and_resize_commands_use_accessibility(self) -> None:
         runner = FakeRunner()
 

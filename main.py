@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -208,6 +208,7 @@ class SessionState:
     confirmation_token: str | None = None
     confirmation_step_index: int | None = None
     last_user_text: str | None = None
+    last_inserted_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1149,11 +1150,55 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
+    if (
+        intent_match is not None
+        and intent_match.intent == "text.edit.delete"
+        and intent_match.slots.get("unit") == "all"
+    ):
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    index=1,
+                    intent="text.edit.delete",
+                    slots=dict(intent_match.slots),
+                    description="删除当前控件全部文本",
+                    risk="R2",
+                ),
+            )
+        )
+        progress = start_plan_session(plan, ExistingActionExecutor())
+        present_orchestration(progress, state, label="命中安全文本编辑")
+        return True
+
+    if intent_match is not None and intent_match.intent == "text.edit.repeat":
+        if state.last_inserted_text is None:
+            respond(
+                "还没有可重复的口述内容",
+                state,
+                speaking_label="正在朗读重复口述提示...",
+            )
+            return True
+        intent_match = replace(
+            intent_match,
+            slots={
+                **intent_match.slots,
+                "content": state.last_inserted_text,
+            },
+        )
+
     permission_result = handle_accessibility_command(working_transcript, intent_match)
     if permission_result.handled:
         print("命中辅助功能快路径")
         if permission_result.message is not None:
             print(f"助手回复：{permission_result.message}")
+        if (
+            intent_match is not None
+            and intent_match.intent == "text.dictate"
+            and permission_result.succeeded
+        ):
+            content = intent_match.slots.get("content")
+            if isinstance(content, str) and content:
+                state.last_inserted_text = content
         state.last_reply = permission_result.message or permission_result.speech_text
         if permission_result.speech_text is not None:
             if state.silent_mode:

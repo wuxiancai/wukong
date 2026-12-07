@@ -208,7 +208,16 @@ def _render_failure(
     )
 
 
-def _step_risk(intent: str) -> str:
+def _step_risk(
+    intent: str,
+    slots: Mapping[str, object] | None = None,
+) -> str:
+    if (
+        intent == "text.edit.delete"
+        and isinstance(slots, Mapping)
+        and slots.get("unit") == "all"
+    ):
+        return "R2"
     if intent in {"app.quit", "sys.power", "shell.run", "file.trash"}:
         return "R3"
     if intent in HIGH_RISK_INTENTS:
@@ -239,7 +248,7 @@ def _is_r3_lock(step: TaskStep) -> bool:
 
 def _effective_step_risk(step: TaskStep) -> str:
     stored = step.risk if step.risk in RISK_ORDER else "R1"
-    inferred = _step_risk(step.intent)
+    inferred = _step_risk(step.intent, step.slots)
     return max((stored, inferred), key=RISK_ORDER.__getitem__)
 
 
@@ -360,7 +369,7 @@ def build_multi_action_plan(intent_match: object) -> TaskPlan:
                 intent=intent,
                 slots=safe_slots,
                 description=_describe_step(intent, safe_slots),
-                risk=_step_risk(intent),
+                risk=_step_risk(intent, safe_slots),
             )
         )
     return TaskPlan(tuple(steps))

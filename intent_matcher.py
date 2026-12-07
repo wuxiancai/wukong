@@ -77,6 +77,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "text.dictate": IntentMeta(13, "L2", "口述输入", "recognized_only", "R027-R029,R038"),
     "text.edit.delete": IntentMeta(14, "L2", "删除文本", "recognized_only", "R030-R033"),
     "text.edit.undo": IntentMeta(15, "L2", "文本撤销", "recognized_only", "R034-R035"),
+    "text.edit.repeat": IntentMeta(51, "L2", "重复上次口述", "existing", "R081"),
     "text.rewrite.tone": IntentMeta(16, "L2", "语气改写", "recognized_only", "Top50 补充"),
     "text.rewrite.length": IntentMeta(17, "L2", "缩写扩写", "recognized_only", "Top50 补充"),
     "text.translate": IntentMeta(18, "L2", "文本翻译", "recognized_only", "Top50 补充"),
@@ -1188,6 +1189,15 @@ RULES: list[RuleSpec] = [
         121,
         r"^(?:重做|重作|redo|恢复刚才的撤销)$",
         fixed=(("action", "redo"), ("count", 1)),
+    ),
+    RuleSpec(
+        "R081",
+        "text.edit.repeat",
+        114,
+        r"^(?:重复(?:一遍)?)(?:上一句|上次(?:那句|输入的内容|口述内容)?|"
+        r"刚才(?:那句|输入的内容|口述内容)?)$"
+        r"|^把刚才(?:那句|输入的内容)(?:再写一遍|重复一遍)$",
+        source="T123补充",
     ),
     RuleSpec(
         "A016",

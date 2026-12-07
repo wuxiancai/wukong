@@ -18,12 +18,12 @@ def test_coverage_report_counts_fast_escalate_and_negative_matches() -> None:
     metrics = collect_path_metrics(cases, official)
 
     assert metrics["fixture"] == {
-        "positive": 100,
-        "fast": 71,
+        "positive": 102,
+        "fast": 73,
         "escalate": 29,
         "no_match": 0,
         "wrong_intent": 0,
-        "negative": 300,
+        "negative": 306,
         "negative_any_match": 0,
         "negative_fast": 0,
     }

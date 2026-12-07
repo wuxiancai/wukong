@@ -82,10 +82,10 @@ class IntentMatcherTest(unittest.TestCase):
             {rule.intent for rule in intent_matcher.RULES},
         )
 
-    def test_fixture_covers_all_50_intents_with_required_case_counts(self) -> None:
+    def test_fixture_covers_all_catalog_intents_with_required_case_counts(self) -> None:
         case_intents = {case["intent"] for case in self.cases}
         self.assertEqual(case_intents, set(intent_matcher.INTENT_CATALOG))
-        self.assertEqual(len(self.cases), 50)
+        self.assertEqual(len(self.cases), len(intent_matcher.INTENT_CATALOG))
 
         for case in self.cases:
             with self.subTest(intent=case["intent"]):
@@ -103,6 +103,25 @@ class IntentMatcherTest(unittest.TestCase):
         assert match is not None
         self.assertEqual(match.intent, "text.dictate")
         self.assertEqual(match.slots["content"], "打开 Safari 然后搜索天气")
+
+    def test_repeat_last_dictation_has_its_own_r1_intent(self) -> None:
+        for utterance in (
+            "重复上一句",
+            "重复刚才输入的内容",
+            "把刚才那句再写一遍",
+        ):
+            with self.subTest(utterance=utterance):
+                match = intent_matcher.match_intent(utterance)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "text.edit.repeat")
+                self.assertEqual(match.rid, "R081")
+                self.assertEqual(match.risk, "R1")
+
+        session_repeat = intent_matcher.match_intent("再说一遍")
+        self.assertIsNotNone(session_repeat)
+        assert session_repeat is not None
+        self.assertEqual(session_repeat.intent, "session.control")
 
     def test_context_guards_block_matching(self) -> None:
         for context in (

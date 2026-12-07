@@ -225,6 +225,21 @@
     ]
   },
   {
+    "intent": "text.edit.repeat",
+    "positives": [
+      {"text": "重复上一句", "slots": {}},
+      {"text": "把刚才那句再写一遍", "slots": {}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才重复上一句了"},
+      {"kind": "statement", "text": "昨天把刚才那句再写一遍过"},
+      {"kind": "question", "text": "重复上一句怎么做"},
+      {"kind": "question", "text": "把刚才那句再写一遍怎么说"},
+      {"kind": "negation", "text": "别重复上一句"},
+      {"kind": "negation", "text": "不要把刚才那句再写一遍"}
+    ]
+  },
+  {
     "intent": "text.rewrite.tone",
     "positives": [
       {"text": "把选中的改正式些", "slots": {"tone": "formal"}},

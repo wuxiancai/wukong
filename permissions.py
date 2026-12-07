@@ -13,6 +13,13 @@ from tempfile import TemporaryDirectory
 from typing import Protocol, Sequence
 
 from operation_timeout import effective_command_timeout
+from text_editing import (
+    TextEditContext,
+    delete_all,
+    delete_characters,
+    delete_paragraph,
+    delete_sentence,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -228,6 +235,17 @@ def accessibility_message(error: PermissionUnavailable) -> str:
         )
     if error.code == "SECURE_FIELD":
         return "检测到安全输入框，已停止读取或写入"
+    if error.code == "AX_TEXT_CONTEXT_CHANGED":
+        return "光标或文本已变化，已取消写入，请重试"
+    if error.code in {
+        "AX_TEXT_CONTEXT_UNAVAILABLE",
+        "FOCUSED_ELEMENT_NOT_FOUND",
+    }:
+        return "当前控件不支持安全文本编辑"
+    if error.code == "AX_TEXT_WRITE_FAILED":
+        return "文本写回失败，原文未改变"
+    if error.code in {"MENU_ITEM_NOT_FOUND", "MENU_ITEM_DISABLED"}:
+        return "当前 App 的编辑菜单不可用，未执行撤销或重做"
     if error.code == "WINDOW_NOT_FOUND":
         return "当前 App 没有可操作窗口"
     if error.code == "UNSAFE_MENU":
@@ -652,6 +670,7 @@ def handle_accessibility_command(
     intent_match: object | None,
     *,
     runner: CommandRunner | None = None,
+    allow_delete_all: bool = False,
 ) -> PermissionCommandResult:
     intent = _intent_value(intent_match, "intent")
     runner = runner or NativePermissionRunner()
@@ -688,6 +707,140 @@ def handle_accessibility_command(
                 handled=True,
                 message="已写入当前选中位置",
                 speech_text="已写入当前选中位置",
+                kind="accessibility",
+            )
+
+        if intent == "text.edit.repeat":
+            content = _slot(intent_match, "content")
+            if not isinstance(content, str) or not content:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="还没有可重复的口述内容",
+                    speech_text="还没有可重复的口述内容",
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            write_selected_text(content, runner=runner)
+            return PermissionCommandResult(
+                handled=True,
+                message="已重复上次写入",
+                speech_text="已重复上次写入",
+                kind="accessibility",
+            )
+
+        if intent == "text.edit.delete":
+            unit = _slot(intent_match, "unit")
+            if unit == "all" and not allow_delete_all:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="全部删除需要确认后执行",
+                    speech_text="全部删除需要确认后执行",
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            if unit == "word":
+                return PermissionCommandResult(
+                    handled=True,
+                    message="暂不支持按词删除",
+                    speech_text="暂不支持按词删除",
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            count = _slot(intent_match, "count")
+            if unit not in {"sentence", "paragraph", "char", "all"}:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="删除单位无效，未修改文本",
+                    speech_text="删除单位无效，未修改文本",
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            if type(count) is not int:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="删除数量无效，未修改文本",
+                    speech_text="删除数量无效，未修改文本",
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            current = read_text_context(runner=runner)
+            edit_context = TextEditContext(
+                text=current.text,
+                selection_start=current.selection_start,
+                selection_length=current.selection_length,
+                context_token=current.context_token,
+            )
+            try:
+                if unit == "sentence":
+                    edited = delete_sentence(edit_context)
+                elif unit == "paragraph":
+                    edited = delete_paragraph(edit_context)
+                elif unit == "char":
+                    edited = delete_characters(edit_context, count)
+                else:
+                    edited = delete_all(edit_context)
+            except ValueError:
+                message = "当前文本上下文无效，未修改文本"
+                return PermissionCommandResult(
+                    handled=True,
+                    message=message,
+                    speech_text=message,
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            if (
+                edited.text == current.text
+                and edited.selection_start == current.selection_start
+                and edited.selection_length == current.selection_length
+            ):
+                message = (
+                    "当前控件没有可删除的文本"
+                    if unit == "all"
+                    else "前面没有内容了"
+                )
+                return PermissionCommandResult(
+                    handled=True,
+                    message=message,
+                    speech_text=message,
+                    kind="accessibility",
+                )
+            replace_text_value(
+                edited.text,
+                context_token=current.context_token,
+                selection_start=edited.selection_start,
+                selection_length=edited.selection_length,
+                runner=runner,
+            )
+            labels = {
+                "sentence": "已删除上一句",
+                "paragraph": "已删除上一段",
+                "char": f"已删除 {count} 个字符",
+                "all": "已删除当前控件全部文本",
+            }
+            message = labels[unit]
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
+                kind="accessibility",
+            )
+
+        if intent == "text.edit.undo":
+            action = _slot(intent_match, "action")
+            if action not in {"undo", "redo"}:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="文本历史动作无效",
+                    speech_text="文本历史动作无效",
+                    kind="accessibility",
+                    succeeded=False,
+                )
+            text_history(str(action), runner=runner)
+            message = "已撤销上一步文本编辑" if action == "undo" else "已重做文本编辑"
+            return PermissionCommandResult(
+                handled=True,
+                message=message,
+                speech_text=message,
                 kind="accessibility",
             )
 

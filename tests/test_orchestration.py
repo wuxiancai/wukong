@@ -75,6 +75,55 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertIn("音量", plan.steps[0].description)
         self.assertIn("任务计划（2 步）", render_plan(plan))
 
+    def test_delete_all_remains_r2_inside_multi_action_plan(self) -> None:
+        delete_all = SimpleNamespace(
+            intent="agent.multi_action",
+            slots={
+                "steps": [
+                    {
+                        "intent": "text.edit.delete",
+                        "slots": {
+                            "unit": "all",
+                            "count": 1,
+                            "direction": "back",
+                        },
+                    },
+                    {
+                        "intent": "text.edit.undo",
+                        "slots": {"action": "undo", "count": 1},
+                    },
+                ]
+            },
+        )
+        delete_sentence = SimpleNamespace(
+            intent="agent.multi_action",
+            slots={
+                "steps": [
+                    {
+                        "intent": "text.edit.delete",
+                        "slots": {
+                            "unit": "sentence",
+                            "count": 1,
+                            "direction": "back",
+                        },
+                    },
+                    {
+                        "intent": "text.edit.undo",
+                        "slots": {"action": "undo", "count": 1},
+                    },
+                ]
+            },
+        )
+
+        self.assertEqual(
+            build_multi_action_plan(delete_all).steps[0].risk,
+            "R2",
+        )
+        self.assertEqual(
+            build_multi_action_plan(delete_sentence).steps[0].risk,
+            "R1",
+        )
+
     def test_rejects_more_than_five_steps(self) -> None:
         match = SimpleNamespace(
             intent="agent.multi_action",

@@ -980,6 +980,130 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once_with("已停止任务，未执行后续步骤")
         chat.assert_not_called()
 
+    def test_delete_all_requires_r2_confirmation(self) -> None:
+        executor = Mock(return_value=StepOutcome.success("不应执行"))
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="全部删除"),
+            patch.object(
+                main,
+                "ExistingActionExecutor",
+                return_value=executor,
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(main.run_voice_turn(state))
+
+        self.permission_command.assert_not_called()
+        executor.assert_not_called()
+        self.assertIsNotNone(state.pending_orchestration)
+        assert state.pending_orchestration is not None
+        self.assertEqual(
+            state.pending_orchestration.plan.steps[0].intent,
+            "text.edit.delete",
+        )
+        self.assertEqual(state.pending_orchestration.plan.steps[0].risk, "R2")
+        self.assertIn("风险：R2", state.last_reply or "")
+        chat.assert_not_called()
+        speak.assert_called_once()
+
+    def test_repeat_inserts_last_successful_dictation_only(self) -> None:
+        state = main.SessionState()
+        dictate_success = main.PermissionCommandResult(
+            handled=True,
+            message="已写入当前选中位置",
+            speech_text="已写入当前选中位置",
+            kind="accessibility",
+            succeeded=True,
+        )
+        dictate_failure = main.PermissionCommandResult(
+            handled=True,
+            message="辅助功能操作失败",
+            speech_text="辅助功能操作失败",
+            kind="accessibility",
+            succeeded=False,
+        )
+        repeat_success = main.PermissionCommandResult(
+            handled=True,
+            message="已重复上次写入",
+            speech_text="已重复上次写入",
+            kind="accessibility",
+            succeeded=True,
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=[
+                    "帮我写：第一次内容",
+                    "帮我写：失败内容",
+                    "重复上一句",
+                ],
+            ),
+            patch.object(
+                self.permission_command,
+                "side_effect",
+                [dictate_success, dictate_failure, repeat_success],
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+                main.run_voice_turn(state)
+                main.run_voice_turn(state)
+
+        self.assertEqual(state.last_inserted_text, "第一次内容")
+        repeat_match = self.permission_command.call_args_list[-1].args[1]
+        self.assertEqual(repeat_match.intent, "text.edit.repeat")
+        self.assertEqual(repeat_match.slots["content"], "第一次内容")
+        chat.assert_not_called()
+
+    def test_failed_dictation_does_not_replace_previous_repeat_text(self) -> None:
+        state = main.SessionState(last_inserted_text="此前成功内容")
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="帮我写：失败内容",
+            ),
+            patch.object(
+                self.permission_command,
+                "return_value",
+                main.PermissionCommandResult(
+                    handled=True,
+                    message="辅助功能操作失败",
+                    speech_text="辅助功能操作失败",
+                    kind="accessibility",
+                    succeeded=False,
+                ),
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertEqual(state.last_inserted_text, "此前成功内容")
+        chat.assert_not_called()
+
     def test_detail_followup_cannot_bypass_pending_confirmation(self) -> None:
         executor = Mock(
             return_value=StepOutcome.success("不应执行")

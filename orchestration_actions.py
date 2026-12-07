@@ -106,6 +106,9 @@ class ExistingActionExecutor:
             "app.menu_invoke": self._accessibility,
             "text.dictate": self._accessibility,
             "text.read_aloud": self._accessibility,
+            "text.edit.delete": self._accessibility,
+            "text.edit.undo": self._accessibility,
+            "text.edit.repeat": self._accessibility,
             "sys.screenshot": self._screen_capture,
             "screen.extract": self._vision_extract,
             "file.find": self._file_find,
@@ -231,7 +234,11 @@ class ExistingActionExecutor:
             if undo_snapshot is None:
                 return StepOutcome.failure("无法记录窗口撤销状态")
 
-        result = handle_accessibility_command("", _intent_match(step))
+        result = handle_accessibility_command(
+            "",
+            _intent_match(step),
+            allow_delete_all=True,
+        )
         data: dict[str, object] = {}
         if undo_snapshot is not None:
             data["undo_snapshot"] = undo_snapshot
