@@ -3,6 +3,7 @@ import ApplicationServices
 import Carbon
 import CoreAudio
 import CoreGraphics
+import CryptoKit
 import Foundation
 import ScreenCaptureKit
 import Vision
@@ -107,6 +108,13 @@ func attributeBool(_ element: AXUIElement, _ name: String) -> Bool? {
     return (value as? NSNumber)?.boolValue
 }
 
+func attributeInt(_ element: AXUIElement, _ name: String) -> Int? {
+    guard let value = attribute(element, name), CFGetTypeID(value) == CFNumberGetTypeID() else {
+        return nil
+    }
+    return (value as? NSNumber)?.intValue
+}
+
 func attributeElements(_ element: AXUIElement, _ name: String) -> [AXUIElement] {
     guard let value = attribute(element, name) else {
         return []
@@ -130,6 +138,94 @@ func sizeValue(_ element: AXUIElement, _ name: String) -> CGSize? {
     let axValue = unsafeBitCast(value, to: AXValue.self)
     var size = CGSize.zero
     return AXValueGetValue(axValue, .cgSize, &size) ? size : nil
+}
+
+func rangeValue(_ element: AXUIElement, _ name: String) -> CFRange? {
+    guard let value = attribute(element, name), CFGetTypeID(value) == AXValueGetTypeID() else {
+        return nil
+    }
+    let axValue = unsafeBitCast(value, to: AXValue.self)
+    var range = CFRange()
+    return AXValueGetValue(axValue, .cfRange, &range) ? range : nil
+}
+
+func stringOffset(fromUTF16 offset: Int, in text: String) -> Int? {
+    guard offset >= 0, offset <= (text as NSString).length else {
+        return nil
+    }
+    guard let range = Range(NSRange(location: offset, length: 0), in: text) else {
+        return nil
+    }
+    return text.distance(from: text.startIndex, to: range.lowerBound)
+}
+
+func utf16Offset(fromStringOffset offset: Int, in text: String) -> Int? {
+    guard offset >= 0, offset <= text.count else {
+        return nil
+    }
+    let index = text.index(text.startIndex, offsetBy: offset)
+    return NSRange(index..<index, in: text).location
+}
+
+func stringSelection(
+    text: String,
+    range: CFRange
+) -> (start: Int, length: Int)? {
+    guard range.location >= 0, range.length >= 0 else {
+        return nil
+    }
+    let endUTF16 = range.location + range.length
+    guard
+        let start = stringOffset(fromUTF16: range.location, in: text),
+        let end = stringOffset(fromUTF16: endUTF16, in: text),
+        start <= end
+    else {
+        return nil
+    }
+    return (start, end - start)
+}
+
+func utf16Range(text: String, start: Int, length: Int) -> NSRange? {
+    guard
+        length >= 0,
+        start >= 0,
+        start <= text.count,
+        start + length <= text.count,
+        let startOffset = utf16Offset(fromStringOffset: start, in: text),
+        let endOffset = utf16Offset(fromStringOffset: start + length, in: text)
+    else {
+        return nil
+    }
+    return NSRange(location: startOffset, length: endOffset - startOffset)
+}
+
+func setRange(_ element: AXUIElement, _ name: String, _ range: NSRange) throws {
+    var mutableRange = CFRange(location: range.location, length: range.length)
+    guard let value = AXValueCreate(.cfRange, &mutableRange) else {
+        throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "无法创建文本选区")
+    }
+    let result = AXUIElementSetAttributeValue(element, name as CFString, value)
+    guard result == .success else {
+        throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "无法恢复文本选区")
+    }
+}
+
+func sha256Hex(_ text: String) -> String {
+    SHA256.hash(data: Data(text.utf8))
+        .map { String(format: "%02x", $0) }
+        .joined()
+}
+
+func textContextToken(
+    pid: pid_t,
+    role: String,
+    text: String,
+    selectionStart: Int,
+    selectionLength: Int
+) -> String {
+    sha256Hex(
+        "\(pid)|\(role)|\(sha256Hex(text))|\(selectionStart)|\(selectionLength)"
+    )
 }
 
 func setPoint(_ element: AXUIElement, _ name: String, _ point: CGPoint) throws {
@@ -811,6 +907,179 @@ func commandWriteSelected(_ arguments: [String]) throws -> [String: Any] {
     return ["ok": true, "pid": Int(pid), "characters": text.count]
 }
 
+func focusedTextContext(
+    pid: pid_t
+) throws -> (
+    element: AXUIElement,
+    role: String,
+    text: String,
+    selectionStart: Int,
+    selectionLength: Int,
+    token: String
+) {
+    let element = try focusedElement(pid: pid)
+    guard !secureField(element) else {
+        throw JSONError(code: "SECURE_FIELD", message: "安全输入框中的内容不读取或写入")
+    }
+    guard
+        let text = attributeString(element, kAXValueAttribute as String),
+        let rawRange = rangeValue(element, kAXSelectedTextRangeAttribute as String),
+        let selection = stringSelection(text: text, range: rawRange)
+    else {
+        throw JSONError(
+            code: "AX_TEXT_CONTEXT_UNAVAILABLE",
+            message: "当前控件不支持安全文本上下文"
+        )
+    }
+    let role = attributeString(element, kAXRoleAttribute as String) ?? ""
+    return (
+        element,
+        role,
+        text,
+        selection.start,
+        selection.length,
+        textContextToken(
+            pid: pid,
+            role: role,
+            text: text,
+            selectionStart: selection.start,
+            selectionLength: selection.length
+        )
+    )
+}
+
+func commandTextContext(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    try requireSafeEventInput()
+    let pid = targetPID(arguments)
+    let context = try focusedTextContext(pid: pid)
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "role": context.role,
+        "text": context.text,
+        "selection_start": context.selectionStart,
+        "selection_length": context.selectionLength,
+        "context_token": context.token
+    ]
+}
+
+func commandReplaceTextValue(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    try requireSafeEventInput()
+    let pid = targetPID(arguments)
+    let expectedToken = requiredArgument("--context-token", in: arguments)
+    let selectionStart = Int(requiredArgument("--selection-start", in: arguments)) ?? -1
+    let selectionLength = Int(requiredArgument("--selection-length", in: arguments)) ?? -1
+    let data = FileHandle.standardInput.readDataToEndOfFile()
+    guard let replacement = String(data: data, encoding: .utf8) else {
+        throw JSONError(code: "AX_TEXT_DECODE_FAILED", message: "写入文本不是有效的 UTF-8")
+    }
+    let current = try focusedTextContext(pid: pid)
+    guard current.token == expectedToken else {
+        throw JSONError(
+            code: "AX_TEXT_CONTEXT_CHANGED",
+            message: "光标或文本已变化，请重试"
+        )
+    }
+    guard let selection = utf16Range(
+        text: replacement,
+        start: selectionStart,
+        length: selectionLength
+    ) else {
+        throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "目标文本选区无效")
+    }
+
+    let writeResult = AXUIElementSetAttributeValue(
+        current.element,
+        kAXValueAttribute as CFString,
+        replacement as CFString
+    )
+    guard writeResult == .success else {
+        throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "当前控件不允许写回文本")
+    }
+    do {
+        try setRange(
+            current.element,
+            kAXSelectedTextRangeAttribute as String,
+            selection
+        )
+    } catch {
+        _ = AXUIElementSetAttributeValue(
+            current.element,
+            kAXValueAttribute as CFString,
+            current.text as CFString
+        )
+        throw error
+    }
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "characters": replacement.count
+    ]
+}
+
+func findMenuItemByShortcut(
+    _ element: AXUIElement,
+    commandCharacter: String,
+    modifiers: Int,
+    depth: Int = 0
+) -> AXUIElement? {
+    guard depth <= 10 else {
+        return nil
+    }
+    for child in attributeElements(element, kAXChildrenAttribute as String) {
+        let character = (
+            attributeString(child, kAXMenuItemCmdCharAttribute as String) ?? ""
+        ).lowercased()
+        if character == commandCharacter,
+           attributeInt(child, kAXMenuItemCmdModifiersAttribute as String) == modifiers {
+            return child
+        }
+        if let found = findMenuItemByShortcut(
+            child,
+            commandCharacter: commandCharacter,
+            modifiers: modifiers,
+            depth: depth + 1
+        ) {
+            return found
+        }
+    }
+    return nil
+}
+
+func commandTextHistory(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let action = requiredArgument("--action", in: arguments)
+    guard action == "undo" || action == "redo" else {
+        usage("文本历史动作必须是 undo 或 redo")
+    }
+    guard
+        let menuBarValue = attribute(applicationElement(pid: pid), kAXMenuBarAttribute as String),
+        CFGetTypeID(menuBarValue) == AXUIElementGetTypeID()
+    else {
+        throw JSONError(code: "MENU_BAR_NOT_FOUND", message: "当前 App 没有可访问菜单栏")
+    }
+    let menuBar = unsafeBitCast(menuBarValue, to: AXUIElement.self)
+    let modifiers = action == "redo" ? 1 : 0
+    guard let item = findMenuItemByShortcut(
+        menuBar,
+        commandCharacter: "z",
+        modifiers: modifiers
+    ) else {
+        throw JSONError(code: "MENU_ITEM_NOT_FOUND", message: "找不到撤销或重做菜单项")
+    }
+    if attributeBool(item, kAXEnabledAttribute as String) == false {
+        throw JSONError(code: "MENU_ITEM_DISABLED", message: "撤销或重做当前不可用")
+    }
+    let result = AXUIElementPerformAction(item, kAXPressAction as CFString)
+    guard result == .success else {
+        throw JSONError(code: "MENU_PRESS_FAILED", message: "撤销或重做菜单调用失败")
+    }
+    return ["ok": true, "pid": Int(pid), "action": action]
+}
+
 func primaryScreen() -> NSScreen? {
     let screens = NSScreen.screens
     return screens.first(where: { $0.frame.origin == .zero })
@@ -1193,8 +1462,14 @@ struct PermissionHelper {
                 response = try commandReadSelected(arguments)
             case "ax-read-value":
                 response = try commandReadValue(arguments)
+            case "ax-text-context":
+                response = try commandTextContext(arguments)
             case "ax-write-selected":
                 response = try commandWriteSelected(arguments)
+            case "ax-replace-value":
+                response = try commandReplaceTextValue(arguments)
+            case "ax-text-history":
+                response = try commandTextHistory(arguments)
             case "ax-arrange-window":
                 response = try commandArrangeWindow(arguments)
             case "ax-set-frame":

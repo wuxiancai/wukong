@@ -88,6 +88,15 @@ class MicrophoneOccupancyState:
     device_name: str
 
 
+@dataclass(frozen=True)
+class TextSelectionContext:
+    role: str
+    text: str
+    selection_start: int
+    selection_length: int
+    context_token: str
+
+
 class NativePermissionRunner:
     def __init__(
         self,
@@ -338,6 +347,88 @@ def read_focused_value(
     if not isinstance(text, str):
         raise RuntimeError("读取控件文本失败")
     return text
+
+
+def read_text_context(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> TextSelectionContext:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-text-context"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    result = runner.run(arguments)
+    role = result.get("role")
+    text = result.get("text")
+    selection_start = result.get("selection_start")
+    selection_length = result.get("selection_length")
+    context_token = result.get("context_token")
+    if (
+        not isinstance(role, str)
+        or not isinstance(text, str)
+        or not isinstance(selection_start, int)
+        or isinstance(selection_start, bool)
+        or not isinstance(selection_length, int)
+        or isinstance(selection_length, bool)
+        or not isinstance(context_token, str)
+        or not context_token
+        or selection_start < 0
+        or selection_length < 0
+        or selection_start + selection_length > len(text)
+    ):
+        raise RuntimeError("系统返回的文本上下文无效")
+    return TextSelectionContext(
+        role=role,
+        text=text,
+        selection_start=selection_start,
+        selection_length=selection_length,
+        context_token=context_token,
+    )
+
+
+def replace_text_value(
+    text: str,
+    *,
+    context_token: str,
+    selection_start: int,
+    selection_length: int,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> dict[str, object]:
+    if not context_token:
+        raise ValueError("context_token 不能为空")
+    if selection_start < 0 or selection_length < 0:
+        raise ValueError("选区位置不能为负数")
+    runner = runner or NativePermissionRunner()
+    arguments = [
+        "ax-replace-value",
+        "--context-token",
+        context_token,
+        "--selection-start",
+        str(selection_start),
+        "--selection-length",
+        str(selection_length),
+        "--stdin",
+    ]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    return runner.run(arguments, input_text=text)
+
+
+def text_history(
+    action: str,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> dict[str, object]:
+    if action not in {"undo", "redo"}:
+        raise ValueError("文本历史动作必须是 undo 或 redo")
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-text-history", "--action", action]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    return runner.run(arguments)
 
 
 def arrange_front_window(

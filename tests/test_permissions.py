@@ -20,9 +20,13 @@ from permissions import (
     handle_automation_command,
     handle_screen_capture_command,
     handle_vision_command,
+    read_text_context,
     redact_sensitive_text,
+    replace_text_value,
     runtime_safety_state,
     send_media_control,
+    TextSelectionContext,
+    text_history,
 )
 
 
@@ -132,6 +136,107 @@ def match(intent: str, **slots: object) -> IntentMatch:
 
 
 class AccessibilityPermissionTest(unittest.TestCase):
+    def test_text_context_reads_selection_and_passes_optional_pid(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "role": "AXTextArea",
+            "text": "abc",
+            "selection_start": 1,
+            "selection_length": 2,
+            "context_token": "token",
+        }
+
+        context = read_text_context(pid=42, runner=runner)
+
+        self.assertEqual(
+            context,
+            TextSelectionContext(
+                role="AXTextArea",
+                text="abc",
+                selection_start=1,
+                selection_length=2,
+                context_token="token",
+            ),
+        )
+        runner.run.assert_called_once_with(["ax-text-context", "--pid", "42"])
+
+    def test_text_context_rejects_invalid_native_response(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "role": "AXTextArea",
+            "text": "abc",
+            "selection_start": "1",
+            "selection_length": 0,
+            "context_token": "token",
+        }
+
+        with self.assertRaisesRegex(RuntimeError, "文本上下文"):
+            read_text_context(runner=runner)
+
+    def test_replace_text_value_passes_context_and_stdin(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {"ok": True, "characters": 3}
+
+        replace_text_value(
+            "xyz",
+            context_token="token",
+            selection_start=2,
+            selection_length=0,
+            pid=42,
+            runner=runner,
+        )
+
+        runner.run.assert_called_once_with(
+            [
+                "ax-replace-value",
+                "--context-token",
+                "token",
+                "--selection-start",
+                "2",
+                "--selection-length",
+                "0",
+                "--stdin",
+                "--pid",
+                "42",
+            ],
+            input_text="xyz",
+        )
+
+    def test_replace_text_value_propagates_context_changed(self) -> None:
+        runner = Mock()
+        runner.run.side_effect = PermissionUnavailable(
+            "system",
+            "AX_TEXT_CONTEXT_CHANGED",
+            "上下文已变化",
+        )
+
+        with self.assertRaisesRegex(PermissionUnavailable, "上下文已变化"):
+            replace_text_value(
+                "xyz",
+                context_token="stale",
+                selection_start=1,
+                selection_length=0,
+                runner=runner,
+            )
+
+    def test_text_history_supports_undo_and_redo(self) -> None:
+        for action in ("undo", "redo"):
+            with self.subTest(action=action):
+                runner = Mock()
+                runner.run.return_value = {"ok": True}
+
+                text_history(action, pid=42, runner=runner)
+
+                runner.run.assert_called_once_with(
+                    ["ax-text-history", "--action", action, "--pid", "42"]
+                )
+
+    def test_text_history_rejects_unknown_action(self) -> None:
+        with self.assertRaisesRegex(ValueError, "undo.*redo"):
+            text_history("delete")
+
     def test_media_control_uses_fixed_action_arguments(self) -> None:
         runner = Mock()
         runner.run.return_value = {"ok": True, "action": "next"}
