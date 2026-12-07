@@ -239,6 +239,39 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertIn("终端文本无效", rejected.message)
 
+    def test_r3_lock_history_rerun_and_script_sources_do_not_authorize(self) -> None:
+        for source in ("history_rerun", "script"):
+            with self.subTest(source=source):
+                calls: list[int] = []
+                executor = lambda item, shared: (
+                    calls.append(item.index) or StepOutcome.success("不应执行")
+                )
+                waiting = start_plan_session(
+                    TaskPlan(
+                        (
+                            TaskStep(
+                                1,
+                                "sys.power",
+                                {"action": "lock"},
+                                "锁屏",
+                                "R3",
+                            ),
+                        )
+                    ),
+                    executor,
+                )
+
+                rejected = continue_plan_session(
+                    waiting.session,
+                    "确认执行",
+                    executor,
+                    confirmation_source=source,
+                )
+
+                self.assertTrue(rejected.waiting)
+                self.assertEqual(calls, [])
+                self.assertIn("锁屏 R3 只接受实时语音", rejected.message)
+
     def test_other_r3_voice_confirmation_still_requires_gui(self) -> None:
         calls: list[int] = []
         executor = lambda item, shared: (

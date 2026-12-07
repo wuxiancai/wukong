@@ -1,12 +1,12 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 22:58:00（Asia/Shanghai）
+最后更新：2026-12-07 23:00:20（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前分支：`codex/orb-preset-2-hud`。工作树有本批尚未提交的实现和文档修改；保留全部现存更改，不清理、不覆盖。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：当前代码 `make test` 通过，Python 405 项、900 个子用例，Swift 35 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- 最近完整回归：当前代码 `make test` 通过，Python 407 项、902 个子用例，Swift 35 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已由当前工作树重建并通过 `scripts/verify_macos_app.sh`；Bundle SHA-256、设备、版本和完整核验见 [T90 构建证据](../evidence/T90/20261207-212228/build-verification.md)。旧构建保留在 `.build/macos-app.previous-20261207-211908`。`.build/local-dist/DaSheng-local.zip` 仍是旧代码版本，批次收口时再刷新。
 - 当前现场记录：[evidence/T90/20261207-212228/record.json](../evidence/T90/20261207-212228/record.json)。新 HUD 显示 R3/锁屏/前序音量30%，倒计时后回到空闲；负责人报告仍无法打断播报。当前 HUD 显示缺少 `LLM_API_KEY`，本轮没有实时确认、锁屏或重新登录；T90/T91 保持 `WAITING_USER`。锁屏公开探针仍 `unknown`，不作验收证据。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
@@ -79,7 +79,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 make test
 ```
 
-预期最后显示 `405 passed, 900 subtests passed`，Swift Package 测试35项通过；具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
+预期最后显示 `407 passed, 902 subtests passed`，Swift Package 测试35项通过；具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
 
 ## 恢复入口
 

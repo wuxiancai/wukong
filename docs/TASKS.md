@@ -96,6 +96,7 @@ T120 WAITING_USER 批量验证流程
 - 验证入口：编排来源与动作边界定向测试、完整 `make test`、`scripts/build_macos_app.sh`、Computer Use 查看卡片，产品负责人真实麦克风与重新登录验收。
 - 验证进展：R3 锁屏仅接受实时 voice 来源或有效 GUI token；terminal、历史重跑和其他 R3 的 voice 仍被拒绝；锁屏执行限定 `action=lock`。确认摘要和 Swift HUD 事件现共同复述前序已执行音量；回归核对 R3、动作“锁屏”和 `30%` 上下文。锁屏尝试后的成功与失败路径均不朗读。
 - 自动回归：定向 Python 203 项及 81 个子用例通过；本批完整 `make test` 通过 Python 389 项、900 个子用例和 Swift 35 项；本批最新 App 构建、签名、资源/转写与 ZIP 完整性核验通过。ZIP SHA-256：`a515c3af2fcda55fa34d76be5c47eaf99d6f64d317be3d79bbae9fee292dd83f`，大小 `464028501` 字节。
+- 现场前授权链只读核对（2026-12-07 22:59）：最终判定在 `orchestration.py:726`，实时语音仅通过 `orchestration.py:769` 的 `_is_r3_lock` 放行；终端文本/历史重跑在 `app_engine.py:370`、`app_engine.py:379` 标记为 terminal，GUI 仅在 `app_engine.py:383` 携带当前 token，真实录音在 `app_engine.py:644` 标记为 voice。负例：`test_r3_lock_terminal_text_does_not_authorize_voice_confirmation`、`test_r3_lock_history_rerun_and_script_sources_do_not_authorize`、`test_other_r3_voice_confirmation_still_requires_gui`、`test_r3_gui_confirmation_requires_current_token_and_step`。未改 R2/R3 业务判定。
 - 初版实现提交：`11dd956`
 - 本次规则调整提交：`c79dd98`
 - 现场验证：Computer Use 观察到启动后的 DaSheng HUD；随后 app 窗口截图接口返回 unavailable，尚未打开/定位会话历史卡片，也未进行确认或锁屏。已保存桌面与 AX 观察引用。公开状态探针于 2026-12-07 17:27 返回 `unknown`；生产运行时既有逻辑仍使用未列出的 `CGSSessionScreenIsLocked` 键，不能将其当作公开证据。
@@ -166,6 +167,7 @@ T120 WAITING_USER 批量验证流程
 - 历史验证结果（非锁屏证据）：`.build/dasheng-permissions runtime-safety` 曾返回 `screen_locked:false`，该值来自未文档化键缺省为 false；不能证明当时屏幕未锁定。安全输入状态仍按独立 `IsSecureEventInputEnabled()` 检查。
 - 现场验收进展（2026-12-07 18:35–19:10，Asia/Shanghai）：第一轮在真实 macOS“触控 ID 与密码 > 更改密码”旧密码框观察到公开探针 `secure_input=true`、HUD 暂停、麦克风未占用；负责人报告输入旧密码但未提交，表单取消后探针 false。第二轮先由 Computer Use 启动真实麦克风录音，再打开同一系统安全输入框（未输入任何密码）；HUD 从“正在聆听/麦克风开启”转为空闲并提示安全输入暂停，19:07:16 探针为 `secure_input=true`、麦克风未占用。取消空白表单后探针 false，负责人从菜单栏显式恢复；Computer Use 复核 HUD 空闲、暂停提示清除，19:09:57 探针 false、麦克风未占用。两轮均未截取含密码内容的表单。证据与截图引用见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`。
 - 当前阻塞：安全输入识别、活动录音中断、取消后的状态复位和显式恢复已获现场证据。产品负责人于 2026-12-07 19:15:40 选择保持锁屏分支 blocked，等待已确认的公开锁屏信号或新的安全方案；未授权本轮锁屏尝试。`screen_lock_status=unknown` 仍不能写成 false/pass。决定证据：`evidence/T92/20261207-191333/record.json`。
+- 验收工具 fail-closed（2026-12-07 22:59）：T92 pass 封存现在要求探针给出可验收的 `locked` 状态；公开信号 `unknown` 或无探针时直接拒绝 pass，结论只能为“无法判定/blocked”。失败回归 `test_finish_pass_rejects_t92_when_screen_lock_signal_is_unknown`，未改生产 R2/R3 判定；真机锁屏检出仍待现场验收。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 

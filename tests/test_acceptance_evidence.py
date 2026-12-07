@@ -491,6 +491,38 @@ class AcceptanceEvidenceTests(unittest.TestCase):
         self.assertEqual(sealed["outcome"], "pass")
         self.assertEqual(sealed["writeback"]["status"], "complete")
 
+    def test_finish_pass_rejects_t92_when_screen_lock_signal_is_unknown(self) -> None:
+        current = json.loads(self.record_path.read_text(encoding="utf-8"))
+        current["task_id"] = "T92"
+        current["probes"] = [{
+            "screen_lock": {
+                "status": "unknown",
+                "counts_as_acceptance": False,
+            },
+        }]
+        acceptance.atomic_write(self.record_path, current)
+
+        with patch.object(acceptance, "ROOT", self.root), patch.object(
+            acceptance, "EVIDENCE_ROOT", self.evidence_root
+        ):
+            acceptance.add_step(
+                self._step_args(
+                    "lock-rejection",
+                    expected="Locked screen rejects a new command",
+                    actual="No public lock signal was available",
+                    chat_evidence=["Computer Use screenshot: lock signal unknown"],
+                )
+            )
+            with patch.object(acceptance, "writeback_finished_record"):
+                with self.assertRaisesRegex(ValueError, "screen_lock|无法判定"):
+                    acceptance.finish(
+                        types.SimpleNamespace(
+                            record=self.record_path,
+                            outcome="pass",
+                            summary="must not pass while lock signal is unknown",
+                        )
+                    )
+
     def test_finish_writeback_failure_pending_and_retry_preserves_conclusion(self) -> None:
         workflow = self._write_two_step_workflow()
         guide_args = types.SimpleNamespace(record=self.record_path, workflow=workflow)

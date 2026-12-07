@@ -706,6 +706,25 @@ def finish(args: argparse.Namespace) -> None:
             )
         if not record["evidence_files"]:
             raise ValueError("没有证据文件，不能结束为 pass")
+        if record.get("task_id") == "T92":
+            probes = record.get("probes")
+            latest_lock = next(
+                (
+                    item.get("screen_lock")
+                    for item in reversed(probes or [])
+                    if isinstance(item, dict)
+                    and isinstance(item.get("screen_lock"), dict)
+                ),
+                None,
+            )
+            if (
+                not isinstance(latest_lock, dict)
+                or latest_lock.get("status") != "locked"
+                or latest_lock.get("counts_as_acceptance") is not True
+            ):
+                raise ValueError(
+                    "T92 screen_lock 信号不是可验收的 locked 状态；结论为无法判定，不能封存 pass"
+                )
         if not steps:
             raise ValueError("所有步骤均需有真实证据并标记 pass 才能结束为 pass")
         required_steps: set[str] | None = None
