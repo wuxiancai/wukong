@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-07 10:34:46（Asia/Shanghai）
+最后更新：2026-12-07 11:37:05（Asia/Shanghai）
 
 ## 记录边界
 
@@ -10,6 +10,7 @@
 
 - 最近完整回归：`make test`。
 - 结果：Python 359 项测试通过，893 个子用例通过；Swift Package 33 项测试通过。
+- 批次状态：T97 的截图 ASR 修复只运行了定向回归；完整 `make test` 和 final ZIP 按批次规则延后，上述 359 是最近一次完整基线，不是 T97 修复后的全量结果。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -92,5 +93,6 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 - Accessibility 仍未完成 Top 20 App × 6 能力矩阵和 SP-08 的 150 ms 性能底线。
 - Vision OCR 完整往返 P95 仍高于 SP-13 的 800 ms 目标。
 - 跨 App 安全写入的真实 Notes、微信、Numbers、提醒事项矩阵仍需产品负责人现场验收。
+- T97 截图验收留下的桌面和下载 PNG 尚未删除。
 
 开放等待项只以 [WAITING_USER.md](WAITING_USER.md) 为准。

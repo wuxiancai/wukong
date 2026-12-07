@@ -43,6 +43,26 @@ T120 WAITING_USER 批量验证流程
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t97"></a>
+
+### T97 实现截图范围、保存位置与失败降级 · 修改时间 2026-12-07 11:37:05（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-06、FR-CTX-02
+- 范围：补齐全屏、当前窗口和用户选区截图；默认当前窗口并复制到剪贴板；显式指定桌面、下载或文稿时保存为 PNG；选区取消和权限失败有明确降级。
+- 明确不做：不后台录屏、不默认全屏捕获、不覆盖已有文件、不保存未脱敏窗口正文、不绕过屏幕录制权限。
+- 直接前置：无；复用 T40 的 ScreenCaptureKit 权限和临时文件清理。
+- 写入路径：`permissions.py`、`intent_matcher.py`、`asr_normalize.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_asr_normalize.py`、`tests/test_pipeline.py`、`tests/fixtures/intent_cases.json`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`docs/LESSONS.md`。
+- 验证入口：定向 pytest、选区取消 fixture、保存目录临时 fixture、两次真实语音复测、权限撤销降级与恢复。
+- 验证进展：默认当前窗口截图复制到剪贴板；全屏保存到桌面；选区保存到下载；选区取消不产生文件；权限缺失走中文设置提示。
+- 真实转写失败与修复：观察到“截前屏保存到桌面”“截起选区,保存到下载”“截取显示保存到下载”“打开截齐、选齐、保存到下载”，此前会进入 LLM/App 打开。现仅在截图命令上下文纠正为正式口令，并把“截全屏保存到桌面”“截取选区保存到下载”加入 Whisper 提示词。
+- 真实验收：当前窗口截图通过；桌面生成 `DaSheng Screenshot 2026-12-07 11-18-58.png`（5,589,930 字节、0600）；选区截图通过，下载生成 `DaSheng Screenshot 2026-12-07 11-31-08.png`（54,399 字节、0600）；再次选区按 Esc 取消，无新增文件。
+- 权限降级：临时关闭 DaSheng 屏幕录制权限并重启 App 后，真实说“截个图”得到前往系统设置的明确提示；随后恢复权限并重启，DaSheng 设置显示“屏幕录制：已授权”。
+- 定向回归：截图 ASR 变体测试 5 个子用例、提示词测试、主链路截图路由测试和 barge-in 回归通过；`scripts/verify_macos_app.sh` 通过。按批次规则暂未重跑完整 `make test` 和 final ZIP。
+- 临时产物：桌面与下载各保留一张验收 PNG，未执行删除。
+- Tag：`task-t97-screenshot-scope`
+- 完成时间：2026-12-07 11:37:05（Asia/Shanghai）
+
 <a id="t84"></a>
 
 ### T84 复测 T51 可靠流式监听 · 修改时间 2026-12-07 11:04:11（Asia/Shanghai）
@@ -523,24 +543,6 @@ T120 WAITING_USER 批量验证流程
 - 当前等待：产品负责人需要分别以 0.8x、1.0x、1.6x 播放同一句，确认慢速可理解、标准接近旧行为、快速仍可听清；再确认非法滑块范围不能产生设置。
 - Tag：不创建，保持 `WAITING_USER`。
 - 证据：`main.py`、`app_engine.py`、`tests/test_speech.py`、`tests/test_app_engine.py`、`tests/test_barge_in.py`、`make test`。
-
-<a id="t97"></a>
-
-### T97 实现截图范围、保存位置与失败降级 · 修改时间 2026-12-07 00:45:30（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-06、FR-CTX-02
-- 范围：补齐全屏、当前窗口和用户选区截图；默认当前窗口并复制到剪贴板；显式指定桌面、下载或文稿时保存为 PNG；选区取消和权限失败有明确降级。
-- 明确不做：不后台录屏、不默认全屏捕获、不覆盖已有文件、不保存未脱敏窗口正文、不绕过屏幕录制权限。
-- 直接前置：无；复用 T40 的 ScreenCaptureKit 权限和临时文件清理。
-- 写入路径：`permissions.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`tests/fixtures/intent_cases.json`、`reports/coverage.md`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`。
-- 验证入口：定向 pytest、选区取消 fixture、保存目录临时 fixture、`make test`。
-- 验证进展：未指定范围时改为当前窗口；全屏和选区使用固定 `/usr/sbin/screencapture` 参数；截图先写入 0600 临时 PNG，再复制剪贴板或原子移动到目标目录；目标目录不支持、目录缺失、用户取消和空文件均安全失败；文件名冲突自动追加序号。
-- 实现提交：`e03bddc`
-- 验证结果：截图与意图定向测试 7 项通过；`make test` 通过 Python 318 项及 875 个子用例、Swift 22 项测试；Top 50 覆盖报告已更新为“已接入现有执行”。
-- 当前等待：产品负责人需要真实执行并检查：当前窗口截图到剪贴板、全屏保存到桌面、拖选区域后保存、按 Esc 取消选区不产生文件；同时确认屏幕录制权限撤销后的中文降级。
-- Tag：不创建，保持 `WAITING_USER`。
-- 证据：`permissions.py`、`intent_matcher.py`、`tests/test_permissions.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`make test`。
 
 <a id="t92"></a>
 

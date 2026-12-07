@@ -380,6 +380,38 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已截取整个屏幕并复制到剪贴板")
 
+    def test_fuzzy_screenshot_command_executes_without_llm(self) -> None:
+        self.screen_capture_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已截取整个屏幕并保存到 Desktop/大圣截图.png",
+            speech_text="已截取整个屏幕并保存到桌面",
+            kind="screen_capture",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="截前屏保存到桌面",
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        self.screen_capture_command.assert_called_once()
+        intent_match = self.screen_capture_command.call_args.args[0]
+        self.assertEqual(intent_match.intent, "sys.screenshot")
+        self.assertEqual(intent_match.slots["scope"], "full")
+        self.assertEqual(intent_match.slots["destination"], "Desktop")
+        speak.assert_called_once_with("已截取整个屏幕并保存到桌面")
+
     def test_wifi_toggle_requires_r2_confirmation(self) -> None:
         state = main.SessionState()
         executor = Mock(

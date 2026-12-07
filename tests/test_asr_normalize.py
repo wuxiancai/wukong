@@ -113,6 +113,8 @@ class AsrNormalizeTest(unittest.TestCase):
             "音量",
             "静音",
             "截图",
+            "截全屏保存到桌面",
+            "截取选区保存到下载",
             "专注模式",
         ):
             with self.subTest(phrase=phrase):
@@ -138,6 +140,23 @@ class AsrNormalizeTest(unittest.TestCase):
         self.assertEqual(result.confidence, "low")
         self.assertTrue(result.requires_confirmation)
         self.assertEqual(result.reason, "known-fuzzy-mode-fragment")
+
+    def test_corrects_real_screenshot_asr_variants(self) -> None:
+        cases = [
+            ("截前屏保存到桌面", "截全屏保存到桌面"),
+            ("截起选区,保存到下载", "截取选区保存到下载"),
+            ("截取显示保存到下载", "截取选区保存到下载"),
+            ("打开截齐、选齐、保存到下载", "截取选区保存到下载"),
+            ("截全屏保存到桌面上", "截全屏保存到桌面"),
+        ]
+        for raw, canonical in cases:
+            with self.subTest(raw=raw):
+                result = asr_normalize.correct_command_text(raw)
+
+                self.assertEqual(result.canonical_text, canonical)
+                self.assertEqual(result.candidate, canonical)
+                self.assertEqual(result.confidence, "high")
+                self.assertFalse(result.requires_confirmation)
 
     def test_command_correction_keeps_exact_and_aliases(self) -> None:
         cases = [

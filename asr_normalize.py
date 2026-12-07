@@ -59,6 +59,10 @@ MODE_COMMAND_PATTERN = re.compile(
 FUZZY_MODE_FRAGMENT_PATTERN = re.compile(
     r"(?:打开|开启|进入|切换到|切换成|换成|切成|换到)(?:深声|生声)模式"
 )
+SCREENSHOT_INTERNAL_PUNCTUATION = re.compile(r"[，,、；;]")
+SCREENSHOT_DESTINATION_TRAILER = re.compile(
+    r"(桌面|下载|文稿|剪贴板)(?:文件夹|里|上)$"
+)
 COMMAND_GUARD_PATTERN = re.compile(
     r"^(?:如果|要是|假如|假设|万一|别|不要|不用|怎么|如何|为什么|"
     r"你觉得|是不是|对不对|好不好|我朋友|我同事|我老板|他说|她说|"
@@ -73,6 +77,8 @@ ASR_PROMPT_COMMANDS = (
     "音量",
     "静音",
     "截图",
+    "截全屏保存到桌面",
+    "截取选区保存到下载",
     "专注模式",
     "锁屏",
     "打开终端",
@@ -232,13 +238,44 @@ def find_best_match(text: str, candidates: Sequence[str]) -> CanonicalMatch:
     return best
 
 
+def _correct_screenshot_command(normalized: str) -> CommandCorrection | None:
+    """纠正已观察到的截图 ASR 漂移，不处理普通句子。"""
+    cleaned = SCREENSHOT_INTERNAL_PUNCTUATION.sub("", normalized)
+    corrected = cleaned
+    if corrected.startswith("打开截齐选齐"):
+        corrected = corrected[len("打开") :]
+    if corrected.startswith("截齐选齐"):
+        corrected = "截取选区" + corrected[len("截齐选齐") :]
+    if corrected.startswith("截前屏"):
+        corrected = "截全屏" + corrected[len("截前屏") :]
+    elif corrected.startswith("截取显示"):
+        corrected = "截取选区" + corrected[len("截取显示") :]
+    elif corrected.startswith(("截起选区", "截起区域")):
+        corrected = "截取" + corrected[len("截起") :]
+    corrected = SCREENSHOT_DESTINATION_TRAILER.sub(r"\1", corrected)
+
+    if corrected == cleaned:
+        return None
+    return CommandCorrection(
+        original_text=normalized,
+        canonical_text=corrected,
+        candidate=corrected,
+        confidence="high",
+        reason="known-screenshot-asr-command",
+    )
+
+
 def correct_command_text(text: str) -> CommandCorrection:
-    """只纠正明确命令结构中的外观模式候选，不做全局同音替换。"""
+    """纠正明确命令结构中的已知 ASR 漂移，不做全局同音替换。"""
     normalized = re.sub(r"\s+", "", normalize_asr_text(text))
     if not normalized:
         return CommandCorrection(text, "", None, "none", "empty")
     if COMMAND_GUARD_PATTERN.search(normalized):
         return CommandCorrection(text, text, None, "none", "guard")
+
+    screenshot = _correct_screenshot_command(normalized)
+    if screenshot is not None:
+        return screenshot
 
     match = MODE_COMMAND_PATTERN.fullmatch(normalized)
     if match is None:
