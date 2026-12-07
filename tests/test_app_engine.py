@@ -30,6 +30,35 @@ def test_parse_command_accepts_abort() -> None:
     assert command.command_type == "abort"
 
 
+def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(
+    tmp_path, monkeypatch
+) -> None:
+    from io import StringIO
+
+    log_path = tmp_path / "engine-events.jsonl"
+    log_path.touch(mode=0o600)
+    output = StringIO()
+    monkeypatch.setenv("DASHENG_ACCEPTANCE_LOG", str(log_path))
+    monkeypatch.setattr(app_engine, "EVENT_STREAM", output)
+
+    app_engine.emit_event(
+        "confirmation_required",
+        index=2,
+        risk="R3",
+        timeout_seconds=15,
+        summary="volume=30%",
+        token="secret-token",
+        message="private utterance",
+    )
+
+    logged = log_path.read_text()
+    assert '"risk":"R3"' in logged
+    assert '"timeout_seconds":15' in logged
+    assert "volume=30%" not in logged
+    assert "secret-token" not in logged
+    assert "private utterance" not in logged
+
+
 def test_engine_accepts_one_time_gui_confirmation_command(monkeypatch) -> None:
     monkeypatch.setattr(
         app_engine.permissions,

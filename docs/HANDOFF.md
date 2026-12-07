@@ -1,33 +1,20 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-07 12:23:15（Asia/Shanghai）
+最后更新：2026-12-07 22:02:07（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前已授权 macOS App 外壳、渐进权限、菜单栏/HUD、完整交互界面和方案 B 自用分发。
-- T64–T68 已完成 Shell、HUD、权限、完整交互界面和 ad-hoc App；T71 已完成分发脚本；T72 已完成双语和字号；T73 已完成 Computer Use 界面验收；T74 已完成方案 B 自用 ZIP；T75/T76 已修复真实时间查询和事件协议；T77 已完成真实麦克风与历史闭环；T78 已固化事件驱动等待规则；T79 已完成 SP-17、历史操作和 Carbon 全局快捷键验收；T80 已恢复核心权限；T81 已修复执行卡片状态；T82 已完成语音识别与自动化权限闭环；T83/T37 已完成真实麦克风命令复测；T85 已完成第 2 预设柔光薄雾透明球形 HUD；T86 已改为同源 WebGL 单球渲染；T87 已移除额外黑色圆形，并把 WebGL 尺寸恢复为 `1.0`。
-- T88 已生成并迁入 [prd_v1.0.md](prd_v1.0.md)，T89 已建立冻结版/草案编号差异和 `F-00`–`F-36` 未回填清单，见 [PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)；该文档不代替产品实现授权。
-- T69/T70 已由产品负责人选择方案 B 后排除，不再等待 Developer ID 或公证。
-- 默认转写已切换为 `whisper.cpp` + `models/whisper/ggml-small.bin`。
-- 当前 App 包含历史重跑清除旧确认、Thinking 超时本地进度提示和动作族永久红线；草案思考阈值为 3 秒，冻结版 `⟨F-13⟩` 仍未回填。
-- HUD 当前为 `.normal` 层级，不再永久置顶；菜单栏“显示 HUD”会显式带到前台。
-- HUD 状态、转写、回复和卡片文字会按背景亮度自动使用白/黑字；采样不可用时白字加深色阴影。
-- 当前自用 ZIP SHA-256 为 `e08f57fb7213683c93e54b74f75bc193d7a7c630948a8f5871d8b6c59fc094ba`。
-- 自用构建默认使用已持久化的 Apple Development 身份，designated requirement 绑定 bundle ID 与证书，不再绑定 cdhash；首次迁移后各项 TCC 权限只需最后一次授权。
-- `.build/macos-app/DaSheng.app` 已包含通过物理键盘验收的活动态全局 `Esc`，分发 ZIP 已从当前代码重建。
-- 当前 NLU 基线：fixture 快路径 71.0%、官方示例 70.9%，300 个 fixture 负例零命中；该均衡 corpus 不代表真实流量。
-- `.build/macos-app/DaSheng.app` 已包含通过 QuickTime 真实验收的麦克风占用让出，忙碌开始命令不会再残留到释放后执行。
-- `.build/macos-app/DaSheng.app` 已通过深色/浅色外观真实语音切换和 System Events Automation 授权验收。
-- `.build/macos-app/DaSheng.app` 已通过真实媒体暂停、继续、下一首和上一首验收。
-- 供应商隐私公开证据见 [provider-privacy.md](../reports/provider-privacy.md)；当前默认接口仍不能确认不训练。产品负责人已明确开启本机云端问答，T111 仍独立等待账户级证据。
-- 最近完整回归：`make test` 通过，Python 359 项及 893 个子用例、Swift 33 项测试。
-- 当前隐私门槛新增 T111 供应商不训练证据和 T112 全本地问答产品决定，详细步骤只查 [WAITING_USER.md](WAITING_USER.md)。
-- 任务状态、完成时间和证据只查 [TASKS.md](TASKS.md)。
-- 当前开放项只查 [WAITING_USER.md](WAITING_USER.md)。
-- 当前检查点：继续处理 [WAITING_USER.md](WAITING_USER.md) 中仍开放的验收项。
-- 下一步：按等待清单逐项核对现场条件和 Computer Use 可执行的界面验收。
-- T111 仍缺账户级不训练证据；云端问答保持开启，属于产品负责人在已知不确定性下的明确风险选择。
-- T35 因流式识别门槛未通过而保持 `BLOCKED`。
+- 当前分支：`codex/orb-preset-2-hud`。工作树有本批尚未提交的实现和文档修改；保留全部现存更改，不清理、不覆盖。
+- 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
+- 最近完整回归：当前代码 `make test` 通过，Python 396 项、900 个子用例，Swift 35 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由当前工作树重建并通过 `scripts/verify_macos_app.sh`；Bundle SHA-256、设备、版本和完整核验见 [T90 构建证据](../evidence/T90/20261207-212228/build-verification.md)。旧构建保留在 `.build/macos-app.previous-20261207-211908`。`.build/local-dist/DaSheng-local.zip` 仍是旧代码版本，批次收口时再刷新。
+- 当前现场记录：[evidence/T90/20261207-212228/record.json](../evidence/T90/20261207-212228/record.json)。新 HUD 显示 R3/锁屏/前序音量30%，倒计时后回到空闲；负责人报告仍无法打断播报。当前 HUD 显示缺少 `LLM_API_KEY`，本轮没有实时确认、锁屏或重新登录；T90/T91 保持 `WAITING_USER`。锁屏公开探针仍 `unknown`，不作验收证据。
+- T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
+- T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
+- T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；当前 `.env` 已更新且未读取密钥/调用付费 API。控制台截图只在当前聊天附件中；官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
+- T91 修复检查点：负责人20:59:33通过弹窗授权有效 R2/R3 确认播报被“停”打断后自动进入下一轮实时录音；15秒继续计时，“停”不是确认。代码与完整回归通过，但本轮负责人报告仍无法打断播报；新 App 未能重现有 LLM 回答的可中断会话，且 HUD 显示缺少 `LLM_API_KEY`。现场接续及14.9/15.0秒边界仍待恢复后验收。
+- 当前暂停点：T121 多节点引导与自动回写已经实现并验证；用户要求本步骤后暂停。恢复时先定位 T90/T91 普通播报无法打断、当前 HUD 缺少 `LLM_API_KEY` 的问题；修复并验证前，不打开旧确认卡片、不执行锁屏。现场剩余步骤仍保持 `WAITING_USER`。F-24 正式冻结来源/签字仍缺。
+- 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动
 
@@ -91,7 +78,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 make test
 ```
 
-预期最后显示 `345 passed, 875 subtests passed`，具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
+预期最后显示 `393 passed, 900 subtests passed`，Swift Package 测试35项通过；具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
 
 ## 恢复入口
 

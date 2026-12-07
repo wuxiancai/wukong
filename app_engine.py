@@ -9,6 +9,7 @@ from __future__ import annotations
 import builtins
 from contextlib import redirect_stdout
 from dataclasses import dataclass
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import sys
 import threading
 import time
 from typing import Any, TextIO
+from zoneinfo import ZoneInfo
 
 import main
 import barge_in
@@ -39,6 +41,18 @@ _original_orchestration_executor = main.orchestration_executor
 _original_existing_action_executor = main.ExistingActionExecutor
 _original_permission_runner_class = permissions.NativePermissionRunner
 _original_append_asr_observation = main.append_asr_observation
+ACCEPTANCE_EVENT_FIELDS = {
+    "state": ("value",),
+    "recording": ("active",),
+    "confirmation_required": ("index", "risk", "timeout_seconds"),
+    "confirmation_expired": ("index",),
+    "action_started": ("index", "risk"),
+    "action_finished": ("index", "risk", "status"),
+    "safety_blocked": ("reason",),
+    "safety_paused": ("reason",),
+    "safety_resumed": (),
+    "microphone_busy": (),
+}
 
 
 @dataclass(frozen=True)
@@ -81,6 +95,39 @@ def emit_event(event_type: str, **fields: Any) -> None:
     with _event_lock:
         EVENT_STREAM.write(line + "\n")
         EVENT_STREAM.flush()
+        _write_acceptance_event(event_type, fields)
+
+
+def _write_acceptance_event(event_type: str, fields: dict[str, Any]) -> None:
+    """可选记录不含转写、正文、参数值或确认 token 的验收状态事件。"""
+    log_path = os.getenv("DASHENG_ACCEPTANCE_LOG", "").strip()
+    allowed = ACCEPTANCE_EVENT_FIELDS.get(event_type)
+    if not log_path or allowed is None:
+        return
+    safe_fields = {
+        key: fields[key]
+        for key in allowed
+        if key in fields and isinstance(fields[key], (str, int, float, bool))
+    }
+    payload = {
+        "timestamp_asia_shanghai": datetime.now(
+            ZoneInfo("Asia/Shanghai")
+        ).isoformat(timespec="milliseconds"),
+        "type": event_type,
+        **safe_fields,
+    }
+    try:
+        descriptor = os.open(log_path, os.O_WRONLY | os.O_APPEND)
+        try:
+            os.fchmod(descriptor, 0o600)
+            os.write(
+                descriptor,
+                (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode(),
+            )
+        finally:
+            os.close(descriptor)
+    except OSError as error:
+        _real_print(f"验收状态日志写入失败：{error}", file=ERROR_STREAM)
 
 
 def microphone_level(indata: Any) -> float:

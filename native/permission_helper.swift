@@ -228,6 +228,18 @@ func commandRuntimeSafety() -> [String: Any] {
     ]
 }
 
+func commandPublicRuntimeStatus() -> [String: Any] {
+    let session = CGSessionCopyCurrentDictionary() as NSDictionary?
+    let onConsole = session?[kCGSessionOnConsoleKey as String] ?? NSNull()
+    return [
+        "ok": true,
+        "screen_lock_status": "unknown",
+        "screen_lock_reason": "没有已确认的公开会话锁屏属性",
+        "session_on_console": onConsole,
+        "secure_input": IsSecureEventInputEnabled()
+    ]
+}
+
 func commandMicrophoneOccupancy() throws -> [String: Any] {
     var deviceAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultInputDevice,
@@ -1149,6 +1161,8 @@ struct PermissionHelper {
                 response = commandStatus()
             case "runtime-safety":
                 response = commandRuntimeSafety()
+            case "public-runtime-status":
+                response = commandPublicRuntimeStatus()
             case "microphone-occupancy":
                 response = try commandMicrophoneOccupancy()
             case "media-control":

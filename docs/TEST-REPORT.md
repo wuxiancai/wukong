@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-07 13:35:59（Asia/Shanghai）
+最后更新：2026-12-07 22:02:07（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,9 +8,9 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`。
-- 结果：Python 370 项测试通过，900 个子用例通过；Swift Package 33 项测试通过。
-- 批次状态：T90 R3 锁屏实时语音确认变更后的完整 `make test` 已通过；本次重建的 `.build/macos-app/DaSheng.app` 通过签名和资源核验。真实麦克风锁屏验收仍等待产品负责人现场完成；final ZIP 按批次规则延后。
+- 最近完整回归：`make test`，2026-12-07 21:54:34（Asia/Shanghai）。
+- 结果：Python 396 项测试通过，900 个子用例通过；Swift Package 35 项测试通过。
+- 批次状态：当前代码完整 `make test` 已通过；新的 `.build/macos-app/DaSheng.app` 已重建并通过签名、Info.plist、资源与 Whisper 转写核验。旧构建保留于 `.build/macos-app.previous-20261207-211908`；本机 ZIP 仍是旧代码版本，批次收口前需刷新。当前 App 的现场 HUD 显示缺少 `LLM_API_KEY`，因此本轮未形成可重复的语音回答验收。新构建细节见 `evidence/T90/20261207-212228/build-verification.md`。
 - 文档检查：USS `check-state.py docs` 通过。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -32,7 +32,7 @@ make test
 预期：
 
 ```text
-370 passed, 900 subtests passed
+396 passed, 900 subtests passed
 ```
 
 文档一致性：
@@ -88,6 +88,12 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 ## 当前已知缺口
 
+- T90：新构建历史重跑显示 R3/锁屏/音量30%待确认卡片，截图时剩余10秒；之后 HUD 回到空闲。负责人报告仍无法打断播报；未观察到实时确认、系统锁屏或重新登录。屏幕锁定探针为 `unknown`，不作证据。
+- T91/T93：当前代码完整自动回归和新 App 构建核验通过。负责人报告无法打断播报，且当前 HUD 缺少 `LLM_API_KEY`，真实停播接续/实时确认及审计字段现场核对保持等待。
+- T92：真实系统安全输入在活动录音中已触发自动停止；公开探针在输入期间为 true、麦克风未占用，取消后探针回 false；负责人显式恢复后 HUD 空闲且暂停提示清除。锁屏拒执仍因公开状态探针为 `unknown` 而 blocked，产品负责人选择继续保持 blocked；现场细节见 `TASKS.md`。
+- T111：当前供应商接口缺少账户级不训练证据，产品决定尚待弹窗记录。
+- 冻结参数 `F-00`–`F-36`、§15 自检证据、NFR/S 场景数据与六方签字仍未齐全。
+- 外部干净 Mac 安装与渐进授权检查等待产品负责人提供受信任设备或新账户。
 - T51：Apple Speech 在真实 TTS 朗读中已连续 4 次命中，单说“停”可用；最佳 `cue-to-exit` 为 `2007.3 ms`，仍高于 `200 ms` 目标。
 - T35：流式识别候选没有达到改码门槛，当前保持 `BLOCKED`。
 - Accessibility 仍未完成 Top 20 App × 6 能力矩阵和 SP-08 的 150 ms 性能底线。

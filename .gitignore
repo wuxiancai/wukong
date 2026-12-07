@@ -38,6 +38,7 @@ __pycache__/
 .venv/
 .build/
 .dasheng/
+/evidence/
 
 # macOS 文件
 .DS_Store
