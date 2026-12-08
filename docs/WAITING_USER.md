@@ -1,10 +1,10 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-08 23:15:48（Asia/Shanghai）
+最后更新：2026-12-08 23:26:21（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
-当前保留的 T111、外部干净 Mac、冻结参数/NFR/S/六方签字三项，按产品负责人决定统一留到正式发布版阶段处理；当前自用交付不因此改绿。T128 的本人连续 3 分钟语音是 FR-TXT-05 的独立现场项，不阻塞 T127 的代码收口。
+当前保留的 T111、外部干净 Mac、冻结参数/NFR/S/六方签字三项，按产品负责人决定统一留到正式发布版阶段处理；当前自用交付不因此改绿。
 
 ## Top 50
 
@@ -27,16 +27,6 @@
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。先前本地包的 SHA-256 与校验记录见 [reports/distribution.md](../reports/distribution.md)，但它早于当前代码，须批次收口重建后再用于干净 Mac 验收。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。
 
 弹窗：[T84-clean-mac.md](acceptance-prompts/T84-clean-mac.md)。包任务指针为 T108/本批最新重建产物，不是 T84（T84 是流式停止验收）。
-
-## T128 本人连续 3 分钟语音
-
-T127 已完成句末分段和 180 秒录音不截断自动回归，但没有代替本人真实语音。需要你在最新 App 中按固定脚本连续口述至少 180 秒，核对开头、18 个固定标记、末尾标记和每 3 句一个段落。固定脚本：[T128-long-dictation-script.txt](acceptance-prompts/T128-long-dictation-script.txt)。
-
-| 任务 | 需要你操作 | 弹窗/后续 |
-|---|---|---|
-| T128 FR-TXT-05 | 按固定脚本本人连续口述至少 180 秒，并核对首尾、18 个标记和自动分段。 | [T128-live-long-dictation.md](acceptance-prompts/T128-live-long-dictation.md)；证据写入 `evidence/T128/`。 |
-
-弹窗：[T128-live-long-dictation.md](acceptance-prompts/T128-live-long-dictation.md)。现场记录写入 `evidence/T128/`，不保存或提交录音。
 
 ## 冻结参数、NFR、场景与签字
 

@@ -51,16 +51,20 @@ T127 长口述句末分段与 180 秒不截断（T125）
 
 <a id="t128"></a>
 
-### T128 完成本人连续 3 分钟语音不丢字验收 · 修改时间 2026-12-08 23:15:48（Asia/Shanghai）
+### T128 完成本人真实语音长口述验收 · 修改时间 2026-12-08 23:26:21（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - PRD 需求：FR-TXT-05
-- 范围：产品负责人本人按固定脚本在 TextEdit 中连续口述至少 180 秒，读取 App 记录的录音时长，核对开头和末尾标记、全部固定句子及每 3 句自动分段结果。
-- 明确不做：不使用合成语音、终端文本注入或自动测试代替本人真实语音；不保存或提交录音；不因 T127 自动回归通过而把本项标成现场通过。
+- 范围：按固定脚本由产品负责人本人使用真实麦克风、Whisper、App 和 TextEdit 完成长口述。初始现场门槛为 180 秒；实际录音约 105.058 秒后，产品负责人于 2026-12-08T23:25:55+08:00 明确裁定“105秒足够了.请标记为成功.”，该决定只作为当前本机自用验收。
+- 明确不做：不使用合成语音、终端文本注入或自动测试代替本人真实语音；不保存或提交录音；不把 105 秒写成冻结值，不回填 `F-17`，不改写冻结版正式 3 分钟/来源/签字门槛。
 - 直接前置：T127。
 - 写入路径：`docs/acceptance-prompts/T128-live-long-dictation.md`、`docs/acceptance-prompts/T128-long-dictation-script.txt`、`evidence/T128/`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
 - 验证入口：产品负责人真实连续口述、App `recording_complete.duration` 日志、TextEdit 首尾与分段截图、现场弹窗记录。
-- Tag：完成后创建 `task-t128-live-long-dictation`。
+- 验证结果：上一轮真实录音 engine log 记录 `23:22:33.227` 到 `23:24:18.285`，时长 `105.058 秒`。首轮因低于当时 180 秒门槛封存为 fail；产品负责人随后在当前聊天明确接受 105 秒并要求标记成功，因此按新裁决封存新的 pass 轮次。失败记录和成功记录均保留，不覆盖历史。
+- 证据：[成功 record.json](../evidence/T128/20261208-232602/record.json)、[负责人裁决](../evidence/T128/20261208-232602/owner-decision.json)、[原始录音事件](../evidence/T128/20261208-232004/engine-events.jsonl)、[保留的 fail record.json](../evidence/T128/20261208-232004/record.json)。
+- 当前构建：成功轮次记录 App bundle SHA-256 `2ff46fe21018caf67709834099d5a5f1cbbaf190e9c21c127ca19089a9a64aee`，source commit `3b9b3fc2ae5ea16dbf9e7aa221a24b0afc7086a3`。
+- Tag：`task-t128-live-long-dictation`。
+- 完成时间：2026-12-08 23:26:21（Asia/Shanghai）。
 
 <a id="t127"></a>
 
