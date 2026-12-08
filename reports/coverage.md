@@ -1,6 +1,6 @@
 # Top 50 意图覆盖报告
 
-生成时间：2026-12-08 23:51:15 +0800（Asia/Shanghai）
+生成时间：2026-12-09 00:01:45 +0800（Asia/Shanghai）
 
 ## 范围
 
@@ -79,7 +79,7 @@
 | 47 | L7 | `file.find` | 查找文件 | COMPLETE | 部分执行已接入 | R079 | 5 | 2 | 6 | 8 |
 | 48 | L7 | `file.open` | 打开文件 | COMPLETE | 仅识别，不执行 | R080,Top50 补充 | 5 | 2 | 6 | 8 |
 | 49 | L7 | `file.organize` | 整理文件 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
-| 50 | L7 | `file.trash` | 删除到废纸篓 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
+| 50 | L7 | `file.trash` | 删除到废纸篓 | COMPLETE | 部分执行已接入 | Top50 补充 | 5 | 2 | 6 | 8 |
 | 51 | L2 | `text.edit.repeat` | 重复上次口述 | COMPLETE | 已接入现有执行 | R081 | 0 | 2 | 6 | 8 |
 
 ## 规则缺口

@@ -99,6 +99,11 @@ from text_rewriting import (
 )
 from window_layout import LayoutOutcome, layout_running_apps
 from tab_control import TabOutcome, handle_tab_command
+from file_trash import (
+    TrashTargetError,
+    parse_trash_target,
+    validate_trash_target,
+)
 from asr_normalize import (
     CommandCorrection,
     build_asr_prompt_hints,
@@ -1278,6 +1283,34 @@ def run_voice_turn(state: SessionState) -> bool:
             speaking_label="正在朗读标签页操作结果...",
             remember=False,
         )
+        return True
+
+    if intent_match is not None and intent_match.intent == "file.trash":
+        try:
+            target = validate_trash_target(
+                parse_trash_target(working_transcript)
+            )
+        except TrashTargetError as exc:
+            respond(
+                str(exc),
+                state,
+                speaking_label="正在朗读废纸篓安全检查...",
+                remember=False,
+            )
+            return True
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    index=1,
+                    intent="file.trash",
+                    slots={"target": str(target)},
+                    description=f"移到废纸篓：{target}",
+                    risk="R3",
+                ),
+            )
+        )
+        progress = start_plan_session(plan, ExistingActionExecutor())
+        present_orchestration(progress, state, label="命中安全废纸篓")
         return True
 
     try:

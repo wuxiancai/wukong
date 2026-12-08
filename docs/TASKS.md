@@ -50,9 +50,30 @@ T130 普通口述写入的 AX 上下文安全加固（T123 + T125 + T126）
 T131 两个已运行 App 的安全窗口布局（T38/T39）
 T132 多步计划中的双 App 打开与布局（T131）
 T133 Safari/Chrome/Terminal 标签页安全子集
+T134 单目标 R3 删除到废纸篓（T91 + T93）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t134"></a>
+
+### T134 实现单目标 R3 删除到废纸篓 · 修改时间 2026-12-09 00:05:28（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-07
+- 范围：产品负责人批准后，对单个明确存在、位于当前用户主目录内且不在受保护目录根部的文件或文件夹移动到 macOS 废纸篓；使用现有 R3 卡片、倒计时、GUI-only 确认来源和审计门禁。
+- 明确不做：不永久删除、不调用 `rm`、不清空废纸篓、不支持通配符/批量/系统目录/符号链接/根目录/主目录或常用顶层目录本身；语音、文本注入、历史重跑和脚本点击不能放行。
+- 产品裁决：产品负责人于 2026-12-08T23:56:51+08:00 实际提交 `A`，批准上述单目标 R3 子集和项目专用临时文件真实验证；决定记录见 `evidence/T134/20261208-trash-scope/prompt-20261208-235651-trash-scope.json`。
+- 直接前置：T91、T93。
+- 写入路径：`file_trash.py`、`permissions.py`、`native/permission_helper.swift`、`orchestration_actions.py`、`main.py`、`intent_matcher.py`、`tests/test_file_trash.py`、`tests/test_permissions.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`evidence/T134/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：路径拒绝与 R3 来源回归、项目临时文件真实废纸篓验证、`make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：`file.trash` 只接受单个明确路径；拒绝主目录、常用顶层目录、受保护系统目录、符号链接、通配符、上级目录跳转和主目录外目标。执行前创建 R3 计划并复用现有 HUD 一次性 GUI 令牌、15 秒倒计时和 T93 审计；语音、终端文本、历史重跑和脚本来源不能放行。
+- 自动回归：定向 `8 passed, 7 subtests passed`；完整 `make test` 通过 Python 518 项、969 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T134/acceptance-summary.md)。
+- 真实废纸篓：项目专用临时文件经生产路径移动到当前用户废纸篓，核验原路径消失、废纸篓副本存在；随后恢复到项目临时目录并清理，最终 `residue=False`。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名和资源核验；本机 ZIP 仍待批次收口刷新。
+- 未冒充实测：本轮未让产品负责人再次点击真实 HUD R3 按钮；GUI 来源令牌一次性消费、错误令牌/步骤拒绝和其他 R3 语音拒绝由现有编排回归覆盖。
+- Tag：`task-t134-safe-trash`。
+- 完成时间：2026-12-09 00:05:28（Asia/Shanghai）。
 
 <a id="t133"></a>
 

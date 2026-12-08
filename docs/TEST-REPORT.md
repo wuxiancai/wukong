@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-08 23:53:09（Asia/Shanghai）
+最后更新：2026-12-09 00:05:28（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,11 +8,11 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-08 23:51:21（Asia/Shanghai）。
-- 结果：Python 510 项测试通过，962 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 00:04:26（Asia/Shanghai）。
+- 结果：Python 518 项测试通过，969 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。现有 ZIP 早于当前代码，批次收口前不得作为当前交付物。
 - 批次状态：本机 ZIP 待批次收口刷新。
-- 文档检查：T129 的 USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
+- 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
 - Python：3.12。
@@ -33,7 +33,7 @@ make test
 预期：
 
 ```text
-510 passed, 962 subtests passed
+518 passed, 969 subtests passed
 ```
 
 文档一致性：
@@ -119,6 +119,18 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 ```
 
 预期：只有唯一匹配的标签页菜单项被调用；未适配 App、关闭其他标签和缺失/多候选菜单均不执行。
+
+单目标废纸篓定向回归：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python -m pytest -q \
+  tests/test_file_trash.py \
+  tests/test_permissions.py::AccessibilityPermissionTest::test_trash_path_uses_fixed_native_command \
+  tests/test_pipeline.py::PipelineTest::test_file_trash_creates_r3_confirmation_without_executing
+```
+
+预期：`8 passed, 7 subtests passed`；单目标校验、固定原生命令、R3 计划生成和语音来源拒绝均通过。
 
 真实语音入口：
 

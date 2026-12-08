@@ -4,7 +4,7 @@
 >
 > 上游来源：[macOS语音智能体 PRD 冻结版.md](<macOS语音智能体 PRD 冻结版.md>)
 >
-> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-08 23:30:12（Asia/Shanghai）。
+> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 00:05:28（Asia/Shanghai）。
 >
 > 编号差异和占位符状态：[PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)。
 
@@ -140,7 +140,6 @@
 | `FR-RISK-02` | 明确肯定才通过，模糊词不通过；当前产品规则默认 R3 使用 GUI，批准的 R3 锁屏例外接受实时语音 | T90 仅为多步 `sys.power/action=lock` 开放实时语音明确确认，终端文本、历史重跑和其他 R3 仍拒绝；该产品例外与冻结版“R3 纯语音永不通过”不同，正式发布前仍需 ECR | 本机机制已验证 / 冻结文本待 ECR |
 | `FR-RISK-05` | 检测到安全输入立即暂停麦克风与听写 | T92 已真实验证活动录音中的安全输入暂停与恢复；锁屏分支因公开信号 unknown 保持 `BLOCKED` | 部分验证 / `BLOCKED` |
 | `FR-RISK-06` | 屏幕锁定时不接受任何指令 | 代码按 fail-closed 拒绝，但公开锁屏信号始终 `unknown`；产品负责人选择继续保持 `BLOCKED` | 无法判定 / `BLOCKED` |
-| `FR-RISK-07` | 删除文件一律移到废纸篓 | 当前未开放删除；没有废纸篓执行路径 | 未实现 |
 
 对应验收场景：
 

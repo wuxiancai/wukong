@@ -112,7 +112,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "file.find": IntentMeta(47, "L7", "查找文件", "partial_existing", "R079"),
     "file.open": IntentMeta(48, "L7", "打开文件", "recognized_only", "R080,Top50 补充"),
     "file.organize": IntentMeta(49, "L7", "整理文件", "recognized_only", "Top50 补充"),
-    "file.trash": IntentMeta(50, "L7", "删除到废纸篓", "recognized_only", "Top50 补充"),
+    "file.trash": IntentMeta(50, "L7", "删除到废纸篓", "partial_existing", "Top50 补充"),
 }
 
 

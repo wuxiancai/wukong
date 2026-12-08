@@ -521,6 +521,46 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with(outcome.message)
 
+    def test_file_trash_creates_r3_confirmation_without_executing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="t134-", dir=main.PROJECT_ROOT) as temp_dir:
+            target = Path(temp_dir) / "temporary file.txt"
+            target.write_text("fixture", encoding="utf-8")
+            waiting = main.OrchestrationProgress(
+                message="等待 GUI 确认",
+                speech_text="等待确认",
+                session=SimpleNamespace(),
+                waiting=True,
+            )
+            with (
+                patch.object(
+                    main,
+                    "record_audio",
+                    return_value=Path("reports/recording.wav"),
+                ),
+                patch.object(
+                    main,
+                    "transcribe_audio",
+                    return_value=f"把 {target} 扔进废纸篓",
+                ),
+                patch.object(
+                    main,
+                    "start_plan_session",
+                    return_value=waiting,
+                ) as start_plan,
+                patch.object(main, "present_orchestration") as present,
+                patch.object(main, "chat_completion") as chat,
+                patch.object(main, "speak_text"),
+            ):
+                with redirect_stdout(io.StringIO()):
+                    main.run_voice_turn(main.SessionState())
+
+        plan = start_plan.call_args.args[0]
+        self.assertEqual(plan.steps[0].intent, "file.trash")
+        self.assertEqual(plan.steps[0].risk, "R3")
+        self.assertEqual(plan.steps[0].slots["target"], str(target.resolve()))
+        present.assert_called_once()
+        chat.assert_not_called()
+
     def test_text_delete_outside_dictation_mode_uses_current_ax_context(self) -> None:
         state = main.SessionState()
         self.permission_command.return_value = main.PermissionCommandResult(

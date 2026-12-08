@@ -692,6 +692,16 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertEqual(titles, ("File/New Tab", "Window/Next Tab"))
         runner.run.assert_called_once_with(["ax-menu-titles", "--pid", "42"])
 
+    def test_trash_path_uses_fixed_native_command(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {"ok": True}
+
+        permissions.trash_path("/Users/example/temporary.txt", runner=runner)
+
+        runner.run.assert_called_once_with(
+            ["trash-path", "--path", "/Users/example/temporary.txt"]
+        )
+
     def test_unsafe_menu_is_degraded(self) -> None:
         runner = FakeRunner(
             error={

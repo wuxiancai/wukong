@@ -1483,6 +1483,27 @@ func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
     return ["ok": true, "pid": Int(pid), "path": path]
 }
 
+func commandTrashPath(_ arguments: [String]) throws -> [String: Any] {
+    let path = requiredArgument("--path", in: arguments)
+    guard !path.isEmpty else {
+        throw JSONError(code: "INVALID_TRASH_PATH", message: "废纸篓目标不能为空")
+    }
+    let url = URL(fileURLWithPath: path).standardizedFileURL
+    guard FileManager.default.fileExists(atPath: url.path) else {
+        throw JSONError(code: "TRASH_TARGET_NOT_FOUND", message: "废纸篓目标不存在")
+    }
+    var resultingURL: NSURL?
+    do {
+        try FileManager.default.trashItem(
+            at: url,
+            resultingItemURL: &resultingURL
+        )
+    } catch {
+        throw JSONError(code: "TRASH_MOVE_FAILED", message: "移动到废纸篓失败")
+    }
+    return ["ok": true]
+}
+
 @main
 struct PermissionHelper {
     static func main() async {
@@ -1548,6 +1569,8 @@ struct PermissionHelper {
                 response = try commandMenuTitles(arguments)
             case "ax-invoke-menu":
                 response = try commandInvokeMenu(arguments)
+            case "trash-path":
+                response = try commandTrashPath(arguments)
             default:
                 usage("未知命令 \(command)")
             }

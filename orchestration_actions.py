@@ -26,6 +26,7 @@ from permissions import (
     frontmost_window_info,
 )
 from window_layout import layout_running_apps
+from file_trash import trash_target
 
 
 StepHandler = Callable[[TaskStep, Mapping[str, object]], StepOutcome]
@@ -105,6 +106,7 @@ class ExistingActionExecutor:
             "window.tile": self._accessibility,
             "window.size": self._accessibility,
             "window.layout_multi": self._window_layout,
+            "file.trash": self._trash,
             "app.menu_invoke": self._accessibility,
             "text.dictate": self._accessibility,
             "text.read_aloud": self._accessibility,
@@ -273,6 +275,22 @@ class ExistingActionExecutor:
         return StepOutcome.success(
             outcome.message,
             data={"reply": outcome.message, "apps": apps, "layout": layout},
+        )
+
+    def _trash(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        target = step.slots.get("target")
+        if not isinstance(target, str) or not target:
+            return StepOutcome.failure("废纸篓步骤缺少目标路径")
+        outcome = trash_target(target)
+        if not outcome.success:
+            return StepOutcome.failure(outcome.message)
+        return StepOutcome.success(
+            outcome.message,
+            data={"reply": outcome.message},
         )
 
     def _screen_capture(

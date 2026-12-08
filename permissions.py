@@ -532,6 +532,17 @@ def list_menu_titles(
     return tuple(titles)
 
 
+def trash_path(
+    path: str,
+    *,
+    runner: CommandRunner | None = None,
+) -> None:
+    if not path:
+        raise ValueError("废纸篓目标不能为空")
+    runner = runner or NativePermissionRunner()
+    runner.run(["trash-path", "--path", path])
+
+
 def automation_status(
     app_path: Path,
     *,
