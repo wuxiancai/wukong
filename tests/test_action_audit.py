@@ -6,6 +6,7 @@ import stat
 import pytest
 
 import action_audit
+import main
 import orchestration
 from orchestration import TaskPlan, TaskStep, execute_plan
 
@@ -209,3 +210,64 @@ def test_retry_attempts_have_distinct_action_ids(monkeypatch) -> None:
     assert len(started_ids) == 2
     assert len(set(started_ids)) == 2
     assert [item["attempt"] for item in records] == [1, 1, 2, 2]
+
+
+def test_single_step_fastpath_audit_records_completion_only(
+    monkeypatch,
+) -> None:
+    path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+
+    result = main._audit_fastpath_action(
+        "app.open",
+        "R1",
+        lambda: "private result",
+    )
+
+    assert result == "private result"
+    records = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(records) == 1
+    assert records[0]["event"] == "action_finished"
+    assert records[0]["intent"] == "app.open"
+    assert records[0]["risk"] == "R1"
+    assert records[0]["status"] == "completed"
+    assert records[0]["result_code"] == "returned"
+    assert "private result" not in path.read_text(encoding="utf-8")
+
+
+def test_single_step_fastpath_audit_skips_unhandled_action(
+    monkeypatch,
+) -> None:
+    path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+    calls = 0
+
+    def action() -> None:
+        nonlocal calls
+        calls += 1
+        return None
+
+    assert main._audit_fastpath_action("file.find", "R0", action) is None
+    assert calls == 1
+    assert not path.exists()
+
+
+def test_single_step_audit_failure_does_not_rerun_action(
+    monkeypatch,
+) -> None:
+    calls = 0
+
+    def action() -> str:
+        nonlocal calls
+        calls += 1
+        return "已打开"
+
+    def fail_audit(**_: object) -> None:
+        raise action_audit.ActionAuditError("fixture")
+
+    monkeypatch.setattr(action_audit, "append_completed_action", fail_audit)
+    result = main._audit_fastpath_action("app.open", "R1", action)
+
+    assert calls == 1
+    assert "可能已执行" in result

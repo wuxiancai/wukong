@@ -108,3 +108,26 @@ def append_event(
         raise ActionAuditError(
             "低风险动作审计记录失败，已阻止未执行动作"
         ) from error
+
+
+def append_completed_action(
+    *,
+    intent: str,
+    risk: str,
+    source: str = "fastpath",
+    status: str = "completed",
+    result_code: str = "returned",
+    path: Path | None = None,
+) -> None:
+    append_event(
+        action_id=new_action_id(),
+        step_index=1,
+        attempt=1,
+        intent=intent,
+        risk=risk,
+        event="action_finished",
+        status=status,
+        result_code=result_code,
+        source=source,
+        path=path,
+    )

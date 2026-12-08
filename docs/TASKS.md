@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T195 单步快速路径 R0/R1 动作审计
 T194 对齐 T183 隐私审计验收提示
 T193 刷新 T192 后的本机自用 ZIP
 T192 隐私仪表盘纳入审计存储占用
@@ -114,6 +115,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t195"></a>
+
+### T195 单步快速路径 R0/R1 动作审计 · 修改时间 2026-12-09 03:08:16（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T194、T190。
+- 范围：单步快速路径中明确返回已处理的 R0/R1 动作，在完成后写一条最小结果审计，覆盖浏览器搜索、文件打开/查找、应用打开、音量、状态查询和快捷指令列表。
+- 明确不做：不伪造实际开始时间或成功语义；不记录转写、参数、描述或结果正文；不覆盖多步编排、AX 文本写入、计划确认或其他单步处理器，不改变动作结果。
+- 产品裁决：采用推荐项；单步快速路径仅记录 `action_finished` 元数据，审计失败时提示动作可能已执行且不重跑。
+- 写入路径：`action_audit.py`、`main.py`、`tests/test_action_audit.py`、`tests/test_pipeline.py`、`README.md`、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T195/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：成功/未命中/写失败路径、正文与参数隔离、动作不重复执行、完整回归与 App 构建。
+- 验证结果：已处理的浏览器搜索、文件打开、应用打开、音量、状态查询、文件查找和快捷指令列表各写一条 `action_finished`，状态 `completed`、结果码 `returned`。未命中不写记录；审计失败返回“动作可能已执行”警告且动作仅执行一次；文件不含转写或返回正文。
+- 自动回归：单步审计与音量/应用打开集成定向 `11 passed`；完整 `make test` 通过 Python 608 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T195/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T195 代码重建。
+- 未完成边界：AX、自动化、屏幕捕获/Vision、文本编辑、计划确认和其他单步处理器尚未接入该快速路径完成态审计；AC-05 仍为部分实现。
+- Tag：完成后创建 `task-t195-single-step-fastpath-audit`。
+- 完成时间：2026-12-09 03:08:16（Asia/Shanghai）。
 
 <a id="t194"></a>
 

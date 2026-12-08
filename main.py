@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import wave
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,7 @@ from alias_store import (
 )
 from audio_input import list_input_devices, resolve_input_device
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
+import action_audit
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
@@ -1130,6 +1132,25 @@ def orchestration_executor(session: OrchestrationSession) -> object:
     return ExistingActionExecutor()
 
 
+def _audit_fastpath_action(
+    intent: str,
+    risk: str,
+    action: Callable[[], str | None],
+) -> str | None:
+    result = action()
+    if result is None:
+        return None
+    try:
+        action_audit.append_completed_action(
+            intent=intent,
+            risk=risk,
+            source="fastpath",
+        )
+    except action_audit.ActionAuditError:
+        return "动作可能已执行，但审计记录失败；请检查本机存储权限"
+    return result
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     wait_for_runtime_safety()
@@ -1870,13 +1891,21 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    browser_reply = handle_browser_search(intent_match)
+    browser_reply = _audit_fastpath_action(
+        "browser.search",
+        "R1",
+        lambda: handle_browser_search(intent_match),
+    )
     if browser_reply is not None:
         print("命中浏览器搜索快路径")
         respond(browser_reply, state, speaking_label="正在朗读结果...")
         return True
 
-    file_open_reply = handle_file_open(intent_match, working_transcript)
+    file_open_reply = _audit_fastpath_action(
+        "file.open",
+        "R1",
+        lambda: handle_file_open(intent_match, working_transcript),
+    )
     if file_open_reply is not None:
         print("命中文件打开快路径")
         respond(file_open_reply, state, speaking_label="正在朗读结果...")
@@ -1884,31 +1913,75 @@ def run_voice_turn(state: SessionState) -> bool:
 
     # 只有未识别或明确为 app.open 时才进入宽泛应用解析，避免吞掉其他意图。
     if intent_match is None or intent_match.intent == "app.open":
-        app_reply = handle_app_open(working_transcript)
+        app_reply = _audit_fastpath_action(
+            "app.open",
+            "R1",
+            lambda: handle_app_open(working_transcript),
+        )
         if app_reply is not None:
             print("命中应用打开快路径")
             respond(app_reply, state, speaking_label="正在朗读结果...")
             return True
 
-    volume_reply = handle_volume_command(working_transcript)
+    volume_intent = (
+        intent_match.intent
+        if intent_match is not None
+        and intent_match.intent.startswith("sys.volume.")
+        else "sys.volume.set"
+    )
+    volume_risk = (
+        intent_match.risk
+        if intent_match is not None
+        and intent_match.intent.startswith("sys.volume.")
+        else "R1"
+    )
+    volume_reply = _audit_fastpath_action(
+        volume_intent,
+        volume_risk,
+        lambda: handle_volume_command(working_transcript),
+    )
     if volume_reply is not None:
         print("命中音量快路径")
         respond(volume_reply, state, speaking_label="正在朗读确认...")
         return True
 
-    status_reply = handle_status_query(working_transcript)
+    status_intent = (
+        intent_match.intent
+        if intent_match is not None
+        and intent_match.intent == "sys.status.query"
+        else "sys.status.query"
+    )
+    status_risk = (
+        intent_match.risk
+        if intent_match is not None
+        and intent_match.intent == "sys.status.query"
+        else "R0"
+    )
+    status_reply = _audit_fastpath_action(
+        status_intent,
+        status_risk,
+        lambda: handle_status_query(working_transcript),
+    )
     if status_reply is not None:
         print("命中系统状态快路径")
         respond(status_reply, state, speaking_label="正在朗读结果...")
         return True
 
-    file_reply = handle_file_find(working_transcript)
+    file_reply = _audit_fastpath_action(
+        "file.find",
+        "R0",
+        lambda: handle_file_find(working_transcript),
+    )
     if file_reply is not None:
         print("命中文件查找快路径")
         respond(file_reply, state, speaking_label="正在朗读结果...")
         return True
 
-    shortcut_reply = handle_shortcut_list(working_transcript)
+    shortcut_reply = _audit_fastpath_action(
+        "shortcut.list",
+        "R1",
+        lambda: handle_shortcut_list(working_transcript),
+    )
     if shortcut_reply is not None:
         print("命中快捷指令列表快路径")
         respond(shortcut_reply, state, speaking_label="正在朗读结果...")

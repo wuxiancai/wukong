@@ -283,6 +283,11 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("命中应用打开快路径", rendered)
         self.assertIn("助手回复：已打开 Terminal", rendered)
         self.assertNotIn("kMDItem", rendered)
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "app.open")
+        self.assertEqual(audit["risk"], "R1")
+        self.assertNotIn("开个终端", audit_path.read_text(encoding="utf-8"))
 
     def test_browser_search_skips_llm_and_reports_search_engine(self) -> None:
         with (
@@ -2688,6 +2693,12 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("命中音量快路径", rendered)
         self.assertIn("助手回复：音量 30%", rendered)
         self.assertIn("正在朗读确认...", rendered)
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "sys.volume.set")
+        self.assertEqual(audit["risk"], "R1")
+        self.assertEqual(audit["event"], "action_finished")
+        self.assertNotIn("音量调到30%", audit_path.read_text(encoding="utf-8"))
 
     def test_probable_volume_miss_requests_repeat_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
