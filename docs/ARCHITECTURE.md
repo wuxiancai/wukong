@@ -66,7 +66,7 @@ engine 事件：
 {"type":"action_finished","index":1,"status":"success","message":"已打开"}
 {"type":"confirmation_required","index":2,"risk":"R3","token":"opaque-one-time-token","summary":"目标=备忘录","message":"第 2 步需要确认"}
 {"type":"safety_blocked","reason":"secure_input","message":"检测到安全输入，已暂停麦克风与听写"}
-{"type":"privacy_stats","privacy_total":3,"privacy_days":7,"privacy_categories":{"conversation":2,"screen_context":1},"privacy_bytes":120}
+{"type":"privacy_stats","privacy_total":3,"privacy_days":7,"privacy_categories":{"conversation":2,"screen_context":1},"privacy_bytes":120,"privacy_action_audit_bytes":17,"privacy_risk_audit_bytes":23}
 {"type":"undo_available","label":"最近编排"}
 {"type":"error","code":"ENGINE_ERROR","message":"..."}
 ```
@@ -82,7 +82,7 @@ engine 事件：
 - 安全状态恢复后仍需显式 `resume_microphone`；状态仍不安全时恢复命令被拒绝。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
 - `audio_level` 是录音回调计算的真实麦克风电平，限定在 0–1，约每 60ms 最多发送一次；停止录音时发送 0。
-- 上云统计文件位于 Application Support 下的 DaSheng 隐私目录，权限 `0600`；每条只保存时间戳和 `conversation`、`screen_context`、`selected_text`、`cross_app` 四类固定值，保留滚动 7 天。`get_privacy_stats` 和 `clear_privacy_usage` 只操作该统计文件，不读取请求正文、不清理风险审计。
+- 上云统计文件位于 Application Support 下的 DaSheng 隐私目录，权限 `0600`；每条只保存时间戳和 `conversation`、`screen_context`、`selected_text`、`cross_app` 四类固定值，保留滚动 7 天。`privacy_stats` 只读取动作审计与风险审计的文件大小，不读取内容；`clear_privacy_usage` 只操作上云统计文件，不清理动作/风险审计。
 - 日志不能包含录音、剪贴板正文、API Key 或未脱敏屏幕内容。
 
 ## 状态模型

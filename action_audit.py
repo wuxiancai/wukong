@@ -20,7 +20,7 @@ class ActionAuditError(RuntimeError):
     """低风险动作审计无法持久化。"""
 
 
-def _audit_path() -> Path:
+def audit_path() -> Path:
     configured = os.getenv("DASHENG_ACTION_AUDIT_PATH", "").strip()
     if configured:
         return Path(configured).expanduser()
@@ -88,7 +88,7 @@ def append_event(
     encoded = (
         json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
     ).encode("utf-8")
-    destination = path or _audit_path()
+    destination = path or audit_path()
     try:
         destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(destination.parent, 0o700)

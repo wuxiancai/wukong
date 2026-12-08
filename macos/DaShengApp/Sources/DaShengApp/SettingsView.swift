@@ -224,14 +224,16 @@ struct SettingsView: View {
                 }
                 LabeledContent(
                     language.text(
-                        "本地历史与统计占用",
-                        "Local history and stats size"
+                        "本地历史与审计占用",
+                        "Local history and audit size"
                     )
                 ) {
                     Text(
                         ByteCountFormatter.string(
                             fromByteCount: engine.historyStore.storageSizeBytes
-                                + Int64(engine.privacyUsage.fileBytes),
+                                + Int64(engine.privacyUsage.fileBytes)
+                                + Int64(engine.privacyUsage.actionAuditBytes)
+                                + Int64(engine.privacyUsage.riskAuditBytes),
                             countStyle: .file
                         )
                     )

@@ -157,6 +157,8 @@ struct EngineEvent: Decodable, Equatable {
     let privacyDays: Int?
     let privacyCategories: [String: Int]?
     let privacyBytes: Int?
+    let privacyActionAuditBytes: Int?
+    let privacyRiskAuditBytes: Int?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -195,6 +197,8 @@ struct EngineEvent: Decodable, Equatable {
         case privacyDays = "privacy_days"
         case privacyCategories = "privacy_categories"
         case privacyBytes = "privacy_bytes"
+        case privacyActionAuditBytes = "privacy_action_audit_bytes"
+        case privacyRiskAuditBytes = "privacy_risk_audit_bytes"
     }
 }
 
@@ -236,6 +240,8 @@ struct PrivacyUsageStats: Equatable {
     var days: Int = 7
     var categories: [String: Int] = [:]
     var fileBytes: Int = 0
+    var actionAuditBytes: Int = 0
+    var riskAuditBytes: Int = 0
 
     static let empty = PrivacyUsageStats()
 

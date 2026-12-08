@@ -9,6 +9,9 @@ from pathlib import Path
 import uuid
 from zoneinfo import ZoneInfo
 
+import action_audit
+import risk_audit
+
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 WINDOW_DAYS = 7
@@ -134,11 +137,23 @@ def summary(
         file_bytes = destination.stat().st_size
     except OSError:
         file_bytes = 0
+    action_audit_bytes = 0
+    try:
+        action_audit_bytes = action_audit.audit_path().stat().st_size
+    except OSError:
+        pass
+    risk_audit_bytes = 0
+    try:
+        risk_audit_bytes = risk_audit.audit_path().stat().st_size
+    except OSError:
+        pass
     return {
         "total": len(events),
         "days": WINDOW_DAYS,
         "categories": categories,
         "file_bytes": file_bytes,
+        "action_audit_bytes": action_audit_bytes,
+        "risk_audit_bytes": risk_audit_bytes,
     }
 
 

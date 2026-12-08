@@ -72,6 +72,43 @@ def test_privacy_usage_clear_removes_local_file(tmp_path) -> None:
     assert privacy_usage.summary(path=path)["total"] == 0
 
 
+def test_privacy_usage_reports_audit_sizes_without_reading_content(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    usage_path = tmp_path / "usage.json"
+    action_path = tmp_path / "action-events.jsonl"
+    risk_path = tmp_path / "risk-events.jsonl"
+    action_path.write_text("a" * 17, encoding="utf-8")
+    risk_path.write_text("r" * 23, encoding="utf-8")
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(action_path))
+    monkeypatch.setenv("DASHENG_RISK_AUDIT_PATH", str(risk_path))
+
+    result = privacy_usage.summary(path=usage_path)
+
+    assert result["action_audit_bytes"] == 17
+    assert result["risk_audit_bytes"] == 23
+
+
+def test_privacy_usage_clear_keeps_compliance_audits(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    usage_path = tmp_path / "usage.json"
+    action_path = tmp_path / "action-events.jsonl"
+    risk_path = tmp_path / "risk-events.jsonl"
+    action_path.write_text("action", encoding="utf-8")
+    risk_path.write_text("risk", encoding="utf-8")
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(action_path))
+    monkeypatch.setenv("DASHENG_RISK_AUDIT_PATH", str(risk_path))
+    privacy_usage.record_cloud_request("conversation", path=usage_path)
+
+    privacy_usage.clear(path=usage_path)
+
+    assert action_path.is_file()
+    assert risk_path.is_file()
+
+
 def test_privacy_usage_default_path_uses_supported_location(
     tmp_path,
     monkeypatch,

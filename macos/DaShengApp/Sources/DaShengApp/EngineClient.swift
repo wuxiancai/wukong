@@ -451,7 +451,9 @@ final class EngineClient: ObservableObject {
                 total: event.privacyTotal ?? 0,
                 days: event.privacyDays ?? 7,
                 categories: event.privacyCategories ?? [:],
-                fileBytes: event.privacyBytes ?? 0
+                fileBytes: event.privacyBytes ?? 0,
+                actionAuditBytes: event.privacyActionAuditBytes ?? 0,
+                riskAuditBytes: event.privacyRiskAuditBytes ?? 0
             )
         case "transcript":
             let nextTranscript = event.text ?? ""

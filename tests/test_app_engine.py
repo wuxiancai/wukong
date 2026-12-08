@@ -52,6 +52,10 @@ def test_privacy_stats_and_clear_commands(monkeypatch) -> None:
         lambda event_type, **fields: events.append((event_type, fields)),
     )
     privacy_usage.record_cloud_request("conversation")
+    action_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+    risk_path = Path(os.environ["DASHENG_RISK_AUDIT_PATH"])
+    action_path.write_text("action", encoding="utf-8")
+    risk_path.write_text("risk-audit", encoding="utf-8")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
 
     assert engine._dispatch(
@@ -61,6 +65,8 @@ def test_privacy_stats_and_clear_commands(monkeypatch) -> None:
     assert events[-1][0] == "privacy_stats"
     assert stats["privacy_total"] == 1
     assert stats["privacy_categories"] == {"conversation": 1}
+    assert stats["privacy_action_audit_bytes"] == 6
+    assert stats["privacy_risk_audit_bytes"] == 10
 
     assert engine._dispatch(
         app_engine.EngineCommand("clear_privacy_usage", None, {})

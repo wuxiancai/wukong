@@ -598,6 +598,8 @@ class HeadlessEngine:
             privacy_days=stats["days"],
             privacy_categories=stats["categories"],
             privacy_bytes=stats["file_bytes"],
+            privacy_action_audit_bytes=stats["action_audit_bytes"],
+            privacy_risk_audit_bytes=stats["risk_audit_bytes"],
         )
 
     def _emit_permission_status(self) -> None:

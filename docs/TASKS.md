@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T192 隐私仪表盘纳入审计存储占用
 T191 刷新 T190 后的本机自用 ZIP
 T190 多步编排 R0/R1 动作审计
 T189 校正冻结版异常降级残余状态
@@ -111,6 +112,24 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t192"></a>
+
+### T192 隐私仪表盘纳入审计存储占用 · 修改时间 2026-12-09 03:00:49（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-07。
+- 直接前置：T191、T182、T190、T93。
+- 范围：只读统计动作审计与风险审计文件大小，并入隐私仪表盘“本地历史与统计占用”；不读取审计内容，不改变清理范围。
+- 明确不做：不删除、截断、脱敏或上传审计记录；不把动作/风险审计计入“清空本机隐私数据”，不改审计 schema。
+- 产品裁决：采用推荐项；审计文件作为合规记录只展示占用，不提供一键删除。
+- 写入路径：`action_audit.py`、`risk_audit.py`、`privacy_usage.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/Models.swift`、`EngineClient.swift`、`SettingsView.swift`、Python/Swift 测试、`README.md`、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T192/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：审计大小路径/事件字段/Swift 解码/UI 总占用展示、清理不删除审计、完整回归与 App 构建。
+- 验证结果：`privacy_stats` 增加动作审计与风险审计文件字节数，Swift 解码并计入“本地历史与审计占用”；统计仅调用文件大小，不读取审计内容。“清空本机隐私数据”继续只删除历史与上云统计，动作/风险审计文件保留。
+- 自动回归：Python 定向 `8 passed`；Swift 隐私统计解码通过；完整 `make test` 通过 Python 605 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T192/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T192 代码重建。
+- Tag：完成后创建 `task-t192-privacy-audit-storage`。
+- 完成时间：2026-12-09 03:00:49（Asia/Shanghai）。
 
 <a id="t191"></a>
 

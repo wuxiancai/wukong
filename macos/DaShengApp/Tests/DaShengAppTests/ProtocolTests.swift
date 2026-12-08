@@ -770,7 +770,7 @@ final class ProtocolTests: XCTestCase {
         let event = try JSONDecoder().decode(
             EngineEvent.self,
             from: Data(
-                #"{"type":"privacy_stats","privacy_total":3,"privacy_days":7,"privacy_categories":{"conversation":2,"screen_context":1},"privacy_bytes":120}"#
+                #"{"type":"privacy_stats","privacy_total":3,"privacy_days":7,"privacy_categories":{"conversation":2,"screen_context":1},"privacy_bytes":120,"privacy_action_audit_bytes":17,"privacy_risk_audit_bytes":23}"#
                     .utf8
             )
         )
@@ -784,6 +784,8 @@ final class ProtocolTests: XCTestCase {
             ["conversation": 2, "screen_context": 1]
         )
         XCTAssertEqual(client.privacyUsage.fileBytes, 120)
+        XCTAssertEqual(client.privacyUsage.actionAuditBytes, 17)
+        XCTAssertEqual(client.privacyUsage.riskAuditBytes, 23)
         XCTAssertEqual(
             client.privacyUsage.categorySummary(language: .english),
             "Conversation 2 · Screen context 1"
