@@ -57,9 +57,28 @@ T137 语音别名配置安全导入与导出
 T138 修正别名创建短语的意图优先级
 T139 Top 20 App × 动作/AX 选择器适配矩阵只读盘点
 T140 SP-08 运行中 Top 20 App 只读探针
+T141 刷新 T127–T140 批次后的本机自用 ZIP
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t141"></a>
+
+### T141 刷新 T127–T140 批次后的本机自用 ZIP · 修改时间 2026-12-09 00:34:33（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T127–T140 批次后的本机分发产物刷新）
+- 直接前置：T127、T128、T129、T130、T131、T132、T133、T134、T135、T136、T137、T138、T139、T140。
+- 范围：从当前代码重新构建 `.build/macos-app/DaSheng.app` 与本机 ZIP，验证 ZIP 完整性、SHA 清单、包内 App 签名、执行文件和 HUD 资源哈希，并刷新分发报告指针。
+- 明确不做：不启用 Developer ID、不公证、不改变产品功能、不继续使用旧 ZIP 作为当前交付物。
+- 产品裁决：不适用；沿用已批准的方案 B 本机自用路线。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`README.md`。
+- 验证入口：`make test`、`scripts/build_macos_app.sh`、`scripts/verify_macos_app.sh`、`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App `codesign --verify --deep --strict`、执行文件/HUD 资源哈希比对。
+- 验证结果：`make package-local` 从当前 `.build/macos-app/DaSheng.app` 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包后的 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件 SHA-256 一致，HUD 配置 SHA-256 与仓库一致。
+- 当前产物：`.build/local-dist/DaSheng-local.zip`，大小 `464,076,187` 字节，SHA-256 `888e3b4e3ec39e313f0f635ff5925d21bc5458171c1b066b74a8734060e05d5b`；App Bundle SHA-256 `5f6f871f8166addd5afbba99b2aaf621629d2ae95d93a007829146665905a890`；执行文件 SHA-256 `54024a5faf8810a231c803678b4d5e23954bfdc44bb8237095cafd4c71b6612a`。
+- 完整回归：Python 534 项、971 个子用例，Swift 37 项通过。
+- Tag：`task-t141-refresh-local-package`。
+- 完成时间：2026-12-09 00:34:33（Asia/Shanghai）。
 
 <a id="t140"></a>
 
