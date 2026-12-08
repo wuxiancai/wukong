@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T205 停止与退出审计语义修正
 T204 刷新 T203 后的本机自用 ZIP
 T203 朗读、会话控制与撤销动作审计
 T202 刷新 T201 后的本机自用 ZIP
@@ -124,6 +125,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t205"></a>
+
+### T205 停止与退出审计语义修正 · 修改时间 2026-12-09 03:37:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T204、T203。
+- 范围：无待执行任务时说“停”不再写成功取消审计；退出连续会话时若审计写入失败，显示并朗读失败警告后再结束。
+- 明确不做：不改变有待确认任务时的停止行为、推出码、会话文案、风险判定、15 秒确认窗口或 R2/R3 确认路径。
+- 产品裁决：采用推荐项；只有实际取消待执行任务才记取消成功，审计失败不得静默。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`docs/LESSONS.md`、`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`、`evidence/T205/acceptance-summary.md`。
+- 验证入口：无任务停止不写成功记录；退出审计失败可见；原有取消成功、会话控制与完整回归。
+- 验证结果：无待执行任务时说“停”只提示未执行并停止，不写成功取消审计；有待确认任务时仍在原子清空后写 `agent.stop/succeeded`。退出会话审计失败会在结束前显示并朗读警告，静音模式只显示。
+- 自动回归：修复前两条新增回归均失败；修复后停止/退出四条定向 `4 passed`；完整 `make test` 通过 Python 612 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T205/acceptance-summary.md)。
+- 构建核验：`make build-app` 与 `make verify-app` 通过，`.build/macos-app/DaSheng.app` 已按 T205 代码重建。
+- 未完成边界：冻结红线集及 AC-05 全动作 100% 审计仍未覆盖；AC-05 仍为部分实现。
+- Tag：`task-t205-stop-exit-audit-semantics`。
+- 完成时间：2026-12-09 03:37:00（Asia/Shanghai）。
 
 <a id="t204"></a>
 

@@ -1381,8 +1381,17 @@ def run_voice_turn(state: SessionState) -> bool:
             state,
         )
         if should_exit:
-            _audit_structured_action("session.control", "R0", True)
-            print("已退出连续会话。")
+            audit_warning = _audit_structured_action(
+                "session.control",
+                "R0",
+                True,
+            )
+            if audit_warning is not None:
+                print(f"助手回复：{audit_warning}")
+                if not state.silent_mode:
+                    speak_text(audit_warning)
+            else:
+                print("已退出连续会话。")
             return False
         if session_reply is not None:
             audit_warning = _audit_structured_action(
@@ -2072,18 +2081,21 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
 
     if intent_match is not None and intent_match.intent == "agent.stop":
-        if state.pending_orchestration is not None:
-            state.pending_orchestration = None
-            message = "已停止任务，未执行后续步骤"
-        else:
-            message = "当前没有正在执行的任务"
+        if state.pending_orchestration is None:
+            respond(
+                "当前没有正在执行的任务",
+                state,
+                speaking_label="正在朗读停止结果...",
+            )
+            return True
+        state.pending_orchestration = None
         audit_warning = _audit_structured_action(
             intent_match.intent,
             intent_match.risk,
             True,
         )
         respond(
-            audit_warning or message,
+            audit_warning or "已停止任务，未执行后续步骤",
             state,
             speaking_label="正在朗读停止结果...",
         )

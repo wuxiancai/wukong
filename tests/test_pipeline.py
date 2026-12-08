@@ -1895,6 +1895,27 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(audit["intent"], "agent.stop")
         self.assertEqual(audit["status"], "succeeded")
 
+    def test_stop_without_pending_orchestration_does_not_record_success(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="停"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        speak.assert_called_once_with("当前没有正在执行的任务")
+        chat.assert_not_called()
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
+
     def test_delete_all_requires_r2_confirmation(self) -> None:
         executor = Mock(return_value=StepOutcome.success("不应执行"))
         state = main.SessionState()
@@ -2513,6 +2534,30 @@ class PipelineTest(unittest.TestCase):
         rendered = output.getvalue()
         self.assertIn("连续会话已启动", rendered)
         self.assertIn("已退出连续会话", rendered)
+
+    def test_exit_command_surfaces_audit_failure_before_ending(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="退出对话"),
+            patch.object(
+                main.action_audit,
+                "append_completed_action",
+                side_effect=main.action_audit.ActionAuditError("fixture"),
+            ),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                keep_running = main.run_voice_turn(state)
+
+        self.assertFalse(keep_running)
+        speak.assert_called_once_with(
+            "动作可能已执行，但审计记录失败；请检查本机存储权限"
+        )
 
     def test_silent_mode_keeps_dialogue_but_stops_speaking(self) -> None:
         audio_path = Path("reports/recording.wav")
