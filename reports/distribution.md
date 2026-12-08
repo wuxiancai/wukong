@@ -1,6 +1,6 @@
 # DaSheng 本机自用分发报告
 
-最后更新：2026-12-09 02:14:10（Asia/Shanghai）
+最后更新：2026-12-09 02:23:38（Asia/Shanghai）
 
 ## 产品决定
 
@@ -33,10 +33,10 @@ DaSheng-local/
 当前 SHA-256：
 
 ```text
-43d684620d7999f8a61bef5abe9e07e87a73c8f9490133c3391ffc7f6c512616
+54bc007a223f171a0fab02df21804828d959a38a1b097f39b5f237c4e208c046
 ```
 
-包大小 `464,095,346` 字节，约 442 MiB。SHA 清单：`.build/local-dist/DaSheng-local.zip.sha256`。App 可执行文件 SHA-256：`edb4b109c569bec8cdf68c5907b63f7ee9eb441a3d0bbd55860b0fcf961358c3`。App Bundle SHA-256：`7e2b8ff1393de8f91b75f742d8668655dbee0a50180437f09aef1b9e3a716c6a`。
+包大小 `464,093,129` 字节，约 442 MiB。SHA 清单：`.build/local-dist/DaSheng-local.zip.sha256`。App 可执行文件 SHA-256：`248e438b96652bf19e082f42614f99b7d05b612aca8828ec8b6f37551d71f7df`。App Bundle SHA-256：`bb325590232e4afcdbca576b51d8454289457662a296065bfe35d35e148b4912`。
 
 ## 构建与验证
 
@@ -58,7 +58,8 @@ make package-local
 - ZIP 包含 ASCII 文件名的 `INSTALL.md`。
 - ZIP 内 `Contents/Resources/HUDOrbSettings.json` 与仓库第 2 预设配置 SHA-256 一致，均为 `b8b225b8aeee07be1e20d98dca8e1853ff58575fea77bf9e2f8bc516c05528ac`。
 - 当前构建环境：MacBookAir10,1、arm64、macOS 26.5.1（25F80）。
-- 本次复核：2026-12-09 02:14:10（Asia/Shanghai）`scripts/verify_macos_app.sh` 再次通过；ZIP 解包后的 App `codesign --verify --deep --strict` 通过，`unzip -t` 报告无压缩错误，`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256` 返回 `OK`；ZIP 内外执行文件、HUD 资源和 App 内容清单 SHA-256 一致。
+- 本次复核：2026-12-09 02:23:38（Asia/Shanghai）从 T178 当前 App 重建 ZIP；ZIP 解包后的 App `codesign --verify --deep --strict` 和 `plutil -lint` 通过，`unzip -t` 报告无压缩错误，`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256` 返回 `OK`；ZIP 内外执行文件、HUD 资源和 App 内容清单 SHA-256 一致。
+- 临时 `previous` 快照已按批次保留最近一版用于回滚，更早的自动快照已清理以释放磁盘；历史任务校验值仍以 `docs/TASKS.md` 为准。
 - T90/T91/T93 的现场验收证据分别记录在 `docs/TASKS.md`；包核验本身仍不等于所有真机安全场景已通过。
 
 ## 安装
