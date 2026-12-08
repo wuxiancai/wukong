@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T185 Esc 取消待确认动作与倒计时
 T184 刷新 T182 后的本机自用 ZIP
 T183 本地隐私仪表盘现场验收
 T182 本地隐私仪表盘与一键清理
@@ -104,6 +105,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t185"></a>
+
+### T185 Esc 取消待确认动作与倒计时 · 修改时间 2026-12-09 02:44:07（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-STATE-02、FR-RISK-02。
+- 直接前置：T184、T113、T91、T178。
+- 范围：待确认卡片存在时发送中止，必须清除待确认编排、取消原计时器、将当前等待步骤标为已取消并发出可审计的 `confirmation_cancelled`，不得执行该动作。
+- 明确不做：不改变风险等级、确认来源白名单、R2/R3 判定、确认超时配置或“停”只中断播报的语义；不新增文本/历史重跑确认旁路。
+- 产品裁决：按负责人既有停止与安全确认规则执行，不新增产品选择。
+- 写入路径：`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、Python/Swift 测试、`evidence/T185/acceptance-summary.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：Python 回归证明 abort 发出 `confirmation_cancelled`/`action_finished` 且执行器调用次数为 0；Swift 回归证明确认卡片、计时任务和待执行状态被清除；完整回归与 App 构建。
+- 验证结果：待确认时中止会发出 `confirmation_cancelled` 和 `action_finished(status=cancelled)`，R2/R3 写入 `confirmation_resolved(status=cancelled)` 审计，清除待确认会话且执行器未调用；Swift 中止立即清空确认卡片、取消原计时任务、把 pending/waiting 步骤标为 cancelled。
+- 自动回归：Python 定向失败 `test_abort_pending_confirmation_cancels_without_execution` 后转绿，Swift 定向失败 `testAbortCancelsPendingConfirmationAndTimer` 后转绿；完整 `make test` 通过 Python 597 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T185/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T185 代码重建。
+- 未改变边界：不改变 R2/R3 判定、确认来源、超时配置或“停”只中断播报语义。
+- Tag：完成后创建 `task-t185-escape-cancel-confirmation`。
+- 完成时间：2026-12-09 02:44:07（Asia/Shanghai）。
 
 <a id="t184"></a>
 

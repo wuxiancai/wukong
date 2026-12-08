@@ -410,6 +410,44 @@ class HeadlessEngine:
                     emit_event("state", value="paused")
                     return True
             if command_type == "abort":
+                session = self._session_state.pending_orchestration
+                if (
+                    session is not None
+                    and session.pending_kind == "confirm"
+                    and session.pending_step_index is not None
+                    and 1 <= session.pending_step_index <= len(session.plan.steps)
+                ):
+                    step = session.plan.steps[session.pending_step_index - 1]
+                    emit_event(
+                        "action_finished",
+                        index=step.index,
+                        description=step.description,
+                        risk=step.risk,
+                        status="cancelled",
+                        message="已取消，待执行动作未执行",
+                    )
+                    emit_event(
+                        "confirmation_cancelled",
+                        index=step.index,
+                        token=session.confirmation_token,
+                        message="已取消待确认动作和原倒计时",
+                    )
+                    if step.risk in {"R2", "R3"}:
+                        try:
+                            self._append_risk_audit(
+                                step,
+                                session,
+                                event="confirmation_resolved",
+                                source=self._pending_confirmation_source,
+                                status="cancelled",
+                                result="中止命令已取消待执行动作",
+                            )
+                        except risk_audit.RiskAuditError as exc:
+                            emit_event(
+                                "error",
+                                code="RISK_AUDIT_FAILED",
+                                message=str(exc),
+                            )
                 self._session_state.pending_orchestration = None
                 emit_event("state", value="idle")
             self.commands.put(command)

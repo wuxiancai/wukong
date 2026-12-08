@@ -518,6 +518,63 @@ def test_terminal_r3_confirmation_is_audited_but_does_not_execute(monkeypatch) -
     assert calls == []
 
 
+def test_abort_pending_confirmation_cancels_without_execution(monkeypatch) -> None:
+    events: list[tuple[str, dict[str, object]]] = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    calls: list[int] = []
+    waiting = start_plan_session(
+        TaskPlan(
+            (
+                TaskStep(
+                    1,
+                    "app.quit",
+                    {"app": "Notes"},
+                    "退出 Notes",
+                    "R2",
+                ),
+            )
+        ),
+        lambda step, shared: calls.append(step.index)
+        or StepOutcome.success("不应执行"),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.pending_orchestration = waiting.session
+
+    assert engine._dispatch(
+        app_engine.EngineCommand("abort", None, {})
+    )
+
+    assert engine._session_state.pending_orchestration is None
+    assert calls == []
+    cancelled = next(
+        fields
+        for event_type, fields in events
+        if event_type == "confirmation_cancelled"
+    )
+    assert cancelled["index"] == 1
+    assert cancelled["token"] == waiting.session.confirmation_token
+    finished = next(
+        fields
+        for event_type, fields in events
+        if event_type == "action_finished"
+    )
+    assert finished["status"] == "cancelled"
+    audit_path = Path(os.environ["DASHENG_RISK_AUDIT_PATH"])
+    audit = [
+        json.loads(line)
+        for line in audit_path.read_text().splitlines()
+    ]
+    assert any(
+        item["event"] == "confirmation_resolved"
+        and item["status"] == "cancelled"
+        for item in audit
+    )
+
+
 def test_expire_confirmation_command_clears_only_the_matching_expired_session(
     monkeypatch,
 ) -> None:

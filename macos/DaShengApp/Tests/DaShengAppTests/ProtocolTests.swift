@@ -921,6 +921,35 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testAbortCancelsPendingConfirmationAndTimer() async throws {
+        let client = EngineClient()
+        let plan = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"plan","steps":[{"index":1,"description":"退出 Notes","risk":"R2"}]}"#
+                    .utf8
+            )
+        )
+        let confirmation = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"confirmation_required","index":1,"risk":"R2","token":"short-lived","timeout_seconds":0.05,"message":"确认执行？"}"#
+                    .utf8
+            )
+        )
+        client.handle(plan)
+        client.handle(confirmation)
+        XCTAssertEqual(client.confirmation?.token, "short-lived")
+
+        client.abort()
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(client.actions.first?.status, "cancelled")
+        XCTAssertNil(client.errorMessage)
+    }
+
+    @MainActor
     func testRerunClearsPreviousPlanState() throws {
         let client = EngineClient()
         let plan = try JSONDecoder().decode(

@@ -178,6 +178,17 @@ final class EngineClient: ObservableObject {
     }
 
     func abort() {
+        clearConfirmationTimeout()
+        confirmation = nil
+        actions = actions.map { action in
+            guard ["pending", "waiting_confirmation"].contains(action.status) else {
+                return action
+            }
+            var cancelled = action
+            cancelled.status = "cancelled"
+            cancelled.message = "已取消，未执行"
+            return cancelled
+        }
         send(type: "abort")
         microphoneActive = false
         audioLevel = 0
