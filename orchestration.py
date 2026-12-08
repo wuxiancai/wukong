@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+import math
+import os
 import secrets
 import time
 from typing import Callable, Mapping, Protocol, Sequence
@@ -13,6 +15,9 @@ from operation_timeout import operation_timed_out, task_deadline
 
 MAX_STEPS = 5
 CONFIRMATION_TIMEOUT_SECONDS = 30.0
+TASK_TIMEOUT_SECONDS = 30.0
+TASK_TIMEOUT_ENV = "DASHENG_TASK_TIMEOUT_SECONDS"
+CONFIRMATION_TIMEOUT_ENV = "DASHENG_CONFIRMATION_TIMEOUT_SECONDS"
 RISK_ORDER = {"R0": 0, "R1": 1, "R2": 2, "R3": 3}
 HIGH_RISK_INTENTS = frozenset(
     {
@@ -27,6 +32,28 @@ HIGH_RISK_INTENTS = frozenset(
         "custom.alias.create",
     }
 )
+
+
+def _positive_timeout_env(name: str, default: float) -> float:
+    raw_value = os.getenv(name, "").strip()
+    if not raw_value:
+        return default
+    try:
+        value = float(raw_value)
+    except ValueError:
+        return default
+    return value if math.isfinite(value) and value > 0 else default
+
+
+def task_timeout_seconds() -> float:
+    return _positive_timeout_env(TASK_TIMEOUT_ENV, TASK_TIMEOUT_SECONDS)
+
+
+def confirmation_timeout_seconds() -> float:
+    return _positive_timeout_env(
+        CONFIRMATION_TIMEOUT_ENV,
+        CONFIRMATION_TIMEOUT_SECONDS,
+    )
 
 
 @dataclass(frozen=True)
@@ -465,15 +492,21 @@ def _execute_step_with_retry(
     *,
     max_retries: int,
     deadline: float | None = None,
+    timeout_seconds: float | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> StepResult:
     last: StepResult | None = None
     for attempt in range(1, max_retries + 2):
         if deadline is not None and clock() >= deadline:
+            timeout_label = (
+                f"超过 {timeout_seconds:g} 秒"
+                if timeout_seconds is not None
+                else "超过任务时限"
+            )
             return StepResult(
                 step=step,
                 outcome=StepOutcome.failure(
-                    "任务超时：步骤超过 30 秒，未继续执行",
+                    f"任务超时：步骤{timeout_label}，未继续执行",
                     retryable=False,
                 ),
                 attempts=attempt,
@@ -497,8 +530,13 @@ def _execute_step_with_retry(
         if context_timed_out or (
             deadline is not None and clock() >= deadline
         ):
+            timeout_label = (
+                f"超过 {timeout_seconds:g} 秒"
+                if timeout_seconds is not None
+                else "超过任务时限"
+            )
             outcome = StepOutcome.failure(
-                "任务超时：步骤超过 30 秒，已停止后续步骤",
+                f"任务超时：步骤{timeout_label}，已停止后续步骤",
                 retryable=False,
             )
         if outcome.ok and not outcome.validated:
@@ -520,7 +558,7 @@ def _advance_session(
     executor: StepExecutor,
     *,
     max_retries: int,
-    timeout_seconds: float = 30.0,
+    timeout_seconds: float,
     clock: Callable[[], float] = time.monotonic,
 ) -> OrchestrationProgress:
     deadline = clock() + timeout_seconds
@@ -544,7 +582,7 @@ def _advance_session(
             )
             if session.confirmation_deadline is None:
                 session.confirmation_deadline = (
-                    clock() + CONFIRMATION_TIMEOUT_SECONDS
+                    clock() + confirmation_timeout_seconds()
                 )
             summary = render_confirmation_summary(step, session.completed)
             if _is_r3_lock(step):
@@ -573,6 +611,7 @@ def _advance_session(
             session.shared,
             max_retries=max_retries,
             deadline=deadline,
+            timeout_seconds=timeout_seconds,
             clock=clock,
         )
         session.approved_step_index = None
@@ -618,9 +657,11 @@ def start_plan_session(
     executor: StepExecutor,
     *,
     max_retries: int = 1,
-    timeout_seconds: float = 30.0,
+    timeout_seconds: float | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> OrchestrationProgress:
+    if timeout_seconds is None:
+        timeout_seconds = task_timeout_seconds()
     if timeout_seconds <= 0:
         raise ValueError("任务超时必须大于 0")
     plan = _normalize_plan_risk(plan)
@@ -741,9 +782,13 @@ def continue_plan_session(
     confirmation_source: str = "voice",
     confirmation_token: str | None = None,
     confirmation_step_index: int | None = None,
-    timeout_seconds: float = 30.0,
+    timeout_seconds: float | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> OrchestrationProgress:
+    if timeout_seconds is None:
+        timeout_seconds = task_timeout_seconds()
+    if timeout_seconds <= 0:
+        raise ValueError("任务超时必须大于 0")
     if session.pending_kind is None:
         raise ValueError("当前没有等待用户输入的编排")
     if (

@@ -193,6 +193,10 @@ T173 将“关闭其他标签页”从直接拒绝改为单步 R2 计划：确�
 
 T176 增加 `DASHENG_LLM_TIMEOUT_SECONDS` 和 `DASHENG_LLM_CIRCUIT_SECONDS`。有限正数覆盖运行参数，空值、非法值、非正数或非有限值回退默认 5 秒/30 秒；超时实际传入网络请求，熔断到期时间按配置计算。默认值仍是临时值，不回填冻结参数。
 
+## 36. 任务与确认超时参数配置
+
+T178 增加 `DASHENG_TASK_TIMEOUT_SECONDS` 和 `DASHENG_CONFIRMATION_TIMEOUT_SECONDS`。合法有限正数用于任务 deadline 和 R2/R3 确认倒计时；非法值回退 30 秒。子命令仍取自身上限与任务剩余时间的较小值，确认来源和停止语义不变。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

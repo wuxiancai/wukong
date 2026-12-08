@@ -1,10 +1,12 @@
 import json
+import os
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import orchestration
 from orchestration import (
     build_multi_action_plan,
     build_cross_app_plan,
@@ -942,6 +944,83 @@ class ExecutePlanTest(unittest.TestCase):
         self.assertIn("任务超时", progress.message)
         self.assertIn("已完成：1. 准备", progress.message)
         self.assertIn("未执行：3. 后续", progress.message)
+
+    def test_task_and_confirmation_timeouts_accept_env_overrides(self) -> None:
+        cases = (
+            ("12.5", 12.5),
+            ("invalid", 30.0),
+            ("0", 30.0),
+        )
+        for raw_value, expected in cases:
+            with self.subTest(kind="task", raw_value=raw_value):
+                with patch.dict(
+                    os.environ,
+                    {"DASHENG_TASK_TIMEOUT_SECONDS": raw_value},
+                    clear=True,
+                ):
+                    self.assertEqual(
+                        orchestration.task_timeout_seconds(),
+                        expected,
+                    )
+            with self.subTest(kind="confirmation", raw_value=raw_value):
+                with patch.dict(
+                    os.environ,
+                    {"DASHENG_CONFIRMATION_TIMEOUT_SECONDS": raw_value},
+                    clear=True,
+                ):
+                    self.assertEqual(
+                        orchestration.confirmation_timeout_seconds(),
+                        expected,
+                    )
+
+    def test_task_timeout_env_is_used_by_new_plan(self) -> None:
+        clock = [100.0]
+
+        def executor(item: TaskStep, shared: dict[str, object]) -> StepOutcome:
+            clock[0] = 103.0
+            return StepOutcome.success("done")
+
+        with patch.dict(
+            os.environ,
+            {"DASHENG_TASK_TIMEOUT_SECONDS": "2.5"},
+            clear=True,
+        ):
+            progress = start_plan_session(
+                TaskPlan((step(1),)),
+                executor,
+                clock=lambda: clock[0],
+            )
+
+        self.assertFalse(progress.success)
+        self.assertIn("任务超时", progress.message)
+
+    def test_confirmation_deadline_uses_env_override(self) -> None:
+        plan = TaskPlan(
+            (
+                TaskStep(
+                    index=1,
+                    intent="custom.alias.create",
+                    slots={"alias": "test", "target": "现在几点"},
+                    description="创建别名",
+                    risk="R2",
+                ),
+            )
+        )
+        with patch.dict(
+            os.environ,
+            {"DASHENG_CONFIRMATION_TIMEOUT_SECONDS": "7.5"},
+            clear=True,
+        ):
+            progress = start_plan_session(
+                plan,
+                lambda item, shared: StepOutcome.success("done"),
+                clock=lambda: 100.0,
+            )
+
+        self.assertTrue(progress.waiting)
+        self.assertIsNotNone(progress.session)
+        assert progress.session is not None
+        self.assertEqual(progress.session.confirmation_deadline, 107.5)
 
     def test_task_deadline_caps_command_timeout(self) -> None:
         from operation_timeout import (

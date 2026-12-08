@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T178 任务 deadline 与确认倒计时可配置
 T177 刷新 T176 后的本机自用 ZIP
 T176 云端请求超时与熔断时长可配置
 T175 刷新 T173 后的本机自用 ZIP
@@ -97,6 +98,26 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t178"></a>
+
+### T178 任务 deadline 与确认倒计时可配置 · 修改时间 2026-12-09 02:18:22（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接编号（冻结版 §7.2 确认超时与 §8 任务异常降级）。
+- 直接前置：T177、T91、T94。
+- 范围：新增 `DASHENG_TASK_TIMEOUT_SECONDS` 和 `DASHENG_CONFIRMATION_TIMEOUT_SECONDS`；有限正数覆盖，非法/非正数回退当前 30 秒。
+- 明确不做：不回填 `F-24`、不改变确认来源/R2/R3、不跳过停止流程、不取消子命令剩余 deadline 压缩。
+- 产品裁决：保留当前 30 秒临时值，只提供配置入口，不弹窗追加裁决。
+- 写入路径：`orchestration.py`、`tests/test_orchestration.py`、`README.md`、`evidence/T178/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：默认值、合法覆盖、非法回退、确认 deadline、任务 deadline、剩余时间压缩、完整 `make test`。
+- 验证结果：`DASHENG_TASK_TIMEOUT_SECONDS` 和 `DASHENG_CONFIRMATION_TIMEOUT_SECONDS` 接受有限正数并用于新建/续跑计划和确认 deadline；非法值回退 30 秒。任务超时消息使用当前配置值，子命令仍受剩余 deadline 压缩。
+- 自动回归：定向 `3 passed, 6 subtests passed`；完整 `make test` 通过 Python 589 项、1033 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T178/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T178 代码重建。
+- 未冒充冻结参数：默认 30 秒仍为临时值，不回填 `F-24` 或其他冻结字段。
+- Tag：`task-t178-orchestration-timeouts-config`。
+- 完成时间：2026-12-09 02:18:22（Asia/Shanghai）。
+- Tag：完成后创建 `task-t178-orchestration-timeouts-config`。
 
 <a id="t177"></a>
 
