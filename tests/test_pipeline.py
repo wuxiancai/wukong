@@ -637,6 +637,11 @@ class PipelineTest(unittest.TestCase):
         accessibility.assert_not_called()
         chat.assert_not_called()
         speak.assert_called_once_with(outcome.message)
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "tab.manage")
+        self.assertEqual(audit["status"], "succeeded")
+        self.assertNotIn("新建标签页", audit_path.read_text(encoding="utf-8"))
 
     def test_file_trash_creates_r3_confirmation_without_executing(self) -> None:
         with tempfile.TemporaryDirectory(prefix="t134-", dir=main.PROJECT_ROOT) as temp_dir:

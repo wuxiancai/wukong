@@ -596,7 +596,7 @@ python -m pytest
 - 屏幕问答和总结只向现有 LLM 服务商发送脱敏文本，`temperature=0`；屏幕原文不写入日志或会话历史。
 - 录音和运行数据不会提交到 Git；经过确认的技术报告 `reports/volume_spike.md` 除外。
 - 每轮录音使用独立临时目录，转写成功或失败时都会自动清理。
-- 多步编排和常用单步快速路径的 R0/R1 动作在 `~/Library/Application Support/DaSheng/audit/action-events.jsonl` 记录最小执行元数据，不含转写、参数或正文；R2/R3 继续使用独立强审计。动作审计属于合规记录，不随“清空本机隐私数据”删除。
+- 多步编排和常用单步动作的 R0/R1 执行在 `~/Library/Application Support/DaSheng/audit/action-events.jsonl` 记录最小执行元数据，不含转写、参数或正文；R2/R3 继续使用独立强审计。动作审计属于合规记录，不随“清空本机隐私数据”删除。
 
 ## 当前状态
 

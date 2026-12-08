@@ -1151,6 +1151,26 @@ def _audit_fastpath_action(
     return result
 
 
+def _audit_structured_action(
+    intent: str,
+    risk: str,
+    succeeded: bool,
+) -> str | None:
+    if risk not in action_audit.LOW_RISK_LEVELS:
+        return None
+    try:
+        action_audit.append_completed_action(
+            intent=intent,
+            risk=risk,
+            source="single_step",
+            status="succeeded" if succeeded else "failed",
+            result_code="ok" if succeeded else "failed",
+        )
+    except action_audit.ActionAuditError:
+        return "动作可能已执行，但审计记录失败；请检查本机存储权限"
+    return None
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     wait_for_runtime_safety()
@@ -1360,6 +1380,17 @@ def run_voice_turn(state: SessionState) -> bool:
             outcome = LayoutOutcome(False, "窗口布局参数无效")
         else:
             outcome = layout_running_apps(apps, layout)
+        audit_warning = _audit_structured_action(
+            intent_match.intent,
+            intent_match.risk,
+            outcome.success,
+        )
+        if audit_warning is not None:
+            outcome = replace(
+                outcome,
+                success=False,
+                message=audit_warning,
+            )
         respond(
             outcome.message,
             state,
@@ -1396,6 +1427,17 @@ def run_voice_turn(state: SessionState) -> bool:
             return True
         print("命中标签页安全子集")
         outcome = handle_tab_command(intent_match)
+        audit_warning = _audit_structured_action(
+            intent_match.intent,
+            intent_match.risk,
+            outcome.success,
+        )
+        if audit_warning is not None:
+            outcome = replace(
+                outcome,
+                success=False,
+                message=audit_warning,
+            )
         respond(
             outcome.message,
             state,
@@ -1654,6 +1696,18 @@ def run_voice_turn(state: SessionState) -> bool:
         context_token=dictation_token,
     )
     if permission_result.handled:
+        audit_warning = _audit_structured_action(
+            intent_match.intent if intent_match is not None else "single_step",
+            intent_match.risk if intent_match is not None else "R1",
+            permission_result.succeeded,
+        )
+        if audit_warning is not None:
+            permission_result = replace(
+                permission_result,
+                message=audit_warning,
+                speech_text=audit_warning,
+                succeeded=False,
+            )
         print("命中辅助功能快路径")
         if permission_result.message is not None:
             print(f"助手回复：{permission_result.message}")
@@ -1693,6 +1747,18 @@ def run_voice_turn(state: SessionState) -> bool:
 
     automation_result = handle_automation_command(intent_match)
     if automation_result.handled:
+        audit_warning = _audit_structured_action(
+            intent_match.intent if intent_match is not None else "single_step",
+            intent_match.risk if intent_match is not None else "R1",
+            automation_result.succeeded,
+        )
+        if audit_warning is not None:
+            automation_result = replace(
+                automation_result,
+                message=audit_warning,
+                speech_text=audit_warning,
+                succeeded=False,
+            )
         print("命中 AppleEvents 快路径")
         if automation_result.message is not None:
             print(f"助手回复：{automation_result.message}")
@@ -1707,6 +1773,18 @@ def run_voice_turn(state: SessionState) -> bool:
 
     screen_capture_result = handle_screen_capture_command(intent_match)
     if screen_capture_result.handled:
+        audit_warning = _audit_structured_action(
+            intent_match.intent if intent_match is not None else "single_step",
+            intent_match.risk if intent_match is not None else "R1",
+            screen_capture_result.succeeded,
+        )
+        if audit_warning is not None:
+            screen_capture_result = replace(
+                screen_capture_result,
+                message=audit_warning,
+                speech_text=audit_warning,
+                succeeded=False,
+            )
         print("命中屏幕读取快路径")
         if screen_capture_result.message is not None:
             print(f"助手回复：{screen_capture_result.message}")
@@ -1723,6 +1801,18 @@ def run_voice_turn(state: SessionState) -> bool:
 
     vision_result = handle_vision_command(intent_match)
     if vision_result.handled:
+        audit_warning = _audit_structured_action(
+            intent_match.intent if intent_match is not None else "single_step",
+            intent_match.risk if intent_match is not None else "R1",
+            vision_result.succeeded,
+        )
+        if audit_warning is not None:
+            vision_result = replace(
+                vision_result,
+                message=audit_warning,
+                speech_text=audit_warning,
+                succeeded=False,
+            )
         print("命中屏幕文字提取快路径")
         if vision_result.message is not None:
             print(f"助手回复：{vision_result.message}")
@@ -1744,6 +1834,18 @@ def run_voice_turn(state: SessionState) -> bool:
         ),
     )
     if screen_context_result.handled:
+        audit_warning = _audit_structured_action(
+            intent_match.intent if intent_match is not None else "single_step",
+            intent_match.risk if intent_match is not None else "R1",
+            screen_context_result.succeeded,
+        )
+        if audit_warning is not None:
+            screen_context_result = replace(
+                screen_context_result,
+                message=audit_warning,
+                speech_text=audit_warning,
+                succeeded=False,
+            )
         print("命中屏幕理解")
         if screen_context_result.message is not None:
             print(f"助手回复：{screen_context_result.message}")

@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T197 结构化单步动作审计
 T196 刷新 T195 后的本机自用 ZIP
 T195 单步快速路径 R0/R1 动作审计
 T194 对齐 T183 隐私审计验收提示
@@ -116,6 +117,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t197"></a>
+
+### T197 结构化单步动作审计 · 修改时间 2026-12-09 03:13:03（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T196、T195、T190。
+- 范围：对已有结构化结果的窗口布局、标签页、AX、自动化、截图、Vision 和屏幕理解动作，在完成后写一条成功/失败最小审计。
+- 明确不做：不记录正文、参数、窗口/控件内容；不改变动作本身、权限判定、风险等级或确认来源；审计失败不重跑动作，只把用户可见结果改为“动作可能已执行”的失败提示。
+- 产品裁决：采用推荐项；结构化结果只映射为 `succeeded/failed` 与 `ok/failed` 结果码。
+- 写入路径：`main.py`、`tests/test_action_audit.py`、`tests/test_pipeline.py`、`README.md`、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T197/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：成功/失败状态映射、审计失败结果降级、正文隔离、主链路由集成、完整回归与 App 构建。
+- 验证结果：窗口布局、标签页、AX、自动化、截图、Vision 和屏幕理解在已处理后写一条完成态审计；成功映射 `succeeded/ok`，失败映射 `failed/failed`。审计写失败时用户结果改为“动作可能已执行”，动作不重跑。
+- 自动回归：定向 `12 passed`；完整 `make test` 通过 Python 610 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T197/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T197 代码重建。
+- 未完成边界：纯字符串快速路径、文本写入和冻结红线集仍未全部审计；AC-05 仍为部分实现。
+- Tag：完成后创建 `task-t197-structured-single-step-audit`。
+- 完成时间：2026-12-09 03:13:03（Asia/Shanghai）。
 
 <a id="t196"></a>
 

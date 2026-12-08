@@ -271,3 +271,38 @@ def test_single_step_audit_failure_does_not_rerun_action(
 
     assert calls == 1
     assert "可能已执行" in result
+
+
+def test_structured_single_step_audit_maps_success_and_failure(
+    monkeypatch,
+) -> None:
+    path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+
+    assert main._audit_structured_action("tab.manage", "R1", True) is None
+    assert main._audit_structured_action("tab.navigate", "R1", False) is None
+
+    records = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert [
+        (item["intent"], item["status"], item["result_code"])
+        for item in records
+    ] == [
+        ("tab.manage", "succeeded", "ok"),
+        ("tab.navigate", "failed", "failed"),
+    ]
+
+
+def test_structured_single_step_audit_failure_returns_warning(
+    monkeypatch,
+) -> None:
+    def fail_audit(**_: object) -> None:
+        raise action_audit.ActionAuditError("fixture")
+
+    monkeypatch.setattr(action_audit, "append_completed_action", fail_audit)
+
+    warning = main._audit_structured_action("screen.qa", "R1", True)
+
+    assert warning is not None
+    assert "可能已执行" in warning
