@@ -1291,6 +1291,58 @@ def handle_brightness_shortcut(
     return f"已通过快捷指令设置屏幕亮度为 {value}%"
 
 
+def handle_focus_shortcut(
+    intent_match: object | None,
+    *,
+    shortcuts_command: Path = SHORTCUTS,
+    environ: Mapping[str, str] | None = None,
+) -> str | None:
+    if getattr(intent_match, "intent", None) != "sys.focus.set":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    if not isinstance(slots, Mapping):
+        return "专注模式参数无效"
+    state = slots.get("state")
+    if state not in {"on", "off"}:
+        return "专注模式状态无效"
+    duration = slots.get("duration")
+    if duration is not None and (
+        not isinstance(duration, int)
+        or isinstance(duration, bool)
+        or duration <= 0
+    ):
+        return "专注时长必须是正整数分钟"
+    environment = environ if environ is not None else os.environ
+    variable = (
+        "DASHENG_FOCUS_ON_SHORTCUT"
+        if state == "on"
+        else "DASHENG_FOCUS_OFF_SHORTCUT"
+    )
+    name = (environment.get(variable) or "").strip()
+    if not name:
+        return f"未配置专注模式快捷指令；请设置 {variable}"
+    try:
+        names = list_shortcut_names(shortcuts_command=shortcuts_command)
+    except RuntimeError:
+        return "快捷指令查询失败"
+    if name not in names:
+        return f"没有找到快捷指令 {name}"
+    input_text = str(duration) if state == "on" and duration is not None else None
+    try:
+        run_shortcut(
+            name,
+            shortcuts_command=shortcuts_command,
+            input_text=input_text,
+        )
+    except RuntimeError:
+        return "运行专注模式快捷指令失败"
+    if state == "off":
+        return "已通过快捷指令关闭专注模式"
+    if duration is None:
+        return "已通过快捷指令开启专注模式"
+    return f"已通过快捷指令开启专注模式（{duration} 分钟）"
+
+
 def handle_shortcut_list(text: str) -> str | None:
     normalized = normalize_text(text)
     list_phrases = {

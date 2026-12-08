@@ -1045,7 +1045,7 @@ class PipelineTest(unittest.TestCase):
 
         with (
             patch.object(main, "record_audio", return_value=audio_path),
-            patch.object(main, "transcribe_audio", return_value="专注模式"),
+            patch.object(main, "transcribe_audio", return_value="把窗口移到另一个屏幕"),
             patch.object(main, "handle_app_open", return_value=None) as app_open,
             patch.object(main, "handle_volume_command", return_value=None),
             patch.object(main, "handle_status_query", return_value=None),
@@ -1061,10 +1061,10 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         app_open.assert_not_called()
         speak.assert_called_once_with(
-            "已识别意图：专注模式；该能力当前只完成识别，尚未接入执行"
+            "已识别意图：跨屏移动；该能力当前只完成识别，尚未接入执行"
         )
         rendered = output.getvalue()
-        self.assertIn("命中意图识别：sys.focus.set", rendered)
+        self.assertIn("命中意图识别：window.move_display", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
 
     def test_appearance_command_executes_without_llm(self) -> None:

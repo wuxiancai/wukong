@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 01:13:04（Asia/Shanghai）
+最后更新：2026-12-09 01:18:32（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T152 已完成 T151 后的本机 ZIP 刷新；当前没有无需真人/外部条件的独立代码切片。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T153 已完成专注模式 Shortcut 适配器，下一步刷新本批 ZIP。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T151 最终 `make test` 通过，Python 548 项、976 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T151 代码重建并通过 `scripts/verify_macos_app.sh`；T152 ZIP 已从同一代码刷新并完成包内签名/哈希核验。
+- 最近完整回归：T153 最终 `make test` 通过，Python 554 项、976 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由 T153 代码重建并通过 `scripts/verify_macos_app.sh`；当前 ZIP 仍是 T152 的 T151 代码产物，不能作为 T153 交付证据。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
@@ -35,11 +35,12 @@
 - T150 检查点：[分发报告](../reports/distribution.md)。T149 代码 ZIP `9484c1253fe31ca4c4eb4475b191168cd0ecde2cee4420125f83d86624bd99d9`，包内签名和资源哈希已核验。
 - T151 检查点：[验收摘要](../evidence/T151/acceptance-summary.md)。亮度 Shortcut 名称/输入/拒绝和主链路已回归；真实 Shortcut 与视觉变化未冒充实测。
 - T152 检查点：[分发报告](../reports/distribution.md)。T151 代码 ZIP `f94f52e09ff7a56c351eaca1de9b93573bd94f494ab3b690541060fd5d3a5e6f`，包内签名和资源哈希已核验。
+- T153 检查点：[验收摘要](../evidence/T153/acceptance-summary.md)。专注模式开启/关闭 Shortcut、可选分钟输入、拒绝边界和主链路已回归；真实系统模式变化未冒充实测，由 T154 现场验证。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T152 已完成；T148 保持 `WAITING_USER`，当前等待真实亮度 Shortcut 及既有真实设备/授权/供应商材料。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T153 已完成；T148、T154 保持 `WAITING_USER`，当前等待真实亮度/专注 Shortcut 及既有真实设备/授权/供应商材料。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动

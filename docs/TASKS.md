@@ -69,9 +69,44 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T154 专注模式 Shortcut 现场验收
+T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t154"></a>
+
+### T154 专注模式 Shortcut 现场验收 · 修改时间 2026-12-09 01:18:32（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-05
+- 直接前置：T153。
+- 范围：由产品负责人提供并现场验证开启、关闭两个明确命名的 Shortcut；核对开启时分钟数作为文本输入、关闭时不传输入，以及系统专注模式视觉状态。
+- 明确不做：不自动创建或修改 Shortcut，不提供私有 Focus API，不把适配器自动回归冒充真实模式变化。
+- 产品裁决：按推荐方案保留显式 Shortcut 适配器；真实设备和视觉状态由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T154-focus-shortcut.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：运行真实开启/关闭 Shortcut，确认菜单栏专注图标和目标模式状态变化；失败项回写本任务，不以模拟结果放行。
+- Tag：现场通过后创建 `task-t154-focus-field-acceptance`；未完成前不创建。
+
+<a id="t153"></a>
+
+### T153 专注模式 Shortcut 适配器 · 修改时间 2026-12-09 01:18:32（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-05
+- 直接前置：T151。
+- 范围：新增 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`；开启时可把可选分钟数作为文本输入，关闭时不传输入；未配置或名称不存在时明确拒绝。
+- 明确不做：不直接调用私有 Focus API、不自动创建 Shortcut、不宣称专注模式已开启；真实模式变化需要现场验证。
+- 产品裁决：按推荐方案采用显式 Shortcut 适配器，不弹窗追加裁决。
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_focus_shortcut.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T153/acceptance-summary.md`、`docs/acceptance-prompts/T154-focus-shortcut.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：开启/关闭配置、可选时长输入、未配置/名称不存在拒绝、主链路不进入 LLM、完整 `make test`。
+- 验证结果：`DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT` 分离配置；开启时可选分钟数通过临时文本输入传入，关闭时不传输入；未配置、名称不存在和运行失败均明确拒绝且不进入 LLM。
+- 自动回归：定向 `6 passed`；完整 `make test` 通过 Python 554 项、976 个子用例，Swift 37 项。首次完整回归发现 `WAITING_USER.md` 将已 PASSED 的 T151 放在等待表首列，改为只归属 T148 后复跑通过。证据：[验收摘要](../evidence/T153/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T153 代码重建。
+- 未冒充实测：没有运行真实开启/关闭专注模式 Shortcut，也没有观察系统专注状态变化；现场验收由 T154 保持 `WAITING_USER`。
+- Tag：`task-t153-focus-shortcut`。
+- 完成时间：2026-12-09 01:18:32（Asia/Shanghai）。
 
 <a id="t152"></a>
 

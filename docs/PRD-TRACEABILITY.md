@@ -153,6 +153,10 @@ T148 验证 macOS 26.5.1 的公开 IOKit 路径：`CGDisplayIOServicePort` 已�
 
 T151 增加显式 `DASHENG_BRIGHTNESS_SHORTCUT`：只有 Shortcut 名称存在时才运行，0–100 作为临时文本输入传入；未配置、名称不存在、输入无效或运行失败均不执行亮度动作并返回明确中文提示。真实 Shortcut 和显示器视觉变化仍未现场验证。
 
+## 26. FR-SYS-05 Shortcut 专注模式适配器
+
+T153 增加显式 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`：开启请求可把可选正整数分钟作为临时文本输入传入，关闭请求不传输入；未配置、名称不存在、状态/时长无效或运行失败均明确拒绝且不进入 LLM。自动回归只证明适配器边界和参数，真实专注模式开关及系统视觉状态由 T154 现场验收。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

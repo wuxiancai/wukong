@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 01:01:52（Asia/Shanghai）
+最后更新：2026-12-09 01:18:32（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -57,4 +57,12 @@ T135 的三栏 frame 写回已用 Finder、Terminal、TextEdit 验证，但完�
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T148/T151 FR-SYS-02 | 提供并现场验证 Shortcut 亮度适配器，或接受仅识别 | 适配器已实现；当前无真实 Shortcut/视觉验证，不实现私有 API |
+| T148 FR-SYS-02 | 提供并现场验证快捷指令亮度适配器，或接受仅识别 | T151 适配器已实现；当前无真实 Shortcut/视觉验证，不实现私有 API |
+
+## T154 / FR-SYS-05 专注模式 Shortcut 现场验收
+
+T153 已实现开启和关闭两个显式 Shortcut 适配器，自动回归只证明配置、名称、输入和主链路由正确，不能证明系统真的进入或退出专注模式。需要你提供两个明确命名的 Shortcut，并现场核对模式视觉变化；不提供、记录或提交任何账号密钥。
+
+| 任务 | 需要你选择 | 弹窗/后续 |
+|---|---|---|
+| T154 FR-SYS-05 | 提供并现场验证专注模式开启/关闭 Shortcut，或接受继续仅识别 | [T154-focus-shortcut.md](acceptance-prompts/T154-focus-shortcut.md)；适配器代码见 `fastpath.py` 和 `tests/test_focus_shortcut.py` |

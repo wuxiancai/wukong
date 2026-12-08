@@ -61,6 +61,7 @@ from fastpath import (
     handle_file_open,
     handle_media_control,
     handle_shortcut_list,
+    handle_focus_shortcut,
     handle_status_query,
     handle_volume_command,
     WIFI_CONTROL_DISABLED_MESSAGE,
@@ -1346,6 +1347,16 @@ def run_voice_turn(state: SessionState) -> bool:
             brightness_reply,
             state,
             speaking_label="正在朗读屏幕亮度结果...",
+        )
+        return True
+
+    focus_reply = handle_focus_shortcut(intent_match)
+    if focus_reply is not None:
+        print("命中专注模式快捷指令")
+        respond(
+            focus_reply,
+            state,
+            speaking_label="正在朗读专注模式结果...",
         )
         return True
 

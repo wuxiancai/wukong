@@ -248,6 +248,16 @@ DASHENG_BRIGHTNESS_SHORTCUT="你的亮度快捷指令名称" .venv/bin/python ma
 
 Shortcut 会收到 `0`–`100` 的临时文本输入；未配置或名称不存在时不会执行亮度操作。
 
+专注模式使用两个独立的用户 Shortcut：
+
+```bash
+DASHENG_FOCUS_ON_SHORTCUT="你的开启专注快捷指令名称" \
+DASHENG_FOCUS_OFF_SHORTCUT="你的关闭专注快捷指令名称" \
+.venv/bin/python main.py
+```
+
+“专注模式60分钟”会把 `60` 作为临时文本输入传给开启 Shortcut；“关闭专注模式”运行关闭 Shortcut 且不传输入。未配置、名称不存在或运行失败时不会执行，也不会进入 LLM。程序只报告 Shortcut 调用结果，真实专注模式状态仍需现场确认。
+
 ## 流式中止
 
 已实现可替换流式 ASR 接口、Whisper 分块后端和 Apple Speech 本地关键词监听。朗读时会启动 `.app` bundle 形式的本地监听器，若检测到“停/停止/取消”会终止 `say`；等待确认或澄清的编排也可以直接取消。
