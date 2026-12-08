@@ -571,6 +571,42 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with(outcome.message)
 
+    def test_close_other_tabs_requires_r2_confirmation_before_handler(self) -> None:
+        state = main.SessionState()
+        executor = Mock(
+            return_value=StepOutcome.success("已关闭其他标签页")
+        )
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["关闭其他标签页", "确认执行"],
+            ),
+            patch.object(main, "handle_tab_command") as tab_handler,
+            patch.object(main, "ExistingActionExecutor", return_value=executor),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            tab_handler.assert_not_called()
+            executor.assert_not_called()
+            self.assertIsNotNone(state.pending_orchestration)
+            self.assertIn("高风险", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        executor.assert_called_once()
+        tab_handler.assert_not_called()
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("任务完成", second_output.getvalue())
+        chat.assert_not_called()
+
     def test_tab_manage_uses_safe_tab_route_not_llm(self) -> None:
         outcome = main.TabOutcome(True, "已新建标签页")
         with (

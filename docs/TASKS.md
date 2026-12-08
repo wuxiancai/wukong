@@ -69,6 +69,8 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T174 关闭其他标签页 R2 现场验收
+T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
 T170 刷新快路径覆盖与意图数量基线
@@ -92,6 +94,40 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t174"></a>
+
+### T174 关闭其他标签页 R2 现场验收 · 修改时间 2026-12-09 02:05:49（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04、FR-RISK-01。
+- 直接前置：T173。
+- 范围：由产品负责人在真实 Safari、Chrome 或 Terminal 多标签环境中验证确认前不关闭、确认后只关闭其他标签、取消/超时保持原状。
+- 明确不做：不由开发者代点真实 R2 卡片、不保存网页正文、不为非标准菜单引入坐标或快捷键兜底。
+- 产品裁决：沿用唯一菜单项和 R2 确认；真实控件行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T174-close-other-tabs.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：确认前标签数量不变；确认后只关闭其他标签；取消/超时和缺失/歧义菜单不执行。
+- Tag：现场通过后创建 `task-t174-close-other-tabs-field-acceptance`；未完成前不创建。
+
+<a id="t173"></a>
+
+### T173 关闭其他标签页的 R2 确认路径 · 修改时间 2026-12-09 02:05:49（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04、FR-RISK-01。
+- 直接前置：T172、T164、T91、T93。
+- 范围：将“关闭其他标签页”接入单步 R2 计划确认；确认后仅在 Safari、Chrome、Terminal 的菜单中找到唯一安全菜单项时执行，取消/超时/缺失/歧义均不执行。
+- 明确不做：不按标题或序号批量关闭、不坐标点击、不快捷键注入、不绕过 R2 确认、不改变 R3/锁屏判定。
+- 产品裁决：沿用既有标签页安全子集与 R2 确认来源，不弹窗追加裁决。
+- 写入路径：`tab_control.py`、`main.py`、`orchestration_actions.py`、`tests/test_tab_control.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T173/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：R2 计划、确认前不调用菜单、取消/超时、唯一菜单项执行、失败停止、完整 `make test`。
+- 验证结果：“关闭其他标签页”先生成单步 R2 计划；确认前不读取或调用菜单。确认后仅调用当前 Safari/Chrome/Terminal 中唯一匹配的“Close Other Tabs / 关闭其他标签页”菜单项；取消、超时、缺失、歧义、未支持 App 或 AX 失败均不执行。
+- 自动回归：相关定向 `163 passed, 53 subtests passed`；完整 `make test` 通过 Python 584 项、1021 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T173/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T173 代码重建。
+- 未冒充实测：没有在真实 Safari/Chrome/Terminal 点击 R2 卡片并关闭标签页；现场行为由 T165/T173 后续验收覆盖。
+- Tag：`task-t173-close-other-tabs`。
+- 完成时间：2026-12-09 02:05:49（Asia/Shanghai）。
+- Tag：完成后创建 `task-t173-close-other-tabs`。
 
 <a id="t172"></a>
 

@@ -41,6 +41,21 @@ class TabControlTest(unittest.TestCase):
         )
         self.assertEqual(invoked, [("File/New Tab", 42)])
 
+    def test_close_other_tabs_uses_unique_menu_path(self) -> None:
+        invoked: list[tuple[str, int]] = []
+        outcome = handle_tab_command(
+            match("tab.manage", action="close_others"),
+            frontmost=lambda: {"app": "Safari", "pid": 7},
+            menu_reader=lambda *, pid: (
+                "Window/Close Other Tabs",
+                "Window/Close Tab",
+            ),
+            invoker=lambda path, *, pid: invoked.append((path, pid)),
+        )
+
+        self.assertEqual(outcome, TabOutcome(True, "已关闭其他标签页"))
+        self.assertEqual(invoked, [("Window/Close Other Tabs", 7)])
+
     def test_next_and_previous_tab_use_unique_menu_paths(self) -> None:
         for direction, label, menu_path in (
             ("next", "已切换到下一个标签页", "Window/Next Tab"),
@@ -129,7 +144,7 @@ class TabControlTest(unittest.TestCase):
                 lambda: {"app": "Notes", "pid": 8},
             ),
             (
-                match("tab.manage", action="close_others"),
+                match("tab.manage", action="unknown"),
                 lambda: {"app": "Safari", "pid": 8},
             ),
             (

@@ -52,6 +52,7 @@ def _tab_action(match: object) -> tuple[str, str] | None:
             "new": "已新建标签页",
             "close": "已关闭当前标签页",
             "reopen": "已恢复最近关闭的标签页",
+            "close_others": "已关闭其他标签页",
         }
         if isinstance(action, str) and action in labels:
             return action, labels[action]
@@ -77,6 +78,14 @@ def _candidate_labels(action: str) -> frozenset[str]:
             "重新打开关闭的标签页",
             "恢复关闭的标签页",
             "恢复刚才关闭的标签页",
+        ),
+        "close_others": (
+            "close other tabs",
+            "close other tab",
+            "关闭其他标签页",
+            "关闭其它标签页",
+            "关闭其他标签",
+            "关闭其它标签",
         ),
         "next": ("next tab", "show next tab", "下一个标签页", "下一标签页"),
         "prev": (

@@ -1061,6 +1061,27 @@ class ExistingActionExecutorTest(unittest.TestCase):
             "Safari 当前未运行，请先打开",
         )
 
+    def test_close_other_tabs_step_reuses_safe_tab_handler(self) -> None:
+        item = TaskStep(
+            index=1,
+            intent="tab.manage",
+            slots={"action": "close_others"},
+            description="关闭其他标签页",
+            risk="R2",
+        )
+        with patch(
+            "orchestration_actions.handle_tab_command",
+            return_value=SimpleNamespace(
+                success=True,
+                message="已关闭其他标签页",
+            ),
+        ) as handler:
+            result = ExistingActionExecutor()(item, {})
+
+        self.assertTrue(result.ok)
+        self.assertEqual(result.message, "已关闭其他标签页")
+        handler.assert_called_once()
+
     def test_lock_step_reports_dispatch_without_claiming_lock_state(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(

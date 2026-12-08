@@ -25,6 +25,7 @@ from permissions import (
     handle_vision_command,
     frontmost_window_info,
 )
+from tab_control import handle_tab_command
 from window_layout import layout_running_apps
 from file_trash import trash_target
 
@@ -103,6 +104,7 @@ class ExistingActionExecutor:
             "sys.status.query": self._status,
             "app.open": self._app_open,
             "app.switch": self._app_switch,
+            "tab.manage": self._tab_manage,
             "window.tile": self._accessibility,
             "window.size": self._accessibility,
             "window.layout_multi": self._window_layout,
@@ -212,6 +214,16 @@ class ExistingActionExecutor:
         shared: Mapping[str, object],
     ) -> StepOutcome:
         return _permission_outcome(handle_automation_command(_intent_match(step)))
+
+    def _tab_manage(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        outcome = handle_tab_command(_intent_match(step))
+        if outcome.success:
+            return StepOutcome.success(outcome.message)
+        return StepOutcome.failure(outcome.message)
 
     def _accessibility(
         self,

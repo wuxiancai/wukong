@@ -1306,6 +1306,28 @@ def run_voice_turn(state: SessionState) -> bool:
         intent_match is not None
         and intent_match.intent in {"tab.manage", "tab.navigate"}
     ):
+        if (
+            intent_match.intent == "tab.manage"
+            and intent_match.slots.get("action") == "close_others"
+        ):
+            plan = TaskPlan(
+                (
+                    TaskStep(
+                        index=1,
+                        intent="tab.manage",
+                        slots={"action": "close_others"},
+                        description="关闭其他标签页",
+                        risk="R2",
+                    ),
+                )
+            )
+            progress = start_plan_session(plan, ExistingActionExecutor())
+            present_orchestration(
+                progress,
+                state,
+                label="命中关闭其他标签页确认",
+            )
+            return True
         print("命中标签页安全子集")
         outcome = handle_tab_command(intent_match)
         respond(
