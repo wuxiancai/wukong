@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 01:20:48（Asia/Shanghai）
+最后更新：2026-12-09 01:26:35（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,10 +8,10 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 01:17:21（Asia/Shanghai）。
-- 结果：Python 554 项测试通过，976 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 01:26:24（Asia/Shanghai）。
+- 结果：Python 563 项测试通过，1013 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
-- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T155 从 T153 代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD/App 内容哈希比对均通过。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T155 从 T153 代码刷新的产物；T156 代码 ZIP 尚未重建，不能作为当前代码的交付证据。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -249,6 +249,14 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 预期：`6 passed`；开启/关闭配置、可选分钟输入、无时长开启、未配置/名称不存在/运行失败拒绝和主链路不进入 LLM 均通过。
 
+输入法、夜览与键盘背光 Shortcut 定向回归：
+
+```bash
+.venv/bin/python -m pytest -q tests/test_system_shortcuts.py
+```
+
+预期：`8 passed, 10 subtests passed`；目标输入、无输入循环、夜览独立 Shortcut、键盘值/动作、无效参数、名称不存在、运行失败和主链路不进入 LLM 均通过。
+
 真实语音入口：
 
 ```bash
@@ -277,6 +285,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 - T111：当前供应商接口缺少账户级不训练证据，产品决定尚待弹窗记录。
 - FR-SYS-02：当前 macOS 没有可用公开亮度 API 或 `brightness` CLI；T151 适配器已实现，等待真实 Shortcut 和视觉变化现场验证或产品接受仅识别。
 - FR-SYS-05：T153 适配器已实现并通过自动回归；真实专注模式开启、关闭和系统视觉状态等待 T154 现场验证。
+- FR-SYS-09：T156 已实现输入法、夜览和键盘背光的显式 Shortcut 适配器；真实输入法、夜览与键盘背光变化等待 T157 现场验证。
 - T126：真实云端改写的 smoke test 已成功；新增真实语音现场被环境无关说话覆盖，因此没有新的真实语音闭环证据。安全 AX 写回复用 T123 已验证路径，不能把自动回归替代为长口述或真实语音验收。
 - T128：T127 已证明句末分段与 180 秒录音缓冲不截断；本人真实语音 engine log 约 `105.058` 秒，产品负责人明确接受该时长并要求标记成功。该裁决只适用于当前本机自用，不是冻结参数，不回填 `F-17`。
 - 冻结参数 `F-00`–`F-36`、§15 自检证据、NFR/S 场景数据与六方签字仍未齐全。

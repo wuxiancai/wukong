@@ -69,12 +69,47 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T157 输入法、夜览与键盘背光现场验收
+T156 输入法、夜览与键盘背光 Shortcut 适配器
 T155 刷新 T153 后的本机自用 ZIP
 T154 专注模式 Shortcut 现场验收
 T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t157"></a>
+
+### T157 输入法、夜览与键盘背光现场验收 · 修改时间 2026-12-09 01:26:35（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-09。
+- 直接前置：T156。
+- 范围：由产品负责人提供并现场验证输入法、夜览开启/关闭和键盘背光 Shortcut，核对临时输入、系统菜单栏状态和目标设备视觉变化。
+- 明确不做：不自动创建或修改 Shortcut，不调用私有 API，不把适配器自动回归冒充真实现场状态。
+- 产品裁决：沿用显式 Shortcut 适配器；真实设备与视觉状态由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T157-system-shortcuts.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐项运行真实 Shortcut，确认输入法切换、夜览状态和键盘背光变化；失败项回写本任务。
+- Tag：现场通过后创建 `task-t157-extended-system-field-acceptance`；未完成前不创建。
+
+<a id="t156"></a>
+
+### T156 输入法、夜览与键盘背光 Shortcut 适配器 · 修改时间 2026-12-09 01:26:35（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-09。
+- 直接前置：T155。
+- 范围：新增 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brightness.set` 三个快路径意图及显式 Shortcut 适配器；输入法可传可选目标名称，夜览分开启/关闭 Shortcut，键盘背光可传 0–100 或开、关、最大、最小、调亮、调暗动作。
+- 明确不做：不调用私有 API、不伪造媒体键或普通快捷键、不自动创建或修改 Shortcut、不宣称真实现场状态已改变。
+- 产品裁决：按既有“宿主能力优先、显式 Shortcut 适配器”策略采用推荐方案，不弹窗追加裁决。
+- 写入路径：`intent_matcher.py`、`fastpath.py`、`main.py`、`tests/fixtures/intent_cases.json`、`tests/test_intent_matcher.py`、`tests/test_system_shortcuts.py`、`tests/test_intent_coverage_report.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T156/acceptance-summary.md`、`docs/acceptance-prompts/T157-system-shortcuts.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：三类意图正负例、可选输入、配置/名称/运行失败拒绝、主链路不进入 LLM、完整 `make test`。
+- 验证结果：新增三个 R1 快路径意图；输入法可选目标文本、夜览开启/关闭独立 Shortcut、键盘背光 0–100 与动作输入均受配置和 Shortcut 名称校验。无效参数、未配置、名称不存在或运行失败均不执行且不进入 LLM。
+- 自动回归：定向 `8 passed, 10 subtests passed`；意图/主链路联合回归 `132 passed, 829 subtests passed`；完整 `make test` 通过 Python 563 项、1013 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T156/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T156 代码重建；源入口 `--classify-text "打开夜览"` 返回 `sys.nightshift.set` / R061。
+- 未冒充实测：没有运行真实输入法、夜览或键盘背光 Shortcut，也没有观察系统视觉变化；现场验收由 T157 保持 `WAITING_USER`。
+- Tag：`task-t156-extended-system-shortcuts`。
+- 完成时间：2026-12-09 01:26:35（Asia/Shanghai）。
 
 <a id="t155"></a>
 
@@ -90,7 +125,7 @@ T153 专注模式 Shortcut 适配器
 - 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD 哈希。
 - 验证结果：从 T153 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件、HUD 资源和 App 内容清单哈希一致。
 - 当前产物：大小 `464,082,778` 字节，ZIP SHA-256 `13d81b18096064d1f39813690e5d0bb7354289bd30abc6d937e13b9aa3b80ebc`；App Bundle SHA-256 `f67f23d030d91ae9af3b831176d4b163db8ccc9ee558a0fc59c580980337c3a5`；执行文件 SHA-256 `2778de746a440e518625b225c8eff5ef3f0f886a69852fa8cd4fc5808974e9b2`。
-- Tag：完成后创建 `task-t155-refresh-t153-package`。
+- Tag：`task-t155-refresh-t153-package`。
 - 完成时间：2026-12-09 01:20:48（Asia/Shanghai）。
 
 <a id="t154"></a>

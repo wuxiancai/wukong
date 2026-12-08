@@ -1343,6 +1343,100 @@ def handle_focus_shortcut(
     return f"已通过快捷指令开启专注模式（{duration} 分钟）"
 
 
+def handle_extended_system_shortcut(
+    intent_match: object | None,
+    *,
+    shortcuts_command: Path = SHORTCUTS,
+    environ: Mapping[str, str] | None = None,
+) -> str | None:
+    intent = getattr(intent_match, "intent", None)
+    if intent not in {
+        "sys.inputmethod.switch",
+        "sys.nightshift.set",
+        "sys.keyboard_brightness.set",
+    }:
+        return None
+    slots = getattr(intent_match, "slots", None)
+    if not isinstance(slots, Mapping):
+        return "系统控制参数无效"
+
+    if intent == "sys.inputmethod.switch":
+        target = slots.get("target")
+        if target is not None:
+            if not isinstance(target, str) or not target.strip():
+                return "输入法目标无效"
+            target = target.strip()
+        variable = "DASHENG_INPUT_METHOD_SHORTCUT"
+        input_text = target
+        success_message = (
+            f"已通过快捷指令切换到{target}输入法"
+            if target is not None
+            else "已通过快捷指令切换输入法"
+        )
+    elif intent == "sys.nightshift.set":
+        state = slots.get("state")
+        if state not in {"on", "off"}:
+            return "夜览状态无效"
+        variable = (
+            "DASHENG_NIGHT_SHIFT_ON_SHORTCUT"
+            if state == "on"
+            else "DASHENG_NIGHT_SHIFT_OFF_SHORTCUT"
+        )
+        input_text = None
+        if state == "on":
+            success_message = "已通过快捷指令开启夜览"
+        else:
+            success_message = "已通过快捷指令关闭夜览"
+    else:
+        value = slots.get("value")
+        action = slots.get("action")
+        if (value is None) == (action is None):
+            return "键盘背光参数无效"
+        if value is not None:
+            if (
+                not isinstance(value, int)
+                or isinstance(value, bool)
+                or not 0 <= value <= 100
+            ):
+                return "键盘背光必须是 0–100 的整数"
+            input_text = str(value)
+            success_message = f"已通过快捷指令把键盘背光调到 {value}%"
+        else:
+            action_labels = {
+                "on": ("on", "开启"),
+                "off": ("off", "关闭"),
+                "max": ("max", "调到最大"),
+                "min": ("min", "调到最小"),
+                "up": ("up", "调亮"),
+                "down": ("down", "调暗"),
+            }
+            if not isinstance(action, str) or action not in action_labels:
+                return "键盘背光动作无效"
+            input_text, label = action_labels[action]
+            success_message = f"已通过快捷指令{label}键盘背光"
+        variable = "DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT"
+
+    environment = environ if environ is not None else os.environ
+    name = (environment.get(variable) or "").strip()
+    if not name:
+        return f"未配置系统控制快捷指令；请设置 {variable}"
+    try:
+        names = list_shortcut_names(shortcuts_command=shortcuts_command)
+    except RuntimeError:
+        return "快捷指令查询失败"
+    if name not in names:
+        return f"没有找到快捷指令 {name}"
+    try:
+        run_shortcut(
+            name,
+            shortcuts_command=shortcuts_command,
+            input_text=input_text,
+        )
+    except RuntimeError:
+        return "运行系统控制快捷指令失败"
+    return success_message
+
+
 def handle_shortcut_list(text: str) -> str | None:
     normalized = normalize_text(text)
     list_phrases = {

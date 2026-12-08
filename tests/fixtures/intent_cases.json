@@ -120,6 +120,51 @@
     ]
   },
   {
+    "intent": "sys.inputmethod.switch",
+    "positives": [
+      {"text": "切换输入法", "slots": {}},
+      {"text": "切换到中文输入法", "slots": {"target": "中文"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才切换输入法了"},
+      {"kind": "statement", "text": "昨天换到中文输入法过"},
+      {"kind": "question", "text": "切换输入法怎么做"},
+      {"kind": "question", "text": "换到中文怎么说"},
+      {"kind": "negation", "text": "别切换输入法"},
+      {"kind": "negation", "text": "不要换到中文输入法"}
+    ]
+  },
+  {
+    "intent": "sys.nightshift.set",
+    "positives": [
+      {"text": "打开夜览", "slots": {"state": "on"}},
+      {"text": "关闭夜间模式护眼", "slots": {"state": "off"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开夜览了"},
+      {"kind": "statement", "text": "昨天关闭夜间模式护眼过"},
+      {"kind": "question", "text": "打开夜览怎么做"},
+      {"kind": "question", "text": "关闭夜览怎么说"},
+      {"kind": "negation", "text": "别打开夜览"},
+      {"kind": "negation", "text": "不要关闭夜间模式护眼"}
+    ]
+  },
+  {
+    "intent": "sys.keyboard_brightness.set",
+    "positives": [
+      {"text": "把键盘背光调到60%", "slots": {"value": 60}},
+      {"text": "键盘灯亮一点", "slots": {"action": "up"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把键盘背光调到60%了"},
+      {"kind": "statement", "text": "昨天键盘灯亮一点过"},
+      {"kind": "question", "text": "键盘背光调到60%怎么做"},
+      {"kind": "question", "text": "键盘灯亮一点怎么说"},
+      {"kind": "negation", "text": "别把键盘背光调到60%"},
+      {"kind": "negation", "text": "不要键盘灯亮一点"}
+    ]
+  },
+  {
     "intent": "sys.screenshot",
     "positives": [
       {"text": "截个图", "slots": {"scope": "window"}},

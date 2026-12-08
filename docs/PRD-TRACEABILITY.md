@@ -157,6 +157,10 @@ T151 增加显式 `DASHENG_BRIGHTNESS_SHORTCUT`：只有 Shortcut 名称存在�
 
 T153 增加显式 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`：开启请求可把可选正整数分钟作为临时文本输入传入，关闭请求不传输入；未配置、名称不存在、状态/时长无效或运行失败均明确拒绝且不进入 LLM。自动回归只证明适配器边界和参数，真实专注模式开关及系统视觉状态由 T154 现场验收。
 
+## 27. FR-SYS-09 输入法、夜览与键盘背光适配器
+
+T156 增加 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brightness.set` 三个 R1 快路径意图。输入法使用可选目标文本，夜览使用独立开启/关闭 Shortcut，键盘背光接受 0–100 或 `on/off/max/min/up/down`。泛 App 打开、退出和切换规则显式排除这些系统控制宾语；真实输入法、夜览和键盘背光变化由 T157 现场验收。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

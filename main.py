@@ -57,6 +57,7 @@ from fastpath import (
     handle_appearance_command,
     handle_brightness_shortcut,
     handle_browser_search,
+    handle_extended_system_shortcut,
     handle_file_find,
     handle_file_open,
     handle_media_control,
@@ -1357,6 +1358,16 @@ def run_voice_turn(state: SessionState) -> bool:
             focus_reply,
             state,
             speaking_label="正在朗读专注模式结果...",
+        )
+        return True
+
+    extended_system_reply = handle_extended_system_shortcut(intent_match)
+    if extended_system_reply is not None:
+        print("命中扩展系统控制快捷指令")
+        respond(
+            extended_system_reply,
+            state,
+            speaking_label="正在朗读系统控制结果...",
         )
         return True
 

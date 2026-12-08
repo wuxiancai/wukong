@@ -113,6 +113,15 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "file.open": IntentMeta(48, "L7", "打开文件", "recognized_only", "R080,Top50 补充"),
     "file.organize": IntentMeta(49, "L7", "整理文件", "recognized_only", "Top50 补充"),
     "file.trash": IntentMeta(50, "L7", "删除到废纸篓", "partial_existing", "Top50 补充"),
+    "sys.inputmethod.switch": IntentMeta(52, "L1", "切换输入法", "existing", "R060"),
+    "sys.nightshift.set": IntentMeta(53, "L1", "夜览", "existing", "R061"),
+    "sys.keyboard_brightness.set": IntentMeta(
+        54,
+        "L1",
+        "键盘背光",
+        "existing",
+        "R062",
+    ),
 }
 
 
@@ -139,6 +148,8 @@ SYNONYMS = (
     ("light mode", "浅色模式"),
     ("暗黑模式", "深色模式"),
     ("晚上模式", "深色模式"),
+    ("夜间模式护眼", "夜览"),
+    ("nightshift", "夜览"),
     ("夜间模式", "深色模式"),
     ("黑暗模式", "深色模式"),
     ("亮色模式", "浅色模式"),
@@ -351,6 +362,20 @@ def _switch_state(value: str) -> str:
     if value == "重启":
         return "cycle"
     return "off"
+
+
+def _keyboard_brightness_action(value: str) -> str:
+    if value in {"打开", "开启", "开"}:
+        return "on"
+    if value in {"关掉", "关闭", "关"}:
+        return "off"
+    if value == "最大":
+        return "max"
+    if value == "最小":
+        return "min"
+    if value == "亮一点":
+        return "up"
+    return "down"
 
 
 def _focus_duration(value: str | None) -> int | None:
@@ -1171,6 +1196,44 @@ RULES: list[RuleSpec] = [
         exempt=("G-3",),
     ),
     RuleSpec(
+        "R060",
+        "sys.inputmethod.switch",
+        280,
+        r"^(?:切换|换|切)(?:一下)?(?:到)?"
+        r"(?:(?P<target>中文|英文|拼音|五笔)(?:输入法)?|输入法)$",
+        slots=(_slot("target", "target", str),),
+    ),
+    RuleSpec(
+        "R061",
+        "sys.nightshift.set",
+        281,
+        r"^(?P<state>打开|开启|开|关掉|关闭|关)(?:夜览)$",
+        slots=(_slot("state", "state", _switch_state),),
+    ),
+    RuleSpec(
+        "R062",
+        "sys.keyboard_brightness.set",
+        282,
+        r"^(?:把|将)?键盘(?:灯|背光|亮度)"
+        r"(?:调到|调成|设为|设成)?(?P<value>\d{1,3})%?$",
+        slots=(_slot("value", "value", _brightness_value),),
+    ),
+    RuleSpec(
+        "R062",
+        "sys.keyboard_brightness.set",
+        283,
+        r"^(?:把|将)?键盘(?:灯|背光|亮度)"
+        r"(?:调到|调成|设为|设成)?"
+        r"(?P<action_text>打开|开启|开|关掉|关闭|关|最大|最小|亮一点|暗一点)$",
+        slots=(
+            _slot(
+                "action_text",
+                "action",
+                _keyboard_brightness_action,
+            ),
+        ),
+    ),
+    RuleSpec(
         "R021",
         "sys.screenshot",
         69,
@@ -1464,7 +1527,7 @@ RULES: list[RuleSpec] = [
         "app.open",
         200,
         r"^(?:打开|开启|启动|运行|open|launch)"
-        r"(?!(?:https?://|www\.|.*\.(?:com|cn|org|net|io|dev|ai|co|me|top|xyz)|"
+        r"(?!(?:https?://|www\.|夜览|.*\.(?:com|cn|org|net|io|dev|ai|co|me|top|xyz)|"
         r".*(?:文件夹|标签页|窗口|快捷指令|流程|自动化)$|"
         r"brewupdate|brewupgrade|npminstall|npmrunbuild|gitpull|gitfetch))"
         r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})"
@@ -1485,7 +1548,7 @@ RULES: list[RuleSpec] = [
         "R041",
         "app.quit",
         210,
-        r"^(?!(?:.*标签页?$|.*窗口$|.*对话$))"
+        r"^(?!(?:.*标签页?$|.*窗口$|.*对话$|.*夜览$))"
         r"(?:退出|关闭|关掉|关了|quit|close)"
         r"(?P<app_after>[\w\u4e00-\u9fff .+#_-]{1,30})"
         r"(?:这个(?:应用|软件))?$"
@@ -1502,7 +1565,7 @@ RULES: list[RuleSpec] = [
         "R043",
         "app.switch",
         220,
-        r"^(?!(?:.*标签页?$|.*窗口$))"
+        r"^(?!(?:.*标签页?$|.*窗口$|.*输入法$))"
         r"(?:切到|切换到|回到|跳到|switchto|goto)"
         r"(?P<app>[\w\u4e00-\u9fff .+#_-]{1,30})$"
         r"|^打开刚才那个窗口$",

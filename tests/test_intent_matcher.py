@@ -56,6 +56,16 @@ class IntentMatcherTest(unittest.TestCase):
         self.assertEqual(full.slots["scope"], "full")
         self.assertEqual(full.slots["destination"], "clipboard")
 
+    def test_night_shift_is_distinct_from_dark_appearance(self) -> None:
+        night_shift = intent_matcher.match_intent("打开夜间模式护眼")
+        dark_mode = intent_matcher.match_intent("打开夜间模式")
+
+        self.assertIsNotNone(night_shift)
+        self.assertIsNotNone(dark_mode)
+        assert night_shift is not None and dark_mode is not None
+        self.assertEqual(night_shift.intent, "sys.nightshift.set")
+        self.assertEqual(dark_mode.intent, "sys.appearance.toggle")
+
     def test_negative_cases_do_not_match(self) -> None:
         for case in self.cases:
             for negative in case["negatives"]:

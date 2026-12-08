@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import io
+import os
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+import main
+from fastpath import handle_extended_system_shortcut
+
+
+class ExtendedSystemShortcutTest(TestCase):
+    def test_input_method_shortcut_receives_optional_target(self) -> None:
+        match = SimpleNamespace(
+            intent="sys.inputmethod.switch",
+            slots={"target": "中文"},
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {"DASHENG_INPUT_METHOD_SHORTCUT": "Switch Input"},
+                clear=True,
+            ),
+            patch("fastpath.list_shortcut_names", return_value=("Switch Input",)),
+            patch("fastpath.run_shortcut") as run,
+        ):
+            result = handle_extended_system_shortcut(match)
+
+        self.assertEqual(result, "已通过快捷指令切换到中文输入法")
+        run.assert_called_once_with(
+            "Switch Input",
+            shortcuts_command=Path("/usr/bin/shortcuts"),
+            input_text="中文",
+        )
+
+    def test_input_method_cycle_runs_without_input(self) -> None:
+        match = SimpleNamespace(
+            intent="sys.inputmethod.switch",
+            slots={},
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {"DASHENG_INPUT_METHOD_SHORTCUT": "Switch Input"},
+                clear=True,
+            ),
+            patch("fastpath.list_shortcut_names", return_value=("Switch Input",)),
+            patch("fastpath.run_shortcut") as run,
+        ):
+            result = handle_extended_system_shortcut(match)
+
+        self.assertEqual(result, "已通过快捷指令切换输入法")
+        run.assert_called_once_with(
+            "Switch Input",
+            shortcuts_command=Path("/usr/bin/shortcuts"),
+            input_text=None,
+        )
+
+    def test_night_shift_uses_state_specific_shortcut_without_input(self) -> None:
+        cases = (
+            (
+                "on",
+                "DASHENG_NIGHT_SHIFT_ON_SHORTCUT",
+                "Turn On Night Shift",
+                "已通过快捷指令开启夜览",
+            ),
+            (
+                "off",
+                "DASHENG_NIGHT_SHIFT_OFF_SHORTCUT",
+                "Turn Off Night Shift",
+                "已通过快捷指令关闭夜览",
+            ),
+        )
+        for state, variable, name, expected in cases:
+            with self.subTest(state=state):
+                match = SimpleNamespace(
+                    intent="sys.nightshift.set",
+                    slots={"state": state},
+                )
+                with (
+                    patch.dict(os.environ, {variable: name}, clear=True),
+                    patch("fastpath.list_shortcut_names", return_value=(name,)),
+                    patch("fastpath.run_shortcut") as run,
+                ):
+                    result = handle_extended_system_shortcut(match)
+
+                self.assertEqual(result, expected)
+                run.assert_called_once_with(
+                    name,
+                    shortcuts_command=Path("/usr/bin/shortcuts"),
+                    input_text=None,
+                )
+
+    def test_keyboard_brightness_accepts_value_and_action(self) -> None:
+        cases = (
+            (
+                {"value": 60},
+                "60",
+                "已通过快捷指令把键盘背光调到 60%",
+            ),
+            (
+                {"action": "up"},
+                "up",
+                "已通过快捷指令调亮键盘背光",
+            ),
+        )
+        for slots, input_text, expected in cases:
+            with self.subTest(slots=slots):
+                match = SimpleNamespace(
+                    intent="sys.keyboard_brightness.set",
+                    slots=slots,
+                )
+                with (
+                    patch.dict(
+                        os.environ,
+                        {"DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT": "Keyboard Light"},
+                        clear=True,
+                    ),
+                    patch(
+                        "fastpath.list_shortcut_names",
+                        return_value=("Keyboard Light",),
+                    ),
+                    patch("fastpath.run_shortcut") as run,
+                ):
+                    result = handle_extended_system_shortcut(match)
+
+                self.assertEqual(result, expected)
+                run.assert_called_once_with(
+                    "Keyboard Light",
+                    shortcuts_command=Path("/usr/bin/shortcuts"),
+                    input_text=input_text,
+                )
+
+    def test_missing_or_unknown_shortcut_is_rejected(self) -> None:
+        cases = (
+            (
+                SimpleNamespace(intent="sys.inputmethod.switch", slots={}),
+                "DASHENG_INPUT_METHOD_SHORTCUT",
+                "未配置",
+            ),
+            (
+                SimpleNamespace(
+                    intent="sys.nightshift.set",
+                    slots={"state": "on"},
+                ),
+                "DASHENG_NIGHT_SHIFT_ON_SHORTCUT",
+                "没有找到",
+            ),
+            (
+                SimpleNamespace(
+                    intent="sys.keyboard_brightness.set",
+                    slots={"value": 30},
+                ),
+                "DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT",
+                "没有找到",
+            ),
+        )
+        for match, variable, expected in cases:
+            with self.subTest(variable=variable):
+                environ = {} if expected == "未配置" else {variable: "Missing"}
+                with (
+                    patch.dict(os.environ, environ, clear=True),
+                    patch("fastpath.list_shortcut_names", return_value=("Other",)),
+                    patch("fastpath.run_shortcut") as run,
+                ):
+                    result = handle_extended_system_shortcut(match)
+
+                self.assertIn(expected, result or "")
+                run.assert_not_called()
+
+    def test_run_failure_returns_explicit_message(self) -> None:
+        match = SimpleNamespace(
+            intent="sys.keyboard_brightness.set",
+            slots={"action": "off"},
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {"DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT": "Keyboard Light"},
+                clear=True,
+            ),
+            patch("fastpath.list_shortcut_names", return_value=("Keyboard Light",)),
+            patch("fastpath.run_shortcut", side_effect=RuntimeError("failed")),
+        ):
+            result = handle_extended_system_shortcut(match)
+
+        self.assertEqual(result, "运行系统控制快捷指令失败")
+
+    def test_invalid_arguments_are_rejected_before_shortcut_lookup(self) -> None:
+        cases = (
+            (
+                SimpleNamespace(
+                    intent="sys.nightshift.set",
+                    slots={"state": "toggle"},
+                ),
+                "夜览状态无效",
+            ),
+            (
+                SimpleNamespace(
+                    intent="sys.keyboard_brightness.set",
+                    slots={"value": 101},
+                ),
+                "键盘背光必须是 0–100 的整数",
+            ),
+            (
+                SimpleNamespace(
+                    intent="sys.keyboard_brightness.set",
+                    slots={"value": 20, "action": "up"},
+                ),
+                "键盘背光参数无效",
+            ),
+        )
+        for match, expected in cases:
+            with self.subTest(expected=expected):
+                with (
+                    patch("fastpath.list_shortcut_names") as names,
+                    patch("fastpath.run_shortcut") as run,
+                ):
+                    result = handle_extended_system_shortcut(match)
+
+                self.assertEqual(result, expected)
+                names.assert_not_called()
+                run.assert_not_called()
+
+    def test_main_routes_extended_system_shortcut_without_llm(self) -> None:
+        output = io.StringIO()
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="打开夜览"),
+            patch.object(
+                main,
+                "handle_extended_system_shortcut",
+                return_value="已通过快捷指令开启夜览",
+            ) as adapter,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+            patch("sys.stdout", output),
+        ):
+            main.run_voice_turn(main.SessionState())
+
+        adapter.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已通过快捷指令开启夜览")
+        self.assertIn("命中扩展系统控制快捷指令", output.getvalue())
