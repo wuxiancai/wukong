@@ -41,15 +41,33 @@ T119 稳定本地签名身份
 T120 WAITING_USER 批量验证流程
 T123 冻结版安全文本编辑
 T124 显式口述模式与指令消歧
+T125 口述模式安全加固
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t125"></a>
+
+### T125 口述模式安全加固 · 修改时间 2026-12-08 08:16:03（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-VOICE-05、FR-VOICE-06
+- 范围：修复 T124 审查发现的历史泄露、问句/前缀错误分流、段落控制词、模式命令与待确认编排优先级，以及口述写入未绑定 AX 上下文的问题。
+- 明确不做：不改变 R2/R3、删除算法、冻结参数或 T57 交互。
+- 直接前置：T124；审查结论要求新增失败回归后才可继续。
+- 写入路径：`main.py`、`app_engine.py`、`intent_matcher.py`、`permissions.py`、`orchestration_actions.py`、`text_editing.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、`tests/test_intent_matcher.py`、`tests/test_permissions.py`、`tests/test_text_editing.py`、`macos/DaShengApp/Sources/DaShengApp/Models.swift`、`EngineClient.swift`、`Tests/DaShengAppTests/ProtocolTests.swift`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：审查问题对应失败回归、真实 TextEdit/Computer Use、`make test`、`swift test`、`scripts/verify_macos_app.sh`。
+- 验证结果：口述正文在 `turn_completed` 中标记 `history_eligible=false`，Swift 历史存储不写入；模式分支先于问号/前缀，问句和“写一封信”均原样直写；控制词分类复用现有规则；口述/重复写入携带录音前捕获的 AX 上下文令牌，上下文变化无写回；模式命令优先于待确认编排。
+- 自动回归：`make test` 通过 Python 464 项、937 个子用例，Swift 37 项；新增回归覆盖 `test_dictation_mode_text_bypasses_question_and_prefix_rules`、`test_dictation_mode_paragraph_controls_are_not_body_text`、`test_dictation_turn_is_not_history_eligible`、`testDictationTurnCompletedDoesNotPersistHistory`、`test_dictation_context_inserts_at_captured_cursor`、`test_stale_dictation_context_never_calls_replace`、`test_mode_command_precedes_pending_orchestration`。
+- 现场复核：最终 App 真实语音进入口述模式并写入正文；此前的控制词序列也已验证标点、换行、删除和退出。当前 App 已验证未再出现 `_match_intent` 参数错误。证据：[安全修复后正文](../evidence/T124/textedit-safety-final.png)、[安全修复后 HUD](../evidence/T124/hud-safety-final.png)。
+- Tag：`task-t125-dictation-safety-hardening`
+- 完成时间：2026-12-08 08:16:03（Asia/Shanghai）
 
 <a id="t124"></a>
 
 ### T124 实现显式口述模式与指令消歧 · 修改时间 2026-12-08 07:58:03（Asia/Shanghai）
 
-- 状态：PASSED
+- 状态：IN_PROGRESS
 - PRD 需求：FR-VOICE-05、FR-VOICE-06
 - 范围：通过明确的进入/退出口令维护会话级口述模式；模式内普通转写绕过 ASR 命令纠错、别名、详细追问、剪贴板朗读和普通会话分流，直接进入 T123 安全 AX 写入；标点、换行、删除、撤销、重做和重复口述仍作为控制命令执行。
 - 明确不做：不实现 T57 的按住说话、唤醒词、VAD 或五态状态机；不改变 R2/R3、确认窗口、AX 安全门禁或剪贴板行为；不补写冻结参数 `F-16`。
@@ -59,8 +77,9 @@ T124 显式口述模式与指令消歧
 - 自动回归：定向 `10 passed, 14 subtests passed`；最终完整 `make test` 通过 Python 454 项、930 个子用例，Swift 36 项。失败回归覆盖“口述模式被前缀规则吃掉”、`HeadlessEngine._match_intent` 上下文签名、模式内普通正文写入、标点 R038、控制词不变成正文和退出恢复普通命令。
 - 现场验收：产品负责人真实语音说“口述模式”和正文，TextEdit 写入正文；随后真实语音说“逗号、句号、换行、删掉上一句、退出口述”，最终 TextEdit 恢复为“记录：第一句。第二句。”，HUD 显示已退出口述模式。ASR 对正文的实际措辞与脚本预期不同，但未触发 LLM 或系统命令。证据：[验收摘要](../evidence/T124/acceptance-summary.md)、[正文截图](../evidence/T124/textedit-dictation-body.png)、[最终状态截图](../evidence/T124/textedit-dictation-controls-final.png)、[弹窗记录](../evidence/T124/20261208-075552/prompt-20261208-075713-dictation-mode-controls.json)。
 - 当前构建：`.build/macos-app/DaSheng.app` 已从本任务代码重建并通过 `scripts/verify_macos_app.sh`；本机 ZIP 仍待批次收口刷新。
-- Tag：`task-t124-explicit-dictation-mode`
-- 完成时间：2026-12-08 07:58:03（Asia/Shanghai）
+- 审查结论：`task-t124-explicit-dictation-mode` 是审查前历史 tag，必须保留但不得作为最终交付证据；其审查发现由 T125 修复。
+- Tag：无最终 tag；历史 tag `task-t124-explicit-dictation-mode` 保留并标记为 `invalidated: 待复核`。
+- 完成时间：未完成；后续交付以 T125 为准。
 
 <a id="t123"></a>
 
@@ -80,8 +99,6 @@ T124 显式口述模式与指令消歧
 - 当前构建：`.build/macos-app/DaSheng.app` 已从审查修复后的任务代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 留到批次收口刷新，不把 T122 旧 ZIP 当作 T123 当前交付物。
 - Tag：`task-t123-safe-text-editing`
 - 完成时间：2026-12-08 01:18:09（Asia/Shanghai）
-
-<a id="t124"></a>
 
 <a id="t122"></a>
 

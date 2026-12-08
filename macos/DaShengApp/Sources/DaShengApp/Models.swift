@@ -152,6 +152,7 @@ struct EngineEvent: Decodable, Equatable {
     let token: String?
     let reason: String?
     let timeoutSeconds: Double?
+    let historyEligible: Bool?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -185,6 +186,7 @@ struct EngineEvent: Decodable, Equatable {
         case token
         case reason
         case timeoutSeconds = "timeout_seconds"
+        case historyEligible = "history_eligible"
     }
 }
 

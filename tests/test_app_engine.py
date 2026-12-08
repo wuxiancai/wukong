@@ -769,6 +769,7 @@ def test_eventing_executor_emits_started_and_finished(monkeypatch) -> None:
 
 def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
     events = []
+    contexts = []
     monkeypatch.setattr(
         app_engine,
         "emit_event",
@@ -784,13 +785,16 @@ def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
     monkeypatch.setattr(
         app_engine,
         "_original_match_intent",
-        lambda text, context=None: Match(),
+        lambda text, context=None: (
+            contexts.append(context) or Match()
+        ),
     )
 
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     result = engine._match_intent("现在几点了", {"mode": "dictate"})
 
     assert result is not None
+    assert contexts == [{"mode": "dictate"}]
     assert events == [
         (
             "intent",
@@ -804,6 +808,29 @@ def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
             },
         )
     ]
+
+
+def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._current_transcript = "私密正文"
+    engine._current_reply = "已写入"
+    engine._current_intent = {
+        "intent": "text.dictate",
+        "rid": "R027",
+        "risk": "R1",
+        "path": "fast",
+    }
+
+    engine._emit_turn_completed()
+
+    assert events[0][0] == "turn_completed"
+    assert events[0][1]["history_eligible"] is False
 
 
 def test_microphone_level_normalizes_pcm() -> None:

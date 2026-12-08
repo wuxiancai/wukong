@@ -696,6 +696,31 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testDictationTurnCompletedDoesNotPersistHistory() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let store = HistoryStore(
+            fileURL: file,
+            userDefaults: makeHistoryDefaults()
+        )
+        let client = EngineClient(historyStore: store)
+        let event = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"turn_completed","transcript":"私密正文","reply":"已写入","history_eligible":false}"#
+                    .utf8
+            )
+        )
+
+        client.handle(event)
+
+        XCTAssertTrue(client.historyStore.entries.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
     func testConfirmationCancelledClearsPendingAction() throws {
         let client = EngineClient()
         let plan = try JSONDecoder().decode(

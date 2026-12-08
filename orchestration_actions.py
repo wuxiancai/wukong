@@ -238,6 +238,11 @@ class ExistingActionExecutor:
             "",
             _intent_match(step),
             allow_delete_all=True,
+            context_token=(
+                step.slots.get("_context_token")
+                if isinstance(step.slots.get("_context_token"), str)
+                else None
+            ),
         )
         data: dict[str, object] = {}
         if undo_snapshot is not None:

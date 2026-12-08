@@ -34,7 +34,7 @@ final class EngineClient: ObservableObject {
     @Published var thinkingFeedbackVisible = false
     @Published var historyRetention: HistoryRetention
     @Published var cloudConsentEnabled: Bool
-    let historyStore = HistoryStore()
+    let historyStore: HistoryStore
 
     private var process: Process?
     private var inputPipe: Pipe?
@@ -53,12 +53,18 @@ final class EngineClient: ObservableObject {
     private let thinkingFeedbackDelaySeconds: Double
     private static let cloudConsentKey = "DaSheng.cloudConsentEnabled"
 
-    init(thinkingFeedbackDelaySeconds: Double = 3) {
+    @MainActor
+    init(
+        thinkingFeedbackDelaySeconds: Double = 3,
+        historyStore: HistoryStore? = nil
+    ) {
         self.thinkingFeedbackDelaySeconds = max(
             0,
             thinkingFeedbackDelaySeconds
         )
-        historyRetention = historyStore.retention
+        let resolvedHistoryStore = historyStore ?? HistoryStore()
+        self.historyStore = resolvedHistoryStore
+        historyRetention = resolvedHistoryStore.retention
         cloudConsentEnabled = UserDefaults.standard.bool(
             forKey: Self.cloudConsentKey
         )
@@ -516,6 +522,10 @@ final class EngineClient: ObservableObject {
                 self?.undoAvailable = false
             }
         case "turn_completed":
+            if event.historyEligible == false {
+                currentIntent = "未识别"
+                break
+            }
             let finalTranscript = event.transcript ?? currentTranscript
             if !finalTranscript.isEmpty {
                 historyStore.add(

@@ -1042,12 +1042,17 @@ class HeadlessEngine:
     def _emit_turn_completed(self) -> None:
         if not self._current_transcript and not self._current_reply:
             return
+        history_eligible = not (
+            isinstance(self._current_intent, dict)
+            and self._current_intent.get("intent") == "text.dictate"
+        )
         emit_event(
             "turn_completed",
             transcript=self._current_transcript,
             reply=self._current_reply,
             intent=self._current_intent,
             duration=max(0.0, time.monotonic() - self._turn_started),
+            history_eligible=history_eligible,
         )
 
     def _append_asr_observation(

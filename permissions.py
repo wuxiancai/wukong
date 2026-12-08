@@ -19,6 +19,7 @@ from text_editing import (
     delete_characters,
     delete_paragraph,
     delete_sentence,
+    insert_text,
 )
 
 
@@ -665,12 +666,43 @@ def _slot(match: object | None, name: str) -> object | None:
     return slots.get(name) if isinstance(slots, dict) else None
 
 
+def _insert_text_at_context(
+    content: str,
+    expected_token: str,
+    runner: CommandRunner,
+) -> dict[str, object]:
+    current = read_text_context(runner=runner)
+    if current.context_token != expected_token:
+        raise PermissionUnavailable(
+            "accessibility",
+            "AX_TEXT_CONTEXT_CHANGED",
+            "光标或文本已变化，请重试",
+        )
+    edited = insert_text(
+        TextEditContext(
+            text=current.text,
+            selection_start=current.selection_start,
+            selection_length=current.selection_length,
+            context_token=current.context_token,
+        ),
+        content,
+    )
+    return replace_text_value(
+        edited.text,
+        context_token=current.context_token,
+        selection_start=edited.selection_start,
+        selection_length=edited.selection_length,
+        runner=runner,
+    )
+
+
 def handle_accessibility_command(
     text: str,
     intent_match: object | None,
     *,
     runner: CommandRunner | None = None,
     allow_delete_all: bool = False,
+    context_token: str | None = None,
 ) -> PermissionCommandResult:
     intent = _intent_value(intent_match, "intent")
     runner = runner or NativePermissionRunner()
@@ -702,11 +734,22 @@ def handle_accessibility_command(
                     kind="accessibility",
                     succeeded=False,
                 )
-            write_selected_text(content, runner=runner)
+            replacement = None
+            if context_token is not None:
+                replacement = _insert_text_at_context(
+                    content,
+                    context_token,
+                    runner,
+                )
+            else:
+                write_selected_text(content, runner=runner)
+            message = "已写入当前选中位置"
+            if replacement is not None and replacement.get("cursor_restored") is False:
+                message += "，但无法恢复光标，请检查光标位置"
             return PermissionCommandResult(
                 handled=True,
-                message="已写入当前选中位置",
-                speech_text="已写入当前选中位置",
+                message=message,
+                speech_text=message,
                 kind="accessibility",
             )
 
@@ -720,11 +763,22 @@ def handle_accessibility_command(
                     kind="accessibility",
                     succeeded=False,
                 )
-            write_selected_text(content, runner=runner)
+            replacement = None
+            if context_token is not None:
+                replacement = _insert_text_at_context(
+                    content,
+                    context_token,
+                    runner,
+                )
+            else:
+                write_selected_text(content, runner=runner)
+            message = "已重复上次写入"
+            if replacement is not None and replacement.get("cursor_restored") is False:
+                message += "，但无法恢复光标，请检查光标位置"
             return PermissionCommandResult(
                 handled=True,
-                message="已重复上次写入",
-                speech_text="已重复上次写入",
+                message=message,
+                speech_text=message,
                 kind="accessibility",
             )
 
@@ -764,6 +818,12 @@ def handle_accessibility_command(
                     succeeded=False,
                 )
             current = read_text_context(runner=runner)
+            if context_token is not None and current.context_token != context_token:
+                raise PermissionUnavailable(
+                    "accessibility",
+                    "AX_TEXT_CONTEXT_CHANGED",
+                    "光标或文本已变化，请重试",
+                )
             edit_context = TextEditContext(
                 text=current.text,
                 selection_start=current.selection_start,
@@ -837,6 +897,14 @@ def handle_accessibility_command(
                     kind="accessibility",
                     succeeded=False,
                 )
+            if context_token is not None:
+                current = read_text_context(runner=runner)
+                if current.context_token != context_token:
+                    raise PermissionUnavailable(
+                        "accessibility",
+                        "AX_TEXT_CONTEXT_CHANGED",
+                        "光标或文本已变化，请重试",
+                    )
             text_history(str(action), runner=runner)
             message = "已撤销上一步文本编辑" if action == "undo" else "已重做文本编辑"
             return PermissionCommandResult(

@@ -9,6 +9,7 @@ from text_editing import (
     delete_characters,
     delete_paragraph,
     delete_sentence,
+    insert_text,
 )
 
 
@@ -121,6 +122,22 @@ class TextEditingTest(unittest.TestCase):
         self.assertEqual(
             delete_sentence(context),
             TextEditResult("aef", 1, 0),
+        )
+
+    def test_insert_text_replaces_selection_and_places_cursor_after_content(self) -> None:
+        context = TextEditContext("abcdef", 1, 3, "token")
+
+        self.assertEqual(
+            insert_text(context, "XY"),
+            TextEditResult("aXYef", 3, 0),
+        )
+
+    def test_insert_text_preserves_surrounding_content_at_cursor(self) -> None:
+        context = TextEditContext("头尾", 1, 0, "token")
+
+        self.assertEqual(
+            insert_text(context, "中间"),
+            TextEditResult("头中间尾", 3, 0),
         )
 
     def test_invalid_selection_range_is_rejected(self) -> None:

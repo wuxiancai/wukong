@@ -107,3 +107,13 @@ def delete_characters(context: TextEditContext, count: int) -> TextEditResult:
 def delete_all(context: TextEditContext) -> TextEditResult:
     _validate_context(context)
     return TextEditResult("", 0, 0)
+
+
+def insert_text(context: TextEditContext, content: str) -> TextEditResult:
+    _validate_context(context)
+    end = context.selection_start + context.selection_length
+    return TextEditResult(
+        context.text[:context.selection_start] + content + context.text[end:],
+        context.selection_start + len(content),
+        0,
+    )

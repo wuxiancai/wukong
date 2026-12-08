@@ -129,6 +129,39 @@ class IntentMatcherTest(unittest.TestCase):
         self.assertEqual(match.slots["mode"], "on")
         self.assertNotIn("content", match.slots)
 
+    def test_dictation_mode_text_bypasses_question_and_prefix_rules(self) -> None:
+        for text in ("你好吗？", "写一封信", "输入你的名字"):
+            with self.subTest(text=text):
+                match = intent_matcher.match_intent(
+                    text,
+                    {"mode": "dictate"},
+                )
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "text.dictate")
+                self.assertEqual(match.slots["content"], text)
+
+    def test_dictation_mode_paragraph_controls_are_not_body_text(self) -> None:
+        cases = {
+            "删除上一段": ("text.edit.delete", "paragraph"),
+            "删掉最后一段": ("text.edit.delete", "paragraph"),
+            "删除最后一段": ("text.edit.delete", "paragraph"),
+            "另起一段": ("text.dictate", "\n\n"),
+        }
+        for text, (expected_intent, expected_value) in cases.items():
+            with self.subTest(text=text):
+                match = intent_matcher.match_intent(
+                    text,
+                    {"mode": "dictate"},
+                )
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, expected_intent)
+                if expected_intent == "text.edit.delete":
+                    self.assertEqual(match.slots["unit"], expected_value)
+                else:
+                    self.assertEqual(match.slots["content"], expected_value)
+
     def test_repeat_last_dictation_has_its_own_r1_intent(self) -> None:
         for utterance in (
             "重复上一句",

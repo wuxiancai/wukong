@@ -77,12 +77,16 @@ from undo import UndoRecord, undo_last
 from permissions import (
     MicrophoneBusy,
     PermissionCommandResult,
+    PermissionUnavailable,
+    TextSelectionContext,
+    accessibility_message,
     handle_accessibility_command,
     handle_automation_command,
     handle_screen_capture_command,
     handle_vision_command,
     microphone_occupancy,
     permission_status,
+    read_text_context,
     redact_sensitive_text,
     runtime_safety_state,
 )
@@ -1014,6 +1018,13 @@ def orchestration_executor(session: OrchestrationSession) -> object:
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     wait_for_runtime_safety()
+    dictation_context: TextSelectionContext | None = None
+    dictation_context_error: PermissionUnavailable | None = None
+    if state.dictation_mode:
+        try:
+            dictation_context = read_text_context()
+        except PermissionUnavailable as exc:
+            dictation_context_error = exc
     with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
         audio_path = record_audio(Path(temp_dir) / "recording.wav")
         print("正在使用本地 Whisper small 转写...")
@@ -1073,6 +1084,22 @@ def run_voice_turn(state: SessionState) -> bool:
             working_transcript = alias_target
             intent_match = match_intent(working_transcript)
 
+    if intent_match is not None and intent_match.intent == "text.dictate":
+        mode = intent_match.slots.get("mode")
+        if mode in {"on", "off"}:
+            state.dictation_mode = mode == "on"
+            message = (
+                "已进入口述模式，说“退出口述”结束"
+                if state.dictation_mode
+                else "已退出口述模式，恢复普通命令"
+            )
+            respond(
+                message,
+                state,
+                speaking_label="正在朗读口述模式提示...",
+            )
+            return True
+
     if state.pending_orchestration is not None:
         confirmation_source = state.confirmation_source
         confirmation_token = state.confirmation_token
@@ -1091,21 +1118,38 @@ def run_voice_turn(state: SessionState) -> bool:
         present_orchestration(progress, state, label="继续多步编排")
         return not _lock_was_attempted(progress)
 
-    if intent_match is not None and intent_match.intent == "text.dictate":
-        mode = intent_match.slots.get("mode")
-        if mode in {"on", "off"}:
-            state.dictation_mode = mode == "on"
-            message = (
-                "已进入口述模式，说“退出口述”结束"
-                if state.dictation_mode
-                else "已退出口述模式，恢复普通命令"
+    if state.dictation_mode and intent_match is None:
+        respond(
+            "没有可写入的文字",
+            state,
+            speaking_label="正在朗读口述模式提示...",
+            remember=False,
+        )
+        return True
+
+    requires_dictation_context = (
+        state.dictation_mode
+        and intent_match is not None
+        and (
+            intent_match.intent in {"text.edit.delete", "text.edit.undo", "text.edit.repeat"}
+            or (
+                intent_match.intent == "text.dictate"
+                and intent_match.slots.get("mode") not in {"on", "off"}
             )
+        )
+    )
+    dictation_token: str | None = None
+    if requires_dictation_context:
+        if dictation_context_error is not None:
             respond(
-                message,
+                accessibility_message(dictation_context_error),
                 state,
-                speaking_label="正在朗读口述模式提示...",
+                speaking_label="正在朗读文本上下文错误...",
+                remember=False,
             )
             return True
+        if dictation_context is not None:
+            dictation_token = dictation_context.context_token
 
     if not state.dictation_mode:
         detail_reply = handle_detail_followup(working_transcript, state)
@@ -1193,7 +1237,14 @@ def run_voice_turn(state: SessionState) -> bool:
                 TaskStep(
                     index=1,
                     intent="text.edit.delete",
-                    slots=dict(intent_match.slots),
+                    slots={
+                        **intent_match.slots,
+                        **(
+                            {"_context_token": dictation_token}
+                            if dictation_token is not None
+                            else {}
+                        ),
+                    },
                     description="删除当前控件全部文本",
                     risk="R2",
                 ),
@@ -1219,7 +1270,11 @@ def run_voice_turn(state: SessionState) -> bool:
             },
         )
 
-    permission_result = handle_accessibility_command(working_transcript, intent_match)
+    permission_result = handle_accessibility_command(
+        working_transcript,
+        intent_match,
+        context_token=dictation_token,
+    )
     if permission_result.handled:
         print("命中辅助功能快路径")
         if permission_result.message is not None:

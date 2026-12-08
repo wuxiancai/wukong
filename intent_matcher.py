@@ -179,6 +179,22 @@ DICTATION_MODE_COMMANDS = frozenset(
         "停止口述",
     }
 )
+DICTATION_CONTROL_RIDS = frozenset(
+    {
+        "R028",
+        "R029",
+        "R030",
+        "R031",
+        "R032",
+        "R033",
+        "R034",
+        "R035",
+        "R038",
+        "R073",
+        "R074",
+        "R081",
+    }
+)
 DENY = re.compile(
     r"(?:sudo|rm\s*-rf|rm\s+-r|mkfs|dd\s+if=|:\(\)\{)"
     r"|以(?:管理员|root)身份.{0,8}(?:运行|执行)"
@@ -453,6 +469,7 @@ def _dictation_punctuation(value: str) -> str:
         "回车": "\n",
         "新段落": "\n\n",
         "另起一段": "\n\n",
+        "另起1段": "\n\n",
         "逗号": "，",
         "句号": "。",
         "问号": "？",
@@ -1128,7 +1145,7 @@ RULES: list[RuleSpec] = [
         "R038",
         "text.dictate",
         2,
-        r"^(?P<punctuation>换行|新段落|另起一段|回车|逗号|句号|问号|"
+        r"^(?P<punctuation>换行|新段落|另起一段|另起1段|回车|逗号|句号|问号|"
         r"感叹号|冒号|分号|空格|制表符)$",
         slots=(_slot("punctuation", "content", _dictation_punctuation),),
         requires=lambda context: context.get("mode") == "dictate",
@@ -2134,6 +2151,18 @@ def match_intent(
             source="永久拒绝护栏",
         )
 
+    if context.get("mode") == "dictate" and not _is_dictation_control(normalized):
+        return IntentMatch(
+            intent="text.dictate",
+            slots={"content": text},
+            rid="R027",
+            risk="R1",
+            path="fast",
+            confidence=0.95,
+            reason="G-7 dictate-passthrough",
+            source="80条规则",
+        )
+
     if text.rstrip().endswith(("?", "？")):
         return None
 
@@ -2157,19 +2186,6 @@ def match_intent(
             reason="dictation-priority",
             source="80条规则",
         )
-
-    if context.get("mode") == "dictate":
-        if not _is_dictation_control(normalized):
-            return IntentMatch(
-                intent="text.dictate",
-                slots={"content": text},
-                rid="R027",
-                risk="R1",
-                path="fast",
-                confidence=0.95,
-                reason="G-7 dictate-passthrough",
-                source="80条规则",
-            )
 
     for rule in RULES:
         match = rule.regex.fullmatch(normalized)
@@ -2206,24 +2222,10 @@ def match_intent(
 
 def _is_dictation_control(normalized: str) -> bool:
     """口述模式中放行停止、标点和已有文本编辑命令。"""
-    return bool(
-        re.fullmatch(
-            r"(?:退出口述|结束口述|停止听写|结束听写|退出口述模式|停止口述|"
-            r"停|停下|停止|别说了|闭嘴|取消|不用做了|stop|cancel|"
-            r"你别说话了|别念了|停止朗读|别读了|"
-            r"换行|新段落|另起一段|回车|逗号|句号|问号|感叹号|冒号|分号|空格|制表符|"
-            r"(?:删掉|删除|去掉|删了)(?:上一句|前一句|刚才那句|最后一句|刚刚那句)(?:话)?|"
-            r"(?:刚才那句|上一句)(?:不要了|删了)|"
-            r"(?:把)?(?:最后一段|上一段)(?:删了|删除|删掉)|"
-            r"(?:退格|删除|删掉|去掉)\d{1,2}(?:个)?(?:字|字符|词)|"
-            r"全部删除|删除全部|清空文本|清空内容|清空输入框|都删了|全删了|"
-            r"(?:撤销|撤回|回退|退回|退一步|undo)(?:上一步|刚才的(?:修改|编辑))?|"
-            r"重做|重作|redo|恢复刚才的撤销|"
-            r"重复(?:一遍)?(?:上一句|上次(?:那句|输入的内容|口述内容)?|"
-            r"刚才(?:那句|输入的内容|口述内容)?)|"
-            r"把刚才(?:那句|输入的内容)(?:再写一遍|重复一遍))",
-            normalized,
-        )
+    return any(
+        rule.rid in DICTATION_CONTROL_RIDS
+        and rule.regex.fullmatch(normalized) is not None
+        for rule in RULES
     )
 
 

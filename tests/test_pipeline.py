@@ -13,7 +13,11 @@ import main
 from orchestration import StepOutcome
 from screen_context import ScreenContextResult
 from undo import UndoRecord, UndoResult
-from permissions import RuntimeSafetyState
+from permissions import (
+    PermissionUnavailable,
+    RuntimeSafetyState,
+    TextSelectionContext,
+)
 
 
 class PipelineTest(unittest.TestCase):
@@ -39,6 +43,19 @@ class PipelineTest(unittest.TestCase):
                 main,
                 "handle_accessibility_command",
                 return_value=main.PermissionCommandResult(handled=False),
+            )
+        )
+        self.text_context = self.enterContext(
+            patch.object(
+                main,
+                "read_text_context",
+                return_value=TextSelectionContext(
+                    role="AXTextArea",
+                    text="记录：第一句。第二句。",
+                    selection_start=10,
+                    selection_length=0,
+                    context_token="dictation-token",
+                ),
             )
         )
 
@@ -401,6 +418,10 @@ class PipelineTest(unittest.TestCase):
         intent_match = self.permission_command.call_args.args[1]
         self.assertEqual(intent_match.intent, "text.dictate")
         self.assertEqual(intent_match.slots["content"], transcript)
+        self.assertEqual(
+            self.permission_command.call_args.kwargs["context_token"],
+            "dictation-token",
+        )
         self.alias_resolver.assert_not_called()
         self.assertEqual(state.last_inserted_text, transcript)
         chat.assert_not_called()
@@ -458,6 +479,82 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(intent_match.intent, "text.edit.delete")
         self.assertEqual(intent_match.slots["unit"], "sentence")
         chat.assert_not_called()
+
+    def test_dictation_mode_context_unavailable_never_reaches_llm(self) -> None:
+        state = main.SessionState(dictation_mode=True)
+        self.text_context.side_effect = PermissionUnavailable(
+            "accessibility",
+            "AX_TEXT_CONTEXT_UNAVAILABLE",
+            "当前控件不支持安全文本上下文",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="你好吗？"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.permission_command.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with("当前控件不支持安全文本编辑")
+
+    def test_empty_dictation_transcript_never_reaches_llm(self) -> None:
+        state = main.SessionState(dictation_mode=True)
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value=""),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.permission_command.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with("没有可写入的文字")
+
+    def test_mode_command_precedes_pending_orchestration(self) -> None:
+        waiting = main.start_plan_session(
+            main.TaskPlan(
+                (
+                    main.TaskStep(
+                        1,
+                        "sys.power",
+                        {"action": "lock"},
+                        "锁屏",
+                        "R3",
+                    ),
+                )
+            ),
+            lambda step, shared: StepOutcome.success("不应执行"),
+        )
+        state = main.SessionState(pending_orchestration=waiting.session)
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="口述模式"),
+            patch.object(main, "continue_plan_session") as continue_plan,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertTrue(state.dictation_mode)
+        self.assertIsNotNone(state.pending_orchestration)
+        continue_plan.assert_not_called()
 
     def test_dictation_mode_exit_restores_command_routing(self) -> None:
         state = main.SessionState(dictation_mode=True)

@@ -402,6 +402,59 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner.inputs,
         )
 
+    def test_dictation_context_inserts_at_captured_cursor(self) -> None:
+        context = TextSelectionContext(
+            role="AXTextArea",
+            text="abc",
+            selection_start=1,
+            selection_length=0,
+            context_token="dictation-token",
+        )
+        with (
+            patch.object(permissions, "read_text_context", return_value=context),
+            patch.object(
+                permissions,
+                "replace_text_value",
+                return_value={"ok": True, "cursor_restored": True},
+            ) as replace,
+        ):
+            result = handle_accessibility_command(
+                "",
+                match("text.dictate", content="XY"),
+                context_token="dictation-token",
+            )
+
+        self.assertTrue(result.handled)
+        replace.assert_called_once_with(
+            "aXYbc",
+            context_token="dictation-token",
+            selection_start=3,
+            selection_length=0,
+            runner=ANY,
+        )
+
+    def test_stale_dictation_context_never_calls_replace(self) -> None:
+        context = TextSelectionContext(
+            role="AXTextArea",
+            text="abc",
+            selection_start=1,
+            selection_length=0,
+            context_token="new-token",
+        )
+        with (
+            patch.object(permissions, "read_text_context", return_value=context),
+            patch.object(permissions, "replace_text_value") as replace,
+        ):
+            result = handle_accessibility_command(
+                "",
+                match("text.dictate", content="XY"),
+                context_token="old-token",
+            )
+
+        self.assertFalse(result.succeeded)
+        self.assertIn("光标或文本已变化", result.message or "")
+        replace.assert_not_called()
+
     def test_delete_sentence_executes_from_current_ax_text_context(self) -> None:
         context = TextSelectionContext(
             role="AXTextArea",
