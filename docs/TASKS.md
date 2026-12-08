@@ -47,9 +47,28 @@ T127 长口述句末分段与 180 秒不截断（T125）
 └─ T128 本人连续 3 分钟语音现场验收
 T129 对齐冻结版缺口盘点与唯一任务台账
 T130 普通口述写入的 AX 上下文安全加固（T123 + T125 + T126）
+T131 两个已运行 App 的安全窗口布局（T38/T39）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t131"></a>
+
+### T131 实现两个已运行 App 的安全窗口布局 · 修改时间 2026-12-08 23:44:47（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03
+- 范围：执行明确命名的两个已运行 App 的左右并排或上下布局；先通过现有 Accessibility AppleEvents 激活并取得 PID，再用带 PID 的 AX frame 写回移动各自第一个窗口。
+- 明确不做：不枚举或猜测未命名窗口；不支持超过两个 App 的网格；目标 App 未运行、名称歧义、App 未安装、同一 App 重复或窗口写回失败时明确拒绝/停止；不改变 R2/R3、确认来源或现有单窗口操作。
+- 直接前置：T38、T39。
+- 写入路径：`window_layout.py`、`main.py`、`intent_matcher.py`、`tests/test_window_layout.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、`reports/coverage.md`、`evidence/T131/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：布局执行器定向回归、意图槽位定向回归、主链路路由回归、`make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：明确命名的两个已运行 App 可执行左右或上下布局；执行器逐 App 复用 Automation 激活取得 PID，再用 AX frame 写回。未运行、未安装、歧义、重复、超两窗口网格和写回失败均停止；第二个 App 失败时会报告第一个 App 已移动的真实状态。
+- 自动回归：定向 `121 passed, 794 subtests passed`；完整 `make test` 通过 Python 501 项、955 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T131/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- 未冒充实测：本轮没有新增真实双 App 窗口移动；组合层行为由自动回归覆盖，底层 Automation 与 AX frame 写回复用 T39/T38 已验收能力。
+- Tag：`task-t131-two-app-layout`。
+- 完成时间：2026-12-08 23:44:47（Asia/Shanghai）。
 
 <a id="t130"></a>
 

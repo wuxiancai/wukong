@@ -194,6 +194,26 @@ class IntentMatcherTest(unittest.TestCase):
                 self.assertEqual(match.intent, "text.rewrite.tone")
                 self.assertEqual(match.slots["tone"], tone)
 
+    def test_two_app_layout_distinguishes_stacked_from_side_by_side(self) -> None:
+        cases = {
+            "左边放终端，右边放Safari": (
+                "side_by_side",
+                ["Terminal", "Safari"],
+            ),
+            "上面放终端，下面放Safari": (
+                "stacked",
+                ["Terminal", "Safari"],
+            ),
+        }
+        for utterance, (layout, apps) in cases.items():
+            with self.subTest(utterance=utterance):
+                match = intent_matcher.match_intent(utterance)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "window.layout_multi")
+                self.assertEqual(match.slots["layout"], layout)
+                self.assertEqual(match.slots["apps"], apps)
+
     def test_context_guards_block_matching(self) -> None:
         for context in (
             {"screen_locked": True},

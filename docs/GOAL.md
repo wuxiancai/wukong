@@ -29,9 +29,9 @@
 
 ## 03 当前状态
 
-- 当前任务：T130 已完成非口述模式下普通口述、重复、删除和撤销的 AX 上下文校验；标准控件优先原子替换并保留周边原文，不支持上下文的控件继续使用现有 `AXSelectedText` 安全降级。
+- 当前任务：T131 已完成两个明确命名、已运行 App 的安全左右/上下窗口布局；复用现有 Automation 激活和带 PID 的 AX frame 写回，不支持未命名三窗口网格或猜测点击。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
-- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 494 项、949 个子用例，Swift 37 项。最新 `.app` 已按当前代码重建并完成签名与资源核验；本机 ZIP 待批次收口刷新。
+- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 501 项、955 个子用例，Swift 37 项。最新 `.app` 已按当前代码重建并完成签名与资源核验；本机 ZIP 待批次收口刷新。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - 前置：当前完整回归和构建核验见 [TEST-REPORT.md](TEST-REPORT.md)；产品负责人待处理节点只查 [WAITING_USER.md](WAITING_USER.md)。
 - T126 的文本改写已通过自动回归、真实云端 smoke test、App 重建和签名核验；当前真实语音现场未取得有效证据，不把它记成现场通过，证据只查 [TASKS.md](TASKS.md)。
@@ -40,7 +40,7 @@
 - 下一步：从剩余冻结缺口选择下一独立切片；正式冻结的 3 分钟来源、`F-17`、T111 账户材料、外部 Mac 和 F-00–F-36/NFR/S 签字继续保留 `WAITING_USER`。
 - 操作等待规则：需要产品负责人操作时，先播放提示音，再在当前回合显示无自动关闭时限的阻塞询问和详细步骤，收到实际回复后继续。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-08 23:38:03（Asia/Shanghai）
+- 修改时间：2026-12-08 23:44:47（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 

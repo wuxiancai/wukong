@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from fastpath import AppResolution
+from permissions import PermissionUnavailable
+from window_layout import LayoutOutcome, layout_running_apps
+
+
+class WindowLayoutTest(unittest.TestCase):
+    def test_side_by_side_activates_each_named_app_and_sets_frames(self) -> None:
+        resolved = {
+            "Terminal": Path("/Applications/Utilities/Terminal.app"),
+            "Safari": Path("/Applications/Safari.app"),
+        }
+        activated: list[Path] = []
+        arranged: list[tuple[str, int]] = []
+        pids = {
+            resolved["Terminal"]: 101,
+            resolved["Safari"]: 202,
+        }
+
+        outcome = layout_running_apps(
+            ["Terminal", "Safari"],
+            "side_by_side",
+            resolver=lambda name: AppResolution(resolved[name], 1),
+            activator=lambda path: (
+                activated.append(path)
+                or {"ok": True, "pid": pids[path]}
+            ),
+            arranger=lambda position, *, pid: arranged.append((position, pid)),
+        )
+
+        self.assertEqual(
+            outcome,
+            LayoutOutcome(True, "Terminal 已放到左侧，Safari 已放到右侧"),
+        )
+        self.assertEqual(activated, [resolved["Terminal"], resolved["Safari"]])
+        self.assertEqual(arranged, [("left", 101), ("right", 202)])
+
+    def test_stacked_layout_uses_top_and_bottom(self) -> None:
+        arranged: list[tuple[str, int]] = []
+
+        outcome = layout_running_apps(
+            ["Terminal", "Safari"],
+            "stacked",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=lambda path: {
+                "ok": True,
+                "pid": 10 if "Terminal" in path.name else 20,
+            },
+            arranger=lambda position, *, pid: arranged.append((position, pid)),
+        )
+
+        self.assertTrue(outcome.success)
+        self.assertEqual(arranged, [("top", 10), ("bottom", 20)])
+
+    def test_layout_rejects_ambiguous_missing_or_duplicate_apps(self) -> None:
+        cases = (
+            (
+                ["Terminal", "Safari"],
+                lambda name: AppResolution(None, 2),
+                "找到多个",
+            ),
+            (
+                ["Terminal", "Safari"],
+                lambda name: AppResolution(None, 0),
+                "没有找到",
+            ),
+            (
+                ["Terminal", "Terminal"],
+                lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+                "不能是同一个",
+            ),
+            (
+                ["Terminal"],
+                lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+                "只支持两个",
+            ),
+        )
+
+        for apps, resolver, message in cases:
+            with self.subTest(apps=apps, message=message):
+                outcome = layout_running_apps(
+                    apps,
+                    "side_by_side",
+                    resolver=resolver,
+                    activator=lambda path: {"ok": True, "pid": 1},
+                    arranger=lambda position, *, pid: None,
+                )
+                self.assertFalse(outcome.success)
+                self.assertIn(message, outcome.message)
+
+    def test_second_app_failure_reports_first_app_already_moved(self) -> None:
+        calls = 0
+
+        def activate(path: Path) -> dict[str, object]:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise PermissionUnavailable(
+                    "automation",
+                    "AUTOMATION_TARGET_NOT_RUNNING",
+                    "目标 App 当前未运行",
+                )
+            return {"ok": True, "pid": 101}
+
+        positioned: list[tuple[str, int]] = []
+        outcome = layout_running_apps(
+            ["Terminal", "Safari"],
+            "side_by_side",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=activate,
+            arranger=lambda position, *, pid: positioned.append((position, pid)),
+        )
+
+        self.assertFalse(outcome.success)
+        self.assertIn("Terminal 已放到左侧", outcome.message)
+        self.assertIn("Safari", outcome.message)
+        self.assertEqual(positioned, [("left", 101)])
+
+    def test_layout_rejects_unsupported_grid(self) -> None:
+        outcome = layout_running_apps(
+            ["Terminal", "Safari", "Finder"],
+            "grid",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=lambda path: {"ok": True, "pid": 1},
+            arranger=lambda position, *, pid: None,
+        )
+
+        self.assertFalse(outcome.success)
+        self.assertIn("左右或上下", outcome.message)
+
+
+if __name__ == "__main__":
+    unittest.main()

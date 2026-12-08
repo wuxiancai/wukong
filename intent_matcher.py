@@ -89,7 +89,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "window.tile": IntentMeta(24, "L3", "窗口分屏", "recognized_only", "R045-R046"),
     "window.size": IntentMeta(25, "L3", "窗口大小", "recognized_only", "R047-R048"),
     "window.move_display": IntentMeta(26, "L3", "跨屏移动", "recognized_only", "R049"),
-    "window.layout_multi": IntentMeta(27, "L3", "多应用布局", "recognized_only", "Top50 补充"),
+    "window.layout_multi": IntentMeta(27, "L3", "多应用布局", "partial_existing", "Top50 补充"),
     "tab.manage": IntentMeta(28, "L3", "标签页管理", "recognized_only", "R050-R053"),
     "tab.navigate": IntentMeta(29, "L3", "标签页切换", "recognized_only", "R054-R055"),
     "app.menu_invoke": IntentMeta(30, "L3", "菜单调用", "recognized_only", "Top50 补充"),
@@ -639,7 +639,9 @@ def _display_target(value: str) -> str:
 
 
 def _layout_app(value: str) -> str:
-    cleaned = re.sub(r"^(?:把|将)?", "", value.strip())
+    cleaned = unicodedata.normalize("NFKC", value.strip())
+    cleaned = re.sub(r"^(?:把|将|放|用|打开|启动)", "", cleaned)
+    cleaned = cleaned.strip(" ,，。")
     return _app_name(cleaned)
 
 
@@ -650,7 +652,13 @@ def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
         if isinstance(value, str):
             names.append(_layout_app(value))
     slots["apps"] = names
-    slots["layout"] = "side_by_side" if len(names) == 2 else "grid"
+    normalized = normalize_intent_text(raw)
+    if len(names) == 2 and ("上面" in normalized or "下面" in normalized):
+        slots["layout"] = "stacked"
+    elif len(names) == 2:
+        slots["layout"] = "side_by_side"
+    else:
+        slots["layout"] = "grid"
     return slots
 
 

@@ -97,6 +97,7 @@ from text_rewriting import (
     rewrite_text,
     undo_text_rewrite,
 )
+from window_layout import LayoutOutcome, layout_running_apps
 from asr_normalize import (
     CommandCorrection,
     build_asr_prompt_hints,
@@ -1240,6 +1241,29 @@ def run_voice_turn(state: SessionState) -> bool:
                 remember=False,
             )
             return True
+
+    if (
+        intent_match is not None
+        and intent_match.intent == "window.layout_multi"
+    ):
+        apps = intent_match.slots.get("apps")
+        layout = intent_match.slots.get("layout")
+        print("命中多 App 窗口布局")
+        if (
+            not isinstance(apps, list)
+            or not all(isinstance(app, str) for app in apps)
+            or not isinstance(layout, str)
+        ):
+            outcome = LayoutOutcome(False, "窗口布局参数无效")
+        else:
+            outcome = layout_running_apps(apps, layout)
+        respond(
+            outcome.message,
+            state,
+            speaking_label="正在朗读窗口布局结果...",
+            remember=False,
+        )
+        return True
 
     try:
         appearance_reply = handle_appearance_command(intent_match)

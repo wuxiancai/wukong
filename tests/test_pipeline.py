@@ -461,6 +461,40 @@ class PipelineTest(unittest.TestCase):
             "dictation-token",
         )
 
+    def test_two_app_layout_uses_safe_layout_route_not_llm(self) -> None:
+        state = main.SessionState()
+        outcome = main.LayoutOutcome(
+            True,
+            "已将 Terminal 放在左侧，Safari 放在右侧",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="左边放终端，右边放Safari",
+            ),
+            patch.object(
+                main,
+                "layout_running_apps",
+                return_value=outcome,
+            ) as layout,
+            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        layout.assert_called_once_with(["Terminal", "Safari"], "side_by_side")
+        accessibility.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with(outcome.message)
+
     def test_text_delete_outside_dictation_mode_uses_current_ax_context(self) -> None:
         state = main.SessionState()
         self.permission_command.return_value = main.PermissionCommandResult(
