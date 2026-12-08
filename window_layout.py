@@ -38,6 +38,9 @@ def _position_label(position: str) -> str:
         "right": "右侧",
         "top": "上方",
         "bottom": "下方",
+        "left_third": "左栏",
+        "middle_third": "中栏",
+        "right_third": "右栏",
     }[position]
 
 
@@ -52,15 +55,17 @@ def layout_running_apps(
     positions = {
         "side_by_side": ("left", "right"),
         "stacked": ("top", "bottom"),
+        "three_columns": ("left_third", "middle_third", "right_third"),
     }
     position_pair = positions.get(layout)
-    if len(apps) != 2 or position_pair is None:
+    if position_pair is None or len(apps) != len(position_pair):
         return LayoutOutcome(
             False,
-            "当前只支持两个已运行 App 的左右或上下布局",
+            "当前只支持两个已运行 App 的左右或上下布局，"
+            "或三个已运行 App 的三栏布局",
         )
-    if apps[0].casefold() == apps[1].casefold():
-        return LayoutOutcome(False, "布局的两个 App 不能是同一个")
+    if len({app.casefold() for app in apps}) != len(apps):
+        return LayoutOutcome(False, "布局的 App 不能是同一个或重复")
 
     moved: list[str] = []
     for app_name, position in zip(apps, position_pair, strict=True):
@@ -100,4 +105,4 @@ def layout_running_apps(
             return _failure_with_progress(f"{app_name} 的窗口布局失败", moved)
         moved.append(f"{app_name} 已放到{_position_label(position)}")
 
-    return LayoutOutcome(True, f"{moved[0]}，{moved[1]}")
+    return LayoutOutcome(True, "，".join(moved))

@@ -51,9 +51,30 @@ T131 两个已运行 App 的安全窗口布局（T38/T39）
 T132 多步计划中的双 App 打开与布局（T131）
 T133 Safari/Chrome/Terminal 标签页安全子集
 T134 单目标 R3 删除到废纸篓（T91 + T93）
+T135 三个明确命名 App 的安全三栏布局（T131 + T132）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t135"></a>
+
+### T135 实现三个明确命名 App 的安全三栏布局 · 修改时间 2026-12-09 00:11:32（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03
+- 范围：对三个明确命名、当前已运行且名称唯一的 App，按用户给出的从左到右顺序写入当前显示器可见区域的三等分栏；复用 T131/T132 的 Automation 激活、PID 绑定和 AX frame 写回。
+- 明确不做：不枚举窗口、不猜测 App、不打开或重启目标 App；不支持四个及以上窗口、未命名窗口、当前未运行或重复 App；任一 App 激活或写回失败时立即停止并报告已移动数量；不改变 R1/R2/R3、确认来源和现有两 App 布局。
+- 产品裁决：按产品负责人 2026-12-09 00:07:18 的默认规则采用推荐项——只实现三栏布局，不弹窗追加可选裁决。
+- 直接前置：T131、T132。
+- 写入路径：`window_layout.py`、`intent_matcher.py`、`native/permission_helper.swift`、`tests/test_window_layout.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`evidence/T135/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：三栏布局单元回归、三 App 语音槽位与主链路回归、`make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：三个明确命名且已运行的 App 按用户顺序放到当前显示器可见区域的左、中、右三等分栏；重复 App、未运行 App、失焦/激活失败和任一 AX 写回失败都会停止，并报告已移动的 App。两个 App 布局、R1 风险和现有主链路保持不变。
+- 自动回归：定向 `127 passed, 796 subtests passed`；完整 `make test` 通过 Python 522 项、971 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T135/acceptance-summary.md)。
+- 真实 AX：Finder、Terminal、TextEdit 三窗口分别落到 `x=0/661/1322`，宽度约三等分；原 frame 全部恢复，`restored=True`。
+- 未冒充实测：完整激活链路本次遇到 macOS Automation 授权超时，未记作已授权现场通过；只验证了真实 AX frame 写回、失败停止和自动回归。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- Tag：`task-t135-three-app-layout`。
+- 完成时间：2026-12-09 00:11:32（Asia/Shanghai）。
 
 <a id="t134"></a>
 

@@ -56,6 +56,31 @@ class WindowLayoutTest(unittest.TestCase):
         self.assertTrue(outcome.success)
         self.assertEqual(arranged, [("top", 10), ("bottom", 20)])
 
+    def test_three_named_apps_fill_three_columns(self) -> None:
+        arranged: list[tuple[str, int]] = []
+        pids = {"Terminal": 10, "Safari": 20, "Finder": 30}
+
+        outcome = layout_running_apps(
+            ["Terminal", "Safari", "Finder"],
+            "three_columns",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=lambda path: {"ok": True, "pid": pids[path.stem]},
+            arranger=lambda position, *, pid: arranged.append((position, pid)),
+        )
+
+        self.assertTrue(outcome.success)
+        self.assertEqual(
+            arranged,
+            [
+                ("left_third", 10),
+                ("middle_third", 20),
+                ("right_third", 30),
+            ],
+        )
+        self.assertIn("Terminal 已放到左栏", outcome.message)
+        self.assertIn("Safari 已放到中栏", outcome.message)
+        self.assertIn("Finder 已放到右栏", outcome.message)
+
     def test_layout_rejects_ambiguous_missing_or_duplicate_apps(self) -> None:
         cases = (
             (
@@ -119,6 +144,48 @@ class WindowLayoutTest(unittest.TestCase):
         self.assertIn("Terminal 已放到左侧", outcome.message)
         self.assertIn("Safari", outcome.message)
         self.assertEqual(positioned, [("left", 101)])
+
+    def test_three_column_layout_stops_after_duplicate_or_third_app_failure(self) -> None:
+        duplicate = layout_running_apps(
+            ["Terminal", "Safari", "terminal"],
+            "three_columns",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=lambda path: {"ok": True, "pid": 1},
+            arranger=lambda position, *, pid: None,
+        )
+        self.assertFalse(duplicate.success)
+        self.assertIn("不能是同一个", duplicate.message)
+
+        calls = 0
+        positioned: list[tuple[str, int]] = []
+
+        def activate(path: Path) -> dict[str, object]:
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                raise PermissionUnavailable(
+                    "automation",
+                    "AUTOMATION_TARGET_NOT_RUNNING",
+                    "目标 App 当前未运行",
+                )
+            return {"ok": True, "pid": calls}
+
+        failed = layout_running_apps(
+            ["Terminal", "Safari", "Finder"],
+            "three_columns",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=activate,
+            arranger=lambda position, *, pid: positioned.append((position, pid)),
+        )
+
+        self.assertFalse(failed.success)
+        self.assertIn("Terminal 已放到左栏", failed.message)
+        self.assertIn("Safari 已放到中栏", failed.message)
+        self.assertIn("Finder", failed.message)
+        self.assertEqual(
+            positioned,
+            [("left_third", 1), ("middle_third", 2)],
+        )
 
     def test_layout_rejects_unsupported_grid(self) -> None:
         outcome = layout_running_apps(

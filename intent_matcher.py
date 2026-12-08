@@ -574,6 +574,7 @@ INTENT_APP_ALIASES = {
     "微信": "WeChat",
     "飞书": "Lark",
     "访达": "Finder",
+    "finder": "Finder",
     "safari": "Safari",
     "chrome": "Google Chrome",
     "xcode": "Xcode",
@@ -647,19 +648,40 @@ def _layout_app(value: str) -> str:
 
 def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     names: list[str] = []
-    for key in ("left", "right", "first", "second", "top", "bottom"):
+    for key in (
+        "left",
+        "middle",
+        "right",
+        "first",
+        "second",
+        "third",
+        "top",
+        "bottom",
+    ):
         value = slots.get(key)
         if isinstance(value, str):
             names.append(_layout_app(value))
     slots["apps"] = names
     normalized = normalize_intent_text(raw)
-    if len(names) == 2 and ("上面" in normalized or "下面" in normalized):
+    if len(names) == 3:
+        slots["layout"] = "three_columns"
+    elif len(names) == 2 and ("上面" in normalized or "下面" in normalized):
         slots["layout"] = "stacked"
     elif len(names) == 2:
         slots["layout"] = "side_by_side"
     else:
         slots["layout"] = "grid"
     return slots
+
+
+def _is_valid_three_app_layout(slots: dict[str, object], raw: str) -> bool:
+    apps = slots.get("apps")
+    return (
+        slots.get("layout") == "three_columns"
+        and isinstance(apps, list)
+        and len(apps) == 3
+        and len({str(app).casefold() for app in apps}) == 3
+    )
 
 
 def _tab_direction(value: str) -> str:
@@ -1490,6 +1512,31 @@ RULES: list[RuleSpec] = [
             **slots,
             "target": "next" if normalize_intent_text(raw) == "movetoseconddisplay" else slots["target"],
         },
+    ),
+    RuleSpec(
+        "A028",
+        "window.layout_multi",
+        257,
+        r"^左边放(?P<left>.+?)[，,](?:中间|中)放(?P<middle>.+?)"
+        r"[，,](?:右边|右)放(?P<right>.+?)(?:三栏|三列|从左到右)?(?:平铺)?$"
+        r"|^(?P<first>.+?)[，,、](?P<second>.+?)和(?P<third>.+?)"
+        r"(?:从左到右)?(?:三栏|三列)?平铺$"
+        r"|^(?:把)?(?P<first_comma>.+?)[、,](?P<second_comma>.+?)"
+        r"[、,](?P<third_comma>.+?)(?:三栏|三列)平铺$",
+        source="Top50补充",
+        slots=(
+            _slot("left", "left", str),
+            _slot("middle", "middle", str),
+            _slot("right", "right", str),
+            _slot("first", "first", str),
+            _slot("second", "second", str),
+            _slot("third", "third", str),
+            _slot("first_comma", "first", str),
+            _slot("second_comma", "second", str),
+            _slot("third_comma", "third", str),
+        ),
+        postprocess=_layout_slots,
+        validate=_is_valid_three_app_layout,
     ),
     RuleSpec(
         "A027",

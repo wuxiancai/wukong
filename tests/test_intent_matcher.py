@@ -214,6 +214,35 @@ class IntentMatcherTest(unittest.TestCase):
                 self.assertEqual(match.slots["layout"], layout)
                 self.assertEqual(match.slots["apps"], apps)
 
+    def test_three_app_layout_requires_three_unique_named_apps(self) -> None:
+        cases = {
+            "左边放Safari，中间放终端，右边放Finder": [
+                "Safari",
+                "Terminal",
+                "Finder",
+            ],
+            "Safari、终端和Finder从左到右三栏平铺": [
+                "Safari",
+                "Terminal",
+                "Finder",
+            ],
+        }
+        for utterance, apps in cases.items():
+            with self.subTest(utterance=utterance):
+                match = intent_matcher.match_intent(utterance)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "window.layout_multi")
+                self.assertEqual(match.slots["layout"], "three_columns")
+                self.assertEqual(match.slots["apps"], apps)
+
+        duplicate = intent_matcher.match_intent(
+            "左边放Safari，中间放终端，右边放Safari"
+        )
+        self.assertIsNotNone(duplicate)
+        assert duplicate is not None
+        self.assertNotEqual(duplicate.slots.get("layout"), "three_columns")
+
     def test_context_guards_block_matching(self) -> None:
         for context in (
             {"screen_locked": True},

@@ -1179,6 +1179,7 @@ func visibleFrame(containing point: CGPoint) -> CGRect {
 func targetRect(position: String, in frame: CGRect) -> CGRect {
     let halfWidth = floor(frame.width / 2)
     let halfHeight = floor(frame.height / 2)
+    let thirdWidth = floor(frame.width / 3)
     switch position {
     case "left":
         return CGRect(x: frame.minX, y: frame.minY, width: halfWidth, height: frame.height)
@@ -1198,6 +1199,27 @@ func targetRect(position: String, in frame: CGRect) -> CGRect {
         )
     case "bottom":
         return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: halfHeight)
+    case "left_third":
+        return CGRect(
+            x: frame.minX,
+            y: frame.minY,
+            width: thirdWidth,
+            height: frame.height
+        )
+    case "middle_third":
+        return CGRect(
+            x: frame.minX + thirdWidth,
+            y: frame.minY,
+            width: thirdWidth,
+            height: frame.height
+        )
+    case "right_third":
+        return CGRect(
+            x: frame.minX + thirdWidth * 2,
+            y: frame.minY,
+            width: frame.width - thirdWidth * 2,
+            height: frame.height
+        )
     case "tl":
         return CGRect(
             x: frame.minX,
