@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 00:40:03（Asia/Shanghai）
+最后更新：2026-12-09 00:43:00（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T143 已完成 T142 后的本机 ZIP 刷新；下一候选为无需真人现场验证的独立能力切片。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T144 已完成输入设备精确选择与默认回退；下一候选为刷新 T144 后的本机 ZIP。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T138 最终 `make test` 通过，Python 530 项、971 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T138 代码重建并通过 `scripts/verify_macos_app.sh`；本机 ZIP 留到批次收口刷新。
+- 最近完整回归：T144 最终 `make test` 通过，Python 539 项、973 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由 T144 代码重建并通过 `scripts/verify_macos_app.sh`；T143 ZIP 已早于 T144，留到下一批次收口刷新。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
@@ -24,13 +24,14 @@
 - T138 检查点：[验收摘要](../evidence/T138/acceptance-summary.md)。别名创建短语不再被多动作抢占，目标序列保留大小写并由既有计划执行。
 - T139 检查点：[适配矩阵](APP-ADAPTER-MATRIX.md)。20 个 App 和 C1–C6 已齐全；真实 20×6 验证因 App 未安装和现场条件登记为 `WAITING_USER`。
 - T140 检查点：[验收摘要](../evidence/T140/acceptance-summary.md)。只读探针已发现 5 个运行中 App，完成 C1/C5/C6 观测；没有执行 C2/C3/C4 或菜单点击。
-- T141 检查点：批次 ZIP 刷新流程通过；T143 已用 T142 当前代码替换 T141 旧包。[分发报告](../reports/distribution.md) 当前 ZIP 为 `340c52f0babafa16be740de0a4b11f718389127c26eef615e544e81ab6078282`，包内签名和资源哈希已核验。
+- T143 检查点：[分发报告](../reports/distribution.md)。T142 代码 ZIP `340c52f0babafa16be740de0a4b11f718389127c26eef615e544e81ab6078282` 已通过签名、压缩包和哈希核验；T144 后需再次刷新。
 - T142 检查点：[验收摘要](../evidence/T142/acceptance-summary.md)。`ax-capabilities` 已提供 C2/C3/C4 settable 只读结果；真实写回和菜单点击仍是现场等待项。
+- T144 检查点：[验收摘要](../evidence/T144/acceptance-summary.md)。精确设备名、默认回退、歧义拒绝和终端/App `InputStream(device=...)` 已回归；真实设备矩阵未冒充实测。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T143 已完成；下一任务从剩余缺口选择无需真人验证的独立切片。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T144 已完成；下一任务刷新 T144 后的本机 ZIP。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动

@@ -15,8 +15,10 @@ import main
 
 class FakeInputStream:
     callback = None
+    last_kwargs: dict[str, object] = {}
 
     def __init__(self, **kwargs: object) -> None:
+        FakeInputStream.last_kwargs = dict(kwargs)
         FakeInputStream.callback = kwargs["callback"]
 
     def __enter__(self) -> "FakeInputStream":
@@ -51,7 +53,7 @@ class LongDictationRecordingTest(unittest.TestCase):
                 patch.object(
                     main.sd,
                     "query_devices",
-                    return_value={"name": "测试麦克风"},
+                    return_value={"name": "测试麦克风", "index": 3},
                 ),
                 patch.object(main.sd, "InputStream", FakeInputStream),
                 patch("builtins.input", side_effect=["", ""]),
@@ -60,6 +62,7 @@ class LongDictationRecordingTest(unittest.TestCase):
                 main.record_audio(output)
 
             assert_180_second_wav(self, output)
+            self.assertEqual(FakeInputStream.last_kwargs["device"], 3)
 
     def test_app_recorder_keeps_all_180_seconds_and_last_sample(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -82,6 +85,11 @@ class LongDictationRecordingTest(unittest.TestCase):
                     ),
                 ),
                 patch.object(app_engine.main, "ensure_microphone_available"),
+                patch.object(
+                    app_engine.main.sd,
+                    "query_devices",
+                    return_value={"name": "测试麦克风", "index": 4},
+                ),
                 patch.object(app_engine.main.sd, "InputStream", FakeInputStream),
                 patch.object(app_engine, "microphone_level", return_value=0.0),
                 patch.object(
@@ -94,6 +102,7 @@ class LongDictationRecordingTest(unittest.TestCase):
                 engine._record_audio(output)
 
             assert_180_second_wav(self, output)
+            self.assertEqual(FakeInputStream.last_kwargs["device"], 4)
 
 
 if __name__ == "__main__":

@@ -60,9 +60,28 @@ T140 SP-08 运行中 Top 20 App 只读探针
 T141 刷新 T127–T140 批次后的本机自用 ZIP
 T142 SP-08 AX 可写性只读探测
 T143 刷新 T142 后的本机自用 ZIP
+T144 精确选择输入设备并安全回退到默认设备
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t144"></a>
+
+### T144 精确选择输入设备并安全回退到默认设备 · 修改时间 2026-12-09 00:43:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AUD-04
+- 直接前置：T115。
+- 范围：增加输入设备解析，支持 `DASHENG_INPUT_DEVICE` 精确名称选择；未配置时使用系统默认输入；名称不存在或匹配多个时明确失败，不猜测设备。终端和 App 录音路径复用同一选择函数。
+- 明确不做：不热切换正在使用的录音流、不读取设备私有信息、不枚举或终止占用进程、不改变麦克风忙碌检查和安全输入暂停。
+- 产品裁决：不适用；设备名配置是安全的机制子集，真实设备矩阵留在 `WAITING_USER`。
+- 写入路径：`audio_input.py`、`main.py`、`app_engine.py`、`tests/test_audio_input.py`、`tests/test_long_dictation.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：精确名称、默认设备、无匹配/多匹配拒绝、终端与 App InputStream 参数回归、完整 `make test`。
+- 验证结果：未配置时走系统默认输入；`DASHENG_INPUT_DEVICE` 精确名称唯一匹配后把设备索引传给终端和 App 的 `InputStream`；无匹配或多匹配明确失败，不自动猜测。
+- 自动回归：定向 `6 passed, 2 subtests passed`；完整 `make test` 通过 Python 539 项、973 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T144/acceptance-summary.md)。
+- 未冒充实测：未切换真实 USB/蓝牙设备，也未模拟录音中拔插；现场设备矩阵继续留在 `WAITING_USER`。
+- Tag：`task-t144-input-device-selection`。
+- 完成时间：2026-12-09 00:43:00（Asia/Shanghai）。
 
 <a id="t143"></a>
 

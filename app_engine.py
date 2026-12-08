@@ -687,12 +687,17 @@ class HeadlessEngine:
                 )
                 last_audio_level_emit[0] = now
 
-        with main.sd.InputStream(
-            samplerate=main.SAMPLE_RATE,
-            channels=main.CHANNELS,
-            dtype="int16",
-            callback=callback,
-        ):
+        device = main.resolve_input_device(query_devices=main.sd.query_devices)
+        stream_options = {
+            "samplerate": main.SAMPLE_RATE,
+            "channels": main.CHANNELS,
+            "dtype": "int16",
+            "callback": callback,
+        }
+        if device.index is not None:
+            stream_options["device"] = device.index
+
+        with main.sd.InputStream(**stream_options):
             next_safety_check = time.monotonic() + 0.25
             while self.running:
                 if time.monotonic() >= next_safety_check:

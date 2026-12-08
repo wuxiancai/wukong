@@ -19,6 +19,7 @@ from alias_store import (
     import_alias_config,
     resolve_alias,
 )
+from audio_input import resolve_input_device
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -369,17 +370,23 @@ def record_audio(output_path: Path) -> Path:
             print(f"录音状态提示：{status}")
         audio_chunks.put(indata.copy())
 
-    device_name = sd.query_devices(kind="input")["name"]
-    print(f"输入设备：{device_name}")
+    device = resolve_input_device(query_devices=sd.query_devices)
+    print(f"输入设备：{device.name}")
     print("准备好了吗？按 Enter 开始录音...")
     input()
     print("正在录音。再按一次 Enter 结束...")
 
+    stream_options = {
+        "samplerate": SAMPLE_RATE,
+        "channels": CHANNELS,
+        "dtype": "int16",
+        "callback": callback,
+    }
+    if device.index is not None:
+        stream_options["device"] = device.index
+
     with sd.InputStream(
-        samplerate=SAMPLE_RATE,
-        channels=CHANNELS,
-        dtype="int16",
-        callback=callback,
+        **stream_options,
     ):
         input()
 
