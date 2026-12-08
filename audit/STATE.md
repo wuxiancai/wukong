@@ -1,9 +1,9 @@
 # 当前审计状态
 
-- 已完成：T134–T152，包括安全废纸篓、三 App 布局、别名配置、Top 20 矩阵、只读 AX 探针、输入设备名称/索引选择、亮度 Shortcut 适配器和最新本机 ZIP。
-- 最近验证：Python 548 项、976 子用例；Swift 37 项；T152 ZIP 的签名、SHA、执行文件和 HUD 哈希均通过。
-- 已提交：T139 `task-t139-top20-app-matrix`；T140 `task-t140-sp08-readonly-probe`；T142 `task-t142-ax-capability-probe`；T144 `task-t144-input-device-selection`；T146 `task-t146-input-device-list`；T149 `task-t149-input-device-index`；T151 `task-t151-brightness-shortcut`；T141/T143/T145/T147/T150/T152 包刷新。
-- 待办：真实亮度 Shortcut、Top 20 真实 C2/C3/C4/C5、输入设备矩阵、T135 Automation 授权已登记 `WAITING_USER`；T111、外部干净 Mac、F-00–F-36/NFR/S 签字仍留正式发布阶段。
-- 阻塞/排除：T92 公开锁屏信号 unknown 继续 blocked；T105 按决定 excluded。
-- 下一步：当前无就绪独立切片，等待 `WAITING_USER` 的真实亮度 Shortcut、真实设备、授权、供应商材料和冻结签字；Goal 保持 active。
-- 未查范围：真实设备组合、完整 Top 20 AX 写回、干净 Mac、供应商合同/区域、六方签字。
+- 已修：T153/T156 系统 Shortcut；T159 四 App 2×2；T162 多说法别名；T164 标签页序号/标题。
+- 验证：Python 577/1021、Swift 37；T164 App 构建签名通过；T166 ZIP `11c9fb22…a87296` 全链路核验通过。
+- 已提交：T153/T155/T156/T158/T159/T161/T162/T163/T164/T166，均有本地 commit 和 annotated tag。
+- 待办：T148/T154/T157/T160/T165 现场验收；Top 20 AX、输入设备、T135 授权、T111、外部 Mac、冻结签字。
+- 阻塞/排除：T35 流式门槛 blocked；T92 锁屏信号 unknown blocked；T105 按决定 excluded。
+- 下一步：当前无 ready 自动切片；通用 AX 兜底等剩余方向需先界定产品行为与安全边界。
+- 未查范围：真实设备/浏览器矩阵、供应商合同区域、干净 Mac、NFR/S 与六方签字。
