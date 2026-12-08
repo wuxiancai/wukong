@@ -495,6 +495,32 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with(outcome.message)
 
+    def test_tab_manage_uses_safe_tab_route_not_llm(self) -> None:
+        outcome = main.TabOutcome(True, "已新建标签页")
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="新建标签页"),
+            patch.object(
+                main,
+                "handle_tab_command",
+                return_value=outcome,
+            ) as tab_command,
+            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        tab_command.assert_called_once()
+        accessibility.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with(outcome.message)
+
     def test_text_delete_outside_dictation_mode_uses_current_ax_context(self) -> None:
         state = main.SessionState()
         self.permission_command.return_value = main.PermissionCommandResult(

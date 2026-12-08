@@ -98,6 +98,7 @@ from text_rewriting import (
     undo_text_rewrite,
 )
 from window_layout import LayoutOutcome, layout_running_apps
+from tab_control import TabOutcome, handle_tab_command
 from asr_normalize import (
     CommandCorrection,
     build_asr_prompt_hints,
@@ -1261,6 +1262,20 @@ def run_voice_turn(state: SessionState) -> bool:
             outcome.message,
             state,
             speaking_label="正在朗读窗口布局结果...",
+            remember=False,
+        )
+        return True
+
+    if (
+        intent_match is not None
+        and intent_match.intent in {"tab.manage", "tab.navigate"}
+    ):
+        print("命中标签页安全子集")
+        outcome = handle_tab_command(intent_match)
+        respond(
+            outcome.message,
+            state,
+            speaking_label="正在朗读标签页操作结果...",
             remember=False,
         )
         return True

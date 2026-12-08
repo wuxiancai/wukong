@@ -679,6 +679,19 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner.calls,
         )
 
+    def test_menu_titles_reads_current_app_menu_paths(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "pid": 42,
+            "titles": ["File/New Tab", "Window/Next Tab"],
+        }
+
+        titles = permissions.list_menu_titles(pid=42, runner=runner)
+
+        self.assertEqual(titles, ("File/New Tab", "Window/Next Tab"))
+        runner.run.assert_called_once_with(["ax-menu-titles", "--pid", "42"])
+
     def test_unsafe_menu_is_degraded(self) -> None:
         runner = FakeRunner(
             error={

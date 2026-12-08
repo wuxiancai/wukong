@@ -513,6 +513,25 @@ def invoke_menu(
     runner.run(arguments)
 
 
+def list_menu_titles(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> tuple[str, ...]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-menu-titles"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    result = runner.run(arguments)
+    titles = result.get("titles")
+    if (
+        not isinstance(titles, list)
+        or not all(isinstance(title, str) for title in titles)
+    ):
+        raise RuntimeError("读取菜单标题失败")
+    return tuple(titles)
+
+
 def automation_status(
     app_path: Path,
     *,

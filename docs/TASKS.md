@@ -49,9 +49,28 @@ T129 对齐冻结版缺口盘点与唯一任务台账
 T130 普通口述写入的 AX 上下文安全加固（T123 + T125 + T126）
 T131 两个已运行 App 的安全窗口布局（T38/T39）
 T132 多步计划中的双 App 打开与布局（T131）
+T133 Safari/Chrome/Terminal 标签页安全子集
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t133"></a>
+
+### T133 实现 Safari/Chrome/Terminal 标签页安全子集 · 修改时间 2026-12-08 23:53:09（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04
+- 范围：当前前台为 Safari、Google Chrome 或 Terminal 时，读取真实 AX 菜单标题，只对唯一匹配的“新建/关闭/恢复标签页”和“下一个/上一个标签页”菜单项执行。
+- 明确不做：不支持关闭其他标签页、按序号/标题跳转、其他浏览器或编辑器；菜单项缺失、匹配不唯一或 App 不在支持清单时明确提示；不猜测坐标、不注入快捷键、不改 R2/R3。
+- 直接前置：T38。
+- 写入路径：`tab_control.py`、`permissions.py`、`main.py`、`intent_matcher.py`、`tests/test_tab_control.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`reports/coverage.md`、`evidence/T133/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：标签页菜单选择/失败停止回归、主链路路由、`make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：支持三个前台 App 的 new/close/reopen/next/prev 标签页动作；从真实 AX 菜单标题中只选择唯一匹配项。未适配 App、关闭其他标签、按序号/标题跳转、缺失或多候选菜单均不执行。
+- 自动回归：定向 `7 passed, 7 subtests passed`；完整 `make test` 通过 Python 510 项、962 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T133/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- 未冒充实测：本轮未新增真实标签页菜单操作；动态菜单选择和失败停止由自动回归覆盖，底层 AX 菜单遍历/调用复用 T38。
+- Tag：`task-t133-safe-tab-control`。
+- 完成时间：2026-12-08 23:53:09（Asia/Shanghai）。
 
 <a id="t132"></a>
 

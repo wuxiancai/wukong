@@ -1,6 +1,6 @@
 # Top 50 意图覆盖报告
 
-生成时间：2026-12-08 23:43:04 +0800（Asia/Shanghai）
+生成时间：2026-12-08 23:51:15 +0800（Asia/Shanghai）
 
 ## 范围
 
@@ -57,8 +57,8 @@
 | 25 | L3 | `window.size` | 窗口大小 | COMPLETE | 仅识别，不执行 | R047-R048 | 5 | 2 | 6 | 8 |
 | 26 | L3 | `window.move_display` | 跨屏移动 | COMPLETE | 仅识别，不执行 | R049 | 5 | 2 | 6 | 8 |
 | 27 | L3 | `window.layout_multi` | 多应用布局 | COMPLETE | 部分执行已接入 | Top50 补充 | 5 | 2 | 6 | 8 |
-| 28 | L3 | `tab.manage` | 标签页管理 | COMPLETE | 仅识别，不执行 | R050-R053 | 5 | 2 | 6 | 8 |
-| 29 | L3 | `tab.navigate` | 标签页切换 | COMPLETE | 仅识别，不执行 | R054-R055 | 5 | 2 | 6 | 8 |
+| 28 | L3 | `tab.manage` | 标签页管理 | COMPLETE | 部分执行已接入 | R050-R053 | 5 | 2 | 6 | 8 |
+| 29 | L3 | `tab.navigate` | 标签页切换 | COMPLETE | 部分执行已接入 | R054-R055 | 5 | 2 | 6 | 8 |
 | 30 | L3 | `app.menu_invoke` | 菜单调用 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
 | 31 | L3 | `browser.search` | 浏览器搜索 | COMPLETE | 仅识别，不执行 | R059,Top50 补充 | 5 | 2 | 6 | 8 |
 | 32 | L3 | `window.hide_others` | 隐藏窗口 | COMPLETE | 仅识别，不执行 | R056-R058 | 5 | 2 | 6 | 8 |
