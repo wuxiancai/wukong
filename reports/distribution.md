@@ -1,6 +1,6 @@
 # DaSheng 本机自用分发报告
 
-最后更新：2026-12-09 03:26:38（Asia/Shanghai）
+最后更新：2026-12-09 03:34:04（Asia/Shanghai）
 
 ## 产品决定
 
@@ -33,10 +33,10 @@ DaSheng-local/
 当前 SHA-256：
 
 ```text
-d06d09c7d153c752fb408b341ce5013b3155c434a1d9514ecad4a820dccbdc87
+ef91d9994c056d6ed692076dc68511c50c57a285893dad8628a43f6d8cfa9e00
 ```
 
-包大小 `464,135,375` 字节，约 442 MiB。SHA 清单：`.build/local-dist/DaSheng-local.zip.sha256`。App 可执行文件 SHA-256：`3d791be00379d7ffc5ef34368c774f7d99156a10245b523db26217deaca5905b`。App Bundle SHA-256：`bf9cc5f72d6fe28494abd2ea916b0b7013ce0b4fda9b6294b0d82600eded6590`。
+包大小 `464,136,821` 字节，约 442 MiB。SHA 清单：`.build/local-dist/DaSheng-local.zip.sha256`。App 可执行文件 SHA-256：`746398849d32f6d4b1ea8117edf417c1fa3b67ac11682e6ef993b6988ec7b06f`。App 内容清单 SHA-256：`57455fe5e73058f4dd214f70c7d69a249e29480ea3aa2630e204eb5f6a03ef13`。
 
 ## 构建与验证
 
@@ -56,9 +56,9 @@ make package-local
 - ZIP 内 App 签名仍有效。
 - `unzip -t` 检查压缩包内容无错误。
 - ZIP 包含 ASCII 文件名的 `INSTALL.md`。
-- ZIP 内 `Contents/Resources/HUDOrbSettings.json` 与仓库第 2 预设配置 SHA-256 一致，均为 `b8b225b8aeee07be1e20d98dca8e1853ff58575fea77bf9e2f8bc516c05528ac`。
+- ZIP 内 `Contents/Resources/HUDOrbSettings.json` 与仓库第 2 预设配置 SHA-256 一致，均为 `b8b225b8aeee07be1e20d98dca8e1853ff58575fea77bf9e2f8bc516c05528ac`；HUD 页面 SHA-256 为 `f87efe0204dd639e7c8a290e50206e4c52a013495527bf28edc75968849e1bbe`。
 - 当前构建环境：MacBookAir10,1、arm64、macOS 26.5.1（25F80）。
-- 本次复核：2026-12-09 03:26:38（Asia/Shanghai）从 T201 当前 App 重建 ZIP；ZIP 解包后的 App `codesign --verify --deep --strict` 和 `plutil -lint` 通过，`unzip -t` 报告无压缩错误，`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256` 返回 `OK`；ZIP 内外执行文件、HUD 资源和 App 内容清单 SHA-256 一致。
+- 本次复核：2026-12-09 03:34:04（Asia/Shanghai）从 T203 当前 App 重建 ZIP；ZIP 解包后的 App `codesign --verify --deep --strict` 和 `plutil -lint` 通过，`unzip -t` 报告无压缩错误，`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256` 返回 `OK`；ZIP 内外 159 个文件与 4 个符号链接组成的内容清单一致，执行文件和 HUD 资源 SHA-256 一致。
 - 临时 `previous` 快照已按批次保留最近一版用于回滚，更早的自动快照已清理以释放磁盘；历史任务校验值仍以 `docs/TASKS.md` 为准。
 - T90/T91/T93 的现场验收证据分别记录在 `docs/TASKS.md`；包核验本身仍不等于所有真机安全场景已通过。
 

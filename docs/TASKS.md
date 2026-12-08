@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T204 刷新 T203 后的本机自用 ZIP
 T203 朗读、会话控制与撤销动作审计
 T202 刷新 T201 后的本机自用 ZIP
 T201 文本改写与撤销动作审计
@@ -123,6 +124,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t204"></a>
+
+### T204 刷新 T203 后的本机自用 ZIP · 修改时间 2026-12-09 03:34:04（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T203 审计改动后的本机分发产物刷新）。
+- 直接前置：T203、T202。
+- 范围：从 T203 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件、HUD 资源和 App 内容清单。
+- 明确不做：不改变产品代码、审计 schema、朗读/会话/停止行为、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、`plutil -lint`、执行文件/HUD/App 内容清单哈希。
+- 验证结果：从 T203 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App 严格签名与 `plutil -lint` 通过；ZIP 内外 App 内容清单、执行文件和仓库/包内 HUD 资源 SHA-256 一致。
+- 当前产物：大小 `464,136,821` 字节，ZIP SHA-256 `ef91d9994c056d6ed692076dc68511c50c57a285893dad8628a43f6d8cfa9e00`；App 内容清单 SHA-256 `57455fe5e73058f4dd214f70c7d69a249e29480ea3aa2630e204eb5f6a03ef13`；执行文件 SHA-256 `746398849d32f6d4b1ea8117edf417c1fa3b67ac11682e6ef993b6988ec7b06f`。
+- Tag：`task-t204-refresh-t203-package`。
+- 完成时间：2026-12-09 03:34:04（Asia/Shanghai）。
 
 <a id="t203"></a>
 
