@@ -358,7 +358,7 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
-    func testGlobalEscapeOnlyCapturedDuringActiveOrPendingStates() {
+    func testGlobalEscapeUsesSafeStateMatrix() {
         XCTAssertTrue(
             GlobalHotKeyMonitor.requiresGlobalEscape(
                 status: .listening,
@@ -381,6 +381,18 @@ final class ProtocolTests: XCTestCase {
             GlobalHotKeyMonitor.requiresGlobalEscape(
                 status: .idle,
                 hasPendingConfirmation: true
+            )
+        )
+        XCTAssertTrue(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .error,
+                hasPendingConfirmation: false
+            )
+        )
+        XCTAssertTrue(
+            GlobalHotKeyMonitor.requiresGlobalEscape(
+                status: .permissionNeeded,
+                hasPendingConfirmation: false
             )
         )
         XCTAssertFalse(

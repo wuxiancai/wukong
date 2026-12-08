@@ -209,6 +209,10 @@ T182 在 Application Support 的本机统计文件中记录滚动 7 天上云请
 
 T185 修复待确认卡片存在时按 Esc 的中止闭环：Python 先清除待确认会话并发出 `confirmation_cancelled`、`action_finished(cancelled)` 和 R2/R3 取消审计，执行器不调用；Swift 同时取消确认计时任务、移除确认卡片，并把 pending/waiting 步骤标为 cancelled。该修复不改变 R2/R3 判定、确认来源白名单、超时配置或“停”只中断播报的既有语义；冻结延迟阈值和完整状态矩阵仍待 `F-13`。
 
+## 40. FR-STATE-02 安全状态矩阵
+
+T187 将全局 Esc 的安全范围扩展到 `error` 和 `permission_needed`，并继续覆盖 listening、thinking、speaking 与任何待确认状态。`idle` 不抢占 Esc；`paused` 代表锁屏或安全输入触发的 fail-closed 暂停，不允许按 Esc 解除。该实现不改变现有中止命令、`F-13` 延迟值或真实现场测量要求。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

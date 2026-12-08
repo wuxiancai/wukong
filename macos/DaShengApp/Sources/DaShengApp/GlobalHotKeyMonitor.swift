@@ -44,9 +44,12 @@ final class GlobalHotKeyMonitor {
         if hasPendingConfirmation {
             return true
         }
-        return status == .listening
-            || status == .thinking
-            || status == .speaking
+        switch status {
+        case .listening, .thinking, .speaking, .error, .permissionNeeded:
+            return true
+        case .idle, .paused:
+            return false
+        }
     }
 
     func start() {

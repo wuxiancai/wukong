@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T187 错误态与权限态 Esc 返回空闲
 T186 刷新 T185 后的本机自用 ZIP
 T185 Esc 取消待确认动作与倒计时
 T184 刷新 T182 后的本机自用 ZIP
@@ -106,6 +107,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t187"></a>
+
+### T187 错误态与权限态 Esc 返回空闲 · 修改时间 2026-12-09 02:47:42（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-STATE-02。
+- 直接前置：T186、T113、T185。
+- 范围：在 `error` 和 `permission_needed` 状态注册无修饰 Esc，发送现有中止命令并回到空闲；保留 `paused` 状态不捕获 Esc 的 fail-closed 例外。
+- 明确不做：不让 Esc 解除锁屏/安全输入暂停，不改变活动态、待确认取消、风险确认、音频或超时语义，不补写 `F-13` 延迟值。
+- 产品裁决：采用安全状态矩阵推荐项；`paused` 的安全例外优先于“任意状态”文字要求。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/GlobalHotKeyMonitor.swift`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`evidence/T187/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：状态矩阵定向测试、完整 `make test`、App 构建与签名核验。
+- 验证结果：`listening`、`thinking`、`speaking`、`error`、`permission_needed` 或任何待确认状态均注册 Esc；`idle` 与安全暂停 `paused` 不占用 Esc。Esc 继续复用现有 abort 命令，不新增绕过。
+- 自动回归：`testGlobalEscapeUsesSafeStateMatrix` 先失败后通过；完整 `make test` 通过 Python 597 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T187/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T187 代码重建。
+- 未改变边界：不解除锁屏/安全输入暂停，不修改 `F-13`、R2/R3 或待确认超时。
+- Tag：完成后创建 `task-t187-escape-error-permission-states`。
+- 完成时间：2026-12-09 02:47:42（Asia/Shanghai）。
 
 <a id="t186"></a>
 
