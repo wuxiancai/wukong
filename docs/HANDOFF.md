@@ -1,10 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 02:39:09（Asia/Shanghai）
+最后更新：2026-12-09 02:39:56（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T182 已完成本地隐私仪表盘机制、完整回归和 App 构建；设置页视觉与真实清理交互需登记 T183 `WAITING_USER`。T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T182 已完成本地隐私仪表盘机制、完整回归和 App 构建；T183 设置页视觉与真实清理交互已登记 `WAITING_USER`。下一步刷新 T182 后的本机 ZIP；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T182 最终 `make test` 通过，Python 596 项、1033 个子用例，Swift 44 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已由 T182 代码重建并通过 `scripts/verify_macos_app.sh`；当前 T181 ZIP 仍对应 T180 代码，需在后续包任务刷新。
@@ -60,6 +60,7 @@
 - T180 检查点：[验收摘要](../evidence/T180/acceptance-summary.md)。历史保留已支持 `1–365` 天、默认 7 天、范围限制、持久化、旧值迁移和不保存语义；`F-25` 仍未冻结。
 - T181 检查点：[分发报告](../reports/distribution.md)。T180 代码 ZIP SHA-256 `01da1dac00d1ddb60e124cc7a54af3e6a168b57d82a96c59648a2d972436db70`，包内签名、内容清单和哈希已核验。
 - T182 检查点：[验收摘要](../evidence/T182/acceptance-summary.md)。本地统计只保存滚动 7 天时间戳与四类固定类别，设置页显示上云计数、数据类型和历史/统计占用；Computer Use 超时，视觉和真实清理仍待 T183。
+- T183 等待项：[现场验收提示](acceptance-prompts/T183-privacy-dashboard.md)。需本人在 App 设置中核对隐私区、统计刷新和“取消/确认”清理结果。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。

@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T183 本地隐私仪表盘现场验收
 T182 本地隐私仪表盘与一键清理
 T181 刷新 T180 后的本机自用 ZIP
 T180 可配置转写历史保留天数
@@ -102,6 +103,20 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t183"></a>
+
+### T183 本地隐私仪表盘现场验收 · 修改时间 2026-12-09 02:39:56（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-PRIV-07。
+- 直接前置：T182。
+- 范围：由产品负责人在 App 设置页确认隐私区文字完整、近 7 天上云计数和数据类型显示正确、本地历史与统计占用可见，以及清理确认只删除历史转写与上云统计。
+- 明确不做：不要求查看或提供任何问答正文；不把 Computer Use 超时、自动测试或构建成功当作现场通过；不改动其他设置或风险审计。
+- 产品裁决：按默认规则采用推荐验收步骤；只有本人可见的 App 视觉和真实清理结果需要确认。
+- 写入路径：`docs/acceptance-prompts/T183-privacy-dashboard.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：打开设置，观察隐私区；点“刷新统计”；点“清空本机隐私数据”，先在确认框取消一次，再确认一次并观察历史与统计归零。
+- Tag：现场通过后创建 `task-t183-privacy-dashboard-field-acceptance`；未完成前不创建。
 
 <a id="t182"></a>
 
