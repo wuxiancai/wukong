@@ -68,9 +68,27 @@ T148 屏幕亮度公开 API 可行性核对
 T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
+T152 刷新 T151 后的本机自用 ZIP
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t152"></a>
+
+### T152 刷新 T151 后的本机自用 ZIP · 修改时间 2026-12-09 01:13:04（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T151 亮度适配器后的本机分发产物刷新）
+- 直接前置：T151、T150。
+- 范围：从 T151 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变功能、不公证、不使用 T150 旧包。
+- 产品裁决：不适用；沿用方案 B。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD 哈希。
+- 验证结果：从 T151 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件和 HUD 资源哈希一致。
+- 当前产物：大小 `464,082,259` 字节，ZIP SHA-256 `f94f52e09ff7a56c351eaca1de9b93573bd94f494ab3b690541060fd5d3a5e6f`；App Bundle SHA-256 `f82bedcf9ec14b44b906b5ae85bf48a5d8cdbdfbf3a27d6572174d51c2ff3aa9`；执行文件 SHA-256 `5f27504a550ca565343a1d32f3576d4e857e7c3b3fa5e2c8fb5c31dfc1039d8d`。
+- Tag：`task-t152-refresh-t151-package`。
+- 完成时间：2026-12-09 01:13:04（Asia/Shanghai）。
 
 <a id="t151"></a>
 
