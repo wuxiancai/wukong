@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T168 连续云端问答失败引导与本地降级
 T167 同步当前开发边界与审计状态
 T166 刷新 T164 后的本机自用 ZIP
 T165 真实 App 标签页序号/标题验收
@@ -87,6 +88,26 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t168"></a>
+
+### T168 连续云端问答失败引导与本地降级 · 修改时间 2026-12-09 01:53:36（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接编号（冻结版 §8 网络断开、云端服务与连续失败降级）。
+- 直接前置：T167、T101、T112。
+- 范围：普通云端问答连续失败时保留本地快路径，按可配置次数给出检查网络/云端接口或稍后重试的明确引导；成功回复清零。
+- 明确不做：不引入本地自由问答模型、不自动重试付费请求、不改变 5 秒超时和 30 秒熔断逻辑、不把临时默认次数写成冻结参数。
+- 产品裁决：采用推荐方案，以 `DASHENG_LLM_FAILURE_GUIDANCE_THRESHOLD` 可配置、默认 3 次并标记临时值，不弹窗追加裁决。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T168/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：连续失败不退出、阈值后显示引导、成功清零、本地快路径继续可用、完整 `make test`。
+- 验证结果：普通云端问答 `RuntimeError` 在会话内转为降级提示；连续计数达到 `DASHENG_LLM_FAILURE_GUIDANCE_THRESHOLD` 后给出检查网络、云端设置或服务状态的引导。成功回复清零；本地系统状态快路径在失败计数存在时仍正常执行。
+- 自动回归：`tests/test_pipeline.py` 通过 `101 passed, 13 subtests passed`；完整 `make test` 通过 Python 580 项、1021 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T168/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T168 代码重建。
+- 未冒充冻结参数：默认 3 次是可配置临时值，不回填 `F-27`，不宣称冻结版连续失败门槛已确认。
+- Tag：`task-t168-failure-guidance`。
+- 完成时间：2026-12-09 01:53:36（Asia/Shanghai）。
+- Tag：完成后创建 `task-t168-failure-guidance`。
 
 <a id="t167"></a>
 

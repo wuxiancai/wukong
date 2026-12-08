@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import tempfile
 import unittest
 import wave
@@ -1104,6 +1105,71 @@ class PipelineTest(unittest.TestCase):
         rendered = output.getvalue()
         self.assertIn("命中意图识别：window.move_display", rendered)
         self.assertNotIn("进入 LLM 聊天", rendered)
+
+    def test_consecutive_llm_failures_are_guided_without_exiting(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.dict(
+                os.environ,
+                {"DASHENG_LLM_FAILURE_GUIDANCE_THRESHOLD": "2"},
+                clear=False,
+            ),
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=["第一个问题", "第二个问题"],
+            ),
+            patch.object(
+                main,
+                "chat_completion",
+                side_effect=RuntimeError("offline"),
+            ),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(main.run_voice_turn(state))
+                self.assertTrue(main.run_voice_turn(state))
+
+        self.assertEqual(state.consecutive_llm_failures, 2)
+        self.assertEqual(speak.call_count, 2)
+        self.assertIn("云端问答暂不可用", speak.call_args_list[0].args[0])
+        self.assertIn("连续 2 次", speak.call_args_list[1].args[0])
+        self.assertIn("本地命令仍可使用", speak.call_args_list[1].args[0])
+
+    def test_successful_llm_reply_resets_failure_count(self) -> None:
+        state = main.SessionState(consecutive_llm_failures=2)
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="你好"),
+            patch.object(main, "chat_completion", return_value="你好，有什么可以帮你？") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        chat.assert_called_once_with("你好")
+        self.assertEqual(state.consecutive_llm_failures, 0)
+        speak.assert_called_once_with("你好，有什么可以帮你？")
+
+    def test_local_fast_path_remains_available_after_llm_failure(self) -> None:
+        state = main.SessionState(consecutive_llm_failures=3)
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="现在几点"),
+            patch.object(
+                main,
+                "handle_status_query",
+                return_value="现在是 10:00",
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(main.run_voice_turn(state))
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("现在是 10:00")
 
     def test_appearance_command_executes_without_llm(self) -> None:
         with (

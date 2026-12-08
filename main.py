@@ -190,6 +190,10 @@ DICTATION_PARAGRAPH_SENTENCES_ENV = (
     "DASHENG_DICTATION_PARAGRAPH_SENTENCES"
 )
 DICTATION_PARAGRAPH_SENTENCES_DEFAULT = 3
+LLM_FAILURE_GUIDANCE_THRESHOLD_ENV = (
+    "DASHENG_LLM_FAILURE_GUIDANCE_THRESHOLD"
+)
+LLM_FAILURE_GUIDANCE_THRESHOLD_DEFAULT = 3
 
 
 @dataclass(frozen=True)
@@ -262,6 +266,18 @@ class SessionState:
     last_insertion: TextInsertion | None = None
     last_rewrite: TextRewriteSnapshot | None = None
     dictation_mode: bool = False
+    consecutive_llm_failures: int = 0
+
+
+def llm_failure_guidance_threshold() -> int:
+    raw_value = os.getenv(LLM_FAILURE_GUIDANCE_THRESHOLD_ENV, "").strip()
+    if not raw_value:
+        return LLM_FAILURE_GUIDANCE_THRESHOLD_DEFAULT
+    try:
+        value = int(raw_value)
+    except ValueError:
+        return LLM_FAILURE_GUIDANCE_THRESHOLD_DEFAULT
+    return value if value >= 1 else LLM_FAILURE_GUIDANCE_THRESHOLD_DEFAULT
 
 
 @dataclass(frozen=True)
@@ -1860,6 +1876,25 @@ def run_voice_turn(state: SessionState) -> bool:
             speaking_label="正在朗读云端问答设置提示...",
         )
         return True
+    except RuntimeError:
+        state.consecutive_llm_failures += 1
+        threshold = llm_failure_guidance_threshold()
+        if state.consecutive_llm_failures >= threshold:
+            message = (
+                f"云端问答连续 {state.consecutive_llm_failures} 次不可用。"
+                "请检查网络、云端问答设置或服务状态后稍后再试；"
+                "本地命令仍可使用。"
+            )
+        else:
+            message = "云端问答暂不可用；本地命令仍可使用"
+        respond(
+            message,
+            state,
+            speaking_label="正在朗读云端问答降级提示...",
+            remember=False,
+        )
+        return True
+    state.consecutive_llm_failures = 0
     respond(reply, state, speaking_label="正在朗读回复...")
     return True
 
