@@ -805,14 +805,20 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
     if "和" in normalized and "左右分屏" in normalized:
         app_part, _ = normalized.split(",", 1)
         apps = app_part.removeprefix("打开").removeprefix("启动").split("和")
+        app_names = [_app_name(app) for app in apps if app]
         app_steps = [
-            {"intent": "app.open", "slots": {"app": _app_name(app)}}
-            for app in apps
-            if app
+            {"intent": "app.open", "slots": {"app": app_name}}
+            for app_name in app_names
         ]
         slots["steps"] = [
             *app_steps,
-            {"intent": "window.layout_multi", "slots": {"layout": "side_by_side"}},
+            {
+                "intent": "window.layout_multi",
+                "slots": {
+                    "layout": "side_by_side",
+                    "apps": app_names,
+                },
+            },
         ]
         slots["_risk"] = "R1"
         return slots

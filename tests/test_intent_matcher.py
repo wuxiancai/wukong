@@ -364,6 +364,13 @@ class IntentMatcherTest(unittest.TestCase):
             [step["slots"].get("app") for step in layout.slots["steps"][:2]],
             ["Terminal", "Visual Studio Code"],
         )
+        self.assertEqual(
+            layout.slots["steps"][2]["slots"],
+            {
+                "layout": "side_by_side",
+                "apps": ["Terminal", "Visual Studio Code"],
+            },
+        )
 
     def test_all_documented_top50_examples_resolve_to_their_intent(self) -> None:
         markdown = TOP50_PATH.read_text(encoding="utf-8")

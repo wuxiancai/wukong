@@ -25,6 +25,7 @@ from permissions import (
     handle_vision_command,
     frontmost_window_info,
 )
+from window_layout import layout_running_apps
 
 
 StepHandler = Callable[[TaskStep, Mapping[str, object]], StepOutcome]
@@ -103,6 +104,7 @@ class ExistingActionExecutor:
             "app.switch": self._app_switch,
             "window.tile": self._accessibility,
             "window.size": self._accessibility,
+            "window.layout_multi": self._window_layout,
             "app.menu_invoke": self._accessibility,
             "text.dictate": self._accessibility,
             "text.read_aloud": self._accessibility,
@@ -251,6 +253,27 @@ class ExistingActionExecutor:
         if step.intent == "text.read_aloud" and isinstance(speech_text, str):
             data["source_text"] = speech_text
         return _permission_outcome(result, success_data=data)
+
+    def _window_layout(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        apps = step.slots.get("apps")
+        layout = step.slots.get("layout")
+        if (
+            not isinstance(apps, list)
+            or not all(isinstance(app, str) for app in apps)
+            or not isinstance(layout, str)
+        ):
+            return StepOutcome.failure("窗口布局步骤参数无效")
+        outcome = layout_running_apps(apps, layout)
+        if not outcome.success:
+            return StepOutcome.failure(outcome.message)
+        return StepOutcome.success(
+            outcome.message,
+            data={"reply": outcome.message, "apps": apps, "layout": layout},
+        )
 
     def _screen_capture(
         self,

@@ -48,9 +48,27 @@ T127 长口述句末分段与 180 秒不截断（T125）
 T129 对齐冻结版缺口盘点与唯一任务台账
 T130 普通口述写入的 AX 上下文安全加固（T123 + T125 + T126）
 T131 两个已运行 App 的安全窗口布局（T38/T39）
+T132 多步计划中的双 App 打开与布局（T131）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t132"></a>
+
+### T132 接入多步计划中的双 App 打开与布局 · 修改时间 2026-12-08 23:48:49（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-AGENT-01
+- 范围：把“打开 A 和 B，左右分屏/上下分屏”解析为两个安全的 `app.open` 步骤和一个携带 App 名与布局方向的 `window.layout_multi` 步骤；编排执行器复用 T131 的安全双 App 布局。
+- 明确不做：不支持未命名窗口或三个以上窗口；不在布局步骤重新启动/切换未知 App；不改变 R2/R3、确认来源、失败停止或单步布局路径。
+- 直接前置：T131。
+- 写入路径：`intent_matcher.py`、`orchestration_actions.py`、`tests/test_intent_matcher.py`、`tests/test_orchestration.py`、`evidence/T132/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：多步槽位、编排执行器、失败停止、主链路回归、`make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：“打开 A 和 B，左右分屏”生成两个 `app.open` 和一个携带 App 名/布局方向的 `window.layout_multi`；编排执行器复用 T131，成功返回布局结果，失败返回可定位错误并停止后续步骤。
+- 自动回归：定向 `3 passed`；完整 `make test` 通过 Python 503 项、955 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T132/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- Tag：`task-t132-multi-action-app-layout`。
+- 完成时间：2026-12-08 23:48:49（Asia/Shanghai）。
 
 <a id="t131"></a>
 

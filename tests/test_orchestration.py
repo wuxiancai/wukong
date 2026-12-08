@@ -953,6 +953,64 @@ class ExecutePlanTest(unittest.TestCase):
 
 
 class ExistingActionExecutorTest(unittest.TestCase):
+    def test_window_layout_step_reuses_safe_two_app_layout(self) -> None:
+        item = TaskStep(
+            index=3,
+            intent="window.layout_multi",
+            slots={
+                "apps": ["Terminal", "Safari"],
+                "layout": "side_by_side",
+            },
+            description="排列 Terminal 和 Safari",
+            risk="R1",
+        )
+        outcome = SimpleNamespace(
+            success=True,
+            message="Terminal 已放到左侧，Safari 已放到右侧",
+        )
+        with patch(
+            "orchestration_actions.layout_running_apps",
+            return_value=outcome,
+        ) as layout:
+            result = ExistingActionExecutor()(item, {})
+
+        layout.assert_called_once_with(
+            ["Terminal", "Safari"],
+            "side_by_side",
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(
+            result.message,
+            "Terminal 已放到左侧，Safari 已放到右侧",
+        )
+
+    def test_window_layout_step_failure_stops_multi_action(self) -> None:
+        item = TaskStep(
+            index=3,
+            intent="window.layout_multi",
+            slots={
+                "apps": ["Terminal", "Safari"],
+                "layout": "side_by_side",
+            },
+            description="排列 Terminal 和 Safari",
+            risk="R1",
+        )
+        outcome = SimpleNamespace(
+            success=False,
+            message="Safari 当前未运行，请先打开",
+        )
+        with patch(
+            "orchestration_actions.layout_running_apps",
+            return_value=outcome,
+        ):
+            result = ExistingActionExecutor()(item, {})
+
+        self.assertFalse(result.ok)
+        self.assertEqual(
+            result.message,
+            "Safari 当前未运行，请先打开",
+        )
+
     def test_lock_step_reports_dispatch_without_claiming_lock_state(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(
