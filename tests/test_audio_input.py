@@ -79,3 +79,37 @@ class AudioInputTest(unittest.TestCase):
 
         self.assertEqual(selection.name, "Environment Mic")
         self.assertEqual(selection.index, 0)
+
+    def test_device_index_selects_input_device_and_checks_name_match(self) -> None:
+        devices = [
+            {"name": "Output Only", "max_input_channels": 0},
+            {"name": "USB Microphone", "max_input_channels": 1},
+        ]
+        with patch.dict("os.environ", {"DASHENG_INPUT_DEVICE_INDEX": "1"}):
+            selection = resolve_input_device(
+                "usb microphone",
+                query_devices=lambda **_: devices,
+            )
+        self.assertEqual(selection.name, "USB Microphone")
+        self.assertEqual(selection.index, 1)
+
+        with patch.dict("os.environ", {"DASHENG_INPUT_DEVICE_INDEX": "1"}):
+            with self.assertRaisesRegex(RuntimeError, "不一致"):
+                resolve_input_device(
+                    "Built-in Microphone",
+                    query_devices=lambda **_: devices,
+                )
+
+    def test_invalid_or_output_device_index_is_rejected(self) -> None:
+        devices = [
+            {"name": "Output Only", "max_input_channels": 0},
+            {"name": "USB Microphone", "max_input_channels": 1},
+        ]
+        for value in ("0", "2", "not-a-number"):
+            with self.subTest(value=value):
+                with patch.dict(
+                    "os.environ",
+                    {"DASHENG_INPUT_DEVICE_INDEX": value},
+                ):
+                    with self.assertRaises(RuntimeError):
+                        resolve_input_device(query_devices=lambda **_: devices)

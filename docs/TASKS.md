@@ -65,9 +65,28 @@ T145 刷新 T144 后的本机自用 ZIP
 T146 输入设备列表 CLI
 T147 刷新 T146 后的本机自用 ZIP
 T148 屏幕亮度公开 API 可行性核对
+T149 输入设备索引配置与冲突拒绝
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t149"></a>
+
+### T149 输入设备索引配置与冲突拒绝 · 修改时间 2026-12-09 01:01:52（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AUD-04
+- 直接前置：T144、T146。
+- 范围：支持 `DASHENG_INPUT_DEVICE_INDEX` 选择 `--list-input-devices` 输出的输入设备索引；索引和名称同时配置时必须一致，否则拒绝；仅允许输入设备。
+- 明确不做：不自动选择设备、不热切换流、不改变默认回退或真实录音矩阵。
+- 产品裁决：不适用；只完善已批准的设备选择机制。
+- 写入路径：`audio_input.py`、`tests/test_audio_input.py`、`README.md`、`evidence/T149/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：索引选择、越界/输出设备拒绝、索引与名称冲突、默认回退、终端/App 录音参数、完整 `make test`。
+- 验证结果：`DASHENG_INPUT_DEVICE_INDEX` 通过原始索引选择输入设备；索引越界、非整数、输出设备和名称冲突均明确拒绝，默认输入路径保持不变。
+- 自动回归：定向 `10 passed, 5 subtests passed`；完整 `make test` 通过 Python 543 项、976 个子用例，Swift 37 项。首次完整回归发现并修复 `WAITING_USER.md` 缺少 T148 标识，复跑通过。证据：[验收摘要](../evidence/T149/acceptance-summary.md)。
+- 未冒充实测：未切换真实设备，也未进行录音中拔插；继续保留在 `WAITING_USER`。
+- Tag：`task-t149-input-device-index`。
+- 完成时间：2026-12-09 01:01:52（Asia/Shanghai）。
 
 <a id="t148"></a>
 

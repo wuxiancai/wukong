@@ -235,6 +235,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 cd /Users/wuxiancai/Documents/ChatGPT/wukong
 .venv/bin/python main.py --list-input-devices
 DASHENG_INPUT_DEVICE="你的设备完整名称" .venv/bin/python main.py
+DASHENG_INPUT_DEVICE_INDEX=1 .venv/bin/python main.py
 ```
 
 列表只读取设备信息，不打开录音流。设备名不存在或出现多个同名输入设备时，程序会明确失败，不会猜测目标设备。

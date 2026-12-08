@@ -4,7 +4,7 @@
 >
 > 上游来源：[macOS语音智能体 PRD 冻结版.md](<macOS语音智能体 PRD 冻结版.md>)
 >
-> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 00:50:00（Asia/Shanghai）。
+> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 01:01:52（Asia/Shanghai）。
 >
 > 编号差异和占位符状态：[PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)。
 
@@ -94,7 +94,7 @@
 |---|---|---|---|
 | `FR-AUD-02` | 音频前端启用 AEC、降噪、AGC；选型见 `⟨F-06⟩` | 主录音链路使用 `sounddevice`，没有系统级 Voice Processing I/O / AEC | 未实现 |
 | `FR-AUD-03` | VAD 方案和静音判定参数见 `⟨F-06⟩` | 当前以用户再次确认或停止录音结束，没有 Silero/WebRTC VAD 和可配置静音判定 | 未实现 |
-| `FR-AUD-04` | 支持内置麦克风、耳机、外接声卡并支持设备切换 | T144 已支持 `DASHENG_INPUT_DEVICE` 精确名称选择、默认回退和歧义拒绝；真实 USB/蓝牙设备矩阵和录音中热切换仍未验收 | 部分实现 / 现场待验证 |
+| `FR-AUD-04` | 支持内置麦克风、耳机、外接声卡并支持设备切换 | T144/T146/T149 已支持精确名称、索引选择、设备列表、默认回退和冲突拒绝；真实 USB/蓝牙设备矩阵和录音中热切换仍未验收 | 部分实现 / 现场待验证 |
 | `FR-AUD-05` | 蓝牙 HFP 模式下正确重采样并提示音质限制 | 没有蓝牙 HFP 独立链路和 UI 提示 | 未实现 |
 | `FR-AUD-06` | Speaking 期间检测有效语音并停止 TTS；延迟见冻结参数 | 真实 TTS 干扰下“停”命中已验收；当前版本接受约 2 秒延迟，200 ms 目标仍未达成并转入后续核心改造 | 当前版本已接受降级 |
 | `FR-AUD-08` | 唤醒词本地运行且 CPU 上限见 `⟨F-21⟩` | 唤醒词不存在 | 未实现 |

@@ -71,6 +71,30 @@ def resolve_input_device(
         import sounddevice as sd
 
         query_devices = sd.query_devices
+    indexed = os.environ.get("DASHENG_INPUT_DEVICE_INDEX")
+    if indexed is not None and indexed.strip():
+        try:
+            index = int(indexed)
+        except ValueError as exc:
+            raise RuntimeError("输入设备索引必须是整数") from exc
+        devices = _entries(query_devices())
+        if index < 0 or index >= len(devices):
+            raise RuntimeError(f"输入设备索引越界：{index}")
+        device = devices[index]
+        channels = device.get("max_input_channels", 1)
+        if (
+            not isinstance(channels, int)
+            or isinstance(channels, bool)
+            or channels < 1
+        ):
+            raise RuntimeError(f"设备不是输入设备：{index}")
+        name = str(device.get("name", "")).strip()
+        if not name:
+            raise RuntimeError(f"输入设备名称无效：{index}")
+        if configured is not None and configured.strip().casefold() != name.casefold():
+            raise RuntimeError("输入设备索引与名称不一致")
+        return InputDeviceSelection(index=index, name=name)
+
     requested = configured
     if requested is None:
         requested = os.environ.get("DASHENG_INPUT_DEVICE")
