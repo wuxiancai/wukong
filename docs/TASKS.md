@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T184 刷新 T182 后的本机自用 ZIP
 T183 本地隐私仪表盘现场验收
 T182 本地隐私仪表盘与一键清理
 T181 刷新 T180 后的本机自用 ZIP
@@ -103,6 +104,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t184"></a>
+
+### T184 刷新 T182 后的本机自用 ZIP · 修改时间 2026-12-09 02:41:11（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T182 隐私仪表盘实现后的本机分发产物刷新）。
+- 直接前置：T182、T181。
+- 范围：从 T182 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件、HUD 资源和 App 内容清单。
+- 明确不做：不改变产品代码、隐私统计口径、签名路线或安装权限边界；T183 现场验收不阻塞本机包刷新。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、`plutil -lint`、执行文件/HUD/App 内容清单哈希。
+- 验证结果：从 T182 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App 严格签名与 `plutil -lint` 通过；ZIP 内外 App 内容清单、执行文件和仓库/包内 HUD 资源 SHA-256 一致。
+- 当前产物：大小 `464,127,873` 字节，ZIP SHA-256 `799a05876743af9bf07f186611e1855cc39f9b0e805d9bfb91d42696e6618486`；App Bundle SHA-256 `fd34a04f72201b705c5d9863ca9e476bce5b71fa35140c0857d4845fea330702`；执行文件 SHA-256 `2286351d00814c721755cd896ca34c8969e59df9d673d07d4cf3c61f1f04673b`。
+- Tag：`task-t184-refresh-t182-package`。
+- 完成时间：2026-12-09 02:41:11（Asia/Shanghai）。
 
 <a id="t183"></a>
 
