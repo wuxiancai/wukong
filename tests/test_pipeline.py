@@ -532,6 +532,44 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with(outcome.message)
 
+    def test_four_app_grid_layout_uses_safe_layout_route_not_llm(self) -> None:
+        state = main.SessionState()
+        outcome = main.LayoutOutcome(
+            True,
+            "Terminal 已放到左上格，Safari 已放到右上格，"
+            "Finder 已放到左下格，Notes 已放到右下格",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="左上放终端，右上放Safari，左下放Finder，右下放备忘录",
+            ),
+            patch.object(
+                main,
+                "layout_running_apps",
+                return_value=outcome,
+            ) as layout,
+            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        layout.assert_called_once_with(
+            ["Terminal", "Safari", "Finder", "Notes"],
+            "grid_2x2",
+        )
+        accessibility.assert_not_called()
+        chat.assert_not_called()
+        speak.assert_called_once_with(outcome.message)
+
     def test_tab_manage_uses_safe_tab_route_not_llm(self) -> None:
         outcome = main.TabOutcome(True, "已新建标签页")
         with (

@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 01:26:35（Asia/Shanghai）
+最后更新：2026-12-09 01:32:14（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -74,3 +74,11 @@ T156 已实现三类显式 Shortcut 适配器并通过自动回归，但没有�
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
 | T157 FR-SYS-09 | 提供并现场验证输入法、夜览和键盘背光 Shortcut，或接受继续仅识别 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
+
+## T160 / FR-APP-03 四个 App 的 2×2 现场布局验收
+
+T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺失/失败停止和五步计划；仍需在真实桌面准备四个运行中 App，确认窗口实际分布与 Automation 授权。
+
+| 任务 | 需要你选择 | 弹窗/后续 |
+|---|---|---|
+| T160 FR-APP-03 | 准备四个运行中 App 并现场验证 2×2 布局，或接受当前仅自动回归 | [T160-four-app-grid.md](acceptance-prompts/T160-four-app-grid.md)；实现见 `window_layout.py` 和 `tests/test_window_layout.py` |

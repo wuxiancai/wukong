@@ -69,6 +69,8 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T160 四个 App 的 2×2 现场布局验收
+T159 四个已运行 App 的 2×2 窗口布局
 T158 刷新 T156 后的本机自用 ZIP
 T157 输入法、夜览与键盘背光现场验收
 T156 输入法、夜览与键盘背光 Shortcut 适配器
@@ -78,6 +80,39 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t160"></a>
+
+### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 01:32:14（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-03、FR-AGENT-01。
+- 直接前置：T159。
+- 范围：由产品负责人准备四个明确且可唯一识别的运行中 App，现场验证直接四宫格和多步“打开四个 App 后四宫格平铺”。
+- 明确不做：不新增坐标点击、快捷键注入、未命名窗口支持或超过五步计划；不把自动 frame 顺序冒充真实桌面视觉通过。
+- 产品裁决：沿用明确 App + 安全 AX frame 方案；现场视觉与 Automation 授权由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：四个 App 窗口分别落在左上、右上、左下、右下；失败停止、无密码提示和 Automation 授权结果写回本任务。
+- Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
+
+<a id="t159"></a>
+
+### T159 四个已运行 App 的 2×2 窗口布局 · 修改时间 2026-12-09 01:32:14（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-AGENT-01。
+- 直接前置：T158。
+- 范围：新增四个明确命名 App 的 `grid_2x2` 直接布局和“打开四个 App 后 2×2 平铺”的五步计划；位置依次为左上、右上、左下、右下，复用既有 AX frame 回写和失败停止。
+- 明确不做：不支持未命名/重复/未运行 App，不新增坐标点击、普通快捷键注入或超过五步的计划，不改变 R1/R2/R3 和确认来源。
+- 产品裁决：按既有“明确 App + 安全 AX 布局”策略采用推荐 2×2 方案，不弹窗追加裁决。
+- 写入路径：`window_layout.py`、`intent_matcher.py`、`tests/test_window_layout.py`、`tests/test_intent_matcher.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T159/acceptance-summary.md`、`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：四 App 布局槽位、2×2 frame 顺序、重复/未运行拒绝、五步计划、主链路不进入 LLM、完整 `make test`。
+- 验证结果：四个唯一命名 App 可生成 `grid_2x2`，依次使用 `tl/tr/bl/br`；重复、缺失、非运行和第四步失败均停止并保留已完成进度。多步句式生成四个 `app.open` 和一个 `window.layout_multi`，总步数为五。
+- 自动回归：定向 `186 passed, 850 subtests passed`；完整 `make test` 通过 Python 569 项、1013 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T159/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T159 代码重建；源入口直接布局返回 `grid_2x2` / A030，多步入口返回四打开加一布局。
+- 未冒充实测：没有准备四个真实 App 并观察桌面 frame；现场视觉和 Automation 授权由 T160 保持 `WAITING_USER`。
+- Tag：`task-t159-four-app-grid-layout`。
+- 完成时间：2026-12-09 01:32:14（Asia/Shanghai）。
 
 <a id="t158"></a>
 
@@ -93,7 +128,7 @@ T153 专注模式 Shortcut 适配器
 - 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD/App 内容哈希。
 - 验证结果：从 T156 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件、HUD 资源和 App 内容清单哈希一致。
 - 当前产物：大小 `464,085,895` 字节，ZIP SHA-256 `69c125f0de26c5f50efb4a7459ebef8e3adde31d56b2823f971d94d1e678477f`；App Bundle SHA-256 `b5d0b87a0574ed98c80e371b670c6239d379cc6d3ffa582354fb60796a3986cb`；执行文件 SHA-256 `84a7ae0d6f9085f43f1c8dfc89b7bca604bd923c2ad2dd57aeca5f989ffe9858`。
-- Tag：完成后创建 `task-t158-refresh-t156-package`。
+- Tag：`task-t158-refresh-t156-package`。
 - 完成时间：2026-12-09 01:28:11（Asia/Shanghai）。
 
 <a id="t157"></a>

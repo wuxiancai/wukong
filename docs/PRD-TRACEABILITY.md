@@ -161,6 +161,10 @@ T153 增加显式 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`�
 
 T156 增加 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brightness.set` 三个 R1 快路径意图。输入法使用可选目标文本，夜览使用独立开启/关闭 Shortcut，键盘背光接受 0–100 或 `on/off/max/min/up/down`。泛 App 打开、退出和切换规则显式排除这些系统控制宾语；真实输入法、夜览和键盘背光变化由 T157 现场验收。
 
+## 28. FR-APP-03 四 App 2×2 布局
+
+T159 为四个明确、唯一且运行中的 App 增加 `grid_2x2`：按 `tl/tr/bl/br` 顺序复用原生 AX frame 回写；多步请求生成四个 `app.open` 加一个 `window.layout_multi`，总步数为五。重复、缺失、未运行或任一步失败均停止并保留已完成进度；真实桌面视觉和 Automation 授权由 T160 现场验收。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

@@ -253,6 +253,25 @@ class IntentMatcherTest(unittest.TestCase):
         assert duplicate is not None
         self.assertNotEqual(duplicate.slots.get("layout"), "three_columns")
 
+    def test_four_app_layout_uses_two_by_two_grid_and_unique_names(self) -> None:
+        match = intent_matcher.match_intent(
+            "左上放终端，右上放Safari，左下放Finder，右下放备忘录"
+        )
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "window.layout_multi")
+        self.assertEqual(match.slots["layout"], "grid_2x2")
+        self.assertEqual(
+            match.slots["apps"],
+            ["Terminal", "Safari", "Finder", "Notes"],
+        )
+
+        duplicate = intent_matcher.match_intent(
+            "左上放终端，右上放Safari，左下放Finder，右下放终端"
+        )
+        self.assertIsNone(duplicate)
+
     def test_context_guards_block_matching(self) -> None:
         for context in (
             {"screen_locked": True},
@@ -442,6 +461,37 @@ class IntentMatcherTest(unittest.TestCase):
 
         duplicate = intent_matcher.match_intent(
             "打开终端、Safari和终端，三栏平铺"
+        )
+        self.assertIsNone(duplicate)
+
+    def test_multi_action_opens_four_apps_then_tiles_two_by_two_grid(self) -> None:
+        match = intent_matcher.match_intent(
+            "打开终端、Safari、Finder和备忘录，四宫格平铺"
+        )
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "agent.multi_action")
+        self.assertEqual(
+            [step["intent"] for step in match.slots["steps"]],
+            [
+                "app.open",
+                "app.open",
+                "app.open",
+                "app.open",
+                "window.layout_multi",
+            ],
+        )
+        self.assertEqual(
+            match.slots["steps"][4]["slots"],
+            {
+                "layout": "grid_2x2",
+                "apps": ["Terminal", "Safari", "Finder", "Notes"],
+            },
+        )
+
+        duplicate = intent_matcher.match_intent(
+            "打开终端、Safari、Finder和终端，四宫格平铺"
         )
         self.assertIsNone(duplicate)
 

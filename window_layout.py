@@ -1,4 +1,4 @@
-"""两个已运行 App 的安全窗口布局子集。"""
+"""两个至四个已运行 App 的安全窗口布局子集。"""
 
 from __future__ import annotations
 
@@ -41,6 +41,10 @@ def _position_label(position: str) -> str:
         "left_third": "左栏",
         "middle_third": "中栏",
         "right_third": "右栏",
+        "tl": "左上格",
+        "tr": "右上格",
+        "bl": "左下格",
+        "br": "右下格",
     }[position]
 
 
@@ -56,13 +60,14 @@ def layout_running_apps(
         "side_by_side": ("left", "right"),
         "stacked": ("top", "bottom"),
         "three_columns": ("left_third", "middle_third", "right_third"),
+        "grid_2x2": ("tl", "tr", "bl", "br"),
     }
     position_pair = positions.get(layout)
     if position_pair is None or len(apps) != len(position_pair):
         return LayoutOutcome(
             False,
             "当前只支持两个已运行 App 的左右或上下布局，"
-            "或三个已运行 App 的三栏布局",
+            "三个已运行 App 的三栏布局，或四个已运行 App 的 2×2 布局",
         )
     if len({app.casefold() for app in apps}) != len(apps):
         return LayoutOutcome(False, "布局的 App 不能是同一个或重复")

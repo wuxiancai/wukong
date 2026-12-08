@@ -674,12 +674,17 @@ def _layout_app(value: str) -> str:
 def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     names: list[str] = []
     for key in (
+        "tl",
+        "tr",
+        "bl",
+        "br",
         "left",
         "middle",
         "right",
         "first",
         "second",
         "third",
+        "fourth",
         "top",
         "bottom",
     ):
@@ -688,7 +693,9 @@ def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
             names.append(_layout_app(value))
     slots["apps"] = names
     normalized = normalize_intent_text(raw)
-    if len(names) == 3:
+    if len(names) == 4:
+        slots["layout"] = "grid_2x2"
+    elif len(names) == 3:
         slots["layout"] = "three_columns"
     elif len(names) == 2 and ("上面" in normalized or "下面" in normalized):
         slots["layout"] = "stacked"
@@ -697,6 +704,18 @@ def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     else:
         slots["layout"] = "grid"
     return slots
+
+
+def _is_valid_four_app_layout(slots: dict[str, object], raw: str) -> bool:
+    apps = slots.get("apps")
+    normalized = normalize_intent_text(raw)
+    return (
+        slots.get("layout") == "grid_2x2"
+        and isinstance(apps, list)
+        and len(apps) == 4
+        and len({str(app).casefold() for app in apps}) == 4
+        and not normalized.startswith(("打开", "启动"))
+    )
 
 
 def _is_valid_three_app_layout(slots: dict[str, object], raw: str) -> bool:
@@ -865,6 +884,33 @@ def _session_control_action(value: str) -> str:
 
 def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     normalized = normalize_intent_text(raw)
+    if normalized.startswith(("打开", "启动")) and any(
+        marker in normalized for marker in ("四宫格", "四格", "2x2")
+    ):
+        app_part = normalized.split(",", 1)[0]
+        app_part = re.sub(r"^(?:打开|启动)", "", app_part)
+        app_names = [
+            _app_name(app)
+            for app in re.split(r"、|和", app_part)
+            if app
+        ]
+        if len(app_names) == 4 and len(set(app_names)) == 4:
+            slots["steps"] = [
+                *[
+                    {"intent": "app.open", "slots": {"app": app_name}}
+                    for app_name in app_names
+                ],
+                {
+                    "intent": "window.layout_multi",
+                    "slots": {
+                        "layout": "grid_2x2",
+                        "apps": app_names,
+                    },
+                },
+            ]
+            slots["_risk"] = "R1"
+        return slots
+
     if normalized.startswith(("打开", "启动")) and "三栏平铺" in normalized:
         app_part = normalized.split(",", 1)[0]
         app_part = re.sub(r"^(?:打开|启动)", "", app_part)
@@ -1651,6 +1697,28 @@ RULES: list[RuleSpec] = [
         source="Top50补充",
         postprocess=_multi_action_slots,
         validate=_is_valid_three_app_open_layout,
+    ),
+    RuleSpec(
+        "A030",
+        "window.layout_multi",
+        256,
+        r"^左上放(?P<tl>.+?)[，,](?:右上|右上方)放(?P<tr>.+?)"
+        r"[，,](?:左下|左下方)放(?P<bl>.+?)[，,](?:右下|右下方)放(?P<br>.+?)$"
+        r"|^(?P<first>.+?)[、,](?P<second>.+?)[、,](?P<third>.+?)"
+        r"(?:和|、)(?P<fourth>.+?)(?:四宫格|四格|2x2)平铺?$",
+        source="Top50补充",
+        slots=(
+            _slot("tl", "tl", str),
+            _slot("tr", "tr", str),
+            _slot("bl", "bl", str),
+            _slot("br", "br", str),
+            _slot("first", "first", str),
+            _slot("second", "second", str),
+            _slot("third", "third", str),
+            _slot("fourth", "fourth", str),
+        ),
+        postprocess=_layout_slots,
+        validate=_is_valid_four_app_layout,
     ),
     RuleSpec(
         "A028",

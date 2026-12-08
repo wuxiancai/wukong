@@ -99,6 +99,32 @@ class MultiActionPlanTest(unittest.TestCase):
             },
         )
 
+    def test_builds_four_app_open_plan_with_two_by_two_grid_layout(self) -> None:
+        match = match_intent("打开终端、Safari、Finder和备忘录，四宫格平铺")
+        self.assertIsNotNone(match)
+        assert match is not None
+
+        plan = build_multi_action_plan(match)
+
+        self.assertEqual(len(plan.steps), 5)
+        self.assertEqual(
+            [item.intent for item in plan.steps],
+            [
+                "app.open",
+                "app.open",
+                "app.open",
+                "app.open",
+                "window.layout_multi",
+            ],
+        )
+        self.assertEqual(
+            plan.steps[-1].slots,
+            {
+                "layout": "grid_2x2",
+                "apps": ["Terminal", "Safari", "Finder", "Notes"],
+            },
+        )
+
     def test_delete_all_remains_r2_inside_multi_action_plan(self) -> None:
         delete_all = SimpleNamespace(
             intent="agent.multi_action",
