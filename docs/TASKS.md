@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T189 校正冻结版异常降级残余状态
 T188 刷新 T187 后的本机自用 ZIP
 T187 错误态与权限态 Esc 返回空闲
 T186 刷新 T185 后的本机自用 ZIP
@@ -108,6 +109,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t189"></a>
+
+### T189 校正冻结版异常降级残余状态 · 修改时间 2026-12-09 02:50:41（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（冻结版残余清单与已通过异常降级机制的文档一致性）。
+- 直接前置：T188、T168、T112。
+- 范围：把 `prd_v1.0` 的网络断开条目改为当前事实：云端复杂问答失败时明确提示并保留本地命令，不提供全本地自由问答；同步追溯说明、Goal 和交接。
+- 明确不做：不新增离线问答模型、不改变云端同意、失败引导、超时/熔断或任务执行逻辑。
+- 产品裁决：沿用 T112 的“当前仅本地命令”决定。
+- 写入路径：`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`。
+- 验证入口：定向等待清单/冻结版/验收证据测试、USS `check-state.py docs`、`git diff --check`。
+- 验证结果：`prd_v1.0` 的“网络断开”已改为当前事实：T168 明确提示并保留本地命令，T112 决定不提供全本地自由问答；PRD 编号覆盖无缺口。
+- 文档检查：USS `check-state.py docs`、等待清单/冻结版/验收证据定向 `25 passed`、`git diff --check` 均通过。
+- Tag：完成后创建 `task-t189-exception-fallback-doc-alignment`。
+- 完成时间：2026-12-09 02:50:41（Asia/Shanghai）。
 
 <a id="t188"></a>
 
