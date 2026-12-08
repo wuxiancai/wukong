@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T208 朗读 no-op 与失败审计语义
 T207 AC-05 已实现执行动作审计覆盖清单
 T206 刷新 T205 后的本机自用 ZIP
 T205 停止与退出审计语义修正
@@ -127,6 +128,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t208"></a>
+
+### T208 朗读 no-op 与失败审计语义 · 修改时间 2026-12-09 03:44:10（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T207、T203。
+- 范围：只有真正开始朗读上一条回复、短剪贴板或确认后的长剪贴板时才写成功审计；无历史、空剪贴板、读取失败、静音拒绝、长文本询问和取消朗读不写成功。
+- 明确不做：不记录朗读正文、剪贴板内容、提示文本或取消目标；不改变朗读触发词、长文本阈值、静音规则、会话状态或 TTS 行为。
+- 产品裁决：采用推荐项；审计描述实际执行的朗读，不把请求命中或提示回复当成朗读成功。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`docs/LESSONS.md`、`reports/action-audit-coverage.md`、`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`、`evidence/T208/acceptance-summary.md`。
+- 验证入口：真实朗读成功写一条；六类 no-op/失败路径不写；正文隔离；完整回归与 App 构建。
+- 验证结果：上一条回复、短剪贴板和确认后的长剪贴板在真正朗读后写一条 `text.read_aloud/succeeded`；无历史、空剪贴板、读取失败、静音拒绝、长文本询问和取消朗读均不写成功。朗读正文、剪贴板正文和提示文案不进入审计。
+- 自动回归：六类错误成功路径修复前 `6 failed`；修复后成功/失败边界 `8 passed`；完整 `make test` 通过 Python 612 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T208/acceptance-summary.md)。
+- 构建核验：`make build-app` 与 `make verify-app` 通过，`.build/macos-app/DaSheng.app` 已按 T208 代码重建。
+- 未完成边界：冻结红线集、GUI/CLI 管理流程及 AC-05 全量 100% 审计仍未完成。
+- Tag：`task-t208-read-aloud-audit-semantics`。
+- 完成时间：2026-12-09 03:44:10（Asia/Shanghai）。
 
 <a id="t207"></a>
 

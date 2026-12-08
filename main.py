@@ -310,6 +310,7 @@ class ReadAloudResult:
     handled: bool
     message: str | None = None
     speech_text: str | None = None
+    performed: bool = False
 
 
 def should_record_asr_observation(
@@ -969,6 +970,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
                 handled=True,
                 message=f"正在朗读剪贴板内容，共 {len(pending_text)} 个字符。",
                 speech_text=pending_text,
+                performed=True,
             )
         if is_cancel_read:
             state.pending_read_text = None
@@ -990,6 +992,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
             handled=True,
             message="正在朗读上一条回复。",
             speech_text=state.last_reply,
+            performed=True,
         )
     if is_clipboard:
         try:
@@ -1021,6 +1024,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
             handled=True,
             message=f"剪贴板共 {len(clipboard_text)} 个字符，正在朗读。",
             speech_text=clipboard_text,
+            performed=True,
         )
     return ReadAloudResult(handled=False)
 
@@ -1358,21 +1362,21 @@ def run_voice_turn(state: SessionState) -> bool:
 
         read_aloud = handle_read_aloud_command(working_transcript, state)
         if read_aloud.handled:
-            audit_warning = _audit_structured_action(
-                "text.read_aloud",
-                "R0",
-                True,
-            )
-            if audit_warning is not None:
-                print(f"助手回复：{audit_warning}")
-                speak_text(audit_warning)
-                return True
             print("命中剪贴板朗读")
             if read_aloud.message is not None:
                 print(f"助手回复：{read_aloud.message}")
             if read_aloud.speech_text is not None:
                 print("正在朗读...")
                 speak_text(read_aloud.speech_text)
+            if read_aloud.performed:
+                audit_warning = _audit_structured_action(
+                    "text.read_aloud",
+                    "R0",
+                    True,
+                )
+                if audit_warning is not None:
+                    print(f"助手回复：{audit_warning}")
+                    speak_text(audit_warning)
             return True
 
         was_silent = state.silent_mode

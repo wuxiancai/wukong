@@ -2359,6 +2359,10 @@ class PipelineTest(unittest.TestCase):
         status.assert_not_called()
         file_find.assert_not_called()
         shortcuts.assert_not_called()
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "text.read_aloud")
+        self.assertEqual(audit["status"], "succeeded")
 
     def test_long_clipboard_waits_for_full_read_confirmation(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -2389,6 +2393,13 @@ class PipelineTest(unittest.TestCase):
         )
         self.assertIsNone(state.pending_read_text)
         self.assertEqual(state.last_reply, "既有回复")
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audits = [
+            json.loads(line)
+            for line in audit_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(len(audits), 1)
+        self.assertEqual(audits[0]["intent"], "text.read_aloud")
 
     def test_cancel_discards_pending_clipboard(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -2413,6 +2424,9 @@ class PipelineTest(unittest.TestCase):
         self.assertIn(call("已取消朗读"), speak.call_args_list)
         self.assertIsNone(state.pending_read_text)
         self.assertEqual(state.last_reply, "既有回复")
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
 
     def test_unrelated_command_discards_pending_clipboard(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -2457,6 +2471,9 @@ class PipelineTest(unittest.TestCase):
         read_clipboard.assert_not_called()
         speak.assert_not_called()
         self.assertIn("当前是静音模式，请先恢复朗读", output.getvalue())
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
 
     def test_empty_clipboard_returns_text_only(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -2473,6 +2490,9 @@ class PipelineTest(unittest.TestCase):
 
         chat.assert_not_called()
         speak.assert_called_once_with("剪贴板没有可朗读的文本")
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
 
     def test_clipboard_read_failure_does_not_end_session(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -2498,6 +2518,9 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(failure)
         self.assertTrue(should_continue)
         speak.assert_called_once_with("读取剪贴板失败，请稍后重试")
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
 
     def test_previous_reply_read_without_history_returns_clear_message(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -2513,6 +2536,9 @@ class PipelineTest(unittest.TestCase):
 
         chat.assert_not_called()
         speak.assert_called_once_with("还没有可朗读的上一条回复")
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
 
     def test_exit_command_ends_continuous_session_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
