@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 00:38:10（Asia/Shanghai）
+最后更新：2026-12-09 00:40:03（Asia/Shanghai）
 
 ## 记录边界
 
@@ -11,7 +11,7 @@
 - 最近完整回归：`make test`，2026-12-09 00:36:33（Asia/Shanghai）。
 - 结果：Python 535 项测试通过，971 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
-- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T141 从当前代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD 哈希比对均通过。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T143 从 T142 当前代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD 哈希比对均通过。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
