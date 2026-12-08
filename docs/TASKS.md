@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T181 刷新 T180 后的本机自用 ZIP
 T180 可配置转写历史保留天数
 T179 刷新 T178 后的本机自用 ZIP
 T178 任务 deadline 与确认倒计时可配置
@@ -100,6 +101,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t181"></a>
+
+### T181 刷新 T180 后的本机自用 ZIP · 修改时间 2026-12-09 02:29:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T180 历史保留配置后的本机分发产物刷新）。
+- 直接前置：T180、T179。
+- 范围：从 T180 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件、HUD 资源和 App 内容清单。
+- 明确不做：不改变产品代码、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、`plutil -lint`、执行文件/HUD/App 内容清单哈希。
+- 验证结果：从 T180 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App 严格签名与 `plutil -lint` 通过；ZIP 内外 App 内容清单、执行文件和仓库/包内 HUD 资源 SHA-256 一致。
+- 当前产物：大小 `464,108,486` 字节，ZIP SHA-256 `01da1dac00d1ddb60e124cc7a54af3e6a168b57d82a96c59648a2d972436db70`；App Bundle SHA-256 `3376cd71a4dc988f3757005e17a2bbd3ca4adf8ddd8f84865c5884925b67de32`；执行文件 SHA-256 `47dfb0a88032730e8bca1d7af11aaa4b5bfa06ae38e32776ed4352411b2b6018`。
+- Tag：`task-t181-refresh-t180-package`。
+- 完成时间：2026-12-09 02:29:26（Asia/Shanghai）。
 
 <a id="t180"></a>
 

@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 02:27:05（Asia/Shanghai）
+最后更新：2026-12-09 02:29:26（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T180 已完成可配置历史保留天数；下一步刷新 T180 后的本机 ZIP。T174 现场验收等待产品负责人。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T181 已完成 T180 代码 ZIP 刷新、签名和哈希核验；下一步按冻结版残余项选择无需真人输入的安全切片。T174 现场验收等待产品负责人。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T180 最终 `make test` 通过，Python 589 项、1033 个子用例，Swift 42 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T180 代码重建并通过 `scripts/verify_macos_app.sh`；当前 T179 ZIP 仍对应 T178 代码，需在 T181 刷新。
+- `.build/macos-app/DaSheng.app` 已由 T180 代码重建并通过 `scripts/verify_macos_app.sh`；T181 ZIP 已从该 App 重建，包内严格签名、内容清单、执行文件和 HUD 资源哈希均通过。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
@@ -58,6 +58,7 @@
 - T178 检查点：[验收摘要](../evidence/T178/acceptance-summary.md)。任务/确认超时环境变量、默认/覆盖/非法回退和剩余 deadline 压缩已回归；默认 30 秒仍为临时值。
 - T179 检查点：[分发报告](../reports/distribution.md)。T178 代码 ZIP SHA-256 `54bc007a223f171a0fab02df21804828d959a38a1b097f39b5f237c4e208c046`，包内签名和哈希已核验。
 - T180 检查点：[验收摘要](../evidence/T180/acceptance-summary.md)。历史保留已支持 `1–365` 天、默认 7 天、范围限制、持久化、旧值迁移和不保存语义；`F-25` 仍未冻结。
+- T181 检查点：[分发报告](../reports/distribution.md)。T180 代码 ZIP SHA-256 `01da1dac00d1ddb60e124cc7a54af3e6a168b57d82a96c59648a2d972436db70`，包内签名、内容清单和哈希已核验。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
