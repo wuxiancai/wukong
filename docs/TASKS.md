@@ -69,11 +69,29 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T155 刷新 T153 后的本机自用 ZIP
 T154 专注模式 Shortcut 现场验收
 T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t155"></a>
+
+### T155 刷新 T153 后的本机自用 ZIP · 修改时间 2026-12-09 01:20:48（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T153 专注模式适配器后的本机分发产物刷新）
+- 直接前置：T153、T152。
+- 范围：从 T153 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变产品代码、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD 哈希。
+- 验证结果：从 T153 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件、HUD 资源和 App 内容清单哈希一致。
+- 当前产物：大小 `464,082,778` 字节，ZIP SHA-256 `13d81b18096064d1f39813690e5d0bb7354289bd30abc6d937e13b9aa3b80ebc`；App Bundle SHA-256 `f67f23d030d91ae9af3b831176d4b163db8ccc9ee558a0fc59c580980337c3a5`；执行文件 SHA-256 `2778de746a440e518625b225c8eff5ef3f0f886a69852fa8cd4fc5808974e9b2`。
+- Tag：完成后创建 `task-t155-refresh-t153-package`。
+- 完成时间：2026-12-09 01:20:48（Asia/Shanghai）。
 
 <a id="t154"></a>
 
