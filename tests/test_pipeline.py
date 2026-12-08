@@ -1239,6 +1239,11 @@ class PipelineTest(unittest.TestCase):
         appearance.assert_called_once()
         chat.assert_not_called()
         speak.assert_called_once_with("已切换到深色模式")
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "sys.appearance.toggle")
+        self.assertEqual(audit["status"], "completed")
+        self.assertNotIn("打开深色模式", audit_path.read_text(encoding="utf-8"))
 
     def test_media_command_executes_without_llm(self) -> None:
         with (
@@ -1262,6 +1267,11 @@ class PipelineTest(unittest.TestCase):
         media.assert_called_once()
         chat.assert_not_called()
         speak.assert_called_once_with("已切换到下一首")
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "sys.media.control")
+        self.assertEqual(audit["status"], "completed")
+        self.assertNotIn("下一首", audit_path.read_text(encoding="utf-8"))
 
     def test_screenshot_command_executes_without_llm(self) -> None:
         self.screen_capture_command.return_value = main.PermissionCommandResult(

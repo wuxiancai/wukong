@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T199 纯字符串系统动作审计
 T198 刷新 T197 后的本机自用 ZIP
 T197 结构化单步动作审计
 T196 刷新 T195 后的本机自用 ZIP
@@ -118,6 +119,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t199"></a>
+
+### T199 纯字符串系统动作审计 · 修改时间 2026-12-09 03:17:27（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T198、T195。
+- 范围：外观切换、亮度、专注模式、输入法/夜览/键盘背光和媒体控制的已处理返回接入完成态审计。
+- 明确不做：不把返回文案推断为成功或失败；不记录文案、参数或正文；不改变动作结果或重试语义。
+- 产品裁决：采用推荐项；纯字符串结果只记录 `completed/returned`。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、README.md、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T199/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：各处理器未命中不写、命中写一条完成态、正文隔离、审计失败不重跑、完整回归与 App 构建。
+- 验证结果：外观、亮度、专注、输入法/夜览/键盘背光和媒体控制在已处理时写一条 `action_finished`，状态 `completed`、结果码 `returned`；未命中不写，返回文案不入审计。外观处理器原有异常转文案行为保持不变。
+- 自动回归：外观/媒体集成定向 `2 passed`；完整 `make test` 通过 Python 610 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T199/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T199 代码重建。
+- 未完成边界：文本写入/改写、只读朗读和冻结红线集仍未全部覆盖；AC-05 仍为部分实现。
+- Tag：完成后创建 `task-t199-string-system-action-audit`。
+- 完成时间：2026-12-09 03:17:27（Asia/Shanghai）。
 
 <a id="t198"></a>
 

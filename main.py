@@ -1474,10 +1474,17 @@ def run_voice_turn(state: SessionState) -> bool:
         present_orchestration(progress, state, label="命中安全废纸篓")
         return True
 
-    try:
-        appearance_reply = handle_appearance_command(intent_match)
-    except RuntimeError as exc:
-        appearance_reply = str(exc)
+    def execute_appearance() -> str | None:
+        try:
+            return handle_appearance_command(intent_match)
+        except RuntimeError as exc:
+            return str(exc)
+
+    appearance_reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "sys.appearance.toggle",
+        intent_match.risk if intent_match is not None else "R1",
+        execute_appearance,
+    )
     if appearance_reply is not None:
         print("命中外观模式快路径")
         respond(
@@ -1487,7 +1494,11 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    brightness_reply = handle_brightness_shortcut(intent_match)
+    brightness_reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "sys.brightness.set",
+        intent_match.risk if intent_match is not None else "R1",
+        lambda: handle_brightness_shortcut(intent_match),
+    )
     if brightness_reply is not None:
         print("命中屏幕亮度快捷指令")
         respond(
@@ -1497,7 +1508,11 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    focus_reply = handle_focus_shortcut(intent_match)
+    focus_reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "sys.focus.set",
+        intent_match.risk if intent_match is not None else "R1",
+        lambda: handle_focus_shortcut(intent_match),
+    )
     if focus_reply is not None:
         print("命中专注模式快捷指令")
         respond(
@@ -1507,7 +1522,11 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    extended_system_reply = handle_extended_system_shortcut(intent_match)
+    extended_system_reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "single_step",
+        intent_match.risk if intent_match is not None else "R1",
+        lambda: handle_extended_system_shortcut(intent_match),
+    )
     if extended_system_reply is not None:
         print("命中扩展系统控制快捷指令")
         respond(
@@ -1517,7 +1536,11 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    media_reply = handle_media_control(intent_match)
+    media_reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "sys.media.control",
+        intent_match.risk if intent_match is not None else "R1",
+        lambda: handle_media_control(intent_match),
+    )
     if media_reply is not None:
         print("命中媒体控制快路径")
         respond(
