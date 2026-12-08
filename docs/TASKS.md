@@ -66,9 +66,27 @@ T146 输入设备列表 CLI
 T147 刷新 T146 后的本机自用 ZIP
 T148 屏幕亮度公开 API 可行性核对
 T149 输入设备索引配置与冲突拒绝
+T150 刷新 T149 后的本机自用 ZIP
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t150"></a>
+
+### T150 刷新 T149 后的本机自用 ZIP · 修改时间 2026-12-09 01:05:29（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T149 录音配置变更后的本机分发产物刷新）
+- 直接前置：T149、T147。
+- 范围：从 T149 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变功能、不公证、不使用 T147 旧包。
+- 产品裁决：不适用；沿用方案 B。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD 哈希。
+- 验证结果：从 T149 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件和 HUD 资源哈希一致。
+- 当前产物：大小 `464,081,668` 字节，ZIP SHA-256 `9484c1253fe31ca4c4eb4475b191168cd0ecde2cee4420125f83d86624bd99d9`；App Bundle SHA-256 `7e79a904eb29b790313f54d42ba09733830b822b9fd9d0034a0f5df5db361609`；执行文件 SHA-256 `2468d7bbe6a8273b2cba2854f7fe663371770bfc705998df0083bccada9b74aa`。
+- Tag：`task-t150-refresh-t149-package`。
+- 完成时间：2026-12-09 01:05:29（Asia/Shanghai）。
 
 <a id="t149"></a>
 

@@ -1,6 +1,6 @@
 # DaSheng 本机自用分发报告
 
-最后更新：2026-12-09 00:55:34（Asia/Shanghai）
+最后更新：2026-12-09 01:05:29（Asia/Shanghai）
 
 ## 产品决定
 
@@ -33,10 +33,10 @@ DaSheng-local/
 当前 SHA-256：
 
 ```text
-c69ce680f1c5e196479a5aebaa9fd064b39c5662b64f27b27ed314cf7d602b42
+9484c1253fe31ca4c4eb4475b191168cd0ecde2cee4420125f83d86624bd99d9
 ```
 
-包大小 `464,080,533` 字节，约 442 MiB。SHA 清单：`.build/local-dist/DaSheng-local.zip.sha256`。App 可执行文件 SHA-256：`c2ee670de3aeeb8b2e3ce75477c85313d66afa943b7bbc46867728bfbf9fa90a`。App Bundle SHA-256：`136c4902c5b1ba8f3ae5b964a986cda03b77f3c434239856ef57b9d7772afc5d`。
+包大小 `464,081,668` 字节，约 442 MiB。SHA 清单：`.build/local-dist/DaSheng-local.zip.sha256`。App 可执行文件 SHA-256：`2468d7bbe6a8273b2cba2854f7fe663371770bfc705998df0083bccada9b74aa`。App Bundle SHA-256：`7e79a904eb29b790313f54d42ba09733830b822b9fd9d0034a0f5df5db361609`。
 
 ## 构建与验证
 
