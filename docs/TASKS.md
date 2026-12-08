@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T207 AC-05 已实现执行动作审计覆盖清单
 T206 刷新 T205 后的本机自用 ZIP
 T205 停止与退出审计语义修正
 T204 刷新 T203 后的本机自用 ZIP
@@ -126,6 +127,24 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t207"></a>
+
+### T207 AC-05 已实现执行动作审计覆盖清单 · 修改时间 2026-12-09 03:40:16（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集与覆盖边界）。
+- 直接前置：T206、T205、T203、T201、T199、T197、T195、T190、T93。
+- 范围：盘点当前 GOAL 内已实现的语音与编排执行路径，逐类映射低风险动作审计、R2/R3 强审计和无执行拒绝路径。
+- 明确不做：不把识别、校验失败、阻止执行或未实现功能写成已执行；不宣称冻结红线集 `⟨F-26⟩` 或 AC-05 全量 100% 通过；不改变业务逻辑、风险等级或确认路径。
+- 产品裁决：采用推荐项；覆盖清单只证明当前授权范围内的执行路径，不扩大产品范围。
+- 写入路径：`.gitignore`、`reports/action-audit-coverage.md`、`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`、`evidence/T207/acceptance-summary.md`。
+- 验证入口：清单中的 `文件:行`、测试名和任务证据可检索；等待清单与 PRD 编号检查通过；`git diff --check`。
+- 验证结果：覆盖清单逐项列出多步 R0/R1、单步快速路径、结构化结果、纯字符串结果、朗读/会话/停止、R2/R3 强审计以及无执行拒绝路径；结论只覆盖当前 GOAL 内已实现语音与编排动作，不宣称冻结红线集或 AC-05 全量 100% 通过。
+- 定向检查：等待清单与冻结 PRD 检查 `2 passed`；USS `check-state.py docs` 与 `git diff --check` 通过。证据：[覆盖报告](../reports/action-audit-coverage.md)、[验收摘要](../evidence/T207/acceptance-summary.md)。
+- 未完成边界：`⟨F-26⟩` 红线集、未授权实现功能和 GUI/CLI 管理流程仍未纳入 AC-05 全量范围；需要产品负责人提供正式来源或明确扩大范围。
+- Tag：`task-t207-action-audit-coverage`。
+- 完成时间：2026-12-09 03:40:16（Asia/Shanghai）。
 
 <a id="t206"></a>
 

@@ -12,6 +12,7 @@ reports/*
 !reports/accessibility_spike.md
 !reports/appleevents_spike.md
 !reports/screencapturekit_spike.md
+!reports/action-audit-coverage.md
 !reports/vision_ocr_spike.md
 !reports/permission_matrix.md
 !reports/orchestration.md
