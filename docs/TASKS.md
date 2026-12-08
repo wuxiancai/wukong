@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
 T208 朗读 no-op 与失败审计语义
@@ -130,6 +131,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t211"></a>
+
+### T211 刷新 T210 后的本机自用 ZIP · 修改时间 2026-12-09 03:50:22（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T210 会话 no-op 审计修正后的本机分发产物刷新）。
+- 直接前置：T210、T209。
+- 范围：从 T210 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件、HUD 资源和 App 内容清单。
+- 明确不做：不改变产品代码、审计 schema、会话行为、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、`plutil -lint`、执行文件/HUD/App 内容清单哈希。
+- 验证结果：从 T210 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App 严格签名与 `plutil -lint` 通过；ZIP 内外 App 内容清单、执行文件和仓库/包内 HUD 资源 SHA-256 一致。
+- 当前产物：大小 `464,136,596` 字节，ZIP SHA-256 `35e7226be175f2b11f2335a188f722a5cd62b7d0bd3e003408889bc07a64a643`；App 内容清单 SHA-256 `fe54d21725de66ac0f4ad805d7dc107cdf0838a1ccb11b2e2c43a620ad03cf89`；执行文件 SHA-256 `b3f88146b69fa4ebdd99152e54bbff3c3c90da9fef04e374956aa742a3968556`。
+- Tag：`task-t211-refresh-t210-package`。
+- 完成时间：2026-12-09 03:50:22（Asia/Shanghai）。
 
 <a id="t210"></a>
 
