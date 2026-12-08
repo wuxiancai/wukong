@@ -165,6 +165,10 @@ T156 增加 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brig
 
 T159 为四个明确、唯一且运行中的 App 增加 `grid_2x2`：按 `tl/tr/bl/br` 顺序复用原生 AX frame 回写；多步请求生成四个 `app.open` 加一个 `window.layout_multi`，总步数为五。重复、缺失、未运行或任一步失败均停止并保留已完成进度；真实桌面视觉和 Automation 授权由 T160 现场验收。
 
+## 29. FR-EXT-03 多说法别名绑定
+
+T162 支持把 2–10 条说法一次绑定到同一安全目标。所有说法先进行长度、控制字符、保护词和规范化重复校验，再通过单次原子写入保存；任一无效项都不会部分落盘。触发别名后仍复用既有 `agent.multi_action`、原动作风险与 R2 确认，不新增 YAML、动作 DSL 或风险旁路。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

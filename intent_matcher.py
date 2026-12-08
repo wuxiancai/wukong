@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 import re
 import unicodedata
 
+from alias_store import AliasError, validate_alias
 from asr_normalize import normalize_asr_text
 
 
@@ -789,6 +790,45 @@ def _alias_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     elif "口令叫" in text:
         slots["alias"] = text.split("口令叫", 1)[1].strip("。.!！ ")
     return slots
+
+
+def _multi_alias_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    text = unicodedata.normalize("NFKC", raw).strip()
+    left, right = text.split("就", 1)
+    alias_group = left.split("以后我说", 1)[1].strip("『」「\"'‘’“” ")
+    aliases = [
+        alias.strip("『」「\"'‘’“” ")
+        for alias in re.split(r"、|,|，|或者|或|和", alias_group)
+        if alias.strip("『」「\"'‘’“” ")
+    ]
+    slots.pop("alias_group", None)
+    slots.pop("multi_target", None)
+    slots["aliases"] = aliases
+    slots["target"] = right.strip("。.!！ ")
+    return slots
+
+
+def _is_valid_multi_alias(slots: dict[str, object], raw: str) -> bool:
+    aliases = slots.get("aliases")
+    target = slots.get("target")
+    if (
+        not isinstance(aliases, list)
+        or not 2 <= len(aliases) <= 10
+        or not isinstance(target, str)
+    ):
+        return False
+    normalized: set[str] = set()
+    try:
+        for alias in aliases:
+            if not isinstance(alias, str):
+                return False
+            normalized_alias, _ = validate_alias(alias, target)
+            if normalized_alias in normalized:
+                return False
+            normalized.add(normalized_alias)
+    except AliasError:
+        return False
+    return True
 
 
 def _shell_command(value: str) -> str:
@@ -1910,6 +1950,21 @@ RULES: list[RuleSpec] = [
         r"^(?:我有哪些快捷指令|列一下(?:能跑的)?(?:流程|快捷指令)|"
         r"看看我的自动化|listmyshortcuts)$",
         risk="R0",
+    ),
+    RuleSpec(
+        "R082",
+        "custom.alias.create",
+        300,
+        r"^以后我说(?P<alias_group>.{2,80}?)就(?P<multi_target>.{2,200})$",
+        risk="R2",
+        path="escalate",
+        slots=(
+            _slot("alias_group", "alias_group", str),
+            _slot("multi_target", "multi_target", str),
+        ),
+        fixed=(("requires_confirmation", True),),
+        postprocess=_multi_alias_slots,
+        validate=_is_valid_multi_alias,
     ),
     RuleSpec(
         "R067",

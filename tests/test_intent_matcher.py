@@ -516,6 +516,21 @@ class IntentMatcherTest(unittest.TestCase):
         assert actions is not None
         self.assertEqual(actions.intent, "agent.multi_action")
 
+    def test_multi_alias_creation_binds_phrases_to_one_target(self) -> None:
+        match = intent_matcher.match_intent(
+            "以后我说收工、下班或回家就打开终端、打开Safari和打开Finder"
+        )
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "custom.alias.create")
+        self.assertEqual(match.risk, "R2")
+        self.assertEqual(match.slots["aliases"], ["收工", "下班", "回家"])
+        self.assertEqual(
+            match.slots["target"],
+            "打开终端、打开Safari和打开Finder",
+        )
+
     def test_all_documented_top50_examples_resolve_to_their_intent(self) -> None:
         markdown = TOP50_PATH.read_text(encoding="utf-8")
         sections = re.split(r"(?m)^### \d+ `([^`]+)`.*$", markdown)

@@ -11,6 +11,7 @@ from alias_store import (
     load_aliases,
     resolve_alias,
     save_alias,
+    save_aliases,
     validate_alias,
 )
 
@@ -50,6 +51,41 @@ class AliasStoreTest(unittest.TestCase):
             load_aliases(self.path),
             {"时间": "现在几点", "日期": "今天几号"},
         )
+
+    def test_binds_many_phrases_to_one_target_atomically(self) -> None:
+        save_alias("时间", "现在几点", path=self.path)
+
+        result = save_aliases(
+            ["收工", "下班", "回家"],
+            "打开终端和Safari",
+            path=self.path,
+        )
+
+        self.assertEqual(result.aliases, ("收工", "下班", "回家"))
+        self.assertEqual(result.target, "打开终端和Safari")
+        self.assertEqual(result.overwritten, 0)
+        self.assertEqual(
+            resolve_alias("下班", path=self.path),
+            "打开终端和Safari",
+        )
+        self.assertEqual(load_aliases(self.path)["时间"], "现在几点")
+
+    def test_batch_alias_validation_never_partially_writes(self) -> None:
+        save_alias("时间", "现在几点", path=self.path)
+        original = self.path.read_bytes()
+
+        for aliases in (
+            ["收工", "退出对话"],
+            ["收工", "“收工”"],
+        ):
+            with self.subTest(aliases=aliases):
+                with self.assertRaises(AliasError):
+                    save_aliases(
+                        aliases,
+                        "打开终端",
+                        path=self.path,
+                    )
+                self.assertEqual(self.path.read_bytes(), original)
 
     def test_rejects_invalid_or_protected_aliases(self) -> None:
         cases = [

@@ -19,7 +19,7 @@ from orchestration import (
 )
 from orchestration_actions import ExistingActionExecutor
 from permissions import PermissionCommandResult
-from alias_store import AliasSaveResult
+from alias_store import AliasBatchSaveResult, AliasSaveResult
 from intent_matcher import match_intent
 
 
@@ -1280,6 +1280,35 @@ class ExistingActionExecutorTest(unittest.TestCase):
 
         self.assertTrue(outcome.ok)
         self.assertIn("已覆盖语音别名", outcome.message)
+
+    def test_custom_alias_step_binds_many_phrases_atomically(self) -> None:
+        executor = ExistingActionExecutor()
+        item = TaskStep(
+            index=1,
+            intent="custom.alias.create",
+            slots={
+                "aliases": ["收工", "下班"],
+                "target": "打开终端和Safari",
+            },
+            description="创建多说法别名",
+            risk="R2",
+        )
+        with patch(
+            "orchestration_actions.save_aliases",
+            return_value=AliasBatchSaveResult(
+                aliases=("收工", "下班"),
+                target="打开终端和Safari",
+                overwritten=1,
+            ),
+        ) as save:
+            outcome = executor(item, {})
+
+        self.assertTrue(outcome.ok)
+        self.assertIn("收工、下班", outcome.message)
+        save.assert_called_once_with(
+            ["收工", "下班"],
+            "打开终端和Safari",
+        )
 
 
 if __name__ == "__main__":

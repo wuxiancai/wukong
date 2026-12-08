@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 import json
 import os
@@ -40,6 +41,13 @@ class AliasSaveResult:
     target: str
     overwritten: bool
     previous_target: str | None
+
+
+@dataclass(frozen=True)
+class AliasBatchSaveResult:
+    aliases: tuple[str, ...]
+    target: str
+    overwritten: int
 
 
 @dataclass(frozen=True)
@@ -175,6 +183,41 @@ def save_alias(
         target=target,
         overwritten=previous is not None and previous != target,
         previous_target=previous,
+    )
+
+
+def save_aliases(
+    aliases: Sequence[str],
+    target: str,
+    *,
+    path: Path = DEFAULT_ALIAS_PATH,
+) -> AliasBatchSaveResult:
+    if not 2 <= len(aliases) <= 10:
+        raise AliasError("一次语音别名创建必须包含 2–10 条说法")
+    normalized_aliases: list[str] = []
+    normalized_target = ""
+    seen: set[str] = set()
+    for alias in aliases:
+        if not isinstance(alias, str):
+            raise AliasError("语音别名必须是非空文本")
+        normalized_alias, normalized_target = validate_alias(alias, target)
+        if normalized_alias in seen:
+            raise AliasError("一次语音别名创建包含重复说法")
+        seen.add(normalized_alias)
+        normalized_aliases.append(normalized_alias)
+
+    existing = load_aliases(path)
+    overwritten = sum(
+        alias in existing and existing[alias] != normalized_target
+        for alias in normalized_aliases
+    )
+    for alias in normalized_aliases:
+        existing[alias] = normalized_target
+    _atomic_write(path, existing)
+    return AliasBatchSaveResult(
+        aliases=tuple(normalized_aliases),
+        target=normalized_target,
+        overwritten=overwritten,
     )
 
 

@@ -1707,8 +1707,32 @@ def run_voice_turn(state: SessionState) -> bool:
 
     if intent_match is not None and intent_match.intent == "custom.alias.create":
         alias = intent_match.slots.get("alias")
+        aliases = intent_match.slots.get("aliases")
         target = intent_match.slots.get("target")
-        if not isinstance(alias, str) or not isinstance(target, str):
+        if not isinstance(target, str):
+            respond(
+                "语音别名参数无效",
+                state,
+                speaking_label="正在朗读别名错误...",
+            )
+            return True
+        if isinstance(aliases, list) and all(
+            isinstance(item, str) for item in aliases
+        ):
+            step_slots = {
+                "aliases": aliases,
+                "target": target,
+                "original_text": working_transcript,
+            }
+            alias_label = "、".join(aliases)
+        elif isinstance(alias, str):
+            step_slots = {
+                "alias": alias,
+                "target": target,
+                "original_text": working_transcript,
+            }
+            alias_label = alias
+        else:
             respond(
                 "语音别名参数无效",
                 state,
@@ -1720,12 +1744,8 @@ def run_voice_turn(state: SessionState) -> bool:
                 TaskStep(
                     index=1,
                     intent="custom.alias.create",
-                    slots={
-                        "alias": alias,
-                        "target": target,
-                        "original_text": working_transcript,
-                    },
-                    description=f"创建语音别名 {alias} → {target}",
+                    slots=step_slots,
+                    description=f"创建语音别名 {alias_label} → {target}",
                     risk="R2",
                 ),
             )

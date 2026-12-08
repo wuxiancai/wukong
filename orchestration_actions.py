@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable, Mapping
 
-from alias_store import AliasError, save_alias
+from alias_store import AliasError, save_alias, save_aliases
 from fastpath import (
     handle_app_open,
     handle_file_find,
@@ -361,8 +361,33 @@ class ExistingActionExecutor:
         shared: Mapping[str, object],
     ) -> StepOutcome:
         alias = step.slots.get("alias")
+        aliases = step.slots.get("aliases")
         target = step.slots.get("target")
-        if not isinstance(alias, str) or not isinstance(target, str):
+        if not isinstance(target, str):
+            return StepOutcome.failure("语音别名参数不完整")
+        if isinstance(aliases, list) and all(
+            isinstance(item, str) for item in aliases
+        ):
+            try:
+                saved_many = save_aliases(aliases, target)
+            except AliasError as exc:
+                return StepOutcome.failure(str(exc))
+            alias_label = "、".join(saved_many.aliases)
+            if saved_many.overwritten:
+                message = (
+                    f"已更新语音别名：{alias_label} → {saved_many.target}"
+                    f"（覆盖 {saved_many.overwritten} 条）"
+                )
+            else:
+                message = f"已记住语音别名：{alias_label} → {saved_many.target}"
+            return StepOutcome.success(
+                message,
+                data={
+                    "aliases": list(saved_many.aliases),
+                    "target": saved_many.target,
+                },
+            )
+        if not isinstance(alias, str):
             return StepOutcome.failure("语音别名参数不完整")
         try:
             saved = save_alias(alias, target)

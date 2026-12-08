@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T162 多说法语音别名绑定同一动作序列
 T161 刷新 T159 后的本机自用 ZIP
 T160 四个 App 的 2×2 现场布局验收
 T159 四个已运行 App 的 2×2 窗口布局
@@ -81,6 +82,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t162"></a>
+
+### T162 多说法语音别名绑定同一动作序列 · 修改时间 2026-12-09 01:39:44（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-EXT-03、FR-EXT-04。
+- 直接前置：T161、T138、T137。
+- 范围：支持“以后我说 A、B 或 C 就执行同一安全目标”的多别名创建；所有别名先完整校验，再以一次原子写入绑定到同一目标字符串，后续仍由既有别名解析和多步计划执行。
+- 明确不做：不新增 YAML/动作 DSL、不执行 Shell、不允许部分别名落盘、不绕过 R2 确认，不改变目标动作风险与 R2/R3 判定。
+- 产品裁决：按既有“别名只映射到已有安全命令、目标风险不降级”策略采用推荐方案，不弹窗追加裁决。
+- 写入路径：`alias_store.py`、`intent_matcher.py`、`main.py`、`orchestration_actions.py`、`tests/test_alias_store.py`、`tests/test_intent_matcher.py`、`tests/test_orchestration.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T162/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：多别名解析、保护词/重复别名原子拒绝、同目标绑定、R2 确认、别名触发后的多步计划、完整 `make test`。
+- 验证结果：“以后我说 A、B 或 C 就…”解析为 `custom.alias.create` / R2；所有说法先通过长度、保护词和重复校验，再一次性原子写入同一目标。任一项无效时现有配置字节不变；触发别名仍复用既有 `agent.multi_action` 和目标动作确认。
+- 自动回归：定向 `190 passed, 852 subtests passed`；完整 `make test` 通过 Python 574 项、1015 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T162/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T162 代码重建；分类入口返回 R082 和三个归一化说法。
+- 未冒充实测：没有新增真实麦克风现场轮次；本任务只改变已有多说法解析、原子存储和既有计划复用，不把自动回归扩大为完整语音设备矩阵。
+- Tag：`task-t162-multi-alias-action-sequence`。
+- 完成时间：2026-12-09 01:39:44（Asia/Shanghai）。
 
 <a id="t161"></a>
 

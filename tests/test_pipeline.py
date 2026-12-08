@@ -1572,6 +1572,51 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成", second_output.getvalue())
         chat.assert_not_called()
 
+    def test_multi_alias_creation_requires_confirmation_and_preserves_target(
+        self,
+    ) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                side_effect=[
+                    "以后我说收工、下班就打开终端和Safari",
+                    "确认执行",
+                ],
+            ),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            first_output = io.StringIO()
+            with redirect_stdout(first_output):
+                main.run_voice_turn(state)
+
+            self.assertIsNotNone(state.pending_orchestration)
+            plan = state.pending_orchestration.plan
+            self.assertEqual(
+                plan.steps[0].slots,
+                {
+                    "aliases": ["收工", "下班"],
+                    "target": "打开终端和Safari",
+                    "original_text": "以后我说收工、下班就打开终端和Safari",
+                },
+            )
+            self.assertIn("高风险", first_output.getvalue())
+
+            second_output = io.StringIO()
+            with redirect_stdout(second_output):
+                main.run_voice_turn(state)
+
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("任务完成", second_output.getvalue())
+        chat.assert_not_called()
+
     def test_saved_alias_is_resolved_before_normal_routing(self) -> None:
         with (
             patch.object(
