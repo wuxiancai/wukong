@@ -66,6 +66,6 @@ make build-permissions
 
 - 功能可行性通过，可以进入主流程接入；当前已接入 `window.tile`、`window.size`、`text.read_aloud(selection)`、`text.dictate` 和 `app.menu_invoke`。
 - 独立 helper 进程往返的 P95 为 155.61–450.18 ms，高于 SP-08 的 150 ms 底线。该数据包含每次重新启动 Swift helper 的开销，不等于进程内单次 AX 查询耗时，但就是当前主流程的实际调用成本；本报告不宣称已达到 SP-08 性能目标。
-- SP-08 要求的 Safari、Chrome、VS Code、微信等 Top 20 App × 6 能力矩阵尚未完成，因此当前只证明 API 与项目夹具可行，不承诺这些 App 的覆盖度。
+- SP-08 的 Top 20 App × 6 只读支持矩阵见 [APP-ADAPTER-MATRIX.md](../docs/APP-ADAPTER-MATRIX.md)；真实逐 App 结果仍受未安装 App 和现场条件限制，不能据矩阵宣称这些 App 覆盖度达到 G-04。
 - 当前机器报告两块屏幕，但本轮只验证包含夹具窗口的主屏，未执行跨显示器移动、Stage Manager 或不同 Retina 缩放矩阵。
 - ScreenCaptureKit 和 Vision OCR 尚未在本任务中调用。

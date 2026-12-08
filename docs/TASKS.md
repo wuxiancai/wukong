@@ -55,9 +55,28 @@ T135 三个明确命名 App 的安全三栏布局（T131 + T132）
 T136 三个 App 的打开与三栏布局多步计划（T135）
 T137 语音别名配置安全导入与导出
 T138 修正别名创建短语的意图优先级
+T139 Top 20 App × 动作/AX 选择器适配矩阵只读盘点
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t139"></a>
+
+### T139 Top 20 App × 动作/AX 选择器适配矩阵只读盘点 · 修改时间 2026-12-09 00:28:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-06
+- 范围：按 M0 `SP-08` 的 Top 20 清单，整理每个 App 的已接入动作、通用 AX 选择器、当前安装/运行状态和已验证边界；只读盘点，不打开 App、不写入文本、不移动窗口。
+- 明确不做：不声称完成 20×6 真实能力矩阵，不为未安装 App 补造结果，不扩大通用 AX 兜底，不改变任何运行时行为。
+- 产品裁决：不适用；本任务只记录现有证据和缺口。
+- 直接前置：T38、T131、T133、T135。
+- 写入路径：`docs/APP-ADAPTER-MATRIX.md`、`README.md`、`reports/accessibility_spike.md`、`AGENTS.md`、`docs/WAITING_USER.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：矩阵 20 个 App 齐全、六个能力列齐全、安装/运行快照可复核、文档一致性检查、`git diff --check`。
+- 验证结果：矩阵覆盖 M0 SP-08 的 20 个 App 和 C1–C6；当前机器 12 个已安装、5 个主进程运行。C1+C2 真实通过 3/20，C3+C4 真实通过 1/20，C5 按 App 真实通过 0/20，C6 真实通过 1/20；其余明确标为机制、未测或未安装，不宣称达到 G-04。
+- 自动检查：矩阵结构检查输出 20 个 App、无缺失，能力列完整包含 C1–C6；USS `check-state.py docs` 和 `git diff --check` 通过。
+- 等待项：Top 20 真实 20×6 验证已登记到 `WAITING_USER`；需要产品负责人有空时提供可用 App 环境并配合现场核对，不阻塞独立开发。
+- Tag：`task-t139-top20-app-matrix`。
+- 完成时间：2026-12-09 00:28:00（Asia/Shanghai）。
 
 <a id="t138"></a>
 

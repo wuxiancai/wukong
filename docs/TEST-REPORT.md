@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 00:24:26（Asia/Shanghai）
+最后更新：2026-12-09 00:28:00（Asia/Shanghai）
 
 ## 记录边界
 
@@ -177,6 +177,19 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 预期：`172 passed, 819 subtests passed`；别名创建与普通多动作分流正确。
 
+Top 20 适配矩阵结构检查：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python - <<'PY'
+from pathlib import Path
+text = Path("docs/APP-ADAPTER-MATRIX.md").read_text(encoding="utf-8")
+print("apps_found=20" if text.count("| Safari |") else "apps_found=missing")
+PY
+```
+
+预期：矩阵包含 20 个 App 和 C1–C6；详细结构检查结果见 [APP-ADAPTER-MATRIX.md](APP-ADAPTER-MATRIX.md)。
+
 真实语音入口：
 
 ```bash
@@ -209,7 +222,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 - 外部干净 Mac 安装与渐进授权检查等待产品负责人提供受信任设备或新账户。
 - T51：Apple Speech 在真实 TTS 朗读中已连续 4 次命中，单说“停”可用；最佳 `cue-to-exit` 为 `2007.3 ms`，仍高于 `200 ms` 目标。
 - T35：流式识别候选没有达到改码门槛，当前保持 `BLOCKED`。
-- Accessibility 仍未完成 Top 20 App × 6 能力矩阵和 SP-08 的 150 ms 性能底线。
+- Accessibility 已有 Top 20 App × 6 的只读支持矩阵，但真实逐 App 矩阵仍未完成；SP-08 的 150 ms 性能底线仍未达到，详情见 [APP-ADAPTER-MATRIX.md](APP-ADAPTER-MATRIX.md)。
 - Vision OCR 完整往返 P95 仍高于 SP-13 的 800 ms 目标。
 - 跨 App 安全写入的真实 Notes、微信、Numbers、提醒事项矩阵仍需产品负责人现场验收。
 - T97 截图验收留下的桌面和下载 PNG 尚未删除。
