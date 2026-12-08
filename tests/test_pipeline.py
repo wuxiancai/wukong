@@ -2540,6 +2540,24 @@ class PipelineTest(unittest.TestCase):
             Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
         )
 
+    def test_repeat_without_last_reply_does_not_record_session_success(self) -> None:
+        audio_path = Path("reports/recording.wav")
+
+        with (
+            patch.object(main, "record_audio", return_value=audio_path),
+            patch.object(main, "transcribe_audio", return_value="再说一遍"),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        chat.assert_not_called()
+        speak.assert_called_once_with("还没有可重复的回复")
+        self.assertFalse(
+            Path(os.environ["DASHENG_ACTION_AUDIT_PATH"]).exists()
+        )
+
     def test_exit_command_ends_continuous_session_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
 
@@ -2654,6 +2672,15 @@ class PipelineTest(unittest.TestCase):
             ],
         )
         self.assertIn("命中会话控制", output.getvalue())
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audits = [
+            json.loads(line)
+            for line in audit_path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(
+            [audit["intent"] for audit in audits],
+            ["session.control", "session.control"],
+        )
 
     def test_detail_followup_uses_previous_question_and_reply(self) -> None:
         state = main.SessionState(

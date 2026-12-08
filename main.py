@@ -313,6 +313,13 @@ class ReadAloudResult:
     performed: bool = False
 
 
+@dataclass(frozen=True)
+class SessionCommandResult:
+    reply: str | None
+    should_exit: bool = False
+    performed: bool = False
+
+
 def should_record_asr_observation(
     raw_transcript: str,
     correction: CommandCorrection,
@@ -1029,20 +1036,25 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
     return ReadAloudResult(handled=False)
 
 
-def handle_session_command(text: str, state: SessionState) -> tuple[str | None, bool]:
+def handle_session_command(text: str, state: SessionState) -> SessionCommandResult:
     """处理会改变当前会话状态的命令，返回回复和是否退出。"""
     normalized = normalize_session_phrase(text)
     if is_exit_command(text):
-        return None, True
+        return SessionCommandResult(None, should_exit=True)
     if normalized in {"别出声只显示文字", "进入静音模式"}:
         state.silent_mode = True
-        return "已进入静音模式，之后只显示文字", False
+        return SessionCommandResult(
+            "已进入静音模式，之后只显示文字",
+            performed=True,
+        )
     if normalized in {"恢复朗读", "关闭静音模式"}:
         state.silent_mode = False
-        return "已恢复语音朗读", False
+        return SessionCommandResult("已恢复语音朗读", performed=True)
     if normalized in {"再说一遍", "重复一遍", "刚才说什么"}:
-        return state.last_reply or "还没有可重复的回复", False
-    return None, False
+        if state.last_reply is None:
+            return SessionCommandResult("还没有可重复的回复")
+        return SessionCommandResult(state.last_reply, performed=True)
+    return SessionCommandResult(None)
 
 
 def is_detail_followup(text: str) -> bool:
@@ -1380,11 +1392,11 @@ def run_voice_turn(state: SessionState) -> bool:
             return True
 
         was_silent = state.silent_mode
-        session_reply, should_exit = handle_session_command(
+        session_command = handle_session_command(
             working_transcript,
             state,
         )
-        if should_exit:
+        if session_command.should_exit:
             audit_warning = _audit_structured_action(
                 "session.control",
                 "R0",
@@ -1397,11 +1409,11 @@ def run_voice_turn(state: SessionState) -> bool:
             else:
                 print("已退出连续会话。")
             return False
-        if session_reply is not None:
-            audit_warning = _audit_structured_action(
-                "session.control",
-                "R0",
-                True,
+        if session_command.reply is not None:
+            audit_warning = (
+                _audit_structured_action("session.control", "R0", True)
+                if session_command.performed
+                else None
             )
             print("命中会话控制")
             if not was_silent and state.silent_mode:
@@ -1409,7 +1421,7 @@ def run_voice_turn(state: SessionState) -> bool:
             elif was_silent and not state.silent_mode:
                 print("[静音模式] 已关闭")
             respond(
-                audit_warning or session_reply,
+                audit_warning or session_command.reply,
                 state,
                 speaking_label="正在朗读会话提示...",
                 remember=False,

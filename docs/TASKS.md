@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
 T208 朗读 no-op 与失败审计语义
 T207 AC-05 已实现执行动作审计覆盖清单
@@ -129,6 +130,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t210"></a>
+
+### T210 会话重复 no-op 审计语义 · 修改时间 2026-12-09 03:48:33（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T209、T205、T203。
+- 范围：没有上一条回复时说“再说一遍”只返回提示，不写 `session.control/succeeded`；实际重播、静音切换和退出继续写审计。
+- 明确不做：不改变会话命令词、静音行为、退出行为、重播内容或审计正文隔离。
+- 产品裁决：采用推荐项；会话控制只在真实改变状态或重播内容后记成功。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`docs/LESSONS.md`、`reports/action-audit-coverage.md`、`docs/PRD-TRACEABILITY.md`、`docs/prd_v1.0.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`、`evidence/T210/acceptance-summary.md`。
+- 验证入口：无历史重复不写；真实重复写；静音切换、退出与完整回归不退化；正文隔离。
+- 验证结果：无上一条回复时说“再说一遍”只显示“还没有可重复的回复”，不写会话成功审计；有历史重播、静音切换和退出继续写 `session.control`，回复正文不进入审计。
+- 自动回归：无历史重复修复前 `1 failed`；修复后重复/静音/退出边界 `5 passed`；完整 `make test` 通过 Python 613 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T210/acceptance-summary.md)。
+- 构建核验：`make build-app` 与 `make verify-app` 通过，`.build/macos-app/DaSheng.app` 已按 T210 代码重建。
+- 未完成边界：冻结红线集、GUI/CLI 管理流程及 AC-05 全量 100% 审计仍未完成。
+- Tag：`task-t210-session-noop-audit`。
+- 完成时间：2026-12-09 03:48:33（Asia/Shanghai）。
 
 <a id="t209"></a>
 

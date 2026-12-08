@@ -11,14 +11,14 @@
 | 执行路径 | 审计入口 | 任务与回归证据 |
 |---|---|---|
 | 多步编排 R0/R1 | `orchestration.py:516` 写 `action_started`，`orchestration.py:588` 写 `action_finished`；风险仅接受 `action_audit.LOW_RISK_LEVELS` | T190；`tests/test_action_audit.py::test_low_risk_orchestration_audits_without_content`、`test_start_audit_failure_blocks_low_risk_execution`、`test_finish_audit_failure_does_not_reexecute_low_risk_action` |
-| 单步快速路径 R0/R1 | `main.py:1139` 的 `_audit_fastpath_action` 只在处理器命中后写完成态 | T195/T199；`tests/test_action_audit.py::test_single_step_fastpath_audit_records_completion_only`、`test_single_step_fastpath_audit_skips_unhandled_action`、`test_single_step_audit_failure_does_not_rerun_action` |
-| 结构化单步结果 | `main.py:1158` 的 `_audit_structured_action` 映射 `succeeded/ok` 或 `failed/failed` | T197/T201/T203/T205；`tests/test_action_audit.py::test_structured_single_step_audit_maps_success_and_failure`、`test_structured_single_step_audit_failure_returns_warning` |
-| 窗口、标签页、AX、AppleEvents、截图、Vision、屏幕理解 | 对应处理结果在 `main.py:1434`、`main.py:1481`、`main.py:1799`、`main.py:1850`、`main.py:1876`、`main.py:1904`、`main.py:1937` 写入结构化完成态 | T197；各处理器主链路测试与结构化审计回归 |
-| 外观、亮度、专注、输入法/夜览/键盘背光、媒体控制 | 对应纯字符串结果在 `main.py:1534` 至 `main.py:1590` 经快速路径完成态审计；不推断业务成功 | T199；`tests/test_pipeline.py` 中外观与媒体集成测试 |
-| 文本改写与改写撤销 | `main.py:1672`、`main.py:1767` 写结构化结果 | T201；改写成功/失败、撤销成功/失败与正文隔离回归 |
-| 口述模式、朗读、会话控制、最近动作撤销 | `main.py:1266`、`main.py:1372`、`main.py:1388`、`main.py:1401`、`main.py:2075` 写最小完成态；朗读只在 `ReadAloudResult.performed=True` 后记录 | T203/T205/T208；成功朗读、长文本确认、取消、静音、空剪贴板、读取失败和无历史回归 |
-| 待确认任务停止 | `main.py:1294` 在编排确实取消后写成功；语音外层停止在 `main.py:2083`，无待办时只拒绝 no-op，不写成功 | T205；`tests/test_pipeline.py::PipelineTest::test_stop_command_cancels_pending_orchestration`、`test_stop_without_pending_orchestration_does_not_record_success` |
-| 退出连续会话 | `main.py:1383` 写 `session.control`；审计写失败在结束前可见 | T205；`tests/test_pipeline.py::PipelineTest::test_exit_command_ends_continuous_session_without_llm`、`test_exit_command_surfaces_audit_failure_before_ending` |
+| 单步快速路径 R0/R1 | `main.py:1151` 的 `_audit_fastpath_action` 只在处理器命中后写完成态 | T195/T199；`tests/test_action_audit.py::test_single_step_fastpath_audit_records_completion_only`、`test_single_step_fastpath_audit_skips_unhandled_action`、`test_single_step_audit_failure_does_not_rerun_action` |
+| 结构化单步结果 | `main.py:1170` 的 `_audit_structured_action` 映射 `succeeded/ok` 或 `failed/failed` | T197/T201/T203/T205；`tests/test_action_audit.py::test_structured_single_step_audit_maps_success_and_failure`、`test_structured_single_step_audit_failure_returns_warning` |
+| 窗口、标签页、AX、AppleEvents、截图、Vision、屏幕理解 | 对应处理结果在 `main.py:1446`、`main.py:1493`、`main.py:1811`、`main.py:1862`、`main.py:1888`、`main.py:1916`、`main.py:1949` 写入结构化完成态 | T197；各处理器主链路测试与结构化审计回归 |
+| 外观、亮度、专注、输入法/夜览/键盘背光、媒体控制 | 对应纯字符串结果在 `main.py:1546` 至 `main.py:1602` 经快速路径完成态审计；不推断业务成功 | T199；`tests/test_pipeline.py` 中外观与媒体集成测试 |
+| 文本改写与改写撤销 | `main.py:1684`、`main.py:1779` 写结构化结果 | T201；改写成功/失败、撤销成功/失败与正文隔离回归 |
+| 口述模式、朗读、会话控制、最近动作撤销 | `main.py:1278`、`main.py:1384`、`main.py:1400`、`main.py:1413`、`main.py:2087` 写最小完成态；朗读只在 `ReadAloudResult.performed=True` 后记录，会话只在 `SessionCommandResult.performed=True` 后记录 | T203/T205/T208/T210；成功朗读、no-op、静音、退出、重播与正文隔离回归 |
+| 待确认任务停止 | `main.py:1311` 在编排确实取消后写成功；语音外层停止在 `main.py:2099`，无待办时只拒绝 no-op，不写成功 | T205；`tests/test_pipeline.py::PipelineTest::test_stop_command_cancels_pending_orchestration`、`test_stop_without_pending_orchestration_does_not_record_success` |
+| 退出连续会话 | `main.py:1400` 写 `session.control`；审计写失败在结束前可见 | T205；`tests/test_pipeline.py::PipelineTest::test_exit_command_ends_continuous_session_without_llm`、`test_exit_command_surfaces_audit_failure_before_ending` |
 | R2/R3 高风险动作 | `app_engine.py:1033` 与 `app_engine.py:1160` 使用独立强审计；`risk_audit.py:42` 拒绝非 R2/R3 记录 | T93；`tests/test_risk_audit.py`、`tests/test_app_engine.py` 的高风险审计回归 |
 | 纯识别、阻止执行、参数错误、无待办停止 | `intent_matcher.py:71` 至 `intent_matcher.py:116` 区分 `recognized_only`/`partial_existing`；`main.py:2104` 处理 permanent blocked | Top 50 识别、护栏、参数校验与 T205 no-op 回归；这些路径不写执行成功 |
 
