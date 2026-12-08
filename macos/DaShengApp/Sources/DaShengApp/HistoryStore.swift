@@ -5,6 +5,7 @@ import Foundation
 final class HistoryStore: ObservableObject {
     @Published private(set) var entries: [HistoryEntry] = []
     @Published private(set) var retention: HistoryRetention
+    @Published private(set) var retentionDays: Int
 
     private let fileURL: URL
     private let userDefaults: UserDefaults
@@ -12,6 +13,9 @@ final class HistoryStore: ObservableObject {
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
     private static let retentionKey = "DaSheng.historyRetention"
+    private static let retentionDaysKey = "DaSheng.historyRetentionDays"
+    static let defaultRetentionDays = 7
+    static let retentionDayRange = 1...365
 
     init(
         fileURL: URL? = nil,
@@ -22,9 +26,22 @@ final class HistoryStore: ObservableObject {
         self.fileURL = baseURL
         self.userDefaults = userDefaults
         self.now = now
-        retention = HistoryRetention(
-            rawValue: userDefaults.string(forKey: Self.retentionKey) ?? ""
-        ) ?? .sevenDays
+        let storedRetention = userDefaults.string(forKey: Self.retentionKey)
+        retention = HistoryRetention(storedValue: storedRetention)
+        if storedRetention == "seven_days" {
+            userDefaults.set(HistoryRetention.days.rawValue, forKey: Self.retentionKey)
+        }
+        let storedDays = (userDefaults.object(forKey: Self.retentionDaysKey) as? NSNumber)?
+            .intValue
+        if let storedDays, Self.retentionDayRange.contains(storedDays) {
+            retentionDays = storedDays
+        } else {
+            retentionDays = Self.defaultRetentionDays
+            userDefaults.set(
+                Self.defaultRetentionDays,
+                forKey: Self.retentionDaysKey
+            )
+        }
         encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970
         decoder = JSONDecoder()
@@ -55,6 +72,19 @@ final class HistoryStore: ObservableObject {
         enforceRetention()
     }
 
+    func setRetentionDays(_ next: Int) {
+        let clamped = min(
+            Self.retentionDayRange.upperBound,
+            max(Self.retentionDayRange.lowerBound, next)
+        )
+        guard retentionDays != clamped else {
+            return
+        }
+        retentionDays = clamped
+        userDefaults.set(clamped, forKey: Self.retentionDaysKey)
+        enforceRetention()
+    }
+
     func delete(id: UUID) {
         entries.removeAll { $0.id == id }
         persist()
@@ -76,12 +106,14 @@ final class HistoryStore: ObservableObject {
     }
 
     private func enforceRetention(persistChanges: Bool = true) {
-        guard let days = retention.retentionDays else {
+        guard retention != .off else {
             entries = []
             deleteHistoryFile()
             return
         }
-        let cutoff = now().addingTimeInterval(-Double(days) * 24 * 60 * 60)
+        let cutoff = now().addingTimeInterval(
+            -Double(retentionDays) * 24 * 60 * 60
+        )
         let before = entries.count
         entries.removeAll { $0.timestamp < cutoff }
         if persistChanges && before != entries.count {

@@ -224,34 +224,36 @@ struct ConfirmationState: Equatable {
 }
 
 enum HistoryRetention: String, CaseIterable, Codable, Identifiable {
-    case sevenDays = "seven_days"
+    case days
     case off
 
     var id: String { rawValue }
 
-    func title(language: AppLanguage) -> String {
+    init(storedValue: String?) {
+        switch storedValue {
+        case Self.days.rawValue, "seven_days":
+            self = .days
+        case Self.off.rawValue:
+            self = .off
+        default:
+            self = .days
+        }
+    }
+
+    func title(language: AppLanguage, days: Int) -> String {
         if language == .english {
             switch self {
-            case .sevenDays:
-                return "Keep for 7 days"
+            case .days:
+                return days == 1 ? "Keep for 1 day" : "Keep for \(days) days"
             case .off:
                 return "Do not save transcripts"
             }
         }
         switch self {
-        case .sevenDays:
-            return "保留 7 天"
+        case .days:
+            return "保留 \(days) 天"
         case .off:
             return "不保存转写"
-        }
-    }
-
-    var retentionDays: Int? {
-        switch self {
-        case .sevenDays:
-            return 7
-        case .off:
-            return nil
         }
     }
 }

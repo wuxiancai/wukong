@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T180 可配置转写历史保留天数
 T179 刷新 T178 后的本机自用 ZIP
 T178 任务 deadline 与确认倒计时可配置
 T177 刷新 T176 后的本机自用 ZIP
@@ -99,6 +100,26 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t180"></a>
+
+### T180 可配置转写历史保留天数 · 修改时间 2026-12-09 02:27:05（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-03（冻结版“转写保存 ⟨F-25⟩ 天，可设为不保存”）。
+- 直接前置：T99、T179。
+- 范围：保留默认 7 天和“不保存转写”，增加 `1–365` 天的本机可配置保留期；启动、加载、新增和切换时按当前天数清理过期项；兼容旧值 `seven_days`。
+- 明确不做：不回填 `F-25`，不实现任意负数/零天保留，不改变最近 100 条上限、不保存模式的现有隐私语义或历史文件权限。
+- 产品裁决：按产品负责人默认采用推荐项；`1–365` 天是可配置机制的安全边界，默认 7 天仍为临时值。
+- 写入路径：`macos/DaShengApp/Sources/DaShengApp/HistoryStore.swift`、`Models.swift`、`SettingsView.swift`、`EngineClient.swift`、`macos/DaShengApp/Tests/DaShengAppTests/ProtocolTests.swift`、`README.md`、`docs/UX.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T180/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：Swift 定向测试覆盖自定天数清理、持久化、范围限制、旧值迁移和不保存语义；App 构建与完整回归。
+- 失败用例：`testHistoryStoreDropsEntriesOlderThanConfiguredDays`、`testHistoryStorePersistsConfiguredDays`、`testHistoryStoreClampsConfiguredDaysToSupportedRange`、`testHistoryStoreMigratesLegacySevenDayRetention`、`testEngineClientUpdatesConfiguredHistoryDays`；首次运行因缺少 `days`、`setRetentionDays` 和 `retentionDays` 而失败。
+- 验证结果：历史保留支持 `1–365` 天，合法值持久化并用于加载、新增和切换时的过期清理；低于 1 或高于 365 的设置被夹到安全边界，损坏的持久值回退默认 7 天；旧 `seven_days` 自动迁移为 `.days`，默认“不保存转写”仍立即删文件且不写盘。
+- 自动回归：定向 `9 passed`；完整 `make test` 通过 Python 589 项、1033 个子用例，Swift 42 项。证据：[验收摘要](../evidence/T180/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T180 代码重建。
+- 未冒充冻结参数：默认 7 天和 `1–365` 天范围不等于 `F-25` 冻结值，正式期限与签字仍待发布阶段。
+- Tag：完成后创建 `task-t180-configurable-history-retention`。
+- 完成时间：2026-12-09 02:27:05（Asia/Shanghai）。
 
 <a id="t179"></a>
 

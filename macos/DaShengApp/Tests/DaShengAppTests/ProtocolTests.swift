@@ -585,7 +585,7 @@ final class ProtocolTests: XCTestCase {
 
         let store = HistoryStore(fileURL: file, userDefaults: defaults)
 
-        XCTAssertEqual(store.retention, .sevenDays)
+        XCTAssertEqual(store.retention, .days)
         XCTAssertEqual(store.entries.map(\.transcript), ["近期"])
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
@@ -609,6 +609,124 @@ final class ProtocolTests: XCTestCase {
         let restored = HistoryStore(fileURL: file, userDefaults: defaults)
 
         XCTAssertEqual(restored.retention, .off)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStoreDropsEntriesOlderThanConfiguredDays() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        let now = Date()
+        let entries = [
+            HistoryEntry(
+                timestamp: now.addingTimeInterval(-4 * 24 * 60 * 60),
+                transcript: "超出三天",
+                intent: "test.intent",
+                result: "旧结果",
+                duration: 0.1
+            ),
+            HistoryEntry(
+                timestamp: now.addingTimeInterval(-2 * 24 * 60 * 60),
+                transcript: "三天内",
+                intent: "test.intent",
+                result: "新结果",
+                duration: 0.1
+            ),
+        ]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        try encoder.encode(entries).write(to: file)
+        let store = HistoryStore(fileURL: file, userDefaults: defaults, now: { now })
+
+        store.setRetentionDays(3)
+
+        XCTAssertEqual(store.retention, .days)
+        XCTAssertEqual(store.retentionDays, 3)
+        XCTAssertEqual(store.entries.map(\.transcript), ["三天内"])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        let persisted = try decoder.decode(
+            [HistoryEntry].self,
+            from: Data(contentsOf: file)
+        )
+        XCTAssertEqual(persisted.map(\.transcript), ["三天内"])
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStorePersistsConfiguredDays() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        store.setRetentionDays(14)
+        let restored = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        XCTAssertEqual(restored.retention, .days)
+        XCTAssertEqual(restored.retentionDays, 14)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStoreClampsConfiguredDaysToSupportedRange() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        store.setRetentionDays(0)
+        XCTAssertEqual(store.retentionDays, 1)
+
+        store.setRetentionDays(366)
+        XCTAssertEqual(store.retentionDays, 365)
+
+        defaults.set(0, forKey: "DaSheng.historyRetentionDays")
+        let restored = HistoryStore(fileURL: file, userDefaults: defaults)
+        XCTAssertEqual(restored.retentionDays, 7)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testHistoryStoreMigratesLegacySevenDayRetention() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        defaults.set("seven_days", forKey: "DaSheng.historyRetention")
+
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+
+        XCTAssertEqual(store.retention, .days)
+        XCTAssertEqual(store.retentionDays, 7)
+        XCTAssertEqual(
+            defaults.string(forKey: "DaSheng.historyRetention"),
+            HistoryRetention.days.rawValue
+        )
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testEngineClientUpdatesConfiguredHistoryDays() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+        let client = EngineClient(historyStore: store)
+
+        client.setHistoryRetentionDays(14)
+
+        XCTAssertEqual(client.historyRetentionDays, 14)
+        XCTAssertEqual(store.retentionDays, 14)
         try? FileManager.default.removeItem(at: directory)
     }
 

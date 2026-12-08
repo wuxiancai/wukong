@@ -33,6 +33,7 @@ final class EngineClient: ObservableObject {
     @Published var isTranscribing = false
     @Published var thinkingFeedbackVisible = false
     @Published var historyRetention: HistoryRetention
+    @Published var historyRetentionDays: Int
     @Published var cloudConsentEnabled: Bool
     let historyStore: HistoryStore
 
@@ -65,6 +66,7 @@ final class EngineClient: ObservableObject {
         let resolvedHistoryStore = historyStore ?? HistoryStore()
         self.historyStore = resolvedHistoryStore
         historyRetention = resolvedHistoryStore.retention
+        historyRetentionDays = resolvedHistoryStore.retentionDays
         cloudConsentEnabled = UserDefaults.standard.bool(
             forKey: Self.cloudConsentKey
         )
@@ -236,6 +238,11 @@ final class EngineClient: ObservableObject {
     func setHistoryRetention(_ value: HistoryRetention) {
         historyRetention = value
         historyStore.setRetention(value)
+    }
+
+    func setHistoryRetentionDays(_ value: Int) {
+        historyStore.setRetentionDays(value)
+        historyRetentionDays = historyStore.retentionDays
     }
 
     func setCloudConsent(_ value: Bool) {

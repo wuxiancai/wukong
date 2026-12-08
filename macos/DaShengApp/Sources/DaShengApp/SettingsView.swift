@@ -49,8 +49,53 @@ struct SettingsView: View {
                     )
                 ) {
                     ForEach(HistoryRetention.allCases) { option in
-                        Text(option.title(language: language.language)).tag(option)
+                        Text(
+                            option.title(
+                                language: language.language,
+                                days: engine.historyRetentionDays
+                            )
+                        ).tag(option)
                     }
+                }
+                if engine.historyRetention == .days {
+                    LabeledContent(
+                        language.text("保留天数", "Retention days")
+                    ) {
+                        HStack(spacing: 8) {
+                            TextField(
+                                "",
+                                value: Binding(
+                                    get: { engine.historyRetentionDays },
+                                    set: { engine.setHistoryRetentionDays($0) }
+                                ),
+                                format: .number
+                            )
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.trailing)
+                            .monospacedDigit()
+                            .frame(width: 58)
+                            Stepper(
+                                "",
+                                value: Binding(
+                                    get: { engine.historyRetentionDays },
+                                    set: { engine.setHistoryRetentionDays($0) }
+                                ),
+                                in: HistoryStore.retentionDayRange
+                            )
+                            .labelsHidden()
+                            Text(language.text("天", "days"))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(
+                        language.text(
+                            "当前可配置 1–365 天，默认 7 天；该期限仍是临时值，尚未回填冻结参数 F-25。",
+                            "Configurable from 1–365 days; the default of 7 days remains temporary and does not fill frozen parameter F-25."
+                        )
+                    )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 Toggle(
                     language.text("允许云端问答", "Allow cloud answers"),

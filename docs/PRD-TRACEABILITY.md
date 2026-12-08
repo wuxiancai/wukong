@@ -197,6 +197,10 @@ T176 增加 `DASHENG_LLM_TIMEOUT_SECONDS` 和 `DASHENG_LLM_CIRCUIT_SECONDS`。�
 
 T178 增加 `DASHENG_TASK_TIMEOUT_SECONDS` 和 `DASHENG_CONFIRMATION_TIMEOUT_SECONDS`。合法有限正数用于任务 deadline 和 R2/R3 确认倒计时；非法值回退 30 秒。子命令仍取自身上限与任务剩余时间的较小值，确认来源和停止语义不变。
 
+## 37. FR-PRIV-03 转写保存天数
+
+T180 把历史保留从固定 7 天扩展为 `1–365` 天可配置，并继续提供“不保存转写”。天数在启动、加载、新增记录和切换策略时用于清理过期项；旧配置值 `seven_days` 自动迁移为按天保留且默认 7 天。该实现只证明冻结版 `FR-PRIV-03` 的机制可配置，不把默认 7 天或 `1–365` 安全边界写成 `F-25` 的正式来源或签字结论。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。
