@@ -46,9 +46,27 @@ T126 安全文本改写闭环（T123 + T125）
 T127 长口述句末分段与 180 秒不截断（T125）
 └─ T128 本人连续 3 分钟语音现场验收
 T129 对齐冻结版缺口盘点与唯一任务台账
+T130 普通口述写入的 AX 上下文安全加固（T123 + T125 + T126）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t130"></a>
+
+### T130 强化普通口述写入的 AX 上下文校验 · 修改时间 2026-12-08 23:38:03（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TXT-01、FR-TXT-02、FR-TXT-07
+- 范围：非显式口述模式下的“帮我写/写/输入”、重复最近口述、删除和撤销，在标准 AX 可编辑控件中写前捕获当前上下文令牌；文本写入用原子替换保留周边原文，控件不支持标准文本上下文时保留现有 `AXSelectedText` 写入降级，不新增 CGEvent 或剪贴板注入。
+- 明确不做：不扩大可写 App 清单；不改变安全输入、焦点变化、文本变化拒执；不改变 R2/R3、确认来源、口述模式、长口述分段或剪贴板行为。
+- 直接前置：T123、T125、T126。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、`evidence/T130/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：非口述写入上下文回归、上下文变化拒执、受限控件降级、重复口述上下文回归、完整 `make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：普通“帮我写/写/输入”、模式外重复、删除和撤销都会先读取标准 AX 上下文令牌；普通写入走 `replace_text_value` 原子写回，受限控件读取上下文失败时继续使用既有 `AXSelectedText` 写入降级。新增失败回归覆盖普通口述、重复、删除、撤销和受限控件降级。
+- 自动回归：定向 `183 passed, 25 subtests passed`；完整 `make test` 通过 Python 494 项、949 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T130/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- Tag：`task-t130-safe-generic-dictation-context`。
+- 完成时间：2026-12-08 23:38:03（Asia/Shanghai）。
 
 <a id="t129"></a>
 

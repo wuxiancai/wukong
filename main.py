@@ -1169,9 +1169,8 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    requires_dictation_context = (
-        state.dictation_mode
-        and intent_match is not None
+    requires_text_context = (
+        intent_match is not None
         and (
             intent_match.intent in {"text.edit.delete", "text.edit.undo", "text.edit.repeat"}
             or (
@@ -1181,8 +1180,13 @@ def run_voice_turn(state: SessionState) -> bool:
         )
     )
     dictation_token: str | None = None
-    if requires_dictation_context:
-        if dictation_context_error is not None:
+    if requires_text_context:
+        if dictation_context is None and not state.dictation_mode:
+            try:
+                dictation_context = read_text_context()
+            except PermissionUnavailable as exc:
+                dictation_context_error = exc
+        if state.dictation_mode and dictation_context_error is not None:
             respond(
                 accessibility_message(dictation_context_error),
                 state,

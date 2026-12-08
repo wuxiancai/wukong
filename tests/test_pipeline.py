@@ -366,6 +366,151 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once()
         self.assertIn("命中意图识别：text.dictate", output.getvalue())
 
+    def test_generic_dictation_uses_current_ax_context(self) -> None:
+        state = main.SessionState()
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已写入当前选中位置",
+            speech_text="已写入当前选中位置",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="帮我写：中间",
+            ),
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertEqual(
+            self.permission_command.call_args.kwargs["context_token"],
+            "dictation-token",
+        )
+
+    def test_generic_dictation_context_unavailable_keeps_selected_text_fallback(self) -> None:
+        state = main.SessionState()
+        self.text_context.side_effect = PermissionUnavailable(
+            "accessibility",
+            "AX_TEXT_CONTEXT_UNAVAILABLE",
+            "当前控件不支持安全文本上下文",
+        )
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已写入当前选中位置",
+            speech_text="已写入当前选中位置",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="帮我写：XY",
+            ),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.permission_command.assert_called_once()
+        self.assertIsNone(
+            self.permission_command.call_args.kwargs["context_token"]
+        )
+        speak.assert_called_once_with("已写入当前选中位置")
+
+    def test_repeat_dictation_outside_mode_uses_current_ax_context(self) -> None:
+        state = main.SessionState(last_inserted_text="此前内容")
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已重复上次写入",
+            speech_text="已重复上次写入",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="重复上一句"),
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        intent_match = self.permission_command.call_args.args[1]
+        self.assertEqual(intent_match.intent, "text.edit.repeat")
+        self.assertEqual(
+            intent_match.slots["content"],
+            "此前内容",
+        )
+        self.assertEqual(
+            self.permission_command.call_args.kwargs["context_token"],
+            "dictation-token",
+        )
+
+    def test_text_delete_outside_dictation_mode_uses_current_ax_context(self) -> None:
+        state = main.SessionState()
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已删除上一句",
+            speech_text="已删除上一句",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="删掉上一句"),
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertEqual(
+            self.permission_command.call_args.kwargs["context_token"],
+            "dictation-token",
+        )
+
+    def test_text_undo_outside_dictation_mode_uses_current_ax_context(self) -> None:
+        state = main.SessionState()
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已撤销上一步文本编辑",
+            speech_text="已撤销上一步文本编辑",
+            kind="accessibility",
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="撤销"),
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        self.assertEqual(
+            self.permission_command.call_args.kwargs["context_token"],
+            "dictation-token",
+        )
+
     def test_dictation_mode_starts_without_writing_text(self) -> None:
         state = main.SessionState()
         with (

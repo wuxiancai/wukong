@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-08 23:33:55（Asia/Shanghai）
+最后更新：2026-12-08 23:38:03（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-08 23:13:43（Asia/Shanghai）。
-- 结果：Python 489 项测试通过，949 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-08 23:37:44（Asia/Shanghai）。
+- 结果：Python 494 项测试通过，949 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。现有 ZIP 早于当前代码，批次收口前不得作为当前交付物。
 - 批次状态：本机 ZIP 待批次收口刷新。
 - 文档检查：T129 的 USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
@@ -33,7 +33,7 @@ make test
 预期：
 
 ```text
-489 passed, 949 subtests passed
+494 passed, 949 subtests passed
 ```
 
 文档一致性：
@@ -82,6 +82,15 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 ```
 
 预期：`145 passed, 13 subtests passed`；两条录音链路都输出 `2,880,000` 帧且保留首尾样本。
+
+普通文本 AX 上下文定向回归：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python -m pytest -q tests/test_pipeline.py tests/test_permissions.py tests/test_text_editing.py tests/test_text_rewriting.py
+```
+
+预期：`183 passed, 25 subtests passed`；普通口述、重复、删除、撤销均携带当前上下文令牌，受限控件保留选中文本降级。
 
 真实语音入口：
 
