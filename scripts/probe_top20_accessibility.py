@@ -18,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from permissions import (  # noqa: E402
     PermissionUnavailable,
+    accessibility_capabilities,
     focused_element_info,
     frontmost_window_info,
     list_menu_titles,
@@ -63,6 +64,7 @@ TOP20_APPS: tuple[AppSpec, ...] = (
 WindowProbe = Callable[..., dict[str, object]]
 MenuProbe = Callable[..., Sequence[str]]
 FocusedProbe = Callable[..., dict[str, object]]
+CapabilityProbe = Callable[..., dict[str, object]]
 StatusProbe = Callable[[], dict[str, object]]
 
 
@@ -158,6 +160,30 @@ def _c6_focused_probe(
     }
 
 
+def _c2_c3_c4_capability_probe(
+    pid: int,
+    *,
+    capability_info: CapabilityProbe,
+) -> dict[str, object]:
+    try:
+        result = capability_info(pid=pid)
+    except PermissionUnavailable as exc:
+        return {"status": "error", "code": exc.code}
+    except (OSError, RuntimeError, ValueError):
+        return {"status": "error", "code": "CAPABILITY_PROBE_FAILED"}
+    keys = (
+        "c2_frame_writable",
+        "c3_selected_text_readable",
+        "c4_selected_text_writable",
+    )
+    if not all(isinstance(result.get(key), bool) for key in keys):
+        return {"status": "error", "code": "INVALID_CAPABILITY_RESPONSE"}
+    return {
+        "status": "ok",
+        **{key: result[key] for key in keys},
+    }
+
+
 def probe_running_apps(
     *,
     status_checker: StatusProbe = permission_status,
@@ -165,6 +191,7 @@ def probe_running_apps(
     window_info: WindowProbe = frontmost_window_info,
     menu_info: MenuProbe = list_menu_titles,
     focused_info: FocusedProbe = focused_element_info,
+    capability_info: CapabilityProbe = accessibility_capabilities,
 ) -> dict[str, object]:
     try:
         status = status_checker()
@@ -197,6 +224,10 @@ def probe_running_apps(
                 "app": app.name,
                 "pid": app.pid,
                 "c1": _c1_window_probe(app.pid, window_info=window_info),
+                "c2_c3_c4": _c2_c3_c4_capability_probe(
+                    app.pid,
+                    capability_info=capability_info,
+                ),
                 "c5": _c5_menu_probe(app.pid, menu_info=menu_info),
                 "c6": _c6_focused_probe(app.pid, focused_info=focused_info),
             }

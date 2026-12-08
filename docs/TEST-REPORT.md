@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 00:34:33（Asia/Shanghai）
+最后更新：2026-12-09 00:38:10（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 00:30:23（Asia/Shanghai）。
-- 结果：Python 534 项测试通过，971 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 00:36:33（Asia/Shanghai）。
+- 结果：Python 535 项测试通过，971 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T141 从当前代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD 哈希比对均通过。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
@@ -33,7 +33,7 @@ make test
 预期：
 
 ```text
-534 passed, 971 subtests passed
+535 passed, 971 subtests passed
 ```
 
 文档一致性：
@@ -198,6 +198,15 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 ```
 
 预期：输出脱敏 JSON，包含当前运行中的 Top 20 App、C1 窗口数量、C5 菜单标题数量和 C6 焦点角色；不包含标题或正文。
+
+AX 可写性只读探针：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python scripts/probe_top20_accessibility.py
+```
+
+预期：`c2_c3_c4` 只包含 settable/readable 布尔值，不包含窗口、菜单或控件正文。
 
 真实语音入口：
 

@@ -58,9 +58,28 @@ T138 修正别名创建短语的意图优先级
 T139 Top 20 App × 动作/AX 选择器适配矩阵只读盘点
 T140 SP-08 运行中 Top 20 App 只读探针
 T141 刷新 T127–T140 批次后的本机自用 ZIP
+T142 SP-08 AX 可写性只读探测
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t142"></a>
+
+### T142 SP-08 AX 可写性只读探测 · 修改时间 2026-12-09 00:38:10（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-06
+- 直接前置：T140、T141。
+- 范围：为运行中 App 增加只读 AX 能力探测：first window 的 frame 是否 settable、当前焦点是否可读/可写选中文本、菜单栏与焦点是否可读；只返回布尔值、窗口数量和非敏感角色。
+- 明确不做：不写 frame、不写文本、不点击菜单、不读取控件正文，不把 settable=true 当成已真实写回。
+- 产品裁决：不适用；只完善诊断工具。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`scripts/probe_top20_accessibility.py`、`tests/test_top20_probe.py`、`docs/APP-ADAPTER-MATRIX.md`、`evidence/T142/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：原生 helper 构建、固定 `ax-capabilities` 参数、可写性布尔校验、失败隔离、脱敏探测、完整回归、App 构建核验。
+- 验证结果：新增 `ax-capabilities` 只读命令，返回 frame settable、选中文本可读/可写、菜单/焦点可读性和非敏感角色；不写窗口/文本、不点击菜单。实际运行 5 个 App：Chrome/Terminal/Finder/TextEdit 的 C2 settable 为 true，只有 TextEdit 的 C3/C4 为 true；Notes 当前无窗口。
+- 自动回归：定向 `5 passed`；完整 `make test` 通过 Python 535 项、971 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T142/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；真实 frame/文本写回和 C5 `AXPress` 仍未执行，继续保留 `WAITING_USER`。
+- Tag：`task-t142-ax-capability-probe`。
+- 完成时间：2026-12-09 00:38:10（Asia/Shanghai）。
 
 <a id="t141"></a>
 

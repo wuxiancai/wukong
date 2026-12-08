@@ -33,6 +33,12 @@
 - C6：Finder 为 `AXGroup`，TextEdit 为 `AXTextArea`；Chrome、Terminal、Notes 当前没有可读焦点元素。
 - C2/C3/C4 未执行，未安装 App 未探测。
 
+2026-12-09 00:36:33 增加 `ax-capabilities` 只读探测后，运行中 App 的 settable 结果：
+
+- C2 frame settable：Chrome、Terminal、Finder、TextEdit 为 true；Notes 当前无窗口。
+- C3/C4 选中文本可读/可写：当前只有 TextEdit 为 true。
+- 这些是属性可写性，不是实际写回；真实 C2/C3/C4 仍需现场测试。
+
 ## 3. 动作与选择器
 
 | 动作 | 当前安全选择器/入口 | 当前边界 |

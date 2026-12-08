@@ -27,6 +27,7 @@ class Top20ProbeTest(unittest.TestCase):
         window_info = Mock()
         menu_info = Mock()
         focused_info = Mock()
+        capability_info = Mock()
 
         result = probe_running_apps(
             status_checker=lambda: {"accessibility": False},
@@ -34,6 +35,7 @@ class Top20ProbeTest(unittest.TestCase):
             window_info=window_info,
             menu_info=menu_info,
             focused_info=focused_info,
+            capability_info=capability_info,
         )
 
         self.assertEqual(result["status"], "skipped")
@@ -41,6 +43,7 @@ class Top20ProbeTest(unittest.TestCase):
         window_info.assert_not_called()
         menu_info.assert_not_called()
         focused_info.assert_not_called()
+        capability_info.assert_not_called()
 
     def test_probe_redacts_titles_and_isolates_per_app_failures(self) -> None:
         def window_info(*, pid: int) -> dict[str, object]:
@@ -66,6 +69,13 @@ class Top20ProbeTest(unittest.TestCase):
                 "title": "private control title",
             }
 
+        def capability_info(*, pid: int) -> dict[str, object]:
+            return {
+                "c2_frame_writable": True,
+                "c3_selected_text_readable": pid == 12,
+                "c4_selected_text_writable": pid == 12,
+            }
+
         result = probe_running_apps(
             status_checker=lambda: {"accessibility": True},
             running_apps=[
@@ -75,6 +85,7 @@ class Top20ProbeTest(unittest.TestCase):
             window_info=window_info,
             menu_info=menu_info,
             focused_info=focused_info,
+            capability_info=capability_info,
         )
 
         self.assertEqual(result["status"], "ok")
@@ -85,6 +96,8 @@ class Top20ProbeTest(unittest.TestCase):
         self.assertEqual(result["apps"][0]["c1"]["status"], "error")
         self.assertEqual(result["apps"][0]["c5"]["status"], "ok")
         self.assertEqual(result["apps"][1]["c1"]["window_count"], 1)
+        self.assertTrue(result["apps"][1]["c2_c3_c4"]["c2_frame_writable"])
+        self.assertTrue(result["apps"][1]["c2_c3_c4"]["c3_selected_text_readable"])
         self.assertEqual(result["apps"][1]["c5"]["menu_title_count"], 2)
         self.assertEqual(result["apps"][1]["c6"]["role"], "AXTextField")
 
@@ -101,6 +114,24 @@ class Top20ProbeTest(unittest.TestCase):
 
         self.assertEqual(result["role"], "AXTextField")
         runner.run.assert_called_once_with(["ax-focused", "--pid", "42"])
+
+    def test_accessibility_capability_wrapper_uses_pid_and_fixed_command(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {
+            "ok": True,
+            "c1_windows_readable": True,
+            "window_count": 1,
+            "c2_frame_writable": True,
+            "c3_selected_text_readable": True,
+            "c4_selected_text_writable": True,
+            "c5_menu_readable": True,
+            "c6_focused_readable": True,
+        }
+
+        result = permissions.accessibility_capabilities(pid=42, runner=runner)
+
+        self.assertTrue(result["c2_frame_writable"])
+        runner.run.assert_called_once_with(["ax-capabilities", "--pid", "42"])
 
 
 if __name__ == "__main__":

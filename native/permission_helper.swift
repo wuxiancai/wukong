@@ -905,6 +905,60 @@ func commandFocused(_ arguments: [String]) throws -> [String: Any] {
     ]
 }
 
+func attributeSettable(_ element: AXUIElement, _ name: String) -> Bool {
+    var settable = DarwinBoolean(false)
+    let result = AXUIElementIsAttributeSettable(
+        element,
+        name as CFString,
+        &settable
+    )
+    return result == .success && settable.boolValue
+}
+
+func commandAXCapabilities(_ arguments: [String]) -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let application = applicationElement(pid: pid)
+    let appWindows = windows(pid: pid)
+    let window = appWindows.first
+    let focused = try? focusedElement(pid: pid)
+
+    let frameWritable = window.map {
+        attributeSettable($0, kAXPositionAttribute as String)
+            && attributeSettable($0, kAXSizeAttribute as String)
+    } ?? false
+    let selectedReadable = focused.map {
+        attribute($0, kAXSelectedTextAttribute as String) != nil
+    } ?? false
+    let selectedWritable = focused.map {
+        !secureField($0)
+            && attributeSettable($0, kAXSelectedTextAttribute as String)
+    } ?? false
+    let focusedRole = focused.flatMap {
+        attributeString($0, kAXRoleAttribute as String)
+    } ?? ""
+    let focusedSubrole = focused.flatMap {
+        attributeString($0, kAXSubroleAttribute as String)
+    } ?? ""
+
+    return [
+        "ok": true,
+        "pid": Int(pid),
+        "c1_windows_readable": true,
+        "window_count": appWindows.count,
+        "c2_frame_writable": frameWritable,
+        "c3_selected_text_readable": selectedReadable,
+        "c4_selected_text_writable": selectedWritable,
+        "c5_menu_readable": attribute(
+            application,
+            kAXMenuBarAttribute as String
+        ) != nil,
+        "c6_focused_readable": focused != nil,
+        "focused_role": focusedRole,
+        "focused_subrole": focusedSubrole
+    ]
+}
+
 func commandReadSelected(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     try requireSafeEventInput()
@@ -1569,6 +1623,8 @@ struct PermissionHelper {
                 response = commandWindows(arguments)
             case "ax-focused":
                 response = try commandFocused(arguments)
+            case "ax-capabilities":
+                response = commandAXCapabilities(arguments)
             case "ax-read-selected":
                 response = try commandReadSelected(arguments)
             case "ax-read-value":
