@@ -63,9 +63,27 @@ T143 刷新 T142 后的本机自用 ZIP
 T144 精确选择输入设备并安全回退到默认设备
 T145 刷新 T144 后的本机自用 ZIP
 T146 输入设备列表 CLI
+T147 刷新 T146 后的本机自用 ZIP
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t147"></a>
+
+### T147 刷新 T146 后的本机自用 ZIP · 修改时间 2026-12-09 00:55:34（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T146 CLI 变更后的本机分发产物刷新）
+- 直接前置：T146、T145。
+- 范围：从 T146 当前代码重建 App 和 ZIP，复核包完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变功能、不公证、不使用 T145 旧包。
+- 产品裁决：不适用；沿用方案 B。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD 哈希。
+- 验证结果：从 T146 当前代码重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件和 HUD 资源哈希一致。
+- 当前产物：大小 `464,080,533` 字节，ZIP SHA-256 `c69ce680f1c5e196479a5aebaa9fd064b39c5662b64f27b27ed314cf7d602b42`；App Bundle SHA-256 `136c4902c5b1ba8f3ae5b964a986cda03b77f3c434239856ef57b9d7772afc5d`；执行文件 SHA-256 `c2ee670de3aeeb8b2e3ce75477c85313d66afa943b7bbc46867728bfbf9fa90a`。
+- Tag：`task-t147-refresh-t146-package`。
+- 完成时间：2026-12-09 00:55:34（Asia/Shanghai）。
 
 <a id="t146"></a>
 
