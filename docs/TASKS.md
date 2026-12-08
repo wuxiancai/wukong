@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T171 修正意图执行状态元数据与覆盖报告
 T170 刷新快路径覆盖与意图数量基线
 T169 刷新 T168 后的本机自用 ZIP
 T168 连续云端问答失败引导与本地降级
@@ -90,6 +91,26 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t171"></a>
+
+### T171 修正意图执行状态元数据与覆盖报告 · 修改时间 2026-12-09 02:00:31（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（冻结版覆盖追溯与任务台账一致性）。
+- 直接前置：T170。
+- 范围：逐项核对当前主链路、权限适配器和编排执行器实际支持的意图，修正 `INTENT_CATALOG.execution_status` 并重新生成覆盖报告。
+- 明确不做：不新增执行能力、不改变意图匹配/风险/路径、不把现场待验证项写成通过。
+- 产品裁决：不适用。
+- 写入路径：`intent_matcher.py`、`tests/test_intent_matcher.py`、`reports/coverage.md`、`evidence/T171/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：状态元数据定向测试、覆盖生成器、`make test`、`git diff --check`。
+- 验证结果：亮度、专注、App 切换、窗口 tile/size、App 菜单、浏览器搜索、快捷指令运行、别名创建、屏幕解释/总结/提取/问答、跨 App 搬运、撤销/停止、文件打开改为已执行；电源、窗口多布局、多动作、标签页、文件废纸篓保持部分执行；屏幕翻译保持仅识别。覆盖报告按新状态重新生成。
+- 自动回归：完整 `make test` 通过 Python 581 项、1021 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T171/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T171 代码重建。
+- 未改变能力：只修元数据与报告，不改匹配、风险、路径、执行和现场验证状态。
+- Tag：`task-t171-execution-status-metadata`。
+- 完成时间：2026-12-09 02:00:31（Asia/Shanghai）。
+- Tag：完成后创建 `task-t171-execution-status-metadata`。
 
 <a id="t170"></a>
 

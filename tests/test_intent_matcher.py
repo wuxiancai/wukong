@@ -92,6 +92,42 @@ class IntentMatcherTest(unittest.TestCase):
             {rule.intent for rule in intent_matcher.RULES},
         )
 
+    def test_catalog_execution_status_matches_registered_routes(self) -> None:
+        expected = {
+            "sys.brightness.set": "existing",
+            "sys.focus.set": "existing",
+            "sys.power": "partial_existing",
+            "app.open": "existing_waiting_gui",
+            "app.switch": "existing",
+            "window.tile": "existing",
+            "window.size": "existing",
+            "window.layout_multi": "partial_existing",
+            "tab.manage": "partial_existing",
+            "tab.navigate": "partial_existing",
+            "app.menu_invoke": "existing",
+            "browser.search": "existing",
+            "shortcut.run": "existing",
+            "custom.alias.create": "existing",
+            "screen.explain": "existing",
+            "screen.summarize": "existing",
+            "screen.extract": "existing",
+            "screen.qa": "existing",
+            "screen.translate": "recognized_only",
+            "agent.multi_action": "partial_existing",
+            "agent.cross_app_transfer": "existing",
+            "agent.undo_last": "existing",
+            "agent.stop": "existing",
+            "file.trash": "partial_existing",
+            "file.open": "existing",
+        }
+
+        actual = {
+            intent: intent_matcher.INTENT_CATALOG[intent].execution_status
+            for intent in expected
+        }
+
+        self.assertEqual(actual, expected)
+
     def test_fixture_covers_all_catalog_intents_with_required_case_counts(self) -> None:
         case_intents = {case["intent"] for case in self.cases}
         self.assertEqual(case_intents, set(intent_matcher.INTENT_CATALOG))

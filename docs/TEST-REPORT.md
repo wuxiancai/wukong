@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 01:57:25（Asia/Shanghai）
+最后更新：2026-12-09 02:00:31（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 01:52:20（Asia/Shanghai）。
-- 结果：Python 580 项测试通过，1021 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 01:59:05（Asia/Shanghai）。
+- 结果：Python 581 项测试通过，1021 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T169 从 T168 代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD/App 内容哈希比对均通过。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
@@ -289,6 +289,15 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 ```
 
 预期：`101 passed, 13 subtests passed`；连续失败不退出、阈值引导、成功清零和本地快路径继续可用均通过。
+
+意图执行状态元数据定向回归：
+
+```bash
+.venv/bin/python -m pytest -q tests/test_intent_matcher.py -k execution_status
+.venv/bin/python tools/generate_intent_coverage.py
+```
+
+预期：`1 passed`；覆盖报告中的“已执行 / 部分执行 / 等待 GUI / 仅识别”与当前路由一致。
 
 真实语音入口：
 
