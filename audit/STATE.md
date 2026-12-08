@@ -1,9 +1,9 @@
 # 当前审计状态
 
-- 已修复：T134 安全废纸篓、T135 三栏布局、T136 三 App 四步计划、T137 别名配置导入导出、T138 别名创建优先级。
-- 已验收：T134 真实废纸篓往返；T135 Finder/Terminal/TextEdit 真实 AX 三栏 frame 并恢复；T136-T138 定向与完整回归通过。
-- 最近验证：Python 530 项、971 子用例；Swift 37 项；当前 App 构建、签名和资源核验通过。
-- 已提交：T134 `task-t134-safe-trash`；T135 `task-t135-three-app-layout`；T136 `task-t136-three-app-open-layout`；T137 `task-t137-alias-config-io`；T138 `task-t138-alias-creation-priority`。
-- 待办：T111 账户合同/区域材料、外部干净 Mac、F-00–F-36/NFR/S 六方签字按负责人决定留到正式发布版阶段；T92 unknown 锁屏信号继续 blocked；T105 excluded。
-- 下一步：只读盘点 Top 20 App × 动作适配矩阵；不扩展未授权动作或冻结参数。
-- 未查范围：真实干净 Mac、官方账户合同/区域、Top 20 App 完整真实矩阵、六方签字。
+- 已完成：T134–T145，包括安全废纸篓、三 App 布局、别名配置、Top 20 矩阵、只读 AX 探针、输入设备选择和最新本机 ZIP。
+- 最近验证：Python 539 项、973 子用例；Swift 37 项；T145 ZIP 的签名、SHA、执行文件和 HUD 哈希均通过。
+- 已提交：T139 `task-t139-top20-app-matrix`；T140 `task-t140-sp08-readonly-probe`；T141/T143/T145 包刷新；T142 `task-t142-ax-capability-probe`；T144 `task-t144-input-device-selection`。
+- 待办：Top 20 真实 C2/C3/C4/C5、输入设备矩阵和 T135 Automation 授权已登记 `WAITING_USER`；T111、外部干净 Mac、F-00–F-36/NFR/S 签字仍留正式发布阶段。
+- 阻塞/排除：T92 公开锁屏信号 unknown 继续 blocked；T105 按决定 excluded。
+- 下一步：继续寻找无需真人、账户、外部设备或冻结参数的独立切片；无就绪项时保持 Goal active 并汇报残留。
+- 未查范围：真实设备组合、完整 Top 20 AX 写回、干净 Mac、供应商合同/区域、六方签字。
