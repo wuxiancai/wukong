@@ -1,6 +1,6 @@
 # 冻结版 PRD 追溯与编号差异
 
-最后更新：2026-12-09 00:50:00（Asia/Shanghai）
+最后更新：2026-12-09 00:58:45（Asia/Shanghai）
 
 ## 1. 权威边界
 
@@ -144,6 +144,10 @@ T144 为终端和 App 录音增加 `DASHENG_INPUT_DEVICE` 精确名称选择：�
 ## 22. FR-AUD-04 输入设备诊断入口
 
 T146 增加 `--list-input-devices`，只枚举可输入设备的索引和名称，供用户准确设置 T144 的设备名，不打开录音流。该 CLI 是设备选择机制的调试入口，不代表真实设备矩阵已完成。
+
+## 23. FR-SYS-02 屏幕亮度公开 API 限制
+
+T148 验证 macOS 26.5.1 的公开 IOKit 路径：`CGDisplayIOServicePort` 已被标记为 unavailable，系统没有 `brightness` CLI。项目不启用私有 API，也不用 System Events 快捷键伪造精确 0–100 设置；等待用户提供明确命名的 Shortcut 适配器或接受仅识别。
 
 ## 14. FR-APP-04 标签页映射
 

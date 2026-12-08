@@ -50,3 +50,7 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 ## T135 Automation 真实激活授权
 
 T135 的三栏 frame 写回已用 Finder、Terminal、TextEdit 验证，但完整“打开并布局三个 App”的 AppleEvents 激活阶段本轮遇到 macOS Automation 授权超时。下次在现场运行该命令时，如果系统弹出 Automation 授权，需要产品负责人本人允许后重跑；未完成前不把完整激活链路记作现场通过。
+
+## FR-SYS-02 屏幕亮度适配器
+
+公开 IOKit 亮度入口在当前 macOS 26.5.1 SDK 中不可用，系统没有 `brightness` CLI。为避免私有 API 和快捷键伪造，需要你提供一个明确命名的 Shortcut 亮度适配器，或接受屏幕亮度继续只做识别；未完成前 FR-SYS-02 保持 `WAITING_USER`。
