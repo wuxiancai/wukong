@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T161 刷新 T159 后的本机自用 ZIP
 T160 四个 App 的 2×2 现场布局验收
 T159 四个已运行 App 的 2×2 窗口布局
 T158 刷新 T156 后的本机自用 ZIP
@@ -80,6 +81,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t161"></a>
+
+### T161 刷新 T159 后的本机自用 ZIP · 修改时间 2026-12-09 01:35:04（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T159 四 App 2×2 布局后的本机分发产物刷新）
+- 直接前置：T159、T158。
+- 范围：从 T159 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变产品代码、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD/App 内容哈希。
+- 验证结果：从 T159 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件、HUD 资源和 App 内容清单哈希一致。
+- 当前产物：大小 `464,085,868` 字节，ZIP SHA-256 `033476cd64c910e0f92a3b977ffb85927f02ab3616533a49f5d088ef0476261a`；App Bundle SHA-256 `b340925acdbc8b789fa44ea8ae56203243b0a5a8623673fcc30aa3dca84ad539`；执行文件 SHA-256 `ee0bf00d7092ce448885fceec2e27a667e3828294c2f40d3fcd11736a3d2ea50`。
+- Tag：`task-t161-refresh-t159-package`。
+- 完成时间：2026-12-09 01:35:04（Asia/Shanghai）。
 
 <a id="t160"></a>
 
