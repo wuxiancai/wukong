@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T200 刷新 T199 后的本机自用 ZIP
 T199 纯字符串系统动作审计
 T198 刷新 T197 后的本机自用 ZIP
 T197 结构化单步动作审计
@@ -120,6 +121,23 @@ T153 专注模式 Shortcut 适配器
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t200"></a>
+
+### T200 刷新 T199 后的本机自用 ZIP · 修改时间 2026-12-09 03:19:32（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T199 纯字符串系统动作审计后的本机分发产物刷新）。
+- 直接前置：T199、T198。
+- 范围：从 T199 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件、HUD 资源和 App 内容清单。
+- 明确不做：不改变产品代码、审计 schema、动作行为、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、`plutil -lint`、执行文件/HUD/App 内容清单哈希。
+- 验证结果：从 T199 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App 严格签名与 `plutil -lint` 通过；ZIP 内外 App 内容清单、执行文件和仓库/包内 HUD 资源 SHA-256 一致。
+- 当前产物：大小 `464,136,203` 字节，ZIP SHA-256 `632072a8b3c90520b989c2b1daf15ad12ed43fd5db9436d200108da789d2e0dc`；App Bundle SHA-256 `3f0196defeef9ab46847c7d4ec40279e68d9da934abe4c7ccd98315fc24beefb`；执行文件 SHA-256 `b1bf7b9b1da02df394d1c2015258c50d44b7e68ca29db99afabf44cad1cbc51d`。
+- Tag：`task-t200-refresh-t199-package`。
+- 完成时间：2026-12-09 03:19:32（Asia/Shanghai）。
+
 <a id="t199"></a>
 
 ### T199 纯字符串系统动作审计 · 修改时间 2026-12-09 03:17:27（Asia/Shanghai）
@@ -136,7 +154,7 @@ T153 专注模式 Shortcut 适配器
 - 自动回归：外观/媒体集成定向 `2 passed`；完整 `make test` 通过 Python 610 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T199/acceptance-summary.md)。
 - 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T199 代码重建。
 - 未完成边界：文本写入/改写、只读朗读和冻结红线集仍未全部覆盖；AC-05 仍为部分实现。
-- Tag：完成后创建 `task-t199-string-system-action-audit`。
+- Tag：最终 `task-t199-string-system-action-audit-final`（指向 `3c7945e`）；历史 `task-t199-string-system-action-audit` 保留不动。
 - 完成时间：2026-12-09 03:17:27（Asia/Shanghai）。
 
 <a id="t198"></a>
