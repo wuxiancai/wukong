@@ -525,6 +525,73 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已写入当前选中位置")
 
+    def test_long_dictation_uses_configured_sentence_threshold(self) -> None:
+        transcript = "第一句。第二句。第三句。第四句。"
+        state = main.SessionState(dictation_mode=True)
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True,
+            message="已写入当前选中位置",
+            speech_text="已写入当前选中位置",
+            kind="accessibility",
+        )
+        with (
+            patch.dict(
+                main.os.environ,
+                {main.DICTATION_PARAGRAPH_SENTENCES_ENV: "2"},
+            ),
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value=transcript),
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        intent_match = self.permission_command.call_args.args[1]
+        self.assertEqual(intent_match.intent, "text.dictate")
+        self.assertEqual(
+            intent_match.slots["content"],
+            "第一句。第二句。\n\n第三句。第四句。",
+        )
+        self.assertEqual(
+            state.last_inserted_text,
+            "第一句。第二句。\n\n第三句。第四句。",
+        )
+        chat.assert_not_called()
+
+    def test_long_dictation_rejects_invalid_sentence_threshold(self) -> None:
+        state = main.SessionState(dictation_mode=True)
+        with (
+            patch.dict(
+                main.os.environ,
+                {main.DICTATION_PARAGRAPH_SENTENCES_ENV: "not-a-number"},
+            ),
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ) as record_audio,
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="第一句。第二句。",
+            ),
+            patch.object(main, "speak_text") as speak,
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                main.DICTATION_PARAGRAPH_SENTENCES_ENV,
+            ):
+                main.run_voice_turn(state)
+
+        self.permission_command.assert_not_called()
+        record_audio.assert_not_called()
+        speak.assert_not_called()
+
     def test_dictation_mode_punctuation_uses_existing_r038_mapping(self) -> None:
         state = main.SessionState(dictation_mode=True)
         self.permission_command.return_value = main.PermissionCommandResult(

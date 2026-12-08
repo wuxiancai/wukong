@@ -9,6 +9,7 @@ from text_editing import (
     delete_characters,
     delete_paragraph,
     delete_sentence,
+    insert_dictation_paragraphs,
     insert_text,
 )
 
@@ -151,6 +152,50 @@ class TextEditingTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "count"):
             delete_characters(context, -1)
+
+    def test_dictation_segmentation_breaks_after_third_sentence_and_keeps_tail(self) -> None:
+        text = "第一句。第二句！第三句？第四句。最后一句"
+
+        self.assertEqual(
+            insert_dictation_paragraphs(text, sentences_per_paragraph=3),
+            "第一句。第二句！第三句？\n\n第四句。最后一句",
+        )
+
+    def test_dictation_segmentation_threshold_is_configurable(self) -> None:
+        text = "第一句。第二句。第三句。"
+
+        self.assertEqual(
+            insert_dictation_paragraphs(text, sentences_per_paragraph=2),
+            "第一句。第二句。\n\n第三句。",
+        )
+
+    def test_dictation_segmentation_preserves_existing_paragraph_boundaries(self) -> None:
+        text = "第一段。\n第二段。第三句。第四句。"
+
+        self.assertEqual(
+            insert_dictation_paragraphs(text, sentences_per_paragraph=2),
+            "第一段。\n第二段。第三句。\n\n第四句。",
+        )
+
+    def test_dictation_segmentation_does_not_count_decimal_points(self) -> None:
+        text = "版本1.2。第一句。第二句。第三句。"
+
+        self.assertEqual(
+            insert_dictation_paragraphs(text, sentences_per_paragraph=3),
+            "版本1.2。第一句。第二句。\n\n第三句。",
+        )
+
+    def test_dictation_segmentation_breaks_after_closing_quotes(self) -> None:
+        text = "第一句。第二句。第三句。”第四句。"
+
+        self.assertEqual(
+            insert_dictation_paragraphs(text, sentences_per_paragraph=3),
+            "第一句。第二句。第三句。”\n\n第四句。",
+        )
+
+    def test_dictation_segmentation_rejects_non_positive_threshold(self) -> None:
+        with self.assertRaisesRegex(ValueError, "sentences_per_paragraph"):
+            insert_dictation_paragraphs("正文。", sentences_per_paragraph=0)
 
 
 if __name__ == "__main__":

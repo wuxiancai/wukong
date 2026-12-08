@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 
 SENTENCE_ENDINGS = frozenset("。！？.!?")
+SENTENCE_CLOSERS = frozenset("”’」』】）)]")
 
 
 @dataclass(frozen=True)
@@ -142,3 +143,50 @@ def replace_text_range(
         start,
         len(content),
     )
+
+
+def insert_dictation_paragraphs(
+    text: str,
+    *,
+    sentences_per_paragraph: int = 3,
+) -> str:
+    """在完整口述的句末插入段落分隔，不删除或替换任何原字符。"""
+    if sentences_per_paragraph < 1:
+        raise ValueError("sentences_per_paragraph 必须大于 0")
+
+    result: list[str] = []
+    sentence_count = 0
+    index = 0
+    while index < len(text):
+        character = text[index]
+        if character in SENTENCE_ENDINGS:
+            if (
+                character == "."
+                and index > 0
+                and index + 1 < len(text)
+                and text[index - 1].isdigit()
+                and text[index + 1].isdigit()
+            ):
+                result.append(character)
+                index += 1
+                continue
+            start = index
+            index += 1
+            while index < len(text) and text[index] in SENTENCE_ENDINGS:
+                index += 1
+            while index < len(text) and text[index] in SENTENCE_CLOSERS:
+                index += 1
+            result.append(text[start:index])
+            sentence_count += 1
+            if index < len(text) and text[index] in "\r\n":
+                sentence_count = 0
+            elif sentence_count >= sentences_per_paragraph and index < len(text):
+                result.append("\n\n")
+                sentence_count = 0
+            continue
+
+        result.append(character)
+        if character in "\r\n":
+            sentence_count = 0
+        index += 1
+    return "".join(result)

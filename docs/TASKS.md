@@ -43,9 +43,44 @@ T123 冻结版安全文本编辑
 T124 显式口述模式与指令消歧
 T125 口述模式安全加固
 T126 安全文本改写闭环（T123 + T125）
+T127 长口述句末分段与 180 秒不截断（T125）
+└─ T128 本人连续 3 分钟语音现场验收
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t128"></a>
+
+### T128 完成本人连续 3 分钟语音不丢字验收 · 修改时间 2026-12-08 23:15:48（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-TXT-05
+- 范围：产品负责人本人按固定脚本在 TextEdit 中连续口述至少 180 秒，读取 App 记录的录音时长，核对开头和末尾标记、全部固定句子及每 3 句自动分段结果。
+- 明确不做：不使用合成语音、终端文本注入或自动测试代替本人真实语音；不保存或提交录音；不因 T127 自动回归通过而把本项标成现场通过。
+- 直接前置：T127。
+- 写入路径：`docs/acceptance-prompts/T128-live-long-dictation.md`、`docs/acceptance-prompts/T128-long-dictation-script.txt`、`evidence/T128/`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：产品负责人真实连续口述、App `recording_complete.duration` 日志、TextEdit 首尾与分段截图、现场弹窗记录。
+- Tag：完成后创建 `task-t128-live-long-dictation`。
+
+<a id="t127"></a>
+
+### T127 实现长口述句末分段与 180 秒不截断 · 修改时间 2026-12-08 23:15:48（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TXT-05
+- 范围：在显式口述模式中，对完整转写按句末标点自动插入段落分隔，保留原有字符、标点和尾部内容；临时阈值为每 3 句一段并保持可配置。终端与 App 录音链路必须证明至少 180 秒音频可完整写入 WAV，不因时长上限静默截断。
+- 明确不做：不引入 VAD、AEC、唤醒词、PTT 或流式 ASR；不改变 HUD“点击开始/停止”录音方式；不使用固定字数硬切；不把 3 分钟、3 句阈值或草案语义回填为冻结参数。
+- 产品裁决：产品负责人于 2026-12-08T23:10:09+08:00 实际选择 `A`，批准句末分段、保留全部字符、临时 3 句阈值和至少 180 秒不截断回归；真实本人连续 3 分钟语音仍是独立现场验收，不由自动测试代替。
+- 直接前置：T125；T35 的流式改码仍 `BLOCKED`，T57 按产品决定保持 `PENDING`。
+- 写入路径：`text_editing.py`、`main.py`、`tests/test_text_editing.py`、`tests/test_pipeline.py`、`tests/test_long_dictation.py`、`README.md`、`docs/acceptance-prompts/T127-long-dictation-basis.md`、`evidence/T127/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：句末分段与尾部保留回归、终端 180 秒 WAV 帧数回归、App headless 180 秒 WAV 帧数回归、`make test`、`scripts/verify_macos_app.sh`。
+- 验证结果：显式口述模式在完整转写后按每 3 个句末标点插入 `\n\n`，默认阈值可通过 `DASHENG_DICTATION_PARAGRAPH_SENTENCES` 配置为 1–20；分段只插入分隔，不删除、替换或重排原字符，已有段落边界重置计数，小数点和句末引号处理有回归。
+- 长录音验证：终端 `record_audio` 与 App `HeadlessEngine._record_audio` 均用 16 kHz 单声道 180 秒数据验证输出 WAV 为 `2,880,000` 帧，并校验首尾样本仍在；没有新增录音时长上限或尾部截断。
+- 自动回归：定向 `145 passed, 13 subtests passed`；完整 `make test` 通过 Python 489 项、949 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T127/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- 未冒充实测：本轮没有本人连续 3 分钟语音。该现场验收独立登记为 T128，T127 只证明分段机制和 180 秒录音缓冲不截断。
+- Tag：`task-t127-long-dictation-segmentation`。
+- 完成时间：2026-12-08 23:15:48（Asia/Shanghai）。
 
 <a id="t126"></a>
 

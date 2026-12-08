@@ -91,7 +91,7 @@ from permissions import (
     runtime_safety_state,
 )
 from operation_timeout import effective_command_timeout
-from text_editing import TextInsertion
+from text_editing import TextInsertion, insert_dictation_paragraphs
 from text_rewriting import (
     TextRewriteSnapshot,
     rewrite_text,
@@ -170,6 +170,10 @@ _cloud_consent_override: bool | None = None
 DETAIL_FOLLOWUP_PHRASES = frozenset(
     {"详细点", "说详细点", "再详细点", "详细一点", "展开说说", "具体说说"}
 )
+DICTATION_PARAGRAPH_SENTENCES_ENV = (
+    "DASHENG_DICTATION_PARAGRAPH_SENTENCES"
+)
+DICTATION_PARAGRAPH_SENTENCES_DEFAULT = 3
 
 
 @dataclass(frozen=True)
@@ -187,6 +191,26 @@ class CloudConsentRequired(RuntimeError):
 def set_cloud_consent(value: bool | None) -> None:
     global _cloud_consent_override
     _cloud_consent_override = value
+
+
+def dictation_paragraph_sentences() -> int:
+    raw_value = os.getenv(
+        DICTATION_PARAGRAPH_SENTENCES_ENV,
+        "",
+    ).strip()
+    if not raw_value:
+        return DICTATION_PARAGRAPH_SENTENCES_DEFAULT
+    try:
+        value = int(raw_value)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"{DICTATION_PARAGRAPH_SENTENCES_ENV} 必须是 1–20 的整数"
+        ) from exc
+    if not 1 <= value <= 20:
+        raise RuntimeError(
+            f"{DICTATION_PARAGRAPH_SENTENCES_ENV} 必须是 1–20 的整数"
+        )
+    return value
 
 
 def cloud_consent_enabled() -> bool:
@@ -1026,6 +1050,11 @@ def orchestration_executor(session: OrchestrationSession) -> object:
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     wait_for_runtime_safety()
+    paragraph_sentences = (
+        dictation_paragraph_sentences()
+        if state.dictation_mode
+        else DICTATION_PARAGRAPH_SENTENCES_DEFAULT
+    )
     dictation_context: TextSelectionContext | None = None
     dictation_context_error: PermissionUnavailable | None = None
     if state.dictation_mode:
@@ -1037,6 +1066,11 @@ def run_voice_turn(state: SessionState) -> bool:
         audio_path = record_audio(Path(temp_dir) / "recording.wav")
         print("正在使用本地 Whisper small 转写...")
         transcript = transcribe_audio(audio_path)
+        if state.dictation_mode:
+            transcript = insert_dictation_paragraphs(
+                transcript,
+                sentences_per_paragraph=paragraph_sentences,
+            )
     current_safety = runtime_safety_state()
     if not current_safety.safe:
         wait_for_runtime_safety()
