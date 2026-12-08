@@ -1,19 +1,20 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-08 08:16:03（Asia/Shanghai）
+最后更新：2026-12-08 23:04:24（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T125 实现、现场验收和文档已收口；保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T126 实现、自动验收、真实云端 smoke 和构建验证已收口；保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T125 最终 `make test` 通过，Python 464 项、937 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T125 代码重建并通过 `scripts/verify_macos_app.sh`；本机 ZIP 留到批次收口刷新。
+- 最近完整回归：T126 最终 `make test` 通过，Python 479 项、949 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由 T126 代码重建并通过 `scripts/verify_macos_app.sh`；本机 ZIP 留到批次收口刷新。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
+- T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
-- T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；当前 `.env` 已更新且未读取密钥/调用付费 API。控制台截图只在当前聊天附件中；官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
+- T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T125 已完成；下一候选是 `FR-TXT-04` 的安全文本改写闭环。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T126 已完成；下一候选优先评估 `FR-TXT-05` 长口述分段，但必须单独建立真实时长和分段验收。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动

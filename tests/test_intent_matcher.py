@@ -181,6 +181,19 @@ class IntentMatcherTest(unittest.TestCase):
         assert session_repeat is not None
         self.assertEqual(session_repeat.intent, "session.control")
 
+    def test_direct_formal_and_casual_rewrite_phrases_match(self) -> None:
+        cases = {
+            "更正式一点": "formal",
+            "更口语一点": "casual",
+        }
+        for utterance, tone in cases.items():
+            with self.subTest(utterance=utterance):
+                match = intent_matcher.match_intent(utterance)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "text.rewrite.tone")
+                self.assertEqual(match.slots["tone"], tone)
+
     def test_context_guards_block_matching(self) -> None:
         for context in (
             {"screen_locked": True},

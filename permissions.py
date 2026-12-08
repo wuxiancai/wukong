@@ -15,6 +15,7 @@ from typing import Protocol, Sequence
 from operation_timeout import effective_command_timeout
 from text_editing import (
     TextEditContext,
+    TextInsertion,
     delete_all,
     delete_characters,
     delete_paragraph,
@@ -647,6 +648,7 @@ class PermissionCommandResult:
     speech_text: str | None = None
     kind: str | None = None
     succeeded: bool = True
+    insertion: TextInsertion | None = None
 
 
 @dataclass(frozen=True)
@@ -670,7 +672,7 @@ def _insert_text_at_context(
     content: str,
     expected_token: str,
     runner: CommandRunner,
-) -> dict[str, object]:
+) -> tuple[dict[str, object], int]:
     current = read_text_context(runner=runner)
     if current.context_token != expected_token:
         raise PermissionUnavailable(
@@ -687,12 +689,40 @@ def _insert_text_at_context(
         ),
         content,
     )
-    return replace_text_value(
+    result = replace_text_value(
         edited.text,
         context_token=current.context_token,
         selection_start=edited.selection_start,
         selection_length=edited.selection_length,
         runner=runner,
+    )
+    return result, edited.selection_start - len(content)
+
+
+def _capture_text_insertion(
+    content: str,
+    expected_start: int | None,
+    runner: CommandRunner,
+) -> TextInsertion | None:
+    if not content:
+        return None
+    try:
+        current = read_text_context(runner=runner)
+    except (PermissionUnavailable, RuntimeError, OSError):
+        return None
+    start = expected_start
+    if start is None:
+        if current.selection_length != 0:
+            return None
+        start = current.selection_start - len(content)
+    end = start + len(content)
+    if start < 0 or end > len(current.text) or current.text[start:end] != content:
+        return None
+    return TextInsertion(
+        text=content,
+        full_text=current.text,
+        selection_start=start,
+        selection_length=len(content),
     )
 
 
@@ -735,14 +765,20 @@ def handle_accessibility_command(
                     succeeded=False,
                 )
             replacement = None
+            insertion_start = None
             if context_token is not None:
-                replacement = _insert_text_at_context(
+                replacement, insertion_start = _insert_text_at_context(
                     content,
                     context_token,
                     runner,
                 )
             else:
                 write_selected_text(content, runner=runner)
+            insertion = _capture_text_insertion(
+                content,
+                insertion_start,
+                runner,
+            )
             message = "已写入当前选中位置"
             if replacement is not None and replacement.get("cursor_restored") is False:
                 message += "，但无法恢复光标，请检查光标位置"
@@ -751,6 +787,7 @@ def handle_accessibility_command(
                 message=message,
                 speech_text=message,
                 kind="accessibility",
+                insertion=insertion,
             )
 
         if intent == "text.edit.repeat":
@@ -764,14 +801,20 @@ def handle_accessibility_command(
                     succeeded=False,
                 )
             replacement = None
+            insertion_start = None
             if context_token is not None:
-                replacement = _insert_text_at_context(
+                replacement, insertion_start = _insert_text_at_context(
                     content,
                     context_token,
                     runner,
                 )
             else:
                 write_selected_text(content, runner=runner)
+            insertion = _capture_text_insertion(
+                content,
+                insertion_start,
+                runner,
+            )
             message = "已重复上次写入"
             if replacement is not None and replacement.get("cursor_restored") is False:
                 message += "，但无法恢复光标，请检查光标位置"
@@ -780,6 +823,7 @@ def handle_accessibility_command(
                 message=message,
                 speech_text=message,
                 kind="accessibility",
+                insertion=insertion,
             )
 
         if intent == "text.edit.delete":

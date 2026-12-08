@@ -18,6 +18,7 @@ from permissions import (
     RuntimeSafetyState,
     TextSelectionContext,
 )
+from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot
 
 
 class PipelineTest(unittest.TestCase):
@@ -384,6 +385,103 @@ class PipelineTest(unittest.TestCase):
         self.permission_command.assert_not_called()
         chat.assert_not_called()
         speak.assert_called_once_with("已进入口述模式，说“退出口述”结束")
+
+    def test_selected_text_rewrite_uses_checked_context_route_not_llm_chat(self) -> None:
+        state = main.SessionState()
+        snapshot = TextRewriteSnapshot(
+            original_full_text="原文",
+            rewritten_full_text="正式文本",
+            original_start=0,
+            original_length=2,
+            rewritten_start=0,
+            rewritten_length=4,
+        )
+        outcome = TextRewriteOutcome(
+            True,
+            "已改为更正式表达，可以说“撤销”恢复原文",
+            snapshot=snapshot,
+        )
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="把选中的改正式些"),
+            patch.object(main, "rewrite_text", return_value=outcome) as rewrite,
+            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        rewrite.assert_called_once()
+        accessibility.assert_not_called()
+        chat.assert_not_called()
+        self.assertEqual(state.last_rewrite, snapshot)
+        speak.assert_called_once_with(outcome.message)
+
+    def test_text_rewrite_cloud_consent_failure_keeps_original(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="翻译成英文"),
+            patch.object(
+                main,
+                "rewrite_text",
+                side_effect=main.CloudConsentRequired(
+                    "云端问答未开启；请先在设置中允许云端问答，本地命令仍可使用"
+                ),
+            ),
+            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        accessibility.assert_not_called()
+        self.assertIsNone(state.last_rewrite)
+        speak.assert_called_once_with(
+            "云端问答未开启；请先在设置中允许云端问答，本地命令仍可使用"
+        )
+
+    def test_voice_undo_restores_latest_text_rewrite_snapshot(self) -> None:
+        snapshot = TextRewriteSnapshot(
+            original_full_text="原文",
+            rewritten_full_text="正式文本",
+            original_start=0,
+            original_length=2,
+            rewritten_start=0,
+            rewritten_length=4,
+        )
+        state = main.SessionState(last_rewrite=snapshot)
+        with (
+            patch.object(
+                main,
+                "record_audio",
+                return_value=Path("reports/recording.wav"),
+            ),
+            patch.object(main, "transcribe_audio", return_value="撤销"),
+            patch.object(
+                main,
+                "undo_text_rewrite",
+                return_value=TextRewriteOutcome(True, "已恢复改写前的原文"),
+            ) as undo_rewrite,
+            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(state)
+
+        undo_rewrite.assert_called_once()
+        accessibility.assert_not_called()
+        self.assertIsNone(state.last_rewrite)
+        speak.assert_called_once_with("已恢复改写前的原文")
 
     def test_dictation_mode_writes_raw_transcript_without_llm_or_alias(self) -> None:
         transcript = "打开 Safari 然后搜索天气"

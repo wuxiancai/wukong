@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-08 08:16:03（Asia/Shanghai）
+最后更新：2026-12-08 23:04:24（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-08 08:16:02（Asia/Shanghai）。
-- 结果：Python 464 项测试通过，937 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-08 23:02:47（Asia/Shanghai）。
+- 结果：Python 479 项测试通过，949 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。现有 ZIP 早于当前代码，批次收口前不得作为当前交付物。
 - 批次状态：本机 ZIP 待批次收口刷新。
 - 文档检查：USS `check-state.py docs` 通过。
@@ -33,7 +33,7 @@ make test
 预期：
 
 ```text
-464 passed, 937 subtests passed
+479 passed, 949 subtests passed
 ```
 
 文档一致性：
@@ -65,6 +65,15 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 预期：输出包含 `sys.appearance.toggle`、`R013`、`R1` 和 `mode=dark`，不执行外观切换。
 
+安全文本改写定向回归：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python -m pytest -q tests/test_text_rewriting.py tests/test_text_editing.py tests/test_permissions.py tests/test_pipeline.py tests/test_intent_matcher.py
+```
+
+预期：`192 passed, 800 subtests passed`，覆盖五种获准改写、直接正式/口语命令、未批准变体拒绝、云端前后上下文变化、失败不改原文和改写撤销。
+
 真实语音入口：
 
 ```bash
@@ -91,6 +100,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 - T92：真实系统安全输入在活动录音中已触发自动停止；公开探针在输入期间为 true、麦克风未占用，取消后探针回 false；负责人显式恢复后 HUD 空闲且暂停提示清除。锁屏拒执仍因公开状态探针为 `unknown` 而 blocked，产品负责人选择继续保持 blocked；现场细节见 `TASKS.md`。
 - T111：当前供应商接口缺少账户级不训练证据，产品决定尚待弹窗记录。
+- T126：真实云端改写的 smoke test 已成功；新增真实语音现场被环境无关说话覆盖，因此没有新的真实语音闭环证据。安全 AX 写回复用 T123 已验证路径，不能把自动回归替代为长口述或真实语音验收。
 - 冻结参数 `F-00`–`F-36`、§15 自检证据、NFR/S 场景数据与六方签字仍未齐全。
 - 外部干净 Mac 安装与渐进授权检查等待产品负责人提供受信任设备或新账户。
 - T51：Apple Speech 在真实 TTS 朗读中已连续 4 次命中，单说“停”可用；最佳 `cue-to-exit` 为 `2007.3 ms`，仍高于 `200 ms` 目标。

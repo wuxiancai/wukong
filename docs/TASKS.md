@@ -42,9 +42,31 @@ T120 WAITING_USER 批量验证流程
 T123 冻结版安全文本编辑
 T124 显式口述模式与指令消歧
 T125 口述模式安全加固
+T126 安全文本改写闭环（T123 + T125）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t126"></a>
+
+### T126 实现冻结版安全文本改写闭环 · 修改时间 2026-12-08 23:04:24（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TXT-04、FR-TXT-07
+- 范围：仅对当前选中文本或最近一次成功口述执行“更正式、更口语、缩短一半、翻译成英文、改成要点列表”；复用 T123 的 AX 上下文令牌写回，改写前保留原文快照，失败或上下文变化不覆盖原文，后续说“撤销”可在文本未继续变化时恢复原文。
+- 明确不做：不实现扩写、其他目标语言、表格、剪贴板改写或长口述分段；不改变 R2/R3、确认来源、15 秒窗口、云端同意默认值或历史重跑；不把草案语义写成冻结参数达标。
+- 产品裁决：产品负责人于 2026-12-08T22:46:29+08:00 实际提交 `A`，批准把草案五种改写语义用于本片；决定记录见 `evidence/T126/20261208-text-rewrite-basis/prompt-20261208-224629-text-rewrite-basis.json`。冻结版 §5.3 的 `⟨F-17⟩` 和六方签字仍未完成，本任务只交付机制，不宣称冻结版整体达标。
+- 直接前置：T123、T125；T111/FR-PRIV-08 继续保持 `WAITING_USER`，本片只复用现有云端显式同意门禁，不自行开启云端。
+- 写入路径：`text_rewriting.py`、`text_editing.py`、`permissions.py`、`main.py`、`intent_matcher.py`、`tests/test_text_rewriting.py`、`tests/test_text_editing.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_intent_matcher.py`、`reports/coverage.md`、`docs/acceptance-prompts/T126-text-rewrite-basis.md`、`evidence/T126/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：改写定向回归、意图分类、`make test`、`scripts/verify_macos_app.sh`、TextEdit/Computer Use 与最终 App 现场闭环。
+- 验证结果：五种获准改写均已接入独立执行路由；只处理当前非空选区或与完整文本、起止位置完全匹配的最近成功口述。云端调用前捕获 AX 上下文，返回后再次校验令牌；未同意云端、空结果、未产生变化、缩短后仍超过原文一半、上下文变化和写回异常均不覆盖原文。成功写回后保存本次原文与完整改写文本快照，用户随后说“撤销”可在文本未被继续修改时恢复。
+- 自动回归：定向 `192 passed, 800 subtests passed`；完整 `make test` 通过 Python 479 项、949 个子用例，Swift 37 项。失败回归覆盖 `test_recognized_but_unapproved_variants_are_rejected_before_cloud_or_write`、`test_rewrite_prompt_treats_selected_text_as_untrusted_data`、`test_context_change_during_rewrite_never_calls_replace`、`test_shorten_that_is_not_shorter_keeps_original_text`、`test_undo_never_overwrites_text_changed_after_rewrite`、`test_dictation_captures_post_write_insertion_for_later_rewrite`、`test_direct_formal_and_casual_rewrite_phrases_match`、`test_text_rewrite_cloud_consent_failure_keeps_original`。
+- 真实云端：使用本机现有配置和 GUI 已开启的云端同意状态执行一次无私有内容的正式化 smoke test，成功返回并通过约束校验；AX 替换回调调用 1 次，输入 21 字符、替换结果 18 字符。证据与结论不包含原文、模型输出或密钥：[验收摘要](../evidence/T126/acceptance-summary.md)。
+- 密钥检查：以本机 Key 精确值执行文件名-only 扫描，当前跟踪文件命中 0、历史提交命中 0；`.env` 仍由 `.gitignore` 排除，未输出或记录 Key 值。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/build_macos_app.sh` 和 `scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- 现场说明：Computer Use 已建立 TextEdit 选区并启动最新 App，但合成语音回合被环境中的无关说话覆盖，未识别为目标命令，因此不作为通过证据，也未发生测试写回。真实 AX 写回复用 T123 已验证的 `replace_text_value` 路径，本任务新增调用与失败门禁由自动回归覆盖；不宣称本轮新增真实语音通过。
+- Tag：`task-t126-safe-text-rewrite`
+- 完成时间：2026-12-08 23:04:24（Asia/Shanghai）
 
 <a id="t125"></a>
 

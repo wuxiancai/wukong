@@ -1,6 +1,6 @@
 # Top 50 意图覆盖报告
 
-生成时间：2026-12-08 01:00:02 +0800（Asia/Shanghai）
+生成时间：2026-12-08 23:04:42 +0800（Asia/Shanghai）
 
 ## 范围
 
@@ -45,10 +45,10 @@
 | 13 | L2 | `text.dictate` | 口述输入 | COMPLETE | 已接入现有执行 | R027-R029,R038 | 5 | 2 | 6 | 8 |
 | 14 | L2 | `text.edit.delete` | 删除文本 | COMPLETE | 已接入现有执行 | R030-R033 | 5 | 2 | 6 | 8 |
 | 15 | L2 | `text.edit.undo` | 文本撤销 | COMPLETE | 已接入现有执行 | R034-R035 | 5 | 2 | 6 | 8 |
-| 16 | L2 | `text.rewrite.tone` | 语气改写 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
-| 17 | L2 | `text.rewrite.length` | 缩写扩写 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
-| 18 | L2 | `text.translate` | 文本翻译 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
-| 19 | L2 | `text.format` | 文本格式化 | COMPLETE | 仅识别，不执行 | Top50 补充 | 5 | 2 | 6 | 8 |
+| 16 | L2 | `text.rewrite.tone` | 语气改写 | COMPLETE | 已接入现有执行 | Top50 补充 | 5 | 2 | 6 | 8 |
+| 17 | L2 | `text.rewrite.length` | 缩写扩写 | COMPLETE | 已接入现有执行 | Top50 补充 | 5 | 2 | 6 | 8 |
+| 18 | L2 | `text.translate` | 文本翻译 | COMPLETE | 已接入现有执行 | Top50 补充 | 5 | 2 | 6 | 8 |
+| 19 | L2 | `text.format` | 文本格式化 | COMPLETE | 已接入现有执行 | Top50 补充 | 5 | 2 | 6 | 8 |
 | 20 | L2 | `text.read_aloud` | 朗读文本 | COMPLETE | 部分执行已接入 | R036-R037,Top50 补充 | 5 | 2 | 6 | 8 |
 | 21 | L3 | `app.open` | 打开应用 | COMPLETE | 已实现，等待 GUI 真实验收 | R039-R040 | 6 | 2 | 6 | 8 |
 | 22 | L3 | `app.quit` | 退出应用 | COMPLETE | 仅识别，不执行 | R041-R042 | 5 | 2 | 6 | 8 |

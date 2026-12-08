@@ -433,6 +433,44 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner=ANY,
         )
 
+    def test_dictation_captures_post_write_insertion_for_later_rewrite(self) -> None:
+        before = TextSelectionContext(
+            role="AXTextArea",
+            text="abc",
+            selection_start=1,
+            selection_length=0,
+            context_token="before-token",
+        )
+        after = TextSelectionContext(
+            role="AXTextArea",
+            text="aXYbc",
+            selection_start=3,
+            selection_length=0,
+            context_token="after-token",
+        )
+        with (
+            patch.object(
+                permissions,
+                "read_text_context",
+                side_effect=[before, after],
+            ),
+            patch.object(
+                permissions,
+                "replace_text_value",
+                return_value={"ok": True, "cursor_restored": True},
+            ),
+        ):
+            result = handle_accessibility_command(
+                "",
+                match("text.dictate", content="XY"),
+                context_token="before-token",
+            )
+
+        self.assertEqual(result.insertion.text, "XY")
+        self.assertEqual(result.insertion.full_text, "aXYbc")
+        self.assertEqual(result.insertion.selection_start, 1)
+        self.assertEqual(result.insertion.selection_length, 2)
+
     def test_stale_dictation_context_never_calls_replace(self) -> None:
         context = TextSelectionContext(
             role="AXTextArea",

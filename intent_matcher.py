@@ -78,10 +78,10 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
     "text.edit.delete": IntentMeta(14, "L2", "删除文本", "existing", "R030-R033"),
     "text.edit.undo": IntentMeta(15, "L2", "文本撤销", "existing", "R034-R035"),
     "text.edit.repeat": IntentMeta(51, "L2", "重复上次口述", "existing", "R081"),
-    "text.rewrite.tone": IntentMeta(16, "L2", "语气改写", "recognized_only", "Top50 补充"),
-    "text.rewrite.length": IntentMeta(17, "L2", "缩写扩写", "recognized_only", "Top50 补充"),
-    "text.translate": IntentMeta(18, "L2", "文本翻译", "recognized_only", "Top50 补充"),
-    "text.format": IntentMeta(19, "L2", "文本格式化", "recognized_only", "Top50 补充"),
+    "text.rewrite.tone": IntentMeta(16, "L2", "语气改写", "existing", "Top50 补充"),
+    "text.rewrite.length": IntentMeta(17, "L2", "缩写扩写", "existing", "Top50 补充"),
+    "text.translate": IntentMeta(18, "L2", "文本翻译", "existing", "Top50 补充"),
+    "text.format": IntentMeta(19, "L2", "文本格式化", "existing", "Top50 补充"),
     "text.read_aloud": IntentMeta(20, "L2", "朗读文本", "partial_existing", "R036-R037,Top50 补充"),
     "app.open": IntentMeta(21, "L3", "打开应用", "existing_waiting_gui", "R039-R040"),
     "app.quit": IntentMeta(22, "L3", "退出应用", "recognized_only", "R041-R042"),
@@ -1240,12 +1240,14 @@ RULES: list[RuleSpec] = [
         r"(?:太生硬了?)?,?(?:改|变得?|调整成?|语气)?"
         r"(?P<tone>客气|正式|口语化|口语|友好|简洁|缓和)(?:[一1]?点|[一1]?些)?$"
         r"|^语气(?P<tone_short>客气|正式|口语化|口语|友好|简洁|缓和)(?:[一1]?点|[一1]?些)?$"
+        r"|^(?:更|再)?(?P<tone_direct>正式|口语化|口语)(?:[一1]?点|[一1]?些)?$"
         r"|^(?:makeitmore)?(?P<tone_en>professional|polite|formal|casual|friendly|concise)$",
         path="escalate",
         source="Top50补充",
         slots=(
             _slot("tone", "tone", _tone),
             _slot("tone_short", "tone", _tone),
+            _slot("tone_direct", "tone", _tone),
             _slot("tone_en", "tone", _tone),
         ),
         fixed=(("scope", "selection"),),

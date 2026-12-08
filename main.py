@@ -91,6 +91,12 @@ from permissions import (
     runtime_safety_state,
 )
 from operation_timeout import effective_command_timeout
+from text_editing import TextInsertion
+from text_rewriting import (
+    TextRewriteSnapshot,
+    rewrite_text,
+    undo_text_rewrite,
+)
 from asr_normalize import (
     CommandCorrection,
     build_asr_prompt_hints,
@@ -213,6 +219,8 @@ class SessionState:
     confirmation_step_index: int | None = None
     last_user_text: str | None = None
     last_inserted_text: str | None = None
+    last_insertion: TextInsertion | None = None
+    last_rewrite: TextRewriteSnapshot | None = None
     dictation_mode: bool = False
 
 
@@ -1270,6 +1278,113 @@ def run_voice_turn(state: SessionState) -> bool:
             },
         )
 
+    if (
+        intent_match is not None
+        and intent_match.intent == "text.edit.undo"
+        and intent_match.slots.get("action") == "undo"
+        and state.last_rewrite is not None
+    ):
+        try:
+            outcome = undo_text_rewrite(
+                state.last_rewrite,
+                context_reader=read_text_context,
+            )
+        except PermissionUnavailable as exc:
+            outcome_message = accessibility_message(exc)
+        except (OSError, RuntimeError):
+            outcome_message = "恢复原文失败，当前内容未改变"
+        else:
+            if outcome.succeeded:
+                print("命中文本改写撤销")
+                restored = state.last_rewrite
+                state.last_rewrite = None
+                if (
+                    state.last_insertion is not None
+                    and state.last_insertion.full_text == restored.rewritten_full_text
+                ):
+                    original_text = restored.original_full_text[
+                        restored.original_start : restored.original_start
+                        + restored.original_length
+                    ]
+                    state.last_inserted_text = original_text
+                    state.last_insertion = TextInsertion(
+                        text=original_text,
+                        full_text=restored.original_full_text,
+                        selection_start=restored.original_start,
+                        selection_length=restored.original_length,
+                    )
+                respond(
+                    outcome.message,
+                    state,
+                    speaking_label="正在朗读文本恢复结果...",
+                    remember=False,
+                )
+                return True
+            outcome_message = outcome.message
+        respond(
+            outcome_message,
+            state,
+            speaking_label="正在朗读文本恢复错误...",
+            remember=False,
+        )
+        return True
+
+    if (
+        intent_match is not None
+        and intent_match.intent
+        in {
+            "text.rewrite.tone",
+            "text.rewrite.length",
+            "text.translate",
+            "text.format",
+        }
+    ):
+        print("命中文本改写")
+        try:
+            outcome = rewrite_text(
+                intent_match,
+                last_insertion=state.last_insertion,
+                transform=chat_from_system_prompt,
+                context_reader=read_text_context,
+            )
+        except CloudConsentRequired as exc:
+            respond(
+                str(exc),
+                state,
+                speaking_label="正在朗读云端问答设置提示...",
+                remember=False,
+            )
+            return True
+        except PermissionUnavailable as exc:
+            respond(
+                accessibility_message(exc),
+                state,
+                speaking_label="正在朗读文本上下文错误...",
+                remember=False,
+            )
+            return True
+        except (OSError, RuntimeError):
+            respond(
+                "文本改写失败，原文未改变",
+                state,
+                speaking_label="正在朗读文本改写错误...",
+                remember=False,
+            )
+            return True
+
+        if outcome.succeeded:
+            state.last_rewrite = outcome.snapshot
+            if outcome.last_insertion is not None:
+                state.last_insertion = outcome.last_insertion
+                state.last_inserted_text = outcome.last_insertion.text
+        respond(
+            outcome.message,
+            state,
+            speaking_label="正在朗读文本改写结果...",
+            remember=False,
+        )
+        return True
+
     permission_result = handle_accessibility_command(
         working_transcript,
         intent_match,
@@ -1287,6 +1402,23 @@ def run_voice_turn(state: SessionState) -> bool:
             content = intent_match.slots.get("content")
             if isinstance(content, str) and content:
                 state.last_inserted_text = content
+                state.last_insertion = permission_result.insertion
+                state.last_rewrite = None
+        elif (
+            intent_match is not None
+            and intent_match.intent == "text.edit.repeat"
+            and permission_result.succeeded
+        ):
+            state.last_insertion = permission_result.insertion
+            state.last_rewrite = None
+        elif (
+            intent_match is not None
+            and intent_match.intent
+            in {"text.edit.delete", "text.edit.undo"}
+            and permission_result.succeeded
+        ):
+            state.last_insertion = None
+            state.last_rewrite = None
         state.last_reply = permission_result.message or permission_result.speech_text
         if permission_result.speech_text is not None:
             if state.silent_mode:

@@ -21,6 +21,14 @@ class TextEditResult:
     selection_length: int
 
 
+@dataclass(frozen=True)
+class TextInsertion:
+    text: str
+    full_text: str
+    selection_start: int
+    selection_length: int
+
+
 def _validate_context(context: TextEditContext) -> None:
     if not 0 <= context.selection_start <= len(context.text):
         raise ValueError("选区起点超出文本范围")
@@ -116,4 +124,21 @@ def insert_text(context: TextEditContext, content: str) -> TextEditResult:
         context.text[:context.selection_start] + content + context.text[end:],
         context.selection_start + len(content),
         0,
+    )
+
+
+def replace_text_range(
+    context: TextEditContext,
+    start: int,
+    length: int,
+    content: str,
+) -> TextEditResult:
+    _validate_context(context)
+    if start < 0 or length < 0 or start + length > len(context.text):
+        raise ValueError("替换范围超出文本")
+    end = start + length
+    return TextEditResult(
+        context.text[:start] + content + context.text[end:],
+        start,
+        len(content),
     )
