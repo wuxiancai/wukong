@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T190 多步编排 R0/R1 动作审计
 T189 校正冻结版异常降级残余状态
 T188 刷新 T187 后的本机自用 ZIP
 T187 错误态与权限态 Esc 返回空闲
@@ -109,6 +110,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t190"></a>
+
+### T190 多步编排 R0/R1 动作审计 · 修改时间 2026-12-09 02:56:24（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T189、T93、T94、T178。
+- 范围：多步编排中的 R0/R1 动作在每次尝试前写入独立本地审计，完成后记录成功、失败或超时结果码；开始审计写入失败时阻止执行。
+- 明确不做：不把转写、参数、正文、密钥或结果消息写入低风险动作审计；不替代 R2/R3 既有强审计，不改变风险判定、确认来源、重试或超时逻辑，不宣称 AC-05 全部完成。
+- 产品裁决：按负责人默认采用推荐项；低风险审计只保存最小执行元数据，R2/R3 继续走 T93 的详细审计。
+- 写入路径：`action_audit.py`、`orchestration.py`、`tests/conftest.py`、`tests/test_action_audit.py`、`README.md`、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T190/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：审计 schema/权限/正文隔离回归、开始写失败阻止执行、结束写失败不重跑动作、重试每轮独立记录、完整回归与 App 构建。
+- 验证结果：多步编排中每个 R0/R1 尝试写入 `action_started` 与 `action_finished`，记录动作 ID、步骤、尝试次数、意图、风险、状态、结果码和来源，不包含转写、参数、描述、结果消息或正文。开始写失败时执行器调用次数为 0；结束写失败时报告动作可能已执行且不重跑；重试每次获得独立动作 ID。
+- 自动回归：定向 `6 passed`，既有编排 `56 passed, 33 subtests passed`，App engine/风险审计 `38 passed`；完整 `make test` 通过 Python 603 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T190/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T190 代码重建。
+- 未完成边界：本片只覆盖多步编排 R0/R1；单步 R0/R1、冻结红线集和 AC-05 全动作 100% 审计仍未完成，不标记 AC-05 全部通过。
+- Tag：完成后创建 `task-t190-low-risk-orchestration-audit`。
+- 完成时间：2026-12-09 02:56:24（Asia/Shanghai）。
 
 <a id="t189"></a>
 

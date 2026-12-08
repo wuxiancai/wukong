@@ -10,6 +10,7 @@ import secrets
 import time
 from typing import Callable, Mapping, Protocol, Sequence
 
+import action_audit
 from operation_timeout import operation_timed_out, task_deadline
 
 
@@ -511,6 +512,30 @@ def _execute_step_with_retry(
                 ),
                 attempts=attempt,
             )
+        action_id: str | None = None
+        if step.risk in action_audit.LOW_RISK_LEVELS:
+            action_id = action_audit.new_action_id()
+            try:
+                action_audit.append_event(
+                    action_id=action_id,
+                    step_index=step.index,
+                    attempt=attempt,
+                    intent=step.intent,
+                    risk=step.risk,
+                    event="action_started",
+                    status="dispatched",
+                    result_code="pending",
+                    source="orchestration",
+                )
+            except action_audit.ActionAuditError as exc:
+                return StepResult(
+                    step=step,
+                    outcome=StepOutcome.failure(
+                        str(exc),
+                        retryable=False,
+                    ),
+                    attempts=attempt,
+                )
         wall_deadline = deadline if clock is time.monotonic else None
         deadline_context = (
             task_deadline(wall_deadline)
@@ -544,6 +569,38 @@ def _execute_step_with_retry(
                 "步骤返回成功但结果未通过校验",
                 retryable=outcome.retryable,
             )
+        if action_id is not None:
+            if context_timed_out or (
+                deadline is not None and clock() >= deadline
+            ):
+                audit_status = "timed_out"
+                result_code = "timeout"
+            elif outcome.ok and outcome.validated:
+                audit_status = "succeeded"
+                result_code = "ok"
+            elif outcome.retryable:
+                audit_status = "failed"
+                result_code = "retryable_failure"
+            else:
+                audit_status = "failed"
+                result_code = "failed"
+            try:
+                action_audit.append_event(
+                    action_id=action_id,
+                    step_index=step.index,
+                    attempt=attempt,
+                    intent=step.intent,
+                    risk=step.risk,
+                    event="action_finished",
+                    status=audit_status,
+                    result_code=result_code,
+                    source="orchestration",
+                )
+            except action_audit.ActionAuditError:
+                outcome = StepOutcome.failure(
+                    "动作可能已执行，但审计结果写入失败；请检查本机存储权限",
+                    retryable=False,
+                )
         last = StepResult(step=step, outcome=outcome, attempts=attempt)
         if outcome.ok and outcome.validated:
             return last
