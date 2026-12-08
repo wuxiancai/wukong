@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 03:24:34（Asia/Shanghai）
+最后更新：2026-12-09 03:26:38（Asia/Shanghai）
 
 ## 记录边界
 
@@ -11,7 +11,7 @@
 - 最近完整回归：`make test`，2026-12-09 03:23:25（Asia/Shanghai）。
 - 结果：Python 610 项测试通过，1033 个子用例通过；Swift Package 45 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从 T201 当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
-- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T200 从 T199 代码刷新的产物，大小 `464,136,203` 字节，SHA-256 `632072a8b3c90520b989c2b1daf15ad12ed43fd5db9436d200108da789d2e0dc`；T201 代码 ZIP 尚未重建。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已从 T201 代码 App 重建，大小 `464,135,375` 字节，SHA-256 `d06d09c7d153c752fb408b341ce5013b3155c434a1d9514ecad4a820dccbdc87`；包内签名、内容清单、执行文件和 HUD 资源核验通过。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 当前快路径基线：54 项意图、108 正例、324 负例；fixture fast 79 / escalate 29，官方示例 254/254 命中、fast 180 / escalate 74。该均衡语料不代表真实流量，`F-20`/`F-28` 未冻结。
