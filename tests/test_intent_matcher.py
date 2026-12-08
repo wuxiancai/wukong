@@ -120,6 +120,15 @@ class IntentMatcherTest(unittest.TestCase):
                 assert match is not None
                 self.assertEqual(match.intent, expected_intent)
 
+    def test_dictation_mode_command_is_not_captured_as_prefix_content(self) -> None:
+        match = intent_matcher.match_intent("口述模式")
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "text.dictate")
+        self.assertEqual(match.slots["mode"], "on")
+        self.assertNotIn("content", match.slots)
+
     def test_repeat_last_dictation_has_its_own_r1_intent(self) -> None:
         for utterance in (
             "重复上一句",

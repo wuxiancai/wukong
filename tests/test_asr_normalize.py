@@ -126,6 +126,12 @@ class AsrNormalizeTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, prompt)
 
+    def test_prompt_hints_include_dictation_mode_commands(self) -> None:
+        prompt = asr_normalize.build_asr_prompt_hints()
+        for phrase in ("开始听写", "口述模式", "退出口述"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, prompt)
+
     def test_corrects_fuzzy_appearance_command_without_global_alias(self) -> None:
         for raw in ("打开生声模式", "打开 生声 模式"):
             with self.subTest(raw=raw):

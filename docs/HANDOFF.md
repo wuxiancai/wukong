@@ -1,19 +1,19 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-08 07:16:47（Asia/Shanghai）
+最后更新：2026-12-08 07:58:03（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T123 实现、现场验收和文档已收口；保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T124 实现、现场验收和文档已收口；保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T123 最终 `make test` 通过，Python 446 项、924 个子用例，Swift 36 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T123 代码重建并通过 `scripts/verify_macos_app.sh`。T122 ZIP 早于 T123，本机 ZIP 留到批次收口刷新。
-- T123 检查点：[验收摘要](../evidence/T123/acceptance-summary.md)。独立审查修复了 Unicode 标量偏移和控件身份令牌；真实 AX fixture、Computer Use 和本人真实语音复核均已通过。
+- 最近完整回归：T124 最终 `make test` 通过，Python 454 项、930 个子用例，Swift 36 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由 T124 代码重建并通过 `scripts/verify_macos_app.sh`；本机 ZIP 留到批次收口刷新。
+- T124 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。显式口述模式、正文写入、标点、换行、删除和退出均已现场核对。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；当前 `.env` 已更新且未读取密钥/调用付费 API。控制台截图只在当前聊天附件中；官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。既有冻结功能开发授权仍有效；下一候选是 `FR-VOICE-05` 的显式口述模式与标点命令闭环，不依赖 T57。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T124 已完成；下一候选是 `FR-TXT-04` 的安全文本改写闭环。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动
@@ -78,7 +78,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 make test
 ```
 
-预期最后显示 `446 passed, 924 subtests passed`，Swift Package 测试 36 项通过；具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
+预期最后显示 `454 passed, 930 subtests passed`，Swift Package 测试 36 项通过；具体数量以 `TEST-REPORT.md` 的最新聚合记录为准。
 
 ## 恢复入口
 

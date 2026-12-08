@@ -912,8 +912,12 @@ class HeadlessEngine:
         # “停”只结束朗读；随后继续监听，不把该词当成确认或新指令。
         self._dispatch(EngineCommand("start_recording", None, {}))
 
-    def _match_intent(self, text: str) -> Any:
-        match = _original_match_intent(text)
+    def _match_intent(
+        self,
+        text: str,
+        context: dict[str, object] | None = None,
+    ) -> Any:
+        match = _original_match_intent(text, context)
         if match is not None:
             self._current_intent = {
                 "intent": match.intent,

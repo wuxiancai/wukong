@@ -356,7 +356,7 @@ class PipelineTest(unittest.TestCase):
                 "record_audio",
                 return_value=Path("reports/recording.wav"),
             ),
-            patch.object(main, "transcribe_audio", return_value="开始听写"),
+            patch.object(main, "transcribe_audio", return_value="口述模式"),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
         ):

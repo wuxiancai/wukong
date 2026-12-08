@@ -163,6 +163,22 @@ GUARDS = {
     "G-5": re.compile(r"(?:好看吗|好用吗|你觉得|是不是|对不对|好不好)"),
     "G-6": re.compile(r"^(?:我(?:朋友|同事|老板)|他|她)(?:说|让我|叫我)"),
 }
+DICTATION_MODE_COMMANDS = frozenset(
+    {
+        "口述模式",
+        "听写模式",
+        "开始口述",
+        "开始听写",
+        "进入口述",
+        "开始记录",
+        "退出口述",
+        "结束口述",
+        "停止听写",
+        "结束听写",
+        "退出口述模式",
+        "停止口述",
+    }
+)
 DENY = re.compile(
     r"(?:sudo|rm\s*-rf|rm\s+-r|mkfs|dd\s+if=|:\(\)\{)"
     r"|以(?:管理员|root)身份.{0,8}(?:运行|执行)"
@@ -2128,7 +2144,7 @@ def match_intent(
     dictation_match = dictation_pattern.fullmatch(
         unicodedata.normalize("NFKC", text).strip().lower()
     )
-    if dictation_match:
+    if dictation_match and normalized not in DICTATION_MODE_COMMANDS:
         if GUARDS["G-2"].search(normalized):
             return None
         return IntentMatch(

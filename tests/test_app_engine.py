@@ -784,11 +784,11 @@ def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
     monkeypatch.setattr(
         app_engine,
         "_original_match_intent",
-        lambda text: Match(),
+        lambda text, context=None: Match(),
     )
 
     engine = app_engine.HeadlessEngine(speech_enabled=False)
-    result = engine._match_intent("现在几点了")
+    result = engine._match_intent("现在几点了", {"mode": "dictate"})
 
     assert result is not None
     assert events == [
