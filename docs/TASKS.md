@@ -61,9 +61,27 @@ T141 刷新 T127–T140 批次后的本机自用 ZIP
 T142 SP-08 AX 可写性只读探测
 T143 刷新 T142 后的本机自用 ZIP
 T144 精确选择输入设备并安全回退到默认设备
+T145 刷新 T144 后的本机自用 ZIP
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t145"></a>
+
+### T145 刷新 T144 后的本机自用 ZIP · 修改时间 2026-12-09 00:46:55（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T144 录音路径变更后的本机分发产物刷新）
+- 直接前置：T144、T143。
+- 范围：从 T144 当前代码重建 App 与 ZIP，复核包完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变功能、不公证、不使用 T143 旧 ZIP。
+- 产品裁决：不适用；沿用方案 B。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD 哈希。
+- 验证结果：从 T144 当前代码重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件和 HUD 资源哈希一致。
+- 当前产物：大小 `464,080,555` 字节，ZIP SHA-256 `7d88d4abc0d044f5ad9515072ce6c4168debe19d472676283d2c4296e4c5aacc`；App Bundle SHA-256 `c26b3559f8bd078f89bf664f1ac84f1e5a9a40656539a7b471f1ae194b40ba73`；执行文件 SHA-256 `1707a00f5cc634f74373a64e4673a64cf4d980f6a15cd65a83635b34da3e2d61`。
+- Tag：`task-t145-refresh-t144-package`。
+- 完成时间：2026-12-09 00:46:55（Asia/Shanghai）。
 
 <a id="t144"></a>
 
