@@ -1,10 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 00:55:34（Asia/Shanghai）
+最后更新：2026-12-09 00:57:00（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T147 已完成 T146 后的本机 ZIP 刷新；下一候选为无需真人现场验证的独立能力切片。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T147 已完成 T146 后的本机 ZIP 刷新；当前没有无需真人/外部条件的独立代码切片。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T146 最终 `make test` 通过，Python 541 项、973 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已由 T146 代码重建并通过 `scripts/verify_macos_app.sh`；T147 ZIP 已从同一代码刷新并完成包内签名/哈希核验。
@@ -34,7 +34,7 @@
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T147 已完成；下一任务从剩余缺口选择无需真人验证的独立切片。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T147 已完成；当前等待 `WAITING_USER` 的真实设备、授权、供应商材料和冻结签字。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动
