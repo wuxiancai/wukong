@@ -1,10 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 01:55:40（Asia/Shanghai）
+最后更新：2026-12-09 01:57:25（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T168 已完成连续云端失败引导，T169 已刷新本批 ZIP；下一步继续寻找新的安全自动切片。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T170 已刷新 54 项意图的覆盖基线；下一步核对覆盖报告的执行状态元数据。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T168 最终 `make test` 通过，Python 580 项、1021 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已由 T168 代码重建并通过 `scripts/verify_macos_app.sh`；T169 ZIP 已从同一代码刷新并通过压缩完整性、包内严格签名、执行文件/HUD/App 内容哈希核验。
@@ -48,6 +48,7 @@
 - T167 检查点：[审计状态](../audit/STATE.md)。当前自动工作边界、最新回归、ZIP、开放等待和阻塞已同步；Goal 保持 active。
 - T168 检查点：[验收摘要](../evidence/T168/acceptance-summary.md)。连续云端失败会给出可配置引导且成功清零，本地快路径保持可用；默认 3 次仍是临时值。
 - T169 检查点：[分发报告](../reports/distribution.md)。T168 代码 ZIP SHA-256 `44eb2e24a41151e11dad721caf10d664344b735216d8bc811fd08d60b84ac1e0`，包内签名和哈希已核验。
+- T170 检查点：[覆盖报告](../reports/coverage.md)。54 项意图、108 正例/324 负例、官方示例 254/254 命中；均衡 fixture 的 fast 占比 73.1%，不代表真实流量。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。

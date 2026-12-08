@@ -177,6 +177,10 @@ T164 的 native helper 通过 `ax-tabs` 只读枚举首个标准 `AXTabGroup` �
 
 T168 为普通云端问答增加会话内连续失败计数。失败不会退出进程，达到 `DASHENG_LLM_FAILURE_GUIDANCE_THRESHOLD` 后提示检查网络、云端设置或服务状态；成功回复清零，本地命令路径继续可用。默认 3 次是可配置临时值，不回填 `F-27`，也不改 5 秒请求超时和 30 秒熔断。
 
+## 32. FR-NLU-01 快路径覆盖基线刷新
+
+T170 使用固定生成器刷新 `reports/coverage.md`：当前目录包含 Top 50 与 4 个冻结版补充意图，fixture 为正例 108、负例 324，fast 79、escalate 29；Top 50 官方示例 254/254 命中，fast 180、escalate 74。均衡语料和 0 个 fixture 误触发不等于真实流量，仍不回填 `F-20`/`F-28`。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

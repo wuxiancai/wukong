@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 01:55:40（Asia/Shanghai）
+最后更新：2026-12-09 01:57:25（Asia/Shanghai）
 
 ## 记录边界
 
@@ -14,6 +14,7 @@
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T169 从 T168 代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD/App 内容哈希比对均通过。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
+- 当前快路径基线：54 项意图、108 正例、324 负例；fixture fast 79 / escalate 29，官方示例 254/254 命中、fast 180 / escalate 74。该均衡语料不代表真实流量，`F-20`/`F-28` 未冻结。
 - 平台：macOS，Apple Silicon。
 - Python：3.12。
 - 转写：Whisper small / `whisper.cpp`。

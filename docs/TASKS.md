@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T170 刷新快路径覆盖与意图数量基线
 T169 刷新 T168 后的本机自用 ZIP
 T168 连续云端问答失败引导与本地降级
 T167 同步当前开发边界与审计状态
@@ -89,6 +90,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t170"></a>
+
+### T170 刷新快路径覆盖与意图数量基线 · 修改时间 2026-12-09 01:57:25（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-01、NFR-09、NFR-10（只刷新可复现测量，不宣称冻结阈值达标）。
+- 直接前置：T169、T168、T164、T162、T159、T156、T153。
+- 范围：重新生成 `reports/coverage.md`，纳入当前全部意图、正负例、fast/escalate 分布和官方文档示例命中。
+- 明确不做：不新增运行时遥测、不修改规则/阈值/执行逻辑、不把均衡 fixture 冒充真实流量、不回填 `F-20`/`F-28`。
+- 产品裁决：不适用；沿用以固定 fixture 和生成器建立测量基线的既有决定。
+- 写入路径：`reports/coverage.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`。
+- 验证入口：`tools/generate_intent_coverage.py`、覆盖计数测试、生成文件差异检查。
+- 验证结果：覆盖报告刷新为 54 项意图，其中 Top 50 共 50 项、冻结版补充 4 项；fixture 108 正例、324 负例，fast 79、escalate 29，快路径占比 73.1%；官方文档 254/254 命中，fast 180、escalate 74，占比 70.9%；324 个负例中任何意图命中 0、fast 命中 0。
+- 自动回归：`tests/test_intent_coverage_report.py tests/test_intent_matcher.py` 通过 `31 passed, 806 subtests passed`。
+- 未冒充真实流量：报告明确 fixture 为均衡语料，0 次误触发不等于线上 0%；`F-20`、`F-28` 仍未冻结。
+- Tag：`task-t170-refresh-fastpath-coverage`。
+- 完成时间：2026-12-09 01:57:25（Asia/Shanghai）。
+- Tag：完成后创建 `task-t170-refresh-fastpath-coverage`。
 
 <a id="t169"></a>
 
