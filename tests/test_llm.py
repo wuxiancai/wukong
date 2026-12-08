@@ -97,6 +97,40 @@ class LLMTest(unittest.TestCase):
         self.assertEqual(payload["messages"][1]["content"], "你好")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
 
+    def test_cloud_timeout_env_override_and_invalid_fallback(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        cases = (
+            ("2.5", 2.5),
+            ("invalid", 5.0),
+            ("0", 5.0),
+        )
+        for raw_value, expected_timeout in cases:
+            with self.subTest(raw_value=raw_value):
+                observed: list[float] = []
+
+                def fake_urlopen(request: object, timeout: float) -> FakeResponse:
+                    observed.append(timeout)
+                    return FakeResponse(
+                        {"choices": [{"message": {"content": "ok"}}]}
+                    )
+
+                with (
+                    patch.dict(
+                        os.environ,
+                        {"DASHENG_LLM_TIMEOUT_SECONDS": raw_value},
+                        clear=True,
+                    ),
+                    patch("main.urlopen", side_effect=fake_urlopen),
+                ):
+                    main.chat_completion("hello", config)
+
+                self.assertEqual(observed, [expected_timeout])
+
     def test_context_completion_uses_temperature_zero(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
@@ -240,6 +274,38 @@ class LLMTest(unittest.TestCase):
             main.chat_completion("第二轮", config)
 
         urlopen.assert_not_called()
+
+    def test_circuit_duration_env_override_and_invalid_fallback(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        cases = (
+            ("7.5", 107.5),
+            ("invalid", 130.0),
+            ("-1", 130.0),
+        )
+        for raw_value, expected_open_until in cases:
+            with self.subTest(raw_value=raw_value):
+                main._llm_circuit_open_until = 0.0
+                with (
+                    patch.dict(
+                        os.environ,
+                        {"DASHENG_LLM_CIRCUIT_SECONDS": raw_value},
+                        clear=True,
+                    ),
+                    patch("main.time.monotonic", return_value=100.0),
+                    patch("main.urlopen", side_effect=main.URLError("offline")),
+                    self.assertRaises(RuntimeError),
+                ):
+                    main.chat_completion("hello", config)
+
+                self.assertEqual(
+                    main._llm_circuit_open_until,
+                    expected_open_until,
+                )
 
     def test_circuit_expires_and_success_resets_it(self) -> None:
         config = main.LLMConfig(

@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T176 云端请求超时与熔断时长可配置
 T175 刷新 T173 后的本机自用 ZIP
 T174 关闭其他标签页 R2 现场验收
 T173 关闭其他标签页的 R2 确认路径
@@ -95,6 +96,26 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t176"></a>
+
+### T176 云端请求超时与熔断时长可配置 · 修改时间 2026-12-09 02:11:52（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接编号（冻结版 §8 云端超时与服务熔断参数）。
+- 直接前置：T175、T101、T168。
+- 范围：新增 `DASHENG_LLM_TIMEOUT_SECONDS` 和 `DASHENG_LLM_CIRCUIT_SECONDS`；正数覆盖，非法/非正数回退默认 5 秒和 30 秒。
+- 明确不做：不回填冻结参数、不改变默认行为、不自动重试付费请求、不改变云端同意、脱敏或本地快路径。
+- 产品裁决：采用推荐方案，保留当前默认值为临时值，待冻结参数签字。
+- 写入路径：`main.py`、`tests/test_llm.py`、`README.md`、`evidence/T176/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：默认值、合法覆盖、非法回退、超时实际传入、熔断到期时间、完整 `make test`。
+- 验证结果：`DASHENG_LLM_TIMEOUT_SECONDS` 和 `DASHENG_LLM_CIRCUIT_SECONDS` 接受有限正数；空值、非数字、0、负数或非有限值回退 5 秒/30 秒。超时实际传入 `urlopen`，熔断到期时间按配置计算。
+- 自动回归：定向 `2 passed, 6 subtests passed`；完整 `make test` 通过 Python 586 项、1027 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T176/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T176 代码重建。
+- 未冒充冻结参数：默认 5 秒/30 秒仍为临时值，不回填 `F-19`、`F-27` 或相关冻结字段。
+- Tag：`task-t176-cloud-timeout-circuit-config`。
+- 完成时间：2026-12-09 02:11:52（Asia/Shanghai）。
+- Tag：完成后创建 `task-t176-cloud-timeout-circuit-config`。
 
 <a id="t175"></a>
 

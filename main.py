@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import queue
 import re
@@ -181,6 +182,8 @@ DEFAULT_SYSTEM_PROMPT = (
 )
 LLM_REQUEST_TIMEOUT_SECONDS = 5.0
 LLM_CIRCUIT_OPEN_SECONDS = 30.0
+LLM_TIMEOUT_ENV = "DASHENG_LLM_TIMEOUT_SECONDS"
+LLM_CIRCUIT_ENV = "DASHENG_LLM_CIRCUIT_SECONDS"
 _llm_circuit_open_until = 0.0
 _cloud_consent_override: bool | None = None
 DETAIL_FOLLOWUP_PHRASES = frozenset(
@@ -242,6 +245,25 @@ def cloud_consent_enabled() -> bool:
         "yes",
         "on",
     }
+
+
+def _positive_float_env(name: str, default: float) -> float:
+    raw_value = os.getenv(name, "").strip()
+    if not raw_value:
+        return default
+    try:
+        value = float(raw_value)
+    except ValueError:
+        return default
+    return value if math.isfinite(value) and value > 0 else default
+
+
+def llm_request_timeout_seconds() -> float:
+    return _positive_float_env(LLM_TIMEOUT_ENV, LLM_REQUEST_TIMEOUT_SECONDS)
+
+
+def llm_circuit_open_seconds() -> float:
+    return _positive_float_env(LLM_CIRCUIT_ENV, LLM_CIRCUIT_OPEN_SECONDS)
 
 
 def ensure_cloud_consent() -> None:
@@ -671,7 +693,7 @@ def request_json(
     try:
         with urlopen(
             request,
-            timeout=effective_command_timeout(LLM_REQUEST_TIMEOUT_SECONDS),
+            timeout=effective_command_timeout(llm_request_timeout_seconds()),
         ) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
@@ -702,15 +724,16 @@ def _redact_payload(value: object) -> object:
 
 def _ensure_llm_circuit_closed() -> None:
     if time.monotonic() < _llm_circuit_open_until:
+        seconds = llm_circuit_open_seconds()
         raise RuntimeError(
-            "LLM 服务暂时不可用，已熔断 30 秒；本地命令仍可执行"
+            f"LLM 服务暂时不可用，已熔断 {seconds:g} 秒；本地命令仍可执行"
         )
 
 
 def _mark_llm_request_failed() -> None:
     global _llm_circuit_open_until
     _llm_circuit_open_until = (
-        time.monotonic() + LLM_CIRCUIT_OPEN_SECONDS
+        time.monotonic() + llm_circuit_open_seconds()
     )
 
 
