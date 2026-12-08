@@ -217,7 +217,15 @@ python spikes/permission_spike.py automation --prompt
 
 别名保存在 `.dasheng/aliases.json`，目录权限 `0700`、文件权限 `0600`，并已被 Git 忽略。创建别名属于高风险步骤，终端会先显示映射并要求确认。之后完整说出“测试时间”，程序会按“现在几点”路由。
 
-当前只支持完整口令精确匹配；不做模糊别名，也不提供列表、删除或导入功能。
+当前支持完整口令精确匹配，以及别名 JSON 的安全导入/导出：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python main.py --export-aliases .build/aliases-export.json
+.venv/bin/python main.py --import-aliases .build/aliases-export.json
+```
+
+导入会严格校验版本、别名和目标，并与现有配置合并；无效文件不会覆盖现有配置。导出和导入文件继承 `0700/0600` 权限，终端只显示数量和覆盖数，不打印别名正文。当前仍不提供模糊别名、列表、删除或自定义意图 DSL。
 
 ## 流式中止
 

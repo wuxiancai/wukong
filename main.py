@@ -13,7 +13,12 @@ from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from alias_store import AliasError, resolve_alias
+from alias_store import (
+    AliasError,
+    export_alias_config,
+    import_alias_config,
+    resolve_alias,
+)
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -1838,6 +1843,21 @@ def main() -> None:
 
         if "--permission-status" in sys.argv[1:]:
             print(json.dumps(permission_status(), ensure_ascii=False))
+            return
+
+        export_aliases = get_cli_option("--export-aliases")
+        if export_aliases is not None:
+            count = export_alias_config(Path(export_aliases))
+            print(f"已导出语音别名：{count} 条 -> {export_aliases}")
+            return
+
+        import_aliases = get_cli_option("--import-aliases")
+        if import_aliases is not None:
+            result = import_alias_config(Path(import_aliases))
+            print(
+                f"已导入语音别名：{result.imported} 条，"
+                f"覆盖 {result.overwritten} 条"
+            )
             return
 
         say_text = get_cli_option("--say-text")

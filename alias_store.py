@@ -42,6 +42,12 @@ class AliasSaveResult:
     previous_target: str | None
 
 
+@dataclass(frozen=True)
+class AliasImportResult:
+    imported: int
+    overwritten: int
+
+
 def normalize_alias_text(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text).strip()
     normalized = re.sub(r"\s+", " ", normalized)
@@ -81,6 +87,31 @@ def load_aliases(path: Path = DEFAULT_ALIAS_PATH) -> dict[str, str]:
     for alias, target in data["aliases"].items():
         if isinstance(alias, str) and isinstance(target, str):
             aliases[alias] = target
+    return aliases
+
+
+def load_alias_config(path: Path) -> dict[str, str]:
+    """读取导入/导出配置，拒绝任何无效或规范化后冲突的条目。"""
+    if not path.exists():
+        raise AliasError("语音别名配置不存在")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise AliasError("语音别名配置无法读取") from exc
+    if (
+        not isinstance(data, dict)
+        or data.get("version") != ALIAS_VERSION
+        or not isinstance(data.get("aliases"), dict)
+    ):
+        raise AliasError("语音别名配置格式无效")
+    aliases: dict[str, str] = {}
+    for raw_alias, raw_target in data["aliases"].items():
+        if not isinstance(raw_alias, str) or not isinstance(raw_target, str):
+            raise AliasError("语音别名配置包含无效条目")
+        alias, target = validate_alias(raw_alias, raw_target)
+        if alias in aliases:
+            raise AliasError("语音别名配置包含重复别名")
+        aliases[alias] = target
     return aliases
 
 
@@ -144,4 +175,33 @@ def save_alias(
         target=target,
         overwritten=previous is not None and previous != target,
         previous_target=previous,
+    )
+
+
+def export_alias_config(
+    destination: Path,
+    *,
+    path: Path = DEFAULT_ALIAS_PATH,
+) -> int:
+    aliases = load_alias_config(path) if path.exists() else {}
+    _atomic_write(destination, aliases)
+    return len(aliases)
+
+
+def import_alias_config(
+    source: Path,
+    *,
+    path: Path = DEFAULT_ALIAS_PATH,
+) -> AliasImportResult:
+    incoming = load_alias_config(source)
+    existing = load_alias_config(path) if path.exists() else {}
+    overwritten = sum(
+        alias in existing and existing[alias] != target
+        for alias, target in incoming.items()
+    )
+    merged = {**existing, **incoming}
+    _atomic_write(path, merged)
+    return AliasImportResult(
+        imported=len(incoming),
+        overwritten=overwritten,
     )

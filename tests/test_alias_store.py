@@ -5,6 +5,9 @@ from pathlib import Path
 
 from alias_store import (
     AliasError,
+    export_alias_config,
+    import_alias_config,
+    load_alias_config,
     load_aliases,
     resolve_alias,
     save_alias,
@@ -66,6 +69,70 @@ class AliasStoreTest(unittest.TestCase):
 
         with self.assertRaisesRegex(AliasError, "无法读取"):
             load_aliases(self.path)
+
+    def test_exports_private_round_trip_configuration(self) -> None:
+        save_alias("开会", "打开终端", path=self.path)
+        exported = Path(self.temp) / "export" / "aliases.json"
+
+        count = export_alias_config(exported, path=self.path)
+
+        self.assertEqual(count, 1)
+        self.assertEqual(load_alias_config(exported), {"开会": "打开终端"})
+        self.assertEqual(exported.parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(exported.stat().st_mode & 0o777, 0o600)
+
+    def test_import_merges_validated_config_and_reports_overwrites(self) -> None:
+        save_alias("时间", "现在几点", path=self.path)
+        save_alias("日期", "今天几号", path=self.path)
+        incoming = Path(self.temp) / "incoming.json"
+        incoming.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "aliases": {
+                        "日期": "现在几点",
+                        "音量": "音量调到30%",
+                    },
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+        result = import_alias_config(incoming, path=self.path)
+
+        self.assertEqual(result.imported, 2)
+        self.assertEqual(result.overwritten, 1)
+        self.assertEqual(
+            load_aliases(self.path),
+            {
+                "时间": "现在几点",
+                "日期": "现在几点",
+                "音量": "音量调到30%",
+            },
+        )
+
+    def test_invalid_import_does_not_change_existing_config(self) -> None:
+        save_alias("时间", "现在几点", path=self.path)
+        original = self.path.read_bytes()
+        incoming = Path(self.temp) / "invalid.json"
+        incoming.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "aliases": {
+                        "退出对话": "现在几点",
+                    },
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+        with self.assertRaisesRegex(AliasError, "保留词"):
+            import_alias_config(incoming, path=self.path)
+
+        self.assertEqual(self.path.read_bytes(), original)
 
 
 if __name__ == "__main__":

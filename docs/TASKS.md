@@ -53,9 +53,29 @@ T133 Safari/Chrome/Terminal 标签页安全子集
 T134 单目标 R3 删除到废纸篓（T91 + T93）
 T135 三个明确命名 App 的安全三栏布局（T131 + T132）
 T136 三个 App 的打开与三栏布局多步计划（T135）
+T137 语音别名配置安全导入与导出
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t137"></a>
+
+### T137 实现语音别名配置安全导入与导出 · 修改时间 2026-12-09 00:20:21（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-EXT-04
+- 范围：对现有本地语音别名 JSON 提供 `--export-aliases PATH` 与 `--import-aliases PATH`；导入采用严格 schema/别名校验并与现有配置合并，沿用 `0700/0600` 权限和原子替换。
+- 明确不做：不导入 Shell 动作、不新增自定义意图 DSL、不删除现有别名、不允许无效文件部分落盘、不把别名正文写入日志或证据。
+- 产品裁决：按产品负责人 2026-12-09 的默认规则采用推荐项——先交付现有别名配置的安全导入/导出子集，不弹窗追加可选裁决。
+- 直接前置：无。
+- 写入路径：`alias_store.py`、`main.py`、`tests/test_alias_store.py`、`tests/test_cli_alias_config.py`、`README.md`、`evidence/T137/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：导入合并/覆盖计数、无效文件不覆盖、权限继承、CLI 导入导出、完整 `make test`。
+- 验证结果：`--export-aliases` 写出严格配置、`0700/0600` 权限和原子文件；`--import-aliases` 严格校验版本/别名/目标后与现有配置合并，保留未提及别名并返回导入/覆盖数量。无效配置不会改变现有文件，终端不打印别名正文。
+- 自动回归：定向 `10 passed, 4 subtests passed`；完整 `make test` 通过 Python 529 项、971 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T137/acceptance-summary.md)。
+- CLI 实际验证：从当前配置导出 1 条别名，重新读取校验通过，文件权限 `600`，随后删除导出文件并确认无残留；输出未包含别名正文。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- Tag：`task-t137-alias-config-io`。
+- 完成时间：2026-12-09 00:20:21（Asia/Shanghai）。
 
 <a id="t136"></a>
 
