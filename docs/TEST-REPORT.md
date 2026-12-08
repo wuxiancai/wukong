@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 01:42:02（Asia/Shanghai）
+最后更新：2026-12-09 01:45:56（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,10 +8,10 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 01:38:19（Asia/Shanghai）。
-- 结果：Python 574 项测试通过，1015 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 01:44:31（Asia/Shanghai）。
+- 结果：Python 577 项测试通过，1021 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
-- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已由 T163 从 T162 代码刷新；`unzip -t`、SHA 清单、解包 App 严格签名和执行文件/HUD/App 内容哈希比对均通过。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T163 从 T162 代码刷新的产物；T164 代码 ZIP 尚未重建，不能作为当前代码的交付证据。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 平台：macOS，Apple Silicon。
@@ -273,6 +273,14 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 预期：`190 passed, 852 subtests passed`；多说法解析、整批原子校验、保护词/重复拒绝、同目标绑定和 R2 计划复用均通过。
 
+标签页 AX 序号/标题定向回归：
+
+```bash
+.venv/bin/python -m pytest -q tests/test_permissions.py tests/test_tab_control.py tests/test_intent_matcher.py tests/test_pipeline.py
+```
+
+预期：`196 passed, 834 subtests passed`；标签组读取、序号/唯一标题、已选中状态、越界/歧义/无标签组拒绝和主链路不进入 LLM 均通过。
+
 真实语音入口：
 
 ```bash
@@ -304,6 +312,7 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 - FR-SYS-09：T156 已实现输入法、夜览和键盘背光的显式 Shortcut 适配器；真实输入法、夜览与键盘背光变化等待 T157 现场验证。
 - FR-APP-03：T159 已实现四个明确运行中 App 的 2×2 直接布局及五步打开/平铺；真实桌面视觉与 Automation 授权等待 T160 现场验证。
 - FR-EXT-03：T162 已支持多条说法原子绑定到同一安全目标；独立 YAML/动作 DSL 和图形化编辑器仍未实现。
+- FR-APP-04：T164 已支持标准 `AXTabGroup` 的序号和唯一标题切换；Safari/Chrome/Terminal 真实多标签行为等待 T165 现场验证，关闭其他标签仍为 R2 且未开放。
 - T126：真实云端改写的 smoke test 已成功；新增真实语音现场被环境无关说话覆盖，因此没有新的真实语音闭环证据。安全 AX 写回复用 T123 已验证路径，不能把自动回归替代为长口述或真实语音验收。
 - T128：T127 已证明句末分段与 180 秒录音缓冲不截断；本人真实语音 engine log 约 `105.058` 秒，产品负责人明确接受该时长并要求标记成功。该裁决只适用于当前本机自用，不是冻结参数，不回填 `F-17`。
 - 冻结参数 `F-00`–`F-36`、§15 自检证据、NFR/S 场景数据与六方签字仍未齐全。

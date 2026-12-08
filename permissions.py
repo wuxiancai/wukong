@@ -353,6 +353,59 @@ def accessibility_capabilities(
     return runner.run(arguments)
 
 
+def list_tabs(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> tuple[dict[str, object], ...]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-tabs"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    result = runner.run(arguments)
+    raw_tabs = result.get("tabs")
+    if not isinstance(raw_tabs, list):
+        raise RuntimeError("系统返回的标签页列表无效")
+    tabs: list[dict[str, object]] = []
+    for raw_tab in raw_tabs:
+        if not isinstance(raw_tab, dict):
+            raise RuntimeError("系统返回的标签页列表无效")
+        index = raw_tab.get("index")
+        title = raw_tab.get("title")
+        selected = raw_tab.get("selected")
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or index < 1
+            or not isinstance(title, str)
+            or not isinstance(selected, bool)
+        ):
+            raise RuntimeError("系统返回的标签页列表无效")
+        tabs.append(
+            {
+                "index": index,
+                "title": title,
+                "selected": selected,
+            }
+        )
+    return tuple(tabs)
+
+
+def select_tab(
+    index: int,
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> dict[str, object]:
+    if not isinstance(index, int) or isinstance(index, bool) or index < 1:
+        raise ValueError("标签页序号必须是正整数")
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-select-tab", "--index", str(index)]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    return runner.run(arguments)
+
+
 def write_selected_text(
     text: str,
     *,

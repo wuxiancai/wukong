@@ -169,6 +169,10 @@ T159 为四个明确、唯一且运行中的 App 增加 `grid_2x2`：按 `tl/tr/
 
 T162 支持把 2–10 条说法一次绑定到同一安全目标。所有说法先进行长度、控制字符、保护词和规范化重复校验，再通过单次原子写入保存；任一无效项都不会部分落盘。触发别名后仍复用既有 `agent.multi_action`、原动作风险与 R2 确认，不新增 YAML、动作 DSL 或风险旁路。
 
+## 30. FR-APP-04 标签页序号与标题切换
+
+T164 的 native helper 通过 `ax-tabs` 只读枚举首个标准 `AXTabGroup` 的 1-based 序号、标题和选中状态，通过 `ax-select-tab` 仅按序号执行 `AXPress`。Python 在本地完成越界、唯一规范化标题和已选中判断；缺失、歧义、无标准标签组或 AX 失败均停止，不读取正文或模糊猜测。真实 Safari/Chrome/Terminal 行为由 T165 现场验收。
+
 ## 24. FR-AUD-04 输入设备索引选择
 
 T149 增加 `DASHENG_INPUT_DEVICE_INDEX`：索引来自 `--list-input-devices` 的输入设备编号，越界、输出设备或与名称配置冲突均拒绝；未配置时仍走系统默认输入。该机制不改变真实设备矩阵状态。

@@ -692,6 +692,39 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertEqual(titles, ("File/New Tab", "Window/Next Tab"))
         runner.run.assert_called_once_with(["ax-menu-titles", "--pid", "42"])
 
+    def test_tabs_are_read_and_selected_by_index(self) -> None:
+        runner = Mock()
+        runner.run.side_effect = [
+            {
+                "ok": True,
+                "pid": 42,
+                "tabs": [
+                    {"index": 1, "title": "Docs", "selected": False},
+                    {"index": 2, "title": "Mail", "selected": True},
+                ],
+            },
+            {"ok": True, "pid": 42, "index": 2, "already_selected": True},
+        ]
+
+        tabs = permissions.list_tabs(pid=42, runner=runner)
+        selected = permissions.select_tab(2, pid=42, runner=runner)
+
+        self.assertEqual(
+            tabs,
+            (
+                {"index": 1, "title": "Docs", "selected": False},
+                {"index": 2, "title": "Mail", "selected": True},
+            ),
+        )
+        self.assertTrue(selected["already_selected"])
+        self.assertEqual(
+            runner.run.call_args_list,
+            [
+                unittest.mock.call(["ax-tabs", "--pid", "42"]),
+                unittest.mock.call(["ax-select-tab", "--index", "2", "--pid", "42"]),
+            ],
+        )
+
     def test_trash_path_uses_fixed_native_command(self) -> None:
         runner = Mock()
         runner.run.return_value = {"ok": True}

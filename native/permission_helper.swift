@@ -1520,6 +1520,92 @@ func commandMenuTitles(_ arguments: [String]) throws -> [String: Any] {
     return ["ok": true, "pid": Int(pid), "titles": menuTitles(menuBar)]
 }
 
+func firstElement(
+    _ element: AXUIElement,
+    role expectedRole: String,
+    depth: Int = 0
+) -> AXUIElement? {
+    guard depth <= 20 else {
+        return nil
+    }
+    if attributeString(element, kAXRoleAttribute as String) == expectedRole {
+        return element
+    }
+    for child in attributeElements(element, kAXChildrenAttribute as String) {
+        if let found = firstElement(child, role: expectedRole, depth: depth + 1) {
+            return found
+        }
+    }
+    return nil
+}
+
+func tabTitle(_ element: AXUIElement) -> String {
+    attributeString(element, kAXTitleAttribute as String)
+        ?? attributeString(element, kAXDescriptionAttribute as String)
+        ?? attributeString(element, kAXValueAttribute as String)
+        ?? ""
+}
+
+func tabElements(pid: pid_t) throws -> [AXUIElement] {
+    for window in windows(pid: pid) {
+        guard
+            let group = firstElement(window, role: "AXTabGroup")
+        else {
+            continue
+        }
+        let tabs = attributeElements(group, "AXTabs")
+        if !tabs.isEmpty {
+            return tabs
+        }
+        let children = attributeElements(group, kAXChildrenAttribute as String)
+        if !children.isEmpty {
+            return children
+        }
+    }
+    throw JSONError(code: "TAB_GROUP_NOT_FOUND", message: "当前 App 没有标准标签页组")
+}
+
+func commandTabs(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    let elements = try tabElements(pid: pid)
+    let tabs = elements.enumerated().map { offset, element in
+        [
+            "index": offset + 1,
+            "title": tabTitle(element),
+            "selected": attributeBool(element, kAXSelectedAttribute as String) ?? false
+        ] as [String: Any]
+    }
+    return ["ok": true, "pid": Int(pid), "tabs": tabs]
+}
+
+func commandSelectTab(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let pid = targetPID(arguments)
+    guard
+        let index = Int(requiredArgument("--index", in: arguments)),
+        index >= 1
+    else {
+        throw JSONError(code: "TAB_INDEX_INVALID", message: "标签页序号无效")
+    }
+    let elements = try tabElements(pid: pid)
+    guard index <= elements.count else {
+        throw JSONError(code: "TAB_INDEX_OUT_OF_RANGE", message: "标签页序号超出范围")
+    }
+    let tab = elements[index - 1]
+    if attributeBool(tab, kAXSelectedAttribute as String) == true {
+        return ["ok": true, "pid": Int(pid), "index": index, "already_selected": true]
+    }
+    if attributeBool(tab, kAXEnabledAttribute as String) == false {
+        throw JSONError(code: "TAB_DISABLED", message: "目标标签页当前不可用")
+    }
+    let result = AXUIElementPerformAction(tab, kAXPressAction as CFString)
+    guard result == .success else {
+        throw JSONError(code: "TAB_PRESS_FAILED", message: "标签页切换失败")
+    }
+    return ["ok": true, "pid": Int(pid), "index": index, "already_selected": false]
+}
+
 func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
@@ -1645,6 +1731,10 @@ struct PermissionHelper {
                 response = try commandResizeWindow(arguments)
             case "ax-menu-titles":
                 response = try commandMenuTitles(arguments)
+            case "ax-tabs":
+                response = try commandTabs(arguments)
+            case "ax-select-tab":
+                response = try commandSelectTab(arguments)
             case "ax-invoke-menu":
                 response = try commandInvokeMenu(arguments)
             case "trash-path":

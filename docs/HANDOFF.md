@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 01:42:02（Asia/Shanghai）
+最后更新：2026-12-09 01:45:56（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T162 已完成多说法语音别名原子绑定，T163 已刷新本批 ZIP；下一步启动新的独立功能切片。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T164 已完成标准 AX 标签页序号/标题切换；下一步刷新本批 ZIP。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T162 最终 `make test` 通过，Python 574 项、1015 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T162 代码重建并通过 `scripts/verify_macos_app.sh`；T163 ZIP 已从同一代码刷新并通过压缩完整性、包内严格签名、执行文件/HUD/App 内容哈希核验。
+- 最近完整回归：T164 最终 `make test` 通过，Python 577 项、1021 个子用例，Swift 37 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由 T164 代码重建并通过 `scripts/verify_macos_app.sh`；当前 ZIP 仍是 T163 的 T162 代码产物，不能作为 T164 交付证据。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
@@ -43,11 +43,12 @@
 - T161 检查点：[分发报告](../reports/distribution.md)。T159 代码 ZIP SHA-256 `033476cd64c910e0f92a3b977ffb85927f02ab3616533a49f5d088ef0476261a`，包内签名和哈希已核验。
 - T162 检查点：[验收摘要](../evidence/T162/acceptance-summary.md)。多说法别名解析、整批原子校验、同目标绑定和既有 R2 计划复用已回归；未新增真实麦克风矩阵，不改变设备边界。
 - T163 检查点：[分发报告](../reports/distribution.md)。T162 代码 ZIP SHA-256 `3d6aa8fc6f04a46a7e78ffde489230b23c8903efae0652922d13de41d304e20d`，包内签名和哈希已核验。
+- T164 检查点：[验收摘要](../evidence/T164/acceptance-summary.md)。标准 `AXTabGroup` 枚举、序号/唯一标题、已选中状态和 `AXPress` 已回归；真实浏览器标签组未冒充实测，由 T165 现场验证。
 - T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T162 已完成；T148、T154、T157、T160 保持 `WAITING_USER`，当前等待真实亮度/专注/输入法/夜览/键盘背光 Shortcut、四 App 现场布局及既有真实设备/授权/供应商材料。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T148、T154、T157、T160、T165 保持 `WAITING_USER`，当前等待真实亮度/专注/输入法/夜览/键盘背光 Shortcut、四 App 现场布局、浏览器标签组及既有真实设备/授权/供应商材料。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动

@@ -69,6 +69,8 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T165 真实 App 标签页序号/标题验收
+T164 按序号或标题切换 AX 标签页
 T163 刷新 T162 后的本机自用 ZIP
 T162 多说法语音别名绑定同一动作序列
 T161 刷新 T159 后的本机自用 ZIP
@@ -83,6 +85,40 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t165"></a>
+
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 01:45:56（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04。
+- 直接前置：T164。
+- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
+- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
+- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
+- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
+
+<a id="t164"></a>
+
+### T164 按序号或标题切换 AX 标签页 · 修改时间 2026-12-09 01:45:56（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04。
+- 直接前置：T163、T133。
+- 范围：在 Safari、Google Chrome、Terminal 的标准 `AXTabGroup` 中读取标签序号、标题和选中状态；按 1-based 序号或唯一规范化标题执行 `AXPress`，已选中的目标不重复点击。
+- 明确不做：不把网页标题写入日志或证据；不按模糊包含猜测、不点击坐标、不注入普通快捷键；找不到、多个匹配、无标准标签组或 AX 失败时停止。
+- 产品裁决：按既有“标准 AX + 唯一匹配、失败不瞎点”策略采用推荐方案，不弹窗追加裁决。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`tab_control.py`、`tests/test_permissions.py`、`tests/test_tab_control.py`、`README.md`、`evidence/T164/acceptance-summary.md`、`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：AX 标签组读取、序号边界、标题唯一/歧义、已选目标、主链路不进入 LLM、Swift helper 构建、完整 `make test`。
+- 验证结果：`ax-tabs` 从首个标准 `AXTabGroup` 返回 1-based 序号、标题和选中态；`ax-select-tab` 只按序号执行 `AXPress`。Python 先做越界、唯一标题和已选中判断；缺失、歧义、无标准标签组或 AX 失败均停止，不输出正文或执行模糊猜测。
+- 自动回归：定向 `196 passed, 834 subtests passed`；完整 `make test` 通过 Python 577 项、1021 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T164/acceptance-summary.md)。
+- 构建核验：`make build-permissions`、`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 全部通过；native helper 和 `.build/macos-app/DaSheng.app` 均按 T164 代码重建。
+- 未冒充实测：没有在真实 Safari/Chrome/Terminal 多标签环境中调用；现场行为由 T165 保持 `WAITING_USER`。
+- Tag：`task-t164-tab-index-title-switch`。
+- 完成时间：2026-12-09 01:45:56（Asia/Shanghai）。
+- Tag：完成后创建 `task-t164-tab-index-title-switch`。
 
 <a id="t163"></a>
 

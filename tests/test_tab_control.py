@@ -61,6 +61,67 @@ class TabControlTest(unittest.TestCase):
                 self.assertEqual(outcome.message, label)
                 self.assertEqual(invoked, [(menu_path, 7)])
 
+    def test_index_and_unique_title_select_standard_tabs(self) -> None:
+        tabs = (
+            {"index": 1, "title": "Docs", "selected": False},
+            {"index": 2, "title": "Mail", "selected": False},
+        )
+        cases = (
+            (match("tab.navigate", index=2), "已切换到第 2 个标签页：Mail"),
+            (match("tab.navigate", title="docs"), "已切换到第 1 个标签页：Docs"),
+        )
+        for intent_match, expected in cases:
+            with self.subTest(slots=intent_match.slots):
+                selected: list[tuple[int, int]] = []
+                outcome = handle_tab_command(
+                    intent_match,
+                    frontmost=lambda: {"app": "Safari", "pid": 7},
+                    menu_reader=lambda *, pid: (),
+                    invoker=Mock(),
+                    tab_reader=lambda *, pid: tabs,
+                    tab_selector=lambda index, *, pid: selected.append((index, pid)),
+                )
+
+                self.assertTrue(outcome.success)
+                self.assertEqual(outcome.message, expected)
+                expected_selection = (
+                    [(intent_match.slots["index"], 7)]
+                    if "index" in intent_match.slots
+                    else [(1, 7)]
+                )
+                self.assertEqual(selected, expected_selection)
+
+    def test_tab_selection_rejects_missing_ambiguous_or_already_selected(self) -> None:
+        cases = (
+            (match("tab.navigate", index=4), "序号超出范围"),
+            (match("tab.navigate", title="missing"), "没有找到"),
+            (match("tab.navigate", title="docs"), "多个"),
+            (match("tab.navigate", index=2), "已在第 2 个标签页"),
+        )
+        tabs = (
+            {"index": 1, "title": "Docs", "selected": False},
+            {"index": 2, "title": "Mail", "selected": True},
+            {"index": 3, "title": "Docs", "selected": False},
+        )
+        for intent_match, expected in cases:
+            with self.subTest(slots=intent_match.slots):
+                selector = Mock()
+                outcome = handle_tab_command(
+                    intent_match,
+                    frontmost=lambda: {"app": "Safari", "pid": 7},
+                    menu_reader=lambda *, pid: (),
+                    invoker=Mock(),
+                    tab_reader=lambda *, pid: tabs,
+                    tab_selector=selector,
+                )
+
+                if "已在" in expected:
+                    self.assertTrue(outcome.success)
+                else:
+                    self.assertFalse(outcome.success)
+                self.assertIn(expected, outcome.message)
+                selector.assert_not_called()
+
     def test_unsupported_app_or_action_is_rejected_before_menu_invocation(self) -> None:
         cases = (
             (
@@ -72,7 +133,7 @@ class TabControlTest(unittest.TestCase):
                 lambda: {"app": "Safari", "pid": 8},
             ),
             (
-                match("tab.navigate", index=3),
+                match("tab.navigate", direction="next"),
                 lambda: {"app": "Safari", "pid": 8},
             ),
         )
