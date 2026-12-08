@@ -1259,14 +1259,24 @@ def run_voice_turn(state: SessionState) -> bool:
                 if state.dictation_mode
                 else "已退出口述模式，恢复普通命令"
             )
+            audit_warning = _audit_structured_action(
+                intent_match.intent,
+                intent_match.risk,
+                True,
+            )
             respond(
-                message,
+                audit_warning or message,
                 state,
                 speaking_label="正在朗读口述模式提示...",
             )
             return True
 
     if state.pending_orchestration is not None:
+        is_stop_request = normalize_asr_text(working_transcript) in {
+            "停",
+            "停止",
+            "取消",
+        }
         confirmation_source = state.confirmation_source
         confirmation_token = state.confirmation_token
         confirmation_step_index = state.confirmation_step_index
@@ -1281,6 +1291,19 @@ def run_voice_turn(state: SessionState) -> bool:
             confirmation_token=confirmation_token,
             confirmation_step_index=confirmation_step_index,
         )
+        if is_stop_request and not progress.waiting:
+            audit_warning = _audit_structured_action(
+                "agent.stop",
+                "R0",
+                True,
+            )
+            if audit_warning is not None:
+                progress = replace(
+                    progress,
+                    message=audit_warning,
+                    speech_text=audit_warning,
+                    success=False,
+                )
         present_orchestration(progress, state, label="继续多步编排")
         return not _lock_was_attempted(progress)
 
@@ -1335,6 +1358,15 @@ def run_voice_turn(state: SessionState) -> bool:
 
         read_aloud = handle_read_aloud_command(working_transcript, state)
         if read_aloud.handled:
+            audit_warning = _audit_structured_action(
+                "text.read_aloud",
+                "R0",
+                True,
+            )
+            if audit_warning is not None:
+                print(f"助手回复：{audit_warning}")
+                speak_text(audit_warning)
+                return True
             print("命中剪贴板朗读")
             if read_aloud.message is not None:
                 print(f"助手回复：{read_aloud.message}")
@@ -1349,16 +1381,22 @@ def run_voice_turn(state: SessionState) -> bool:
             state,
         )
         if should_exit:
+            _audit_structured_action("session.control", "R0", True)
             print("已退出连续会话。")
             return False
         if session_reply is not None:
+            audit_warning = _audit_structured_action(
+                "session.control",
+                "R0",
+                True,
+            )
             print("命中会话控制")
             if not was_silent and state.silent_mode:
                 print("[静音模式] 已开启")
             elif was_silent and not state.silent_mode:
                 print("[静音模式] 已关闭")
             respond(
-                session_reply,
+                audit_warning or session_reply,
                 state,
                 speaking_label="正在朗读会话提示...",
                 remember=False,
@@ -2021,7 +2059,16 @@ def run_voice_turn(state: SessionState) -> bool:
         result = undo_last(state.last_undo)
         if result.success:
             state.last_undo = None
-        respond(result.message, state, speaking_label="正在朗读撤销结果...")
+        audit_warning = _audit_structured_action(
+            intent_match.intent,
+            intent_match.risk,
+            result.success,
+        )
+        respond(
+            audit_warning or result.message,
+            state,
+            speaking_label="正在朗读撤销结果...",
+        )
         return True
 
     if intent_match is not None and intent_match.intent == "agent.stop":
@@ -2030,7 +2077,16 @@ def run_voice_turn(state: SessionState) -> bool:
             message = "已停止任务，未执行后续步骤"
         else:
             message = "当前没有正在执行的任务"
-        respond(message, state, speaking_label="正在朗读停止结果...")
+        audit_warning = _audit_structured_action(
+            intent_match.intent,
+            intent_match.risk,
+            True,
+        )
+        respond(
+            audit_warning or message,
+            state,
+            speaking_label="正在朗读停止结果...",
+        )
         return True
 
     if intent_match is not None and intent_match.intent == "blocked":

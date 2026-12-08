@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T203 朗读、会话控制与撤销动作审计
 T202 刷新 T201 后的本机自用 ZIP
 T201 文本改写与撤销动作审计
 T200 刷新 T199 后的本机自用 ZIP
@@ -122,6 +123,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t203"></a>
+
+### T203 朗读、会话控制与撤销动作审计 · 修改时间 2026-12-09 03:32:12（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T202、T201、T197。
+- 范围：上一条/剪贴板朗读、会话控制、最近动作撤销、停止待执行任务和口述模式切换在已处理后写最小审计。
+- 明确不做：不记录朗读内容、剪贴板正文、会话提示或撤销目标；不改变任何状态和行为。
+- 产品裁决：采用推荐项；无结构化成功字段的动作记录 `completed/returned`。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、README.md、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T203/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：各动作命中完成态、正文隔离、未命中不写、完整回归与 App 构建。
+- 验证结果：上一条/剪贴板朗读、会话控制、口述模式切换、最近动作撤销和停止均写最小完成态审计；朗读正文、剪贴板内容、会话提示和撤销目标不进入审计。
+- 自动回归：剪贴板朗读、撤销与待确认停止定向测试 `3 passed`；完整 `make test` 通过 Python 610 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T203/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T203 代码重建。
+- 未完成边界：冻结红线集及 AC-05 全动作 100% 审计仍未覆盖；AC-05 仍为部分实现。
+- Tag：`task-t203-session-undo-audit`。
+- 完成时间：2026-12-09 03:32:12（Asia/Shanghai）。
 
 <a id="t202"></a>
 

@@ -1853,6 +1853,10 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(state.last_undo)
         chat.assert_not_called()
         speak.assert_called_once_with("已按逆序恢复 1 个动作：音量")
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "agent.undo_last")
+        self.assertEqual(audit["status"], "succeeded")
 
     def test_stop_command_cancels_pending_orchestration(self) -> None:
         waiting = main.start_plan_session(
@@ -1886,6 +1890,10 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(state.pending_orchestration)
         speak.assert_called_once_with("已停止任务，未执行后续步骤")
         chat.assert_not_called()
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "agent.stop")
+        self.assertEqual(audit["status"], "succeeded")
 
     def test_delete_all_requires_r2_confirmation(self) -> None:
         executor = Mock(return_value=StepOutcome.success("不应执行"))
@@ -2301,6 +2309,10 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("剪贴板共 9 个字符", rendered)
         self.assertNotIn(clipboard_text, rendered)
         self.assertEqual(state.last_reply, "既有回复")
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "text.read_aloud")
+        self.assertNotIn(clipboard_text, audit_path.read_text(encoding="utf-8"))
 
     def test_previous_reply_read_replays_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
