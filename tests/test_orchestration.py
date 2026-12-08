@@ -75,6 +75,30 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertIn("音量", plan.steps[0].description)
         self.assertIn("任务计划（2 步）", render_plan(plan))
 
+    def test_builds_three_app_open_plan_with_three_column_layout(self) -> None:
+        match = match_intent("打开终端、Safari和Finder，三栏平铺")
+        self.assertIsNotNone(match)
+        assert match is not None
+
+        plan = build_multi_action_plan(match)
+
+        self.assertEqual(
+            [item.intent for item in plan.steps],
+            [
+                "app.open",
+                "app.open",
+                "app.open",
+                "window.layout_multi",
+            ],
+        )
+        self.assertEqual(
+            plan.steps[-1].slots,
+            {
+                "layout": "three_columns",
+                "apps": ["Terminal", "Safari", "Finder"],
+            },
+        )
+
     def test_delete_all_remains_r2_inside_multi_action_plan(self) -> None:
         delete_all = SimpleNamespace(
             intent="agent.multi_action",

@@ -401,6 +401,40 @@ class IntentMatcherTest(unittest.TestCase):
             },
         )
 
+    def test_multi_action_opens_three_apps_then_tiles_three_columns(self) -> None:
+        match = intent_matcher.match_intent(
+            "打开终端、Safari和Finder，三栏平铺"
+        )
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "agent.multi_action")
+        self.assertEqual(
+            [step["intent"] for step in match.slots["steps"]],
+            [
+                "app.open",
+                "app.open",
+                "app.open",
+                "window.layout_multi",
+            ],
+        )
+        self.assertEqual(
+            [step["slots"].get("app") for step in match.slots["steps"][:3]],
+            ["Terminal", "Safari", "Finder"],
+        )
+        self.assertEqual(
+            match.slots["steps"][3]["slots"],
+            {
+                "layout": "three_columns",
+                "apps": ["Terminal", "Safari", "Finder"],
+            },
+        )
+
+        duplicate = intent_matcher.match_intent(
+            "打开终端、Safari和终端，三栏平铺"
+        )
+        self.assertIsNone(duplicate)
+
     def test_all_documented_top50_examples_resolve_to_their_intent(self) -> None:
         markdown = TOP50_PATH.read_text(encoding="utf-8")
         sections = re.split(r"(?m)^### \d+ `([^`]+)`.*$", markdown)

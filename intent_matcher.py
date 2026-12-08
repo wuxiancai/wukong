@@ -676,11 +676,27 @@ def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
 
 def _is_valid_three_app_layout(slots: dict[str, object], raw: str) -> bool:
     apps = slots.get("apps")
+    normalized = normalize_intent_text(raw)
     return (
         slots.get("layout") == "three_columns"
         and isinstance(apps, list)
         and len(apps) == 3
         and len({str(app).casefold() for app in apps}) == 3
+        and not normalized.startswith(("打开", "启动"))
+    )
+
+
+def _is_valid_two_app_layout(slots: dict[str, object], raw: str) -> bool:
+    apps = slots.get("apps")
+    normalized = normalize_intent_text(raw)
+    if slots.get("layout") == "grid":
+        return not normalized.startswith(("打开", "启动"))
+    return (
+        slots.get("layout") in {"side_by_side", "stacked"}
+        and isinstance(apps, list)
+        and len(apps) == 2
+        and len({str(app).casefold() for app in apps}) == 2
+        and not normalized.startswith(("打开", "启动"))
     )
 
 
@@ -824,6 +840,31 @@ def _session_control_action(value: str) -> str:
 
 def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     normalized = normalize_intent_text(raw)
+    if normalized.startswith(("打开", "启动")) and "三栏平铺" in normalized:
+        app_part = normalized.split(",", 1)[0]
+        app_part = re.sub(r"^(?:打开|启动)", "", app_part)
+        app_names = [
+            _app_name(app)
+            for app in re.split(r"、|和", app_part)
+            if app
+        ]
+        if len(app_names) == 3 and len(set(app_names)) == 3:
+            slots["steps"] = [
+                *[
+                    {"intent": "app.open", "slots": {"app": app_name}}
+                    for app_name in app_names
+                ],
+                {
+                    "intent": "window.layout_multi",
+                    "slots": {
+                        "layout": "three_columns",
+                        "apps": app_names,
+                    },
+                },
+            ]
+            slots["_risk"] = "R1"
+        return slots
+
     if "和" in normalized and "左右分屏" in normalized:
         app_part, _ = normalized.split(",", 1)
         apps = app_part.removeprefix("打开").removeprefix("启动").split("和")
@@ -890,6 +931,27 @@ def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
         return False
     intents = {step.get("intent") for step in steps if isinstance(step, dict)}
     return intents != {"agent.stop"}
+
+
+def _is_valid_three_app_open_layout(
+    slots: dict[str, object],
+    raw: str,
+) -> bool:
+    steps = slots.get("steps")
+    if not isinstance(steps, list) or len(steps) != 4:
+        return False
+    if [step.get("intent") for step in steps[:3]] != ["app.open"] * 3:
+        return False
+    layout = steps[3]
+    layout_slots = layout.get("slots") if isinstance(layout, dict) else None
+    apps = layout_slots.get("apps") if isinstance(layout_slots, dict) else None
+    return (
+        layout.get("intent") == "window.layout_multi"
+        and layout_slots.get("layout") == "three_columns"
+        and isinstance(apps, list)
+        and len(apps) == 3
+        and len({str(app).casefold() for app in apps}) == 3
+    )
 
 
 def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
@@ -1514,6 +1576,17 @@ RULES: list[RuleSpec] = [
         },
     ),
     RuleSpec(
+        "A043",
+        "agent.multi_action",
+        256,
+        r"^(?:打开|启动).+?[,，](?:从左到右)?(?:三栏|三列)平铺$",
+        risk="R1",
+        path="escalate",
+        source="Top50补充",
+        postprocess=_multi_action_slots,
+        validate=_is_valid_three_app_open_layout,
+    ),
+    RuleSpec(
         "A028",
         "window.layout_multi",
         257,
@@ -1560,6 +1633,7 @@ RULES: list[RuleSpec] = [
             _slot("right_side", "right", str),
         ),
         postprocess=_layout_slots,
+        validate=_is_valid_two_app_layout,
     ),
     RuleSpec(
         "R052",

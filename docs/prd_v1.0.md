@@ -4,7 +4,7 @@
 >
 > 上游来源：[macOS语音智能体 PRD 冻结版.md](<macOS语音智能体 PRD 冻结版.md>)
 >
-> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 00:11:32（Asia/Shanghai）。
+> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 00:15:21（Asia/Shanghai）。
 >
 > 编号差异和占位符状态：[PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)。
 
@@ -115,7 +115,7 @@
 
 | 冻结版能力 / 细化编号 | 要求 | 当前状态与缺口 | 判定 |
 |---|---|---|---|
-| `FR-APP-03` | 多 App 布局，如“左边 X 右边 Y”“三个窗口平铺” | T131/T132 已实现两个明确命名且已运行 App 的直接或多步左右/上下布局；T135 已实现三个明确命名且已运行 App 的直接三栏布局，仍需四个及以上窗口、未命名窗口和“打开三个 App 后平铺”的多步场景 | 部分实现 |
+| `FR-APP-03` | 多 App 布局，如“左边 X 右边 Y”“三个窗口平铺” | T131/T132 已实现两个明确命名且已运行 App 的直接或多步左右/上下布局；T135/T136 已实现三个明确命名且已运行 App 的直接三栏布局和“打开三个 App 后平铺”的四步计划；仍需四个及以上窗口和未命名窗口 | 部分实现 |
 | `FR-APP-04` | 标签页新建、关闭、切换 | T133 已支持 Safari/Chrome/Terminal 的新建、关闭、恢复、下一个/上一个标签页；关闭其他标签和按序号/标题跳转仍未开放 | 部分实现 |
 | `FR-APP-06` | 维护 Top 20 App × 动作/选择器适配表 | `TEST-REPORT.md` 明确 Top 20 App × 6 能力矩阵尚未完成 | 未实现 |
 | `FR-APP-07` | 未适配 App 走通用 AX 兜底，失败时不瞎点 | 当前只有安全子集；没有通用兜底和完整失败策略 | 未实现 |

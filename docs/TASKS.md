@@ -52,9 +52,29 @@ T132 多步计划中的双 App 打开与布局（T131）
 T133 Safari/Chrome/Terminal 标签页安全子集
 T134 单目标 R3 删除到废纸篓（T91 + T93）
 T135 三个明确命名 App 的安全三栏布局（T131 + T132）
+T136 三个 App 的打开与三栏布局多步计划（T135）
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t136"></a>
+
+### T136 接入三个 App 的打开与三栏布局多步计划 · 修改时间 2026-12-09 00:15:21（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-AGENT-01
+- 范围：把“打开 A、B 和 C，三栏平铺”解析为三个安全的 `app.open` 步骤和一个携带三个 App 名与 `three_columns` 方向的 `window.layout_multi` 步骤；总步骤不超过现有五步上限。
+- 明确不做：不支持四个及以上 App、未命名窗口、重复 App、未指定打开动作或无法唯一识别的名称；布局步骤不重新启动或切换未知 App；不改变 R1/R2/R3、失败停止和现有两 App 多步路径。
+- 产品裁决：按产品负责人 2026-12-09 00:12:47 的默认规则采用推荐项——接入三 App 多步计划，不弹窗追加可选裁决。
+- 直接前置：T135。
+- 写入路径：`intent_matcher.py`、`tests/test_intent_matcher.py`、`tests/test_orchestration.py`、`evidence/T136/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：三 App 打开槽位回归、四步计划生成、失败停止、完整 `make test`。
+- 验证结果：“打开 A、B 和 C，三栏平铺”生成三个 `app.open` 和一个携带三个 App 名及 `three_columns` 的 `window.layout_multi`，总步数为 4；重复 App 被拒绝，现有两 App 多步路径保持通过。
+- 自动回归：定向 `171 passed, 819 subtests passed`；完整 `make test` 通过 Python 524 项、971 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T136/acceptance-summary.md)。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- 未冒充实测：本轮没有新增真实 App 打开操作；底层三栏 frame 写回复用 T135 的真实 AX 证据，Automation 授权状态未改变。
+- Tag：`task-t136-three-app-open-layout`。
+- 完成时间：2026-12-09 00:15:21（Asia/Shanghai）。
 
 <a id="t135"></a>
 
