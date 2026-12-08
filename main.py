@@ -55,6 +55,7 @@ except ModuleNotFoundError as exc:
 from fastpath import (
     handle_app_open,
     handle_appearance_command,
+    handle_brightness_shortcut,
     handle_browser_search,
     handle_file_find,
     handle_file_open,
@@ -1335,6 +1336,16 @@ def run_voice_turn(state: SessionState) -> bool:
             appearance_reply,
             state,
             speaking_label="正在朗读外观模式结果...",
+        )
+        return True
+
+    brightness_reply = handle_brightness_shortcut(intent_match)
+    if brightness_reply is not None:
+        print("命中屏幕亮度快捷指令")
+        respond(
+            brightness_reply,
+            state,
+            speaking_label="正在朗读屏幕亮度结果...",
         )
         return True
 

@@ -4,7 +4,7 @@
 >
 > 上游来源：[macOS语音智能体 PRD 冻结版.md](<macOS语音智能体 PRD 冻结版.md>)
 >
-> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 01:01:52（Asia/Shanghai）。
+> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 01:10:30（Asia/Shanghai）。
 >
 > 编号差异和占位符状态：[PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)。
 
@@ -105,7 +105,7 @@
 
 | 冻结版能力 / 细化编号 | 要求 | 当前状态与缺口 | 判定 |
 |---|---|---|---|
-| `FR-SYS-02` | 屏幕亮度 0–100 | T148 已确认 macOS 26.5.1 没有可用的公开 IOKit 亮度入口；避免私有 API 和快捷键伪造，等待产品负责人提供明确命名的 Shortcut 适配器或接受仅识别 | `WAITING_USER` |
+| `FR-SYS-02` | 屏幕亮度 0–100 | T148 已确认公开 IOKit 不可用；T151 已提供显式 `DASHENG_BRIGHTNESS_SHORTCUT` 适配器，0–100 输入、名称校验和失败拒绝已回归。真实 Shortcut 和视觉变化仍需现场验证 | `WAITING_USER` / 现场待验证 |
 | `FR-SYS-04` | Wi-Fi / 蓝牙开关 | T105 于 2026-12-07 17:00:29 被产品负责人永久排除，并于 2026-12-08 00:12:34 确认不阻塞当前自用交付；不执行 Wi-Fi/蓝牙写入，只保留 SSID/电源只读查询。冻结版 `FR-SYS-04` 仍未满足，不能宣称完整符合 v1.0，Release Gate 保留范围例外 | `EXCLUDED`（只读子集保留） |
 | `FR-SYS-05` | 专注模式 / 勿扰 | 只有意图识别，没有执行适配 | 未实现 |
 | `FR-SYS-07` | 锁屏 / 睡眠 / 唤醒显示器 | T90 已在本人真实语音与系统锁屏现场验证多步编排末步锁屏；T92 的公开锁屏状态探针仍 unknown，睡眠和唤醒显示器未开放 | 锁屏已验证 / 状态检测 `BLOCKED` / 其他动作未开放 |

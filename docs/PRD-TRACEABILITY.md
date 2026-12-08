@@ -1,6 +1,6 @@
 # 冻结版 PRD 追溯与编号差异
 
-最后更新：2026-12-09 01:01:52（Asia/Shanghai）
+最后更新：2026-12-09 01:10:30（Asia/Shanghai）
 
 ## 1. 权威边界
 
@@ -148,6 +148,10 @@ T146 增加 `--list-input-devices`，只枚举可输入设备的索引和名称�
 ## 23. FR-SYS-02 屏幕亮度公开 API 限制
 
 T148 验证 macOS 26.5.1 的公开 IOKit 路径：`CGDisplayIOServicePort` 已被标记为 unavailable，系统没有 `brightness` CLI。项目不启用私有 API，也不用 System Events 快捷键伪造精确 0–100 设置；等待用户提供明确命名的 Shortcut 适配器或接受仅识别。
+
+## 25. FR-SYS-02 Shortcut 亮度适配器
+
+T151 增加显式 `DASHENG_BRIGHTNESS_SHORTCUT`：只有 Shortcut 名称存在时才运行，0–100 作为临时文本输入传入；未配置、名称不存在、输入无效或运行失败均不执行亮度动作并返回明确中文提示。真实 Shortcut 和显示器视觉变化仍未现场验证。
 
 ## 24. FR-AUD-04 输入设备索引选择
 

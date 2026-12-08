@@ -53,8 +53,8 @@ T135 的三栏 frame 写回已用 Finder、Terminal、TextEdit 验证，但完�
 
 ## T148 / FR-SYS-02 屏幕亮度适配器
 
-公开 IOKit 亮度入口在当前 macOS 26.5.1 SDK 中不可用，系统没有 `brightness` CLI。为避免私有 API 和快捷键伪造，需要你提供一个明确命名的 Shortcut 亮度适配器，或接受屏幕亮度继续只做识别；未完成前 FR-SYS-02 保持 `WAITING_USER`。
+公开 IOKit 亮度入口在当前 macOS 26.5.1 SDK 中不可用，系统没有 `brightness` CLI。T151 已提供 `DASHENG_BRIGHTNESS_SHORTCUT` 适配器；需要你提供一个明确命名的 Shortcut，并现场确认它能接收 `0`–`100` 文本输入和改变目标显示器亮度，或接受屏幕亮度继续只做识别。未完成前 FR-SYS-02 保持 `WAITING_USER`。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T148 FR-SYS-02 | 提供 Shortcut 亮度适配器，或接受仅识别 | 当前无安全公开 API；未完成前不实现私有 API |
+| T148/T151 FR-SYS-02 | 提供并现场验证 Shortcut 亮度适配器，或接受仅识别 | 适配器已实现；当前无真实 Shortcut/视觉验证，不实现私有 API |

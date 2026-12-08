@@ -240,6 +240,14 @@ DASHENG_INPUT_DEVICE_INDEX=1 .venv/bin/python main.py
 
 列表只读取设备信息，不打开录音流。设备名不存在或出现多个同名输入设备时，程序会明确失败，不会猜测目标设备。
 
+屏幕亮度可通过用户创建的 Shortcut 接入：
+
+```bash
+DASHENG_BRIGHTNESS_SHORTCUT="你的亮度快捷指令名称" .venv/bin/python main.py
+```
+
+Shortcut 会收到 `0`–`100` 的临时文本输入；未配置或名称不存在时不会执行亮度操作。
+
 ## 流式中止
 
 已实现可替换流式 ASR 接口、Whisper 分块后端和 Apple Speech 本地关键词监听。朗读时会启动 `.app` bundle 形式的本地监听器，若检测到“停/停止/取消”会终止 `say`；等待确认或澄清的编排也可以直接取消。

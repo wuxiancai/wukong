@@ -67,9 +67,28 @@ T147 刷新 T146 后的本机自用 ZIP
 T148 屏幕亮度公开 API 可行性核对
 T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
+T151 屏幕亮度 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t151"></a>
+
+### T151 屏幕亮度 Shortcut 适配器 · 修改时间 2026-12-09 01:10:30（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-02
+- 直接前置：T148。
+- 范围：新增 `DASHENG_BRIGHTNESS_SHORTCUT`；配置后把亮度 0–100 作为临时文本输入传给该 Shortcut，并由 Shortcut 自行控制显示器；未配置、名称不存在或运行失败时明确提示且不执行。
+- 明确不做：不使用私有 API、不使用 System Events 快捷键伪造精确百分比、不自动创建或修改用户的 Shortcut。
+- 产品裁决：按推荐方案采用显式 Shortcut 适配器，不弹窗追加裁决。
+- 写入路径：`fastpath.py`、`main.py`、`tests/test_brightness_shortcut.py`、`tests/test_pipeline.py`、`README.md`、`evidence/T151/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：Shortcut 未配置/不存在拒绝、0–100 输入映射、临时输入文件、主链路不进入 LLM、完整 `make test`。
+- 验证结果：`DASHENG_BRIGHTNESS_SHORTCUT` 配置后，只有名称存在于 `shortcuts list` 才运行；0–100 整数通过临时文本文件传入 Shortcut。未配置、名称不存在、输入无效或运行失败均不进入 LLM、不宣称亮度成功。
+- 自动回归：定向 `5 passed`，完整 `make test` 通过 Python 548 项、976 个子用例，Swift 37 项。首次完整回归发现旧的“未实现亮度意图”测试已过时，改用专注模式继续验证未接入降级，复跑通过。证据：[验收摘要](../evidence/T151/acceptance-summary.md)。
+- 未冒充实测：未提供或运行真实亮度 Shortcut，也未观察显示器亮度变化；真实 Shortcut 输入格式和视觉验证留在 `WAITING_USER`。
+- Tag：`task-t151-brightness-shortcut`。
+- 完成时间：2026-12-09 01:10:30（Asia/Shanghai）。
 
 <a id="t150"></a>
 

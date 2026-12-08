@@ -1,11 +1,14 @@
 """只处理音量控制的三条快路径。"""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+from tempfile import NamedTemporaryFile
 import unicodedata
 from urllib.parse import quote_plus, urlsplit
 
@@ -1154,10 +1157,23 @@ def run_shortcut(
     name: str,
     *,
     shortcuts_command: Path = SHORTCUTS,
+    input_text: str | None = None,
 ) -> None:
+    arguments = [str(shortcuts_command), "run", name]
+    input_file = None
     try:
+        if input_text is not None:
+            input_file = NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                prefix="dasheng-shortcut-",
+                suffix=".txt",
+            )
+            input_file.write(input_text)
+            input_file.flush()
+            arguments.extend(["--input-path", input_file.name])
         completed = subprocess.run(
-            [str(shortcuts_command), "run", name],
+            arguments,
             capture_output=True,
             text=True,
             timeout=effective_command_timeout(60),
@@ -1167,6 +1183,9 @@ def run_shortcut(
         raise RuntimeError("运行快捷指令超时") from exc
     except OSError as exc:
         raise RuntimeError("运行快捷指令失败") from exc
+    finally:
+        if input_file is not None:
+            input_file.close()
     if completed.returncode != 0:
         raise RuntimeError("运行快捷指令失败")
 
@@ -1233,6 +1252,43 @@ def handle_shortcut_run(
     except RuntimeError:
         return "运行快捷指令失败"
     return f"已运行快捷指令：{name}"
+
+
+def handle_brightness_shortcut(
+    intent_match: object | None,
+    *,
+    shortcuts_command: Path = SHORTCUTS,
+    environ: Mapping[str, str] | None = None,
+) -> str | None:
+    if getattr(intent_match, "intent", None) != "sys.brightness.set":
+        return None
+    slots = getattr(intent_match, "slots", None)
+    value = slots.get("value") if isinstance(slots, Mapping) else None
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or not 0 <= value <= 100
+    ):
+        return "屏幕亮度必须是 0–100 的整数"
+    environment = environ if environ is not None else os.environ
+    name = (environment.get("DASHENG_BRIGHTNESS_SHORTCUT") or "").strip()
+    if not name:
+        return "未配置屏幕亮度快捷指令；请设置 DASHENG_BRIGHTNESS_SHORTCUT"
+    try:
+        names = list_shortcut_names(shortcuts_command=shortcuts_command)
+    except RuntimeError:
+        return "快捷指令查询失败"
+    if name not in names:
+        return f"没有找到快捷指令 {name}"
+    try:
+        run_shortcut(
+            name,
+            shortcuts_command=shortcuts_command,
+            input_text=str(value),
+        )
+    except RuntimeError:
+        return "运行亮度快捷指令失败"
+    return f"已通过快捷指令设置屏幕亮度为 {value}%"
 
 
 def handle_shortcut_list(text: str) -> str | None:
