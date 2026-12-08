@@ -34,6 +34,7 @@ final class EngineClient: ObservableObject {
     @Published var thinkingFeedbackVisible = false
     @Published var historyRetention: HistoryRetention
     @Published var historyRetentionDays: Int
+    @Published var privacyUsage = PrivacyUsageStats.empty
     @Published var cloudConsentEnabled: Bool
     let historyStore: HistoryStore
 
@@ -223,6 +224,19 @@ final class EngineClient: ObservableObject {
         send(type: "get_audio_state")
     }
 
+    func requestPrivacyStats() {
+        send(type: "get_privacy_stats")
+    }
+
+    func clearPrivacyUsage() {
+        send(type: "clear_privacy_usage")
+    }
+
+    func clearPrivacyData() {
+        historyStore.clear()
+        clearPrivacyUsage()
+    }
+
     func setVolume(_ value: Double) {
         let clamped = min(100, max(0, Int(value.rounded())))
         volume = Double(clamped)
@@ -384,6 +398,7 @@ final class EngineClient: ObservableObject {
             status = .idle
             errorMessage = nil
             requestAudioState()
+            requestPrivacyStats()
             send(type: "set_cloud_consent", value: cloudConsentEnabled)
         case "state":
             if let raw = event.value, let next = AgentStatus(rawValue: raw) {
@@ -420,6 +435,13 @@ final class EngineClient: ObservableObject {
             audioBass = min(1, max(0, event.bass ?? 0))
             audioMid = min(1, max(0, event.mid ?? 0))
             audioHigh = min(1, max(0, event.high ?? 0))
+        case "privacy_stats":
+            privacyUsage = PrivacyUsageStats(
+                total: event.privacyTotal ?? 0,
+                days: event.privacyDays ?? 7,
+                categories: event.privacyCategories ?? [:],
+                fileBytes: event.privacyBytes ?? 0
+            )
         case "transcript":
             let nextTranscript = event.text ?? ""
             if nextTranscript != currentTranscript,

@@ -4,6 +4,7 @@ struct SettingsView: View {
     @ObservedObject var engine: EngineClient
     @StateObject private var permissions = PermissionCenter()
     @EnvironmentObject private var language: AppLanguageStore
+    @State private var showClearPrivacyConfirmation = false
 
     var body: some View {
         Form {
@@ -196,12 +197,99 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            Section(language.text("隐私", "Privacy")) {
+                LabeledContent(
+                    language.text(
+                        "近 \(engine.privacyUsage.days) 天上云请求",
+                        "Cloud requests in the last \(engine.privacyUsage.days) days"
+                    )
+                ) {
+                    Text(
+                        language.text(
+                            "\(engine.privacyUsage.total) 次",
+                            "\(engine.privacyUsage.total)"
+                        )
+                    )
+                        .monospacedDigit()
+                }
+                LabeledContent(language.text("上传数据类型", "Uploaded data types")) {
+                    Text(
+                        engine.privacyUsage.categorySummary(
+                            language: language.language
+                        )
+                    )
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 300, alignment: .trailing)
+                }
+                LabeledContent(
+                    language.text(
+                        "本地历史与统计占用",
+                        "Local history and stats size"
+                    )
+                ) {
+                    Text(
+                        ByteCountFormatter.string(
+                            fromByteCount: engine.historyStore.storageSizeBytes
+                                + Int64(engine.privacyUsage.fileBytes),
+                            countStyle: .file
+                        )
+                    )
+                        .monospacedDigit()
+                }
+                HStack {
+                    Button(language.text("刷新统计", "Refresh stats")) {
+                        engine.requestPrivacyStats()
+                    }
+                    Spacer()
+                    Button(
+                        language.text("清空本机隐私数据", "Clear local privacy data"),
+                        role: .destructive
+                    ) {
+                        showClearPrivacyConfirmation = true
+                    }
+                }
+                Text(
+                    language.text(
+                        "只保存近 7 天上云类别计数，不含问答、屏幕或选中文本正文，也不会发送统计。",
+                        "Only upload category counts from the last 7 days are stored locally. No question, screen, or selected text is included, and stats are never uploaded."
+                    )
+                )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(minWidth: 560, minHeight: 520)
+        .confirmationDialog(
+            language.text(
+                "清空历史转写和近 7 天上云统计？",
+                "Clear history transcripts and the last 7 days of cloud stats?"
+            ),
+            isPresented: $showClearPrivacyConfirmation
+        ) {
+            Button(
+                language.text(
+                    "清空历史与上云统计",
+                    "Clear history and cloud stats"
+                ),
+                role: .destructive
+            ) {
+                engine.clearPrivacyData()
+            }
+            Button(language.text("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(
+                language.text(
+                    "不会改动云端同意、权限、语音别名或风险审计记录。",
+                    "Cloud consent, permissions, voice aliases, and risk audit records are unchanged."
+                )
+            )
+        }
         .onAppear {
             permissions.refresh()
             engine.requestPermissionStatus()
+            engine.requestPrivacyStats()
         }
     }
 }

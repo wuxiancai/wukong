@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T182 本地隐私仪表盘与一键清理
 T181 刷新 T180 后的本机自用 ZIP
 T180 可配置转写历史保留天数
 T179 刷新 T178 后的本机自用 ZIP
@@ -101,6 +102,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t182"></a>
+
+### T182 本地隐私仪表盘与一键清理 · 修改时间 2026-12-09 02:39:09（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-07（冻结版“隐私仪表盘：上云次数、数据类型、本地存储占用、一键清除”）。
+- 直接前置：T181、T104、T106、T112、T180。
+- 范围：只在本地记录近 7 天上云请求的时间戳和数据类型；设置页显示请求次数、数据类型、历史文件占用，并提供确认后的“清空历史与上云统计”。
+- 明确不做：不记录问答、屏幕、选中文本、跨 App 内容正文或摘要，不上传统计，不新增遥测；不把 7 天窗口写成 `F-25` 冻结值，不清除风险审计或用户设置。
+- 产品裁决：采用推荐方案，以滚动 7 天为本机临时口径；一键清理只覆盖历史转写与上云统计。
+- 写入路径：`privacy_usage.py`、`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/Models.swift`、`EngineClient.swift`、`SettingsView.swift`、`HistoryStore.swift`、Python/Swift 测试、`README.md`、`docs/UX.md`、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T182/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：统计文件权限/脱敏字段、7 天裁剪、类型计数、清空、主链路类别传递、engine 统计/清理命令、Swift 解码和设置页面构建。
+- 验证结果：统计文件权限 `0600`，每条只有 `timestamp` 与固定 `category`；超过 7 天事件在记录和汇总时裁剪。普通问答、屏幕上下文、选中文本改写和跨 App 内容分别传入四类固定类别；engine 提供统计与清理命令，Swift 解码、历史文件占用和清理路径通过回归。
+- 自动回归：Python 定向 `7 passed`，Swift 定向 `2 passed`；完整 `make test` 通过 Python 596 项、1033 个子用例，Swift 44 项。证据：[验收摘要](../evidence/T182/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T182 最终代码重建。
+- 未冒充实测：Computer Use 连续两次在桌面初始化阶段超时，设置页视觉和真实清理按钮未由真人观察；T183 保持 `WAITING_USER`。
+- Tag：完成后创建 `task-t182-local-privacy-dashboard`。
+- 完成时间：2026-12-09 02:39:09（Asia/Shanghai）。
 
 <a id="t181"></a>
 

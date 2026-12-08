@@ -153,6 +153,10 @@ struct EngineEvent: Decodable, Equatable {
     let reason: String?
     let timeoutSeconds: Double?
     let historyEligible: Bool?
+    let privacyTotal: Int?
+    let privacyDays: Int?
+    let privacyCategories: [String: Int]?
+    let privacyBytes: Int?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -187,6 +191,10 @@ struct EngineEvent: Decodable, Equatable {
         case reason
         case timeoutSeconds = "timeout_seconds"
         case historyEligible = "history_eligible"
+        case privacyTotal = "privacy_total"
+        case privacyDays = "privacy_days"
+        case privacyCategories = "privacy_categories"
+        case privacyBytes = "privacy_bytes"
     }
 }
 
@@ -220,6 +228,47 @@ struct ConfirmationState: Equatable {
 
     func remainingSeconds(at date: Date) -> Int {
         max(0, Int(ceil(expiresAt.timeIntervalSince(date))))
+    }
+}
+
+struct PrivacyUsageStats: Equatable {
+    var total: Int = 0
+    var days: Int = 7
+    var categories: [String: Int] = [:]
+    var fileBytes: Int = 0
+
+    static let empty = PrivacyUsageStats()
+
+    func categorySummary(language: AppLanguage) -> String {
+        let isEnglish = language == .english
+        let ordered = [
+            "conversation",
+            "screen_context",
+            "selected_text",
+            "cross_app",
+        ]
+        let values = ordered.compactMap { category -> String? in
+            guard let count = categories[category], count > 0 else {
+                return nil
+            }
+            let name: String
+            switch category {
+            case "conversation":
+                name = isEnglish ? "Conversation" : "普通问答"
+            case "screen_context":
+                name = isEnglish ? "Screen context" : "屏幕上下文"
+            case "selected_text":
+                name = isEnglish ? "Selected text rewrite" : "选中文本改写"
+            case "cross_app":
+                name = isEnglish ? "Cross-app content" : "跨 App 内容"
+            default:
+                name = category
+            }
+            return "\(name) \(count)"
+        }
+        return values.isEmpty
+            ? (isEnglish ? "No uploads in the last 7 days" : "近 7 天无上传")
+            : values.joined(separator: " · ")
     }
 }
 

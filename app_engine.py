@@ -24,6 +24,7 @@ import main
 import barge_in
 import fastpath
 import permissions
+import privacy_usage
 from orchestration import render_confirmation_summary
 import risk_audit
 
@@ -253,6 +254,7 @@ class HeadlessEngine:
         self._install_adapters()
         self._emit_permission_status()
         emit_event("engine_ready", version=main.VERSION)
+        self._emit_privacy_stats()
         self._worker = threading.Thread(
             target=self._voice_loop,
             name="dasheng-engine",
@@ -478,6 +480,19 @@ class HeadlessEngine:
                 )
             return True
 
+        if command_type in {"get_privacy_stats", "clear_privacy_usage"}:
+            try:
+                if command_type == "clear_privacy_usage":
+                    privacy_usage.clear()
+                self._emit_privacy_stats()
+            except OSError as exc:
+                emit_event(
+                    "error",
+                    code="PRIVACY_STATS_FAILED",
+                    message=f"隐私统计不可用：{exc}",
+                )
+            return True
+
         if command_type == "set_volume":
             volume = command.payload.get("volume")
             if not isinstance(volume, int) or not 0 <= volume <= 100:
@@ -536,6 +551,16 @@ class HeadlessEngine:
             message=f"未知命令：{command_type}",
         )
         return True
+
+    def _emit_privacy_stats(self) -> None:
+        stats = privacy_usage.summary()
+        emit_event(
+            "privacy_stats",
+            privacy_total=stats["total"],
+            privacy_days=stats["days"],
+            privacy_categories=stats["categories"],
+            privacy_bytes=stats["file_bytes"],
+        )
 
     def _emit_permission_status(self) -> None:
         try:

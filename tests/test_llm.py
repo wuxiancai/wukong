@@ -26,6 +26,14 @@ class LLMTest(unittest.TestCase):
     def setUp(self) -> None:
         main._llm_circuit_open_until = 0.0
         main.set_cloud_consent(True)
+        privacy_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(privacy_directory.cleanup)
+        privacy_path_patcher = patch(
+            "main.privacy_usage._usage_path",
+            return_value=Path(privacy_directory.name) / "usage.json",
+        )
+        privacy_path_patcher.start()
+        self.addCleanup(privacy_path_patcher.stop)
 
     def test_env_file_loads_without_overriding_existing_values(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -96,6 +104,33 @@ class LLMTest(unittest.TestCase):
         self.assertEqual(payload["messages"][0]["content"], "请简洁回答。")
         self.assertEqual(payload["messages"][1]["content"], "你好")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
+
+    def test_chat_completion_records_declared_usage_category(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.com/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        with (
+            patch(
+                "main.urlopen",
+                return_value=FakeResponse(
+                    {"choices": [{"message": {"content": "已处理"}}]}
+                ),
+            ),
+            patch.object(main.privacy_usage, "record_cloud_request") as record,
+        ):
+            self.assertEqual(
+                main.chat_completion(
+                    "屏幕上下文",
+                    config,
+                    usage_category="screen_context",
+                ),
+                "已处理",
+            )
+
+        record.assert_called_once_with("screen_context")
 
     def test_cloud_timeout_env_override_and_invalid_fallback(self) -> None:
         config = main.LLMConfig(

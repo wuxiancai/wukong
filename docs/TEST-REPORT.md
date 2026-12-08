@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 02:29:26（Asia/Shanghai）
+最后更新：2026-12-09 02:39:09（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,10 +8,10 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 02:27:15（Asia/Shanghai）。
-- 结果：Python 589 项测试通过，1033 个子用例通过；Swift Package 42 项测试通过。
-- 本机构建：`.build/macos-app/DaSheng.app` 已从 T180 当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
-- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 已从 T180 代码 App 重建，大小 `464,108,486` 字节，SHA-256 `01da1dac00d1ddb60e124cc7a54af3e6a168b57d82a96c59648a2d972436db70`；包内签名、内容清单、执行文件和 HUD 资源核验通过。
+- 最近完整回归：`make test`，2026-12-09 02:36:35（Asia/Shanghai）。
+- 结果：Python 596 项测试通过，1033 个子用例通过；Swift Package 44 项测试通过。
+- 本机构建：`.build/macos-app/DaSheng.app` 已从 T182 当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T181 从 T180 代码刷新的产物，大小 `464,108,486` 字节，SHA-256 `01da1dac00d1ddb60e124cc7a54af3e6a168b57d82a96c59648a2d972436db70`；T182 代码 ZIP 尚未重建。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 当前快路径基线：54 项意图、108 正例、324 负例；fixture fast 79 / escalate 29，官方示例 254/254 命中、fast 180 / escalate 74。该均衡语料不代表真实流量，`F-20`/`F-28` 未冻结。
@@ -34,10 +34,10 @@ make test
 预期：
 
 ```text
-589 passed, 1033 subtests passed
+596 passed, 1033 subtests passed
 ```
 
-Swift 完整回归同时应显示 `42 tests`、`0 failures`。
+Swift 完整回归同时应显示 `44 tests`、`0 failures`。
 
 文档一致性：
 

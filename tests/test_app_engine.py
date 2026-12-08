@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 import app_engine
+import privacy_usage
 from orchestration import (
     StepOutcome,
     TaskPlan,
@@ -18,6 +19,10 @@ def isolate_risk_audit_file(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv(
         "DASHENG_RISK_AUDIT_PATH",
         str(tmp_path / "app-support" / "audit.jsonl"),
+    )
+    monkeypatch.setenv(
+        "DASHENG_PRIVACY_USAGE_PATH",
+        str(tmp_path / "app-support" / "privacy-usage.json"),
     )
 
 
@@ -37,6 +42,31 @@ def test_parse_command_accepts_abort() -> None:
     )
 
     assert command.command_type == "abort"
+
+
+def test_privacy_stats_and_clear_commands(monkeypatch) -> None:
+    events: list[tuple[str, dict[str, object]]] = []
+    monkeypatch.setattr(
+        app_engine,
+        "emit_event",
+        lambda event_type, **fields: events.append((event_type, fields)),
+    )
+    privacy_usage.record_cloud_request("conversation")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+
+    assert engine._dispatch(
+        app_engine.EngineCommand("get_privacy_stats", None, {})
+    )
+    stats = events[-1][1]
+    assert events[-1][0] == "privacy_stats"
+    assert stats["privacy_total"] == 1
+    assert stats["privacy_categories"] == {"conversation": 1}
+
+    assert engine._dispatch(
+        app_engine.EngineCommand("clear_privacy_usage", None, {})
+    )
+    assert events[-1][0] == "privacy_stats"
+    assert events[-1][1]["privacy_total"] == 0
 
 
 def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(

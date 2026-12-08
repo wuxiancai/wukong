@@ -731,6 +731,54 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testHistoryStoreReportsStorageSizeAndClears() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("history.json")
+        let defaults = makeHistoryDefaults()
+        let store = HistoryStore(fileURL: file, userDefaults: defaults)
+        store.add(
+            HistoryEntry(
+                transcript: "记录",
+                intent: "test.intent",
+                result: "结果",
+                duration: 0.1
+            )
+        )
+
+        XCTAssertGreaterThan(store.storageSizeBytes, 0)
+        store.clear()
+        XCTAssertEqual(store.storageSizeBytes, 0)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func testEngineClientDecodesPrivacyStats() throws {
+        let client = EngineClient()
+        let event = try JSONDecoder().decode(
+            EngineEvent.self,
+            from: Data(
+                #"{"type":"privacy_stats","privacy_total":3,"privacy_days":7,"privacy_categories":{"conversation":2,"screen_context":1},"privacy_bytes":120}"#
+                    .utf8
+            )
+        )
+
+        client.handle(event)
+
+        XCTAssertEqual(client.privacyUsage.total, 3)
+        XCTAssertEqual(client.privacyUsage.days, 7)
+        XCTAssertEqual(
+            client.privacyUsage.categories,
+            ["conversation": 2, "screen_context": 1]
+        )
+        XCTAssertEqual(client.privacyUsage.fileBytes, 120)
+        XCTAssertEqual(
+            client.privacyUsage.categorySummary(language: .english),
+            "Conversation 2 · Screen context 1"
+        )
+    }
+
+    @MainActor
     func testEngineClientTracksPlanAndConfirmation() throws {
         let client = EngineClient()
         let plan = try JSONDecoder().decode(

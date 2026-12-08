@@ -101,6 +101,7 @@ from permissions import (
     runtime_safety_state,
 )
 from operation_timeout import effective_command_timeout
+import privacy_usage
 from text_editing import TextInsertion, insert_dictation_paragraphs
 from text_rewriting import (
     TextRewriteSnapshot,
@@ -676,6 +677,7 @@ def request_json(
     *,
     api_key: str,
     payload: dict[str, object] | None = None,
+    usage_category: str | None = None,
 ) -> dict[str, object]:
     """调用 OpenAI 兼容 HTTP 接口并返回 JSON 对象。"""
     ensure_cloud_consent()
@@ -691,6 +693,11 @@ def request_json(
     request = Request(url, data=data, headers=headers, method=method)
 
     try:
+        if usage_category is not None:
+            try:
+                privacy_usage.record_cloud_request(usage_category)
+            except (OSError, ValueError):
+                pass
         with urlopen(
             request,
             timeout=effective_command_timeout(llm_request_timeout_seconds()),
@@ -742,7 +749,12 @@ def _mark_llm_request_succeeded() -> None:
     _llm_circuit_open_until = 0.0
 
 
-def chat_completion(text: str, config: LLMConfig | None = None) -> str:
+def chat_completion(
+    text: str,
+    config: LLMConfig | None = None,
+    *,
+    usage_category: str = "conversation",
+) -> str:
     """向 OpenAI 兼容接口发送一轮对话并返回助手文字。"""
     text = text.strip()
     if not text:
@@ -763,6 +775,7 @@ def chat_completion(text: str, config: LLMConfig | None = None) -> str:
                 ],
                 "stream": False,
             },
+            usage_category=usage_category,
         )
         content = result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
@@ -782,6 +795,8 @@ def chat_from_system_prompt(
     system_prompt: str,
     user_text: str,
     config: LLMConfig | None = None,
+    *,
+    usage_category: str = "conversation",
 ) -> str:
     """使用固定低温配置回答已有本地上下文，不新增供应商。"""
     system_prompt = system_prompt.strip()
@@ -804,6 +819,7 @@ def chat_from_system_prompt(
                 "temperature": 0,
                 "stream": False,
             },
+            usage_category=usage_category,
         )
         content = result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
@@ -1104,7 +1120,13 @@ def _lock_was_attempted(progress: OrchestrationProgress) -> bool:
 
 def orchestration_executor(session: OrchestrationSession) -> object:
     if any(step.intent.startswith("cross_app.") for step in session.plan.steps):
-        return CrossAppActionExecutor(chat_from_system_prompt)
+        return CrossAppActionExecutor(
+            lambda system_prompt, user_text: chat_from_system_prompt(
+                system_prompt,
+                user_text,
+                usage_category="cross_app",
+            )
+        )
     return ExistingActionExecutor()
 
 
@@ -1560,7 +1582,11 @@ def run_voice_turn(state: SessionState) -> bool:
             outcome = rewrite_text(
                 intent_match,
                 last_insertion=state.last_insertion,
-                transform=chat_from_system_prompt,
+                transform=lambda system_prompt, user_text: chat_from_system_prompt(
+                    system_prompt,
+                    user_text,
+                    usage_category="selected_text",
+                ),
                 context_reader=read_text_context,
             )
         except CloudConsentRequired as exc:
@@ -1690,7 +1716,11 @@ def run_voice_turn(state: SessionState) -> bool:
 
     screen_context_result = handle_screen_context_command(
         intent_match,
-        chat_from_system_prompt,
+        lambda system_prompt, user_text: chat_from_system_prompt(
+            system_prompt,
+            user_text,
+            usage_category="screen_context",
+        ),
     )
     if screen_context_result.handled:
         print("命中屏幕理解")

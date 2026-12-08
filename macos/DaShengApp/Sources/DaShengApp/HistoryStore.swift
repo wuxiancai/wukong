@@ -6,6 +6,7 @@ final class HistoryStore: ObservableObject {
     @Published private(set) var entries: [HistoryEntry] = []
     @Published private(set) var retention: HistoryRetention
     @Published private(set) var retentionDays: Int
+    @Published private(set) var storageSizeBytes: Int64 = 0
 
     private let fileURL: URL
     private let userDefaults: UserDefaults
@@ -47,6 +48,7 @@ final class HistoryStore: ObservableObject {
         decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         load()
+        refreshStorageSize()
     }
 
     func add(_ entry: HistoryEntry) {
@@ -140,6 +142,7 @@ final class HistoryStore: ObservableObject {
                 [.posixPermissions: 0o600],
                 ofItemAtPath: fileURL.path
             )
+            refreshStorageSize()
         } catch {
             return
         }
@@ -147,6 +150,12 @@ final class HistoryStore: ObservableObject {
 
     private func deleteHistoryFile() {
         try? FileManager.default.removeItem(at: fileURL)
+        storageSizeBytes = 0
+    }
+
+    private func refreshStorageSize() {
+        let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey])
+        storageSizeBytes = Int64(values?.fileSize ?? 0)
     }
 
     private static func defaultFileURL() -> URL {
