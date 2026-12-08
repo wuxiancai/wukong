@@ -1618,6 +1618,19 @@ def run_voice_turn(state: SessionState) -> bool:
         except (OSError, RuntimeError):
             outcome_message = "恢复原文失败，当前内容未改变"
         else:
+            audit_warning = _audit_structured_action(
+                intent_match.intent,
+                intent_match.risk,
+                outcome.succeeded,
+            )
+            if audit_warning is not None:
+                respond(
+                    audit_warning,
+                    state,
+                    speaking_label="正在朗读文本恢复错误...",
+                    remember=False,
+                )
+                return True
             if outcome.succeeded:
                 print("命中文本改写撤销")
                 restored = state.last_rewrite
@@ -1700,6 +1713,19 @@ def run_voice_turn(state: SessionState) -> bool:
             )
             return True
 
+        audit_warning = _audit_structured_action(
+            intent_match.intent,
+            intent_match.risk,
+            outcome.succeeded,
+        )
+        if audit_warning is not None:
+            respond(
+                audit_warning,
+                state,
+                speaking_label="正在朗读文本改写错误...",
+                remember=False,
+            )
+            return True
         if outcome.succeeded:
             state.last_rewrite = outcome.snapshot
             if outcome.last_insertion is not None:

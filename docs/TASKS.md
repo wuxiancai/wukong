@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T201 文本改写与撤销动作审计
 T200 刷新 T199 后的本机自用 ZIP
 T199 纯字符串系统动作审计
 T198 刷新 T197 后的本机自用 ZIP
@@ -120,6 +121,25 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t201"></a>
+
+### T201 文本改写与撤销动作审计 · 修改时间 2026-12-09 03:24:34（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集）。
+- 直接前置：T200、T197、T126。
+- 范围：文本改写和“撤销改写”在得到结果后写成功/失败审计；普通文本编辑继续沿用 AX 结构化结果审计。
+- 明确不做：不记录原文、改写结果、选中文本或上下文；不改变云端同意、上下文校验、写回、撤销或风险判定。
+- 产品裁决：采用推荐项；改写结果用 `succeeded/failed` 映射，不记录正文。
+- 写入路径：`main.py`、`tests/test_pipeline.py`、README.md、`docs/ARCHITECTURE.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`evidence/T201/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：改写成功/失败、撤销成功/失败、正文隔离、审计失败不重跑、完整回归与 App 构建。
+- 验证结果：文本改写和撤销在得到结果后写 `succeeded/ok` 或 `failed/failed`；审计失败会把用户可见结果改为“动作可能已执行”且不重跑。原文、改写结果和上下文不进入审计。
+- 自动回归：改写/撤销集成定向 `2 passed`；完整 `make test` 通过 Python 610 项、1033 个子用例，Swift 45 项。证据：[验收摘要](../evidence/T201/acceptance-summary.md)。
+- 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T201 代码重建。
+- 未完成边界：只读朗读、会话控制和其他非成功/失败结果仍未覆盖；AC-05 仍为部分实现。
+- Tag：完成后创建 `task-t201-text-rewrite-audit`。
+- 完成时间：2026-12-09 03:24:34（Asia/Shanghai）。
 
 <a id="t200"></a>
 

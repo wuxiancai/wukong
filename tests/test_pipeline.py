@@ -788,6 +788,11 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         self.assertEqual(state.last_rewrite, snapshot)
         speak.assert_called_once_with(outcome.message)
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "text.rewrite.tone")
+        self.assertEqual(audit["status"], "succeeded")
+        self.assertNotIn("原文", audit_path.read_text(encoding="utf-8"))
 
     def test_text_rewrite_cloud_consent_failure_keeps_original(self) -> None:
         state = main.SessionState()
@@ -849,6 +854,11 @@ class PipelineTest(unittest.TestCase):
         accessibility.assert_not_called()
         self.assertIsNone(state.last_rewrite)
         speak.assert_called_once_with("已恢复改写前的原文")
+        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertEqual(audit["intent"], "text.edit.undo")
+        self.assertEqual(audit["status"], "succeeded")
+        self.assertNotIn("正式文本", audit_path.read_text(encoding="utf-8"))
 
     def test_dictation_mode_writes_raw_transcript_without_llm_or_alias(self) -> None:
         transcript = "打开 Safari 然后搜索天气"
