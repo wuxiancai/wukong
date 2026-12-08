@@ -329,6 +329,18 @@ def read_selected_text(
     return text
 
 
+def focused_element_info(
+    *,
+    runner: CommandRunner | None = None,
+    pid: int | None = None,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["ax-focused"]
+    if pid is not None:
+        arguments.extend(["--pid", str(pid)])
+    return runner.run(arguments)
+
+
 def write_selected_text(
     text: str,
     *,

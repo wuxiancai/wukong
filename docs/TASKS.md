@@ -56,9 +56,29 @@ T136 三个 App 的打开与三栏布局多步计划（T135）
 T137 语音别名配置安全导入与导出
 T138 修正别名创建短语的意图优先级
 T139 Top 20 App × 动作/AX 选择器适配矩阵只读盘点
+T140 SP-08 运行中 Top 20 App 只读探针
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t140"></a>
+
+### T140 SP-08 运行中 Top 20 App 只读探针 · 修改时间 2026-12-09 00:30:23（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-06
+- 直接前置：T139。
+- 范围：发现当前运行中的 Top 20 App，先做无弹窗 Accessibility 预检，再只读探测 C1 窗口存在与 frame、C5 菜单标题数量、C6 焦点角色；输出脱敏 JSON，不输出窗口标题、菜单标题或控件正文。
+- 明确不做：不写窗口、不写文本、不点击菜单、不打开 App、不触发 Automation 授权；C2/C3/C4 和未运行/未安装 App 继续标为未测。
+- 产品裁决：不适用；只新增诊断工具，不扩大产品执行能力。
+- 写入路径：`scripts/probe_top20_accessibility.py`、`permissions.py`、`tests/test_top20_probe.py`、`docs/APP-ADAPTER-MATRIX.md`、`evidence/T140/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：Top 20 发现、无权限跳过、C1/C5/C6 成功与单 App 失败隔离、脱敏输出、定向回归、构建核验。
+- 验证结果：工具先做无弹窗 Accessibility 预检；无权限直接跳过，任一 App 的 C1/C5/C6 失败只影响该 App。输出仅含 App、PID、窗口数量、菜单标题数量和焦点角色，不含窗口/菜单/控件正文。
+- 实际探针：发现 5 个运行中的 Top 20 App；Google Chrome、Terminal、Finder、TextEdit 的 C1 成功，Notes 无窗口；5 个 App 的 C5 菜单遍历成功；Finder C6 为 `AXGroup`，TextEdit 为 `AXTextArea`，其余当前无焦点元素。
+- 自动回归：定向 `4 passed`；完整 `make test` 通过 Python 534 项、971 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T140/acceptance-summary.md)。
+- 边界：C2/C3/C4、真实 C5 `AXPress`、未运行/未安装 App 和 Automation 激活仍未验证，继续保留 `WAITING_USER`。
+- Tag：`task-t140-sp08-readonly-probe`。
+- 完成时间：2026-12-09 00:30:23（Asia/Shanghai）。
 
 <a id="t139"></a>
 

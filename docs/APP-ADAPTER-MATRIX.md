@@ -25,6 +25,14 @@
 
 安装检查只查看系统 App 目录，不打开 App；运行检查只读取进程。没有移动窗口、写入文本或执行菜单点击。
 
+2026-12-09 00:30:23 运行只读探针 `.venv/bin/python scripts/probe_top20_accessibility.py`：
+
+- 发现 5 个运行中的 Top 20 App。
+- C1：Google Chrome、Terminal、Finder、TextEdit 成功读取窗口；Notes 当前无窗口。
+- C5：5 个 App 均成功遍历菜单，只记录标题数量，不记录标题正文；这不等于已完成菜单 `AXPress` 调用。
+- C6：Finder 为 `AXGroup`，TextEdit 为 `AXTextArea`；Chrome、Terminal、Notes 当前没有可读焦点元素。
+- C2/C3/C4 未执行，未安装 App 未探测。
+
 ## 3. 动作与选择器
 
 | 动作 | 当前安全选择器/入口 | 当前边界 |
