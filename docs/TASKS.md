@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T169 刷新 T168 后的本机自用 ZIP
 T168 连续云端问答失败引导与本地降级
 T167 同步当前开发边界与审计状态
 T166 刷新 T164 后的本机自用 ZIP
@@ -89,6 +90,23 @@ T153 专注模式 Shortcut 适配器
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t169"></a>
+
+### T169 刷新 T168 后的本机自用 ZIP · 修改时间 2026-12-09 01:55:40（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T168 连续失败引导后的本机分发产物刷新）
+- 直接前置：T168、T166。
+- 范围：从 T168 当前 App 重建 ZIP，复核完整性、签名、SHA、执行文件和 HUD 资源。
+- 明确不做：不改变产品代码、签名路线或安装权限边界。
+- 产品裁决：不适用；沿用方案 B 本机自用 ad-hoc 分发。
+- 写入路径：`reports/distribution.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`audit/STATE.md`。
+- 验证入口：`make package-local`、`unzip -t`、`shasum -a 256 -c`、解包 App 严格签名、执行文件/HUD/App 内容哈希。
+- 验证结果：从 T168 当前 App 重建 ZIP；`unzip -t` 无错误；SHA 清单校验 OK；解包 App `codesign --verify --deep --strict` 通过；ZIP 内外执行文件、HUD 资源和 App 内容清单哈希一致。
+- 当前产物：大小 `464,094,149` 字节，ZIP SHA-256 `44eb2e24a41151e11dad721caf10d664344b735216d8bc811fd08d60b84ac1e0`；App Bundle SHA-256 `2db79e4c08d0276c244f16a47c4292635ed7b7784e7954a9a0bb0e3cd84124fe`；执行文件 SHA-256 `7795f298ecaf5a326937a4369ac57076fb284b78e79d2e2fba7aa892debe66cc`。
+- Tag：`task-t169-refresh-t168-package`。
+- 完成时间：2026-12-09 01:55:40（Asia/Shanghai）。
+
 <a id="t168"></a>
 
 ### T168 连续云端问答失败引导与本地降级 · 修改时间 2026-12-09 01:53:36（Asia/Shanghai）
@@ -107,7 +125,6 @@ T153 专注模式 Shortcut 适配器
 - 未冒充冻结参数：默认 3 次是可配置临时值，不回填 `F-27`，不宣称冻结版连续失败门槛已确认。
 - Tag：`task-t168-failure-guidance`。
 - 完成时间：2026-12-09 01:53:36（Asia/Shanghai）。
-- Tag：完成后创建 `task-t168-failure-guidance`。
 
 <a id="t167"></a>
 
