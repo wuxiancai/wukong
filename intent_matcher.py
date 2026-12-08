@@ -926,6 +926,9 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
 
 
 def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
+    normalized = normalize_intent_text(raw)
+    if normalized.startswith(("以后我说", "记住")):
+        return False
     steps = slots.get("steps")
     if not isinstance(steps, list) or len(steps) < 2:
         return False
@@ -1800,6 +1803,7 @@ RULES: list[RuleSpec] = [
             _slot("alias_password", "alias", str),
         ),
         fixed=(("requires_confirmation", True),),
+        postprocess=_alias_slots,
     ),
     RuleSpec(
         "A064",

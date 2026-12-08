@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 00:20:21（Asia/Shanghai）
+最后更新：2026-12-09 00:24:26（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 00:18:08（Asia/Shanghai）。
-- 结果：Python 529 项测试通过，971 个子用例通过；Swift Package 37 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 00:22:37（Asia/Shanghai）。
+- 结果：Python 530 项测试通过，971 个子用例通过；Swift Package 37 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。现有 ZIP 早于当前代码，批次收口前不得作为当前交付物。
 - 批次状态：本机 ZIP 待批次收口刷新。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
@@ -33,7 +33,7 @@ make test
 预期：
 
 ```text
-529 passed, 971 subtests passed
+530 passed, 971 subtests passed
 ```
 
 文档一致性：
@@ -164,6 +164,18 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 ```
 
 预期：`10 passed, 4 subtests passed`；导入合并、无效配置不覆盖、权限继承和 CLI 输出均通过。
+
+别名创建优先级定向回归：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python -m pytest -q \
+  tests/test_intent_matcher.py \
+  tests/test_orchestration.py \
+  tests/test_pipeline.py
+```
+
+预期：`172 passed, 819 subtests passed`；别名创建与普通多动作分流正确。
 
 真实语音入口：
 

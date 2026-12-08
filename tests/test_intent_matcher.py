@@ -435,6 +435,27 @@ class IntentMatcherTest(unittest.TestCase):
         )
         self.assertIsNone(duplicate)
 
+    def test_alias_creation_wins_over_multi_action_separator(self) -> None:
+        phrase = "以后我说收工就打开终端、打开Safari、打开Finder"
+
+        alias = intent_matcher.match_intent(phrase)
+
+        self.assertIsNotNone(alias)
+        assert alias is not None
+        self.assertEqual(alias.intent, "custom.alias.create")
+        self.assertEqual(alias.slots["alias"], "收工")
+        self.assertEqual(
+            alias.slots["target"],
+            "打开终端、打开Safari、打开Finder",
+        )
+
+        actions = intent_matcher.match_intent(
+            "打开终端、打开Safari、打开Finder"
+        )
+        self.assertIsNotNone(actions)
+        assert actions is not None
+        self.assertEqual(actions.intent, "agent.multi_action")
+
     def test_all_documented_top50_examples_resolve_to_their_intent(self) -> None:
         markdown = TOP50_PATH.read_text(encoding="utf-8")
         sections = re.split(r"(?m)^### \d+ `([^`]+)`.*$", markdown)

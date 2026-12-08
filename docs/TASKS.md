@@ -54,9 +54,28 @@ T134 单目标 R3 删除到废纸篓（T91 + T93）
 T135 三个明确命名 App 的安全三栏布局（T131 + T132）
 T136 三个 App 的打开与三栏布局多步计划（T135）
 T137 语音别名配置安全导入与导出
+T138 修正别名创建短语的意图优先级
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t138"></a>
+
+### T138 修正别名创建短语被多动作规则抢占 · 修改时间 2026-12-09 00:24:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-EXT-03
+- 范围：让“以后我说 X 就 A、B、C”和“记住，X 就是 A、B、C”优先命中 `custom.alias.create`，把 A、B、C 作为一条别名的目标字符串保存；目标随后由现有 `agent.multi_action` 计划执行。
+- 明确不做：不新增动作 DSL、不绕过别名创建 R2 确认、不改变目标动作自身的 R1/R2/R3 风险、不允许文本或历史重跑替代确认。
+- 直接前置：T137。
+- 写入路径：`intent_matcher.py`、`tests/test_intent_matcher.py`、`tests/test_pipeline.py`、`evidence/T138/acceptance-summary.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：别名创建短语与普通多动作的优先级回归、别名目标保存回归、别名触发后的多步计划回归、完整 `make test`。
+- 验证结果：以“以后我说”或“记住”开头的别名创建短语不再被 `agent.multi_action` 抢占；R067 保存原始大小写的目标字符串，后续触发仍由既有 `agent.multi_action` 计划执行，别名创建保持 R2 确认。
+- 自动回归：定向 `172 passed, 819 subtests passed`；完整 `make test` 通过 Python 530 项、971 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T138/acceptance-summary.md)。
+- 实际分类：CLI 现在输出 `custom.alias.create`、`R067`、`R2`，目标的 `Safari/Finder` 大小写保持不变。
+- 构建验证：`.build/macos-app/DaSheng.app` 已从当前代码重建，`scripts/verify_macos_app.sh` 通过；本机 ZIP 仍待批次收口刷新。
+- Tag：`task-t138-alias-creation-priority`。
+- 完成时间：2026-12-09 00:24:26（Asia/Shanghai）。
 
 <a id="t137"></a>
 
