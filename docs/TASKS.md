@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T212 会话控制 no-op 复核收口
 T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
@@ -131,6 +132,24 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t212"></a>
+
+### T212 会话控制 no-op 复核收口 · 修改时间 2026-12-09 03:51:17（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：AC-05（安全子集复核）。
+- 直接前置：T211、T210。
+- 范围：逐分支核对退出、静音开/关、真实重播和无历史重播，确认只有真实状态变化或重播写会话审计。
+- 明确不做：不改变产品代码、命令词、静音行为、退出行为、审计 schema、本机 ZIP 或风险判定。
+- 产品裁决：采用推荐项；无历史重播保持 no-op，不写成功。
+- 写入路径：`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`、`evidence/T212/acceptance-summary.md`。
+- 验证入口：T210 定向回归、等待清单、USS 状态检查、`git diff --check`。
+- 验证结果：退出、静音开/关和真实重播均有真实副作用并写 `session.control`；无历史重播只返回提示且不写成功。未发现其他执行态会话 no-op 被误记成功。
+- 定向检查：会话边界 `5 passed`；等待清单与冻结 PRD `2 passed`；USS `check-state.py docs` 与 `git diff --check` 通过。证据：[验收摘要](../evidence/T212/acceptance-summary.md)。
+- 未完成边界：冻结红线集、GUI/CLI 管理流程及 AC-05 全量 100% 审计仍未完成；当前授权内不再有可自动推进的产品开发项。
+- Tag：`task-t212-session-noop-review`。
+- 完成时间：2026-12-09 03:51:17（Asia/Shanghai）。
 
 <a id="t211"></a>
 

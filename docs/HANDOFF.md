@@ -1,10 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 03:50:22（Asia/Shanghai）
+最后更新：2026-12-09 03:51:17（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T203/T205/T208/T210 已完成动作审计语义修正，T207 已固化覆盖清单，T211 已刷新并核验最新本机 ZIP；下一步复核会话执行态 no-op。T183 设置页视觉与真实清理交互等待产品负责人；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单，T211 已刷新并核验最新本机 ZIP；当前授权内没有下一项可自动开发任务。T183 设置页视觉与真实清理交互等待产品负责人；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T210 最终 `make test` 通过，Python 613 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 与 `.build/local-dist/DaSheng-local.zip` 均已由 T210 代码重建；T211 的 ZIP 完整性、严格签名、plist、执行文件和内容清单核验通过。
