@@ -19,7 +19,7 @@ from alias_store import (
     import_alias_config,
     resolve_alias,
 )
-from audio_input import resolve_input_device
+from audio_input import list_input_devices, resolve_input_device
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -1836,6 +1836,10 @@ def main() -> None:
         if "--list-models" in sys.argv[1:]:
             for model_id in list_llm_models():
                 print(model_id)
+            return
+
+        if "--list-input-devices" in sys.argv[1:]:
+            print(json.dumps(list_input_devices(), ensure_ascii=False))
             return
 
         ask_text = get_cli_option("--ask-text")

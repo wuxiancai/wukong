@@ -29,6 +29,27 @@ def _entries(raw: object) -> list[Mapping[str, object]]:
     return []
 
 
+def list_input_devices(
+    *,
+    query_devices: DeviceQuery | None = None,
+) -> tuple[dict[str, object], ...]:
+    if query_devices is None:
+        import sounddevice as sd
+
+        query_devices = sd.query_devices
+    devices = _entries(query_devices())
+    listed: list[dict[str, object]] = []
+    for index, device in enumerate(devices):
+        name = device.get("name")
+        channels = device.get("max_input_channels", 1)
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if not isinstance(channels, int) or isinstance(channels, bool) or channels < 1:
+            continue
+        listed.append({"index": index, "name": name.strip()})
+    return tuple(listed)
+
+
 def _default_input(query_devices: DeviceQuery) -> InputDeviceSelection:
     raw = query_devices(kind="input")
     name = raw.get("name") if isinstance(raw, Mapping) else None

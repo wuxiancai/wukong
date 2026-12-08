@@ -3,10 +3,27 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from audio_input import resolve_input_device
+from audio_input import list_input_devices, resolve_input_device
 
 
 class AudioInputTest(unittest.TestCase):
+    def test_lists_only_input_capable_devices_with_original_indexes(self) -> None:
+        devices = [
+            {"name": "Output Only", "max_input_channels": 0},
+            {"name": "Built-in Microphone", "max_input_channels": 1},
+            {"name": "USB Microphone", "max_input_channels": 2},
+        ]
+
+        listed = list_input_devices(query_devices=lambda: devices)
+
+        self.assertEqual(
+            listed,
+            (
+                {"index": 1, "name": "Built-in Microphone"},
+                {"index": 2, "name": "USB Microphone"},
+            ),
+        )
+
     def test_selects_exact_input_device_name_by_casefold(self) -> None:
         devices = [
             {"name": "Built-in Microphone", "max_input_channels": 1},

@@ -4,7 +4,7 @@
 >
 > 上游来源：[macOS语音智能体 PRD 冻结版.md](<macOS语音智能体 PRD 冻结版.md>)
 >
-> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 00:43:00（Asia/Shanghai）。
+> 对照基线：当前 `docs/TASKS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/TEST-REPORT.md` 和真实验收证据；最后一次针对性核对为 2026-12-09 00:50:00（Asia/Shanghai）。
 >
 > 编号差异和占位符状态：[PRD-TRACEABILITY.md](PRD-TRACEABILITY.md)。
 

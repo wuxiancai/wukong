@@ -62,9 +62,28 @@ T142 SP-08 AX 可写性只读探测
 T143 刷新 T142 后的本机自用 ZIP
 T144 精确选择输入设备并安全回退到默认设备
 T145 刷新 T144 后的本机自用 ZIP
+T146 输入设备列表 CLI
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t146"></a>
+
+### T146 输入设备列表 CLI · 修改时间 2026-12-09 00:50:00（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AUD-04
+- 直接前置：T144。
+- 范围：增加 `--list-input-devices`，只列出可输入设备索引和名称，供用户准确设置 `DASHENG_INPUT_DEVICE`；不录音、不打开输入流。
+- 明确不做：不自动选择设备、不掩盖同名歧义、不录音、不改变 T144 解析和执行路径。
+- 产品裁决：不适用；只增加本地只读诊断入口。
+- 写入路径：`audio_input.py`、`main.py`、`tests/test_audio_input.py`、`tests/test_cli_audio_devices.py`、`README.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：输入设备过滤、JSON 输出、CLI 不打开录音流、完整 `make test`。
+- 验证结果：`--list-input-devices` 仅读取并过滤输入设备，输出 `index/name` JSON，不调用录音或会话入口；实际命令返回 2 个可输入设备，具体名称未写入证据。
+- 自动回归：定向 `8 passed, 2 subtests passed`；完整 `make test` 通过 Python 541 项、973 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T146/acceptance-summary.md)。
+- 构建验证：App 构建遇到两次 Apple timestamp 服务瞬时不可用，第三次重试成功；`scripts/verify_macos_app.sh` 通过。当前 T145 ZIP 早于 T146，下一收口任务刷新。
+- Tag：`task-t146-input-device-list`。
+- 完成时间：2026-12-09 00:50:00（Asia/Shanghai）。
 
 <a id="t145"></a>
 

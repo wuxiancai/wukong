@@ -227,6 +227,18 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 导入会严格校验版本、别名和目标，并与现有配置合并；无效文件不会覆盖现有配置。导出和导入文件继承 `0700/0600` 权限，终端只显示数量和覆盖数，不打印别名正文。当前仍不提供模糊别名、列表、删除或自定义意图 DSL。
 
+## 选择输入设备
+
+先列出当前可输入设备，再用完整名称设置环境变量：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python main.py --list-input-devices
+DASHENG_INPUT_DEVICE="你的设备完整名称" .venv/bin/python main.py
+```
+
+列表只读取设备信息，不打开录音流。设备名不存在或出现多个同名输入设备时，程序会明确失败，不会猜测目标设备。
+
 ## 流式中止
 
 已实现可替换流式 ASR 接口、Whisper 分块后端和 Apple Speech 本地关键词监听。朗读时会启动 `.app` bundle 形式的本地监听器，若检测到“停/停止/取消”会终止 `say`；等待确认或澄清的编排也可以直接取消。
