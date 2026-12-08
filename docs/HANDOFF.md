@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 03:37:00（Asia/Shanghai）
+最后更新：2026-12-09 03:38:32（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T203 已完成朗读、会话控制、撤销与停止审计，T204 已刷新并核验本机 ZIP，T205 已修正无任务停止和退出审计失败语义；下一步刷新 T205 ZIP。T183 设置页视觉与真实清理交互等待产品负责人；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T203 已完成朗读、会话控制、撤销与停止审计，T204 已刷新并核验本机 ZIP，T205 已修正无任务停止和退出审计失败语义，T206 已刷新并核验本机 ZIP。T183 设置页视觉与真实清理交互等待产品负责人；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T205 最终 `make test` 通过，Python 612 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已由 T205 代码重建并通过 `make verify-app`；`.build/local-dist/DaSheng-local.zip` 仍是 T203 代码的 T204 产物，需在下一包任务刷新。
+- `.build/macos-app/DaSheng.app` 与 `.build/local-dist/DaSheng-local.zip` 均已由 T205 代码重建；T206 的 ZIP 完整性、严格签名、plist、执行文件和内容清单核验通过。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
