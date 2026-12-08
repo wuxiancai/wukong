@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 02:39:56（Asia/Shanghai）
+最后更新：2026-12-09 03:03:00（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -101,8 +101,8 @@ T173 已把“关闭其他标签页”接入单步 R2 确认，但尚未在真�
 
 ## T183 / FR-PRIV-07 本地隐私仪表盘现场验收
 
-T182 已实现本地统计、设置页数据绑定和确认后清理，Python 与 Swift 回归通过。Computer Use 连续两次在桌面初始化阶段超时，尚未观察设置页文字、统计刷新和真实清理结果，因此 T183 保持 `WAITING_USER`。
+T182 已实现本地统计、设置页数据绑定和确认后清理；T192 又把动作/风险审计文件大小只读纳入“本地历史与审计占用”。Python 与 Swift 回归通过。Computer Use 连续两次在桌面初始化阶段超时，尚未观察设置页文字、统计刷新和真实清理结果，因此 T183 保持 `WAITING_USER`。
 
 | 任务 | 需要你完成 | 弹窗/后续 |
 |---|---|---|
-| T183 FR-PRIV-07 | 在 App 设置中核对隐私区，刷新统计；在清理确认框先取消一次，再确认一次并观察历史文件与上云统计归零。 | [T183-privacy-dashboard.md](acceptance-prompts/T183-privacy-dashboard.md)；实现见 `privacy_usage.py`、`SettingsView.swift` 和 `tests/test_privacy_usage.py` |
+| T183 FR-PRIV-07 | 在 App 设置中核对隐私区，刷新统计；在清理确认框先取消一次，再确认一次并观察历史文件与上云统计归零，动作/风险审计仍保留。 | [T183-privacy-dashboard.md](acceptance-prompts/T183-privacy-dashboard.md)；实现见 `privacy_usage.py`、`action_audit.py`、`risk_audit.py`、`SettingsView.swift` 和 `tests/test_privacy_usage.py` |

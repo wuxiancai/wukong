@@ -69,6 +69,7 @@ T149 输入设备索引配置与冲突拒绝
 T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
+T194 对齐 T183 隐私审计验收提示
 T193 刷新 T192 后的本机自用 ZIP
 T192 隐私仪表盘纳入审计存储占用
 T191 刷新 T190 后的本机自用 ZIP
@@ -113,6 +114,23 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t194"></a>
+
+### T194 对齐 T183 隐私审计验收提示 · 修改时间 2026-12-09 03:03:36（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（T192 后的现场验收提示与唯一台账一致性）。
+- 直接前置：T193、T192、T183。
+- 范围：把 T183 提示中的旧“本地历史与统计占用”更新为“本地历史与审计占用”，并明确动作/风险审计只展示大小、清空不删除。
+- 明确不做：不改变 T183 待验收状态、不改变产品代码或清理范围。
+- 产品裁决：沿用 T192 推荐边界；审计作为合规记录仅展示。
+- 写入路径：`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/acceptance-prompts/T183-privacy-dashboard.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`audit/STATE.md`。
+- 验证入口：等待清单/冻结版/验收证据测试、USS `check-state.py docs`、`git diff --check`。
+- 验证结果：T183 提示和等待表已统一使用“本地历史与审计占用”，明确总占用包含历史、上云统计、动作审计和风险审计，确认清理后审计文件保留。
+- 文档检查：等待清单/冻结版/验收证据定向 `25 passed`；USS `check-state.py docs` 与 `git diff --check` 通过。
+- Tag：完成后创建 `task-t194-align-t183-audit-prompt`。
+- 完成时间：2026-12-09 03:03:36（Asia/Shanghai）。
 
 <a id="t193"></a>
 
@@ -298,11 +316,11 @@ T153 专注模式 Shortcut 适配器
 - 状态：WAITING_USER
 - PRD 需求：FR-PRIV-07。
 - 直接前置：T182。
-- 范围：由产品负责人在 App 设置页确认隐私区文字完整、近 7 天上云计数和数据类型显示正确、本地历史与统计占用可见，以及清理确认只删除历史转写与上云统计。
+- 范围：由产品负责人在 App 设置页确认隐私区文字完整、近 7 天上云计数和数据类型显示正确、本地历史与审计占用可见，以及清理确认只删除历史转写与上云统计并保留动作/风险审计。
 - 明确不做：不要求查看或提供任何问答正文；不把 Computer Use 超时、自动测试或构建成功当作现场通过；不改动其他设置或风险审计。
 - 产品裁决：按默认规则采用推荐验收步骤；只有本人可见的 App 视觉和真实清理结果需要确认。
 - 写入路径：`docs/acceptance-prompts/T183-privacy-dashboard.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
-- 验证入口：打开设置，观察隐私区；点“刷新统计”；点“清空本机隐私数据”，先在确认框取消一次，再确认一次并观察历史与统计归零。
+- 验证入口：打开设置，观察隐私区；点“刷新统计”；点“清空本机隐私数据”，先在确认框取消一次，再确认一次并观察历史与上云统计归零，动作/风险审计文件仍存在。
 - Tag：现场通过后创建 `task-t183-privacy-dashboard-field-acceptance`；未完成前不创建。
 
 <a id="t182"></a>
