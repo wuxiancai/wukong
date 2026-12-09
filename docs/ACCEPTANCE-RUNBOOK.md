@@ -15,6 +15,10 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 终端显示 `evidence/T90/<Asia-Shanghai时间>/record.json`。把实际路径用于本节后续命令。记录包含设备/系统、构建 commit、App bundle SHA-256 和只读状态探针结果；同时创建 `engine-events.jsonl` 和统一 schema 的 `acceptance-events.jsonl`，均使用 `0600`。验收日志不记录转写、token、录音或未脱敏私密正文。
 
+## 校对终版残余清单
+
+从项目根目录运行 `./.venv/bin/python -m tools.check_release_gap_references`，预期显示“终版残余清单引用检查通过”。如果有错误，命令会列出在任务台账找不到的锚点或在冻结参数表未登记的编号。它不判断真实验收是否通过，不要求补填冻结值。
+
 ## 只读探针
 
 ```bash
