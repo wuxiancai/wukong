@@ -849,6 +849,7 @@ class PermissionCommandResult:
     kind: str | None = None
     succeeded: bool = True
     insertion: TextInsertion | None = None
+    safety_block_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1265,6 +1266,7 @@ def handle_screen_capture_command(
     intent_match: object | None,
     *,
     runner: CommandRunner | None = None,
+    before_publish: Callable[[], str | None] | None = None,
 ) -> PermissionCommandResult:
     if _intent_value(intent_match, "intent") != "sys.screenshot":
         return PermissionCommandResult(handled=False)
@@ -1302,6 +1304,15 @@ def handle_screen_capture_command(
                 capture_display_image(
                     output_path,
                     selection=scope == "selection",
+                )
+
+            if before_publish is not None and (reason := before_publish()) is not None:
+                return PermissionCommandResult(
+                    handled=True,
+                    message="会话安全状态变化，已丢弃截图，未复制或保存",
+                    kind="screen_capture",
+                    succeeded=False,
+                    safety_block_reason=reason,
                 )
 
             if destination == "clipboard":

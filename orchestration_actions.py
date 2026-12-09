@@ -80,8 +80,10 @@ def _permission_outcome(
     succeeded = bool(getattr(result, "succeeded", False))
     message = getattr(result, "message", None)
     if not handled or not succeeded or not isinstance(message, str):
+        reason = getattr(result, "safety_block_reason", None)
         return StepOutcome.failure(
-            message if isinstance(message, str) else "单步操作失败"
+            message if isinstance(message, str) else "单步操作失败",
+            data={"safety_block_reason": reason} if isinstance(reason, str) else None,
         )
     return StepOutcome.success(message, data=success_data)
 
@@ -92,7 +94,10 @@ class ExistingActionExecutor:
     def __init__(
         self,
         handlers: Mapping[str, StepHandler] | None = None,
+        *,
+        check_safety: Callable[[], str | None] | None = None,
     ) -> None:
+        self._check_safety = check_safety
         self._handlers: dict[str, StepHandler] = {
             "sys.volume.set": self._volume,
             "sys.volume.relative": self._volume,
@@ -354,7 +359,9 @@ class ExistingActionExecutor:
         shared: Mapping[str, object],
     ) -> StepOutcome:
         return _permission_outcome(
-            handle_screen_capture_command(_intent_match(step))
+            handle_screen_capture_command(
+                _intent_match(step), before_publish=self._check_safety,
+            )
         )
 
     def _vision_extract(

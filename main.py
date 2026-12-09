@@ -1262,7 +1262,7 @@ def orchestration_executor(session: OrchestrationSession) -> object:
             ),
             check_safety=runtime_safety_block_reason,
         )
-    return ExistingActionExecutor()
+    return ExistingActionExecutor(check_safety=runtime_safety_block_reason)
 
 
 def _audit_fastpath_action(
@@ -2022,14 +2022,16 @@ def run_voice_turn(state: SessionState) -> bool:
                 speak_text(automation_result.speech_text)
         return True
 
-    screen_capture_result = handle_screen_capture_command(intent_match)
+    screen_capture_result = handle_screen_capture_command(
+        intent_match, before_publish=runtime_safety_block_reason,
+    )
     if screen_capture_result.handled:
         audit_warning = _audit_structured_action(
             intent_match.intent if intent_match is not None else "single_step",
             intent_match.risk if intent_match is not None else "R1",
             screen_capture_result.succeeded,
         )
-        if audit_warning is not None:
+        if audit_warning is not None and screen_capture_result.safety_block_reason is None:
             screen_capture_result = replace(
                 screen_capture_result,
                 message=audit_warning,
@@ -2122,7 +2124,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 speaking_label="正在朗读任务计划错误...",
             )
             return True
-        executor = ExistingActionExecutor()
+        executor = ExistingActionExecutor(check_safety=runtime_safety_block_reason)
         unsupported = unsupported_plan_reason(plan, executor)
         if unsupported:
             respond(unsupported, state, speaking_label="正在朗读任务计划错误...")

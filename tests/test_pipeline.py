@@ -15,6 +15,7 @@ import main
 from cross_app import CrossAppActionExecutor
 from fastpath import AppResolution
 from orchestration import StepOutcome
+from orchestration_actions import ExistingActionExecutor
 from screen_context import ScreenContextResult, handle_screen_context_command
 from undo import UndoRecord, UndoResult
 from permissions import (
@@ -22,6 +23,7 @@ from permissions import (
     RuntimeSafetyState,
     ScreenText,
     TextSelectionContext,
+    handle_screen_capture_command,
 )
 from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot, rewrite_text
 
@@ -1451,6 +1453,41 @@ class PipelineTest(unittest.TestCase):
 
         chat.assert_not_called()
         speak.assert_called_once_with("已截取整个屏幕并复制到剪贴板")
+
+    def test_screenshot_is_not_published_if_session_changes_during_capture(self) -> None:
+        for transcript in ("截全屏", "截图保存到桌面，现在几点"):
+            with self.subTest(transcript=transcript), tempfile.TemporaryDirectory() as temp:
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                captured = []
+
+                def capture(path, **kwargs):
+                    path.write_bytes(b"test screenshot")
+                    captured.append(path)
+                    self.runtime_safety.return_value = RuntimeSafetyState(None, False)
+
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=transcript),
+                    patch.object(main, "handle_screen_capture_command", new=handle_screen_capture_command),
+                    patch.object(main, "ExistingActionExecutor", new=ExistingActionExecutor),
+                    patch("permissions.capture_display_image", side_effect=capture),
+                    patch("permissions.capture_window_info", return_value={"title": "测试窗口"}),
+                    patch("permissions.capture_window_image", side_effect=capture),
+                    patch("permissions.copy_image_to_clipboard") as copy,
+                    patch.dict("permissions.SCREENSHOT_DIRECTORIES", {"Desktop": Path(temp)}),
+                    patch("orchestration_actions.handle_status_query", return_value="现在 10:00") as next_action,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(main.SessionState())
+
+                self.assertEqual(len(captured), 1)
+                self.assertFalse(captured[0].exists())
+                copy.assert_not_called()
+                self.assertEqual(list(Path(temp).iterdir()), [])
+                next_action.assert_not_called()
+                speak.assert_not_called()
+                self.assertIn("已丢弃截图，未复制或保存", output.getvalue())
 
     def test_fuzzy_screenshot_command_executes_without_llm(self) -> None:
         self.screen_capture_command.return_value = main.PermissionCommandResult(
