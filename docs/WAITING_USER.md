@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 20:41:25（Asia/Shanghai）
+最后更新：2026-12-09 20:46:01（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -41,15 +41,15 @@
 
 ## Top 20 App 真实验证
 
-T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6 以及 C2/C3/C4 settable 脱敏探针，但真实 20×6 AX 矩阵尚未完成：当前 20 个候选中 8 个未安装，C2/C3/C4 实际写回、C5 的 `AXPress` 和逐 App 核对需要现场操作。需要产品负责人在有空时提供可用的 Top 20 App 环境，配合逐项验证；未完成前只保留 [APP-ADAPTER-MATRIX.md](APP-ADAPTER-MATRIX.md) 中的 `机制`/`未测` 状态，不标记 SP-08 通过。
+T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6 以及 C2/C3/C4 settable 脱敏探针，但真实 20×6 AX 矩阵尚未完成：当前 20 个候选中 8 个未安装，剩余 C2/C3/C4 和 C5 矩阵仍需逐 App 验证；已取得的安全菜单证据查下方矩阵。需要产品负责人在有空时提供可用的 Top 20 App 环境，配合逐项验证；未完成前只保留 [APP-ADAPTER-MATRIX.md](APP-ADAPTER-MATRIX.md) 中的 `机制`/`未测` 状态，不标记 SP-08 通过。
 
 ## T157 / FR-SYS-09 输入法、夜览与键盘背光现场验收
 
-T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开／关的终端版真人验收不用重复，证据见 [T157](TASKS.md#t157)。菜单栏 App 的中文、英文原生语音切换也不用重复。键盘背光待可用适配器。
+T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开／关的终端版真人验收不用重复，证据见 [T157](TASKS.md#t157)。菜单栏 App 的中文、英文原生语音切换也不用重复。键盘背光按负责人决定暂缓，不在本轮安排操作。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T157 FR-SYS-09 | 仅剩键盘背光；[本机只读复核](../reports/t157-keyboard-backlight-probe.md) 发现相对调节入口，未证实可写精确值 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
+| T157 FR-SYS-09 | 键盘背光暂缓，未通过；见 [本机只读复核](../reports/t157-keyboard-backlight-probe.md) | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
 
 ## T160 / FR-APP-03 四个 App 的 2×2 现场布局验收
 
