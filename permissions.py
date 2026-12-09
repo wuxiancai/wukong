@@ -646,6 +646,18 @@ def activate_running_app(
     return runner.run(arguments)
 
 
+def activate_default_browser(
+    *,
+    runner: CommandRunner | None = None,
+    prompt: bool = True,
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    arguments = ["automation-activate-default-browser"]
+    if prompt:
+        arguments.append("--prompt")
+    return runner.run(arguments)
+
+
 def capture_window_info(
     *,
     runner: CommandRunner | None = None,

@@ -9,6 +9,7 @@ import unicodedata
 
 from permissions import (
     PermissionUnavailable,
+    activate_default_browser,
     accessibility_message,
     frontmost_window_info,
     invoke_menu,
@@ -21,7 +22,9 @@ from permissions import (
 SUPPORTED_TAB_APPS = frozenset(
     {"Safari", "Safari浏览器", "Google Chrome", "Terminal", "终端"}
 )
+SUPPORTED_BROWSER_TAB_APPS = frozenset({"Safari", "Safari浏览器", "Google Chrome"})
 FrontmostReader = Callable[[], dict[str, object]]
+BrowserActivator = Callable[[], dict[str, object]]
 MenuReader = Callable[..., tuple[str, ...]]
 MenuInvoker = Callable[..., object]
 TabReader = Callable[..., tuple[dict[str, object], ...]]
@@ -104,6 +107,7 @@ def handle_tab_command(
     match: object,
     *,
     frontmost: FrontmostReader = frontmost_window_info,
+    default_browser_activator: BrowserActivator = activate_default_browser,
     menu_reader: MenuReader = list_menu_titles,
     invoker: MenuInvoker = invoke_menu,
     tab_reader: TabReader = list_tabs,
@@ -123,7 +127,28 @@ def handle_tab_command(
 
     app = current.get("app")
     pid = current.get("pid")
-    if not isinstance(app, str) or app not in SUPPORTED_TAB_APPS:
+    if action == "select" and (
+        not isinstance(app, str) or app not in SUPPORTED_BROWSER_TAB_APPS
+    ):
+        try:
+            activation = default_browser_activator()
+        except PermissionUnavailable as exc:
+            return TabOutcome(False, exc.message)
+        except (OSError, RuntimeError):
+            return TabOutcome(False, "切换到默认浏览器失败")
+        if activation.get("active") is not True:
+            return TabOutcome(False, "默认浏览器未切换到前台，未选择标签页")
+        try:
+            current = frontmost()
+        except PermissionUnavailable as exc:
+            return TabOutcome(False, accessibility_message(exc))
+        except (OSError, RuntimeError):
+            return TabOutcome(False, "确认默认浏览器前台状态失败")
+        app = current.get("app")
+        pid = current.get("pid")
+        if not isinstance(app, str) or app not in SUPPORTED_BROWSER_TAB_APPS:
+            return TabOutcome(False, "默认浏览器未成为当前 App，未选择标签页")
+    elif not isinstance(app, str) or app not in SUPPORTED_TAB_APPS:
         return TabOutcome(False, "当前 App 暂不支持标签页操作")
     if not isinstance(pid, int) or isinstance(pid, bool):
         return TabOutcome(False, "当前 App 没有有效 PID")

@@ -106,6 +106,90 @@ class TabControlTest(unittest.TestCase):
                 )
                 self.assertEqual(selected, expected_selection)
 
+    def test_index_selection_activates_default_browser_before_selecting(self) -> None:
+        events: list[tuple[object, ...]] = []
+        foreground = iter(
+            (
+                {"app": "ChatGPT", "pid": 99},
+                {"app": "Safari浏览器", "pid": 7},
+            )
+        )
+
+        def read_tabs(*, pid: int) -> tuple[dict[str, object], ...]:
+            events.append(("read", pid))
+            return (
+                {"index": 3, "title": "Example Domain", "selected": False},
+            )
+
+        def select_tab(index: int, *, pid: int) -> None:
+            events.append(("select", index, pid))
+
+        outcome = handle_tab_command(
+            match("tab.navigate", index=3),
+            frontmost=lambda: next(foreground),
+            default_browser_activator=lambda: events.append(("activate",))
+            or {"active": True},
+            tab_reader=read_tabs,
+            tab_selector=select_tab,
+        )
+
+        self.assertEqual(
+            outcome,
+            TabOutcome(True, "已切换到第 3 个标签页：Example Domain"),
+        )
+        self.assertEqual(
+            events,
+            [("activate",), ("read", 7), ("select", 3, 7)],
+        )
+
+    def test_index_selection_stops_when_default_browser_cannot_activate(self) -> None:
+        activator = Mock(
+            side_effect=PermissionUnavailable(
+                "automation",
+                "AUTOMATION_TARGET_NOT_RUNNING",
+                "默认浏览器当前未运行",
+            )
+        )
+        tab_reader = Mock()
+        tab_selector = Mock()
+
+        outcome = handle_tab_command(
+            match("tab.navigate", index=3),
+            frontmost=lambda: {"app": "ChatGPT", "pid": 99},
+            default_browser_activator=activator,
+            tab_reader=tab_reader,
+            tab_selector=tab_selector,
+        )
+
+        self.assertFalse(outcome.success)
+        self.assertIn("未运行", outcome.message)
+        activator.assert_called_once_with()
+        tab_reader.assert_not_called()
+        tab_selector.assert_not_called()
+
+    def test_index_selection_requires_default_browser_to_be_frontmost(self) -> None:
+        foreground = iter(
+            (
+                {"app": "ChatGPT", "pid": 99},
+                {"app": "ChatGPT", "pid": 99},
+            )
+        )
+        tab_reader = Mock()
+        tab_selector = Mock()
+
+        outcome = handle_tab_command(
+            match("tab.navigate", index=3),
+            frontmost=lambda: next(foreground),
+            default_browser_activator=lambda: {"active": True},
+            tab_reader=tab_reader,
+            tab_selector=tab_selector,
+        )
+
+        self.assertFalse(outcome.success)
+        self.assertIn("未成为当前 App", outcome.message)
+        tab_reader.assert_not_called()
+        tab_selector.assert_not_called()
+
     def test_tab_selection_rejects_missing_ambiguous_or_already_selected(self) -> None:
         cases = (
             (match("tab.navigate", index=4), "序号超出范围"),

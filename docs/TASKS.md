@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T221 标签序号/标题切换前激活默认浏览器
 T220 Safari 实际标签栏 AX 选择修复
 T219 标签页安全子集兼容 macOS 本地化 App 名
 T218 标签页切换意图覆盖真实口语变体
@@ -146,6 +147,23 @@ T153 专注模式 Shortcut 适配器
 <a id="t216"></a>
 
 <a id="t217"></a>
+
+<a id="t221"></a>
+
+### T221 标签序号/标题切换前激活默认浏览器 · 修改时间 2026-12-09 12:40:25（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04（默认浏览器目标沿用 FR-APP-01 的“浏览器”别名）。
+- 直接前置：T164、T165；产品负责人明确要求浏览器不在前台时先切到浏览器再跳转标签。
+- 范围：序号/标题标签切换在 Safari/Chrome 不在前台时，通过 AppKit 解析系统 HTTPS 默认应用；只对已运行的 Safari/Google Chrome 发送既有 AppleEvents 激活；重新读取并确认浏览器已经成为前台后才枚举和选择标签。运行中 Safari/Chrome 前台时直接切换。
+- 明确不做：不启动未运行应用；不扩大浏览器白名单到 Arc/Firefox；激活失败、目标不支持或前台复核失败时不读取/选择标签；不改变菜单式新建/关闭/恢复及前后切换路径，不读取网页正文、不模糊猜测标签。
+- 产品裁决：用户明确要求“浏览器不在当前时先切换到当前，再跳转标签”；按 FR-APP-01 的既有默认浏览器语义确定目标。
+- 写入路径：`native/permission_helper.swift`、`permissions.py`、`tab_control.py`、`tests/test_permissions.py`、`tests/test_tab_control.py`、`docs/macOS 语音智能体 PRD.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`。
+- 验证入口：`./.venv/bin/python -m pytest tests/test_tab_control.py tests/test_permissions.py -k 'default_browser or index_selection' -q`、`make build-permissions`、`make test`、`git diff --check`。
+- 验证结果：定向回归 `4 passed, 71 deselected`；`make build-permissions` 通过；完整 `make test` 通过 Python 626 项、1033 个子用例及 Swift 45 项；差异空白检查通过。回归覆盖“先激活→复核前台→读取/选择”和激活/前台复核失败时不选择。
+- 现场验收：T165 仍为 `WAITING_USER`；本次未用真实麦克风或真实浏览器验证新增激活顺序。
+- Tag：`task-t221-default-browser-tab-activation`。
+- 完成时间：2026-12-09 12:40:25（Asia/Shanghai）。
 
 <a id="t220"></a>
 
@@ -1118,7 +1136,7 @@ T153 专注模式 Shortcut 适配器
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
 - 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复。现场切换仍待重新验收。
-- 最新现场记录：结果=blocked；结束时间=2026-12-09T11:37:12+08:00；证据：[record.json](../evidence/T165/20261209-113341/record.json)。
+- 最新现场记录：结果=blocked、现场步骤未完成；开始时间=2026-12-09T11:44:10+08:00；证据：[record.json](../evidence/T165/20261209-114410/record.json)。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t164"></a>

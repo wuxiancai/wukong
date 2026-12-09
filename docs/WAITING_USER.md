@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 11:42:43（Asia/Shanghai）
+最后更新：2026-12-09 12:40:25（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -81,11 +81,11 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T165 / FR-APP-04 真实 App 标签页序号与标题
 
-T164 已通过自动回归和 native helper 构建证明标准 `AXTabGroup` 枚举、序号边界、唯一标题匹配、已选中状态和 `AXPress` 路径；仍需在真实 Safari、Chrome 或 Terminal 上确认 AX 结构与切换效果。
+T164 已通过自动回归和 native helper 构建证明标准 AX 标签集合枚举、序号边界、唯一标题匹配、已选中状态和 `AXPress` 路径。T221 已实现序号/标题切换在浏览器不在前台时先激活已运行的系统默认 Safari/Chrome，再确认前台并切标签；仍需真实语音现场确认这段顺序和标签变化。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T165 FR-APP-04 | 准备多标签 App 并现场验证序号/标题切换，或接受当前仅自动回归<br>T218/T219/T220 已修复真实口语变体、本地化 App 名和 Safari 实际标签栏识别，待重新现场验收<br>最新现场记录：blocked（2026-12-09T11:37:12+08:00）[record.json](../evidence/T165/20261209-113341/record.json) | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `native/permission_helper.swift`、`tab_control.py` 和 `tests/test_tab_control.py` |
+| T165 FR-APP-04 | 准备正在运行且至少有三个标签的系统默认 Safari/Chrome，把另一个 App 留在前台，验证语音先激活浏览器再选第 3 个标签，并继续验证唯一标题/歧义拒绝。T218/T219/T220/T221 已补真实口语、本地化名称、Safari 标签栏读取和浏览器前台激活；自动验证通过，真实链路仍待复验。最新现场记录：blocked，开始时间 2026-12-09T11:44:10+08:00，验收步骤未完成：[record.json](../evidence/T165/20261209-114410/record.json) | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `native/permission_helper.swift`、`permissions.py`、`tab_control.py` 和 `tests/test_tab_control.py` |
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 

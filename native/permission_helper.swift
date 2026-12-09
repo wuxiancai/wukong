@@ -912,6 +912,25 @@ func commandAutomationActivate(_ arguments: [String]) throws -> [String: Any] {
     ]
 }
 
+func commandAutomationActivateDefaultBrowser(_ arguments: [String]) throws -> [String: Any] {
+    guard let httpsURL = URL(string: "https://example.com") else {
+        throw JSONError(code: "DEFAULT_BROWSER_LOOKUP_FAILED", message: "无法确定默认浏览器")
+    }
+    guard let appURL = NSWorkspace.shared.urlForApplication(toOpen: httpsURL) else {
+        throw JSONError(code: "DEFAULT_BROWSER_NOT_FOUND", message: "没有找到系统默认浏览器")
+    }
+    let bundleID = Bundle(url: appURL)?.bundleIdentifier ?? ""
+    guard ["com.apple.Safari", "com.google.Chrome"].contains(bundleID) else {
+        throw JSONError(code: "DEFAULT_BROWSER_UNSUPPORTED", message: "系统默认浏览器暂不支持标签页操作")
+    }
+
+    var activationArguments = ["--app-path", appURL.path]
+    if arguments.contains("--prompt") {
+        activationArguments.append("--prompt")
+    }
+    return try commandAutomationActivate(activationArguments)
+}
+
 func commandAutomationFrontmost() -> [String: Any] {
     let application = NSWorkspace.shared.frontmostApplication
     return [
@@ -1849,6 +1868,8 @@ struct PermissionHelper {
                 response = try commandAutomationStatus(arguments)
             case "automation-activate":
                 response = try commandAutomationActivate(arguments)
+            case "automation-activate-default-browser":
+                response = try commandAutomationActivateDefaultBrowser(arguments)
             case "automation-frontmost":
                 response = commandAutomationFrontmost()
             case "ax-windows":

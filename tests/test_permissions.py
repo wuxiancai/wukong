@@ -804,6 +804,17 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner.calls,
         )
 
+    def test_default_browser_activation_uses_native_resolver(self) -> None:
+        runner = FakeRunner()
+
+        result = permissions.activate_default_browser(runner=runner)
+
+        self.assertEqual(result, {"ok": True})
+        self.assertIn(
+            ["automation-activate-default-browser", "--prompt"],
+            runner.calls,
+        )
+
     def test_automation_permission_missing_degrades(self) -> None:
         runner = FakeRunner(
             error={
