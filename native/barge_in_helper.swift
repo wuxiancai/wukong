@@ -160,19 +160,24 @@ final class BargeInSession {
 struct BargeInHelper {
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
+        let pidPath = argumentValue("--pid-file", in: arguments)
+        if let pidPath {
+            // 父进程预建文件。若本回合已结束，晚启动的监听进程不得重建它、不得打开麦克风。
+            guard let handle = FileHandle(forWritingAtPath: pidPath) else { return }
+            defer { try? handle.close() }
+            let pid = "\(ProcessInfo.processInfo.processIdentifier)\n"
+            do { try handle.write(contentsOf: Data(pid.utf8)) } catch { return }
+            guard FileManager.default.fileExists(atPath: pidPath) else { return }
+        }
         if let outputPath = argumentValue("--output", in: arguments) {
-            FileManager.default.createFile(atPath: outputPath, contents: nil)
+            if pidPath == nil {
+                FileManager.default.createFile(atPath: outputPath, contents: nil)
+            }
             guard let handle = FileHandle(forWritingAtPath: outputPath) else {
+                if pidPath != nil { return }
                 fail("OUTPUT_UNAVAILABLE", "无法写入实时监听结果")
             }
             outputHandle = handle
-        }
-        if let pidPath = argumentValue("--pid-file", in: arguments) {
-            try? "\(ProcessInfo.processInfo.processIdentifier)\n".write(
-                toFile: pidPath,
-                atomically: true,
-                encoding: .utf8
-            )
         }
         let speechStatus = await requestSpeechAuthorization()
         guard speechStatus == .authorized else {
@@ -181,6 +186,8 @@ struct BargeInHelper {
         guard await requestMicrophoneAuthorization() else {
             fail("MICROPHONE_PERMISSION_MISSING", "需要麦克风权限")
         }
+
+        if let pidPath, !FileManager.default.fileExists(atPath: pidPath) { return }
 
         let timeout = Double(argumentValue("--timeout", in: arguments) ?? "15") ?? 15
         let session = BargeInSession(timeout: max(1, timeout))

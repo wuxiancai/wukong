@@ -244,6 +244,7 @@ class HeadlessEngine:
         self._cloud_consent = False
         main.set_cloud_consent(False)
         self._confirmation_speech_stop: threading.Event | None = None
+        self._playback_stop: threading.Event | None = None
         self._quiet_gui_cancel = False
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token: str | None = None
@@ -419,6 +420,15 @@ class HeadlessEngine:
                 self._pending_text = text.strip()
                 self._pending_confirmation_source = "terminal"
             if command_type == "start_recording":
+                # 只有引擎确认正在播放时才进入交接，不信任客户端传入的标志。
+                stop_playback = self._playback_stop
+                payload = dict(command.payload, _after_playback=stop_playback is not None)
+                command = EngineCommand(command.command_type, command.request_id, payload)
+                if stop_playback is not None:
+                    self.commands.put(command)
+                    stop_playback.set()
+                    return True
+            if command_type == "start_recording":
                 try:
                     main.ensure_microphone_available()
                 except permissions.MicrophoneBusy as exc:
@@ -467,6 +477,8 @@ class HeadlessEngine:
                 self._session_state.pending_orchestration = None
                 emit_event("state", value="idle")
             stop = self._confirmation_speech_stop
+            if command_type == "abort":
+                stop = self._playback_stop or stop
             self.commands.put(command)
             if stop is not None and command_type in {"confirm_execution", "cancel_confirmation", "abort"}:
                 stop.set()
@@ -600,6 +612,9 @@ class HeadlessEngine:
 
         if command_type == "shutdown":
             self.running = False
+            stop = self._playback_stop
+            if stop is not None:
+                stop.set()
             return False
 
         emit_event(
@@ -727,12 +742,30 @@ class HeadlessEngine:
                     return output_path
                 continue
             if command.command_type == "start_recording":
-                try:
-                    main.ensure_microphone_available()
-                except permissions.MicrophoneBusy as exc:
-                    emit_event("microphone_busy", message=str(exc))
-                    emit_event("state", value="paused")
+                # 自有监听退出后，Core Audio 的设备状态可能稍晚刷新。
+                after_playback = command.payload.get("_after_playback") is True
+                deadline = time.monotonic() + (0.25 if after_playback else 0.0)
+                while True:
+                    try:
+                        main.ensure_microphone_available()
+                        available = True
+                        break
+                    except permissions.MicrophoneBusy as exc:
+                        if not self.running or time.monotonic() >= deadline:
+                            emit_event("microphone_busy", message=str(exc))
+                            emit_event("state", value="paused")
+                            available = False
+                            break
+                        time.sleep(0.05)
+                if not available:
                     continue
+                if after_playback:
+                    safety = self._read_runtime_safety()
+                    if safety is None or not safety.safe:
+                        self._pause_for_safety(
+                            safety.pause_reason if safety is not None else "state_check_failed"
+                        )
+                        continue
                 self._pending_confirmation_source = "voice"
                 break
             if command.command_type == "abort":
@@ -982,9 +1015,9 @@ class HeadlessEngine:
     def _speak_text(self, text: str, **kwargs: Any) -> None:
         if self._quiet_gui_cancel:
             return
-        stop = self._confirmation_speech_stop
-        if stop is not None:
-            kwargs["stop_requested"] = stop.is_set
+        stop = self._confirmation_speech_stop or threading.Event()
+        self._playback_stop = stop
+        kwargs["stop_requested"] = stop.is_set
         emit_event("state", value="speaking")
         interrupted = False
         try:
@@ -996,9 +1029,10 @@ class HeadlessEngine:
                     **kwargs,
                 ) is True
         finally:
+            self._playback_stop = None
             emit_event("state", value="idle")
 
-        if not interrupted or (stop is not None and stop.is_set()):
+        if not interrupted or stop.is_set():
             return
         session = self._session_state.pending_orchestration
         if (

@@ -103,6 +103,7 @@ class BargeInMonitor:
                 self.process = subprocess.Popen(
                     [
                         "/usr/bin/open",
+                        "-W",
                         "-b",
                         BARGE_IN_BUNDLE_ID,
                         "-n",
@@ -158,8 +159,8 @@ class BargeInMonitor:
         while time.monotonic() < deadline:
             try:
                 raw = self._pid_path.read_text(encoding="utf-8").strip()
-                if raw:
-                    self._helper_pid = int(raw)
+                if raw and (pid := int(raw)) > 1:
+                    self._helper_pid = pid
                     return
             except (OSError, ValueError):
                 pass
@@ -201,18 +202,36 @@ class BargeInMonitor:
         return detected is True
 
     def close(self) -> None:
-        if self._helper_pid is not None:
+        # 未到 ready 也可能已启动。先撤销启动凭据，再从已打开的文件取 PID，
+        # 避免晚到的 LaunchServices 子进程在原回合结束后仍开启监听。
+        if self._pid_path is not None:
             try:
-                os.kill(self._helper_pid, signal.SIGTERM)
-            except ProcessLookupError:
+                with self._pid_path.open(encoding="utf-8") as handle:
+                    self._pid_path.unlink(missing_ok=True)
+                    if (raw := handle.read().strip()) and (pid := int(raw)) > 1:
+                        self._helper_pid = pid
+            except (OSError, ValueError):
                 pass
+        pid = self._helper_pid
         process = self.process
         self.process = None
-        if process is not None and process.poll() is None:
-            process.terminate()
+        if pid is not None:
             try:
-                process.wait(timeout=2)
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        if process is not None and process.poll() is None:
+            # 打包模式的 open -W 要等自己启动的监听 App 退出，而非只等启动器退出。
+            if pid is None:
+                process.terminate()
+            try:
+                process.wait(timeout=0.8)
             except subprocess.TimeoutExpired:
+                if pid is not None:
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
                 process.kill()
                 process.wait(timeout=2)
         for path in (self._output_path, self._pid_path):

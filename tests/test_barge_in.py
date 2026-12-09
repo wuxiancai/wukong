@@ -94,6 +94,25 @@ class BargeInProtocolTest(unittest.TestCase):
             "MICROPHONE_PERMISSION_MISSING",
         )
 
+    def test_close_waits_for_launched_app_even_before_ready(self) -> None:
+        from unittest.mock import Mock
+        import signal
+
+        with tempfile.TemporaryDirectory() as directory:
+            monitor = BargeInMonitor()
+            monitor._pid_path = Path(directory) / "helper.pid"
+            monitor._pid_path.write_text("901\n", encoding="utf-8")
+            launcher = Mock()
+            launcher.poll.return_value = None
+            monitor.process = launcher
+            with patch("barge_in.os.kill") as kill:
+                monitor.close()
+
+            kill.assert_called_once_with(901, signal.SIGTERM)
+            launcher.wait.assert_called_once()
+            launcher.terminate.assert_not_called()
+            self.assertFalse((Path(directory) / "helper.pid").exists())
+
     def test_monitor_keeps_last_detected_message(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "events.jsonl"

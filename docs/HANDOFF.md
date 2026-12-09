@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 19:10:13（Asia/Shanghai）
+最后更新：2026-12-09 19:17:49（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前分支：codex/orb-preset-2-hud。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T165 序号切换真人复验通过；已选目标 no-op 上轮因“切换到Apple标签页”漏匹配而进入云端不可用回退，失败已归档。T223 停录死锁已通过负责人手动开/停语音复验；T224 已补齐该标题口令本地路由并通过自动验证和 App 重建验签。T225 已排除 Safari 网页内部标签组；T165 本轮真人复测已记录，下一批只验剩余场景；T174 仍待现场验证。保留未纳入本任务的冻结 PRD 与 reports/provider-privacy.md 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T227 完整回归通过，Python 637 项、1042 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 已从 T227 工作树重建、验签并重启到空闲。T174/T227 按等待清单合并复测按钮与停播。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
+- 最近完整回归：T216 完整回归通过，Python 641 项、1042 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已从 T216 工作树重建、验签并重启到空闲。T174 已完成；T216 快捷键交接与 T227 取消停播按等待清单。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
