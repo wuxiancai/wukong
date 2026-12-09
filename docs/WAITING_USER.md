@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 18:26:47（Asia/Shanghai）
+最后更新：2026-12-09 18:35:48（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -81,12 +81,12 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T165 / FR-APP-04 真实 App 标签页序号与标题
 
-已选标签不切换、按序号跳转、唯一标题跳转已完成本轮真人复测；证据只查 [TASKS.md](TASKS.md#t165)。仍待本人验证重复标题时提示歧义且不切换、无标签组时安全拒绝，以及其余未核实的跨 App 场景。同名场景可先按[临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)，不触碰日常标签。完整范围见 [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md)。
+已选标签不切换、按序号跳转、唯一标题跳转已完成本轮真人复测；证据只查 [TASKS.md](TASKS.md#t165)。同名拒绝也已验，不重复。仍待无标签组时安全拒绝及其余未核实的跨 App 场景。完整范围见 [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md)。
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 
-T173 已把“关闭其他标签页”接入单步 R2 确认，但尚未在真实浏览器中点击确认并观察标签关闭结果。
+真人已触发 R2；有效确认后执行失败，尚不能验收关闭结果。先由开发者定位失败，暂不要求重复真人确认。证据只查 [TASKS.md](TASKS.md#t174)。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T174 FR-APP-04 | 准备多标签 App 并现场验证 R2 关闭其他标签页，或接受当前仅自动回归 | [临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)、[T174-close-other-tabs.md](acceptance-prompts/T174-close-other-tabs.md)；实现见 `tab_control.py`、`main.py` 和 `tests/test_pipeline.py` |
+| T174 FR-APP-04 | 待修复后用临时测试窗口验 HUD 取消、超时和确认后仅保留当前标签 | [临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)、[T174-close-other-tabs.md](acceptance-prompts/T174-close-other-tabs.md)；实现见 `tab_control.py`、`main.py` 和 `tests/test_pipeline.py` |
