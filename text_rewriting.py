@@ -52,6 +52,7 @@ class TextRewriteOutcome:
     message: str
     snapshot: TextRewriteSnapshot | None = None
     last_insertion: TextInsertion | None = None
+    safety_block_reason: str | None = None
 
 
 class UnsupportedRewrite(ValueError):
@@ -170,6 +171,7 @@ def rewrite_text(
     transform: RewriteTransform,
     context_reader: ContextReader = read_text_context,
     replace: TextReplacer = replace_text_value,
+    after_transform: Callable[[], str | None] | None = None,
 ) -> TextRewriteOutcome:
     try:
         instruction = build_rewrite_instruction(match)
@@ -186,6 +188,11 @@ def rewrite_text(
 
     system, user = build_rewrite_prompts(instruction, target.text)
     transformed = transform(system, user)
+    # 云端等待期间会话可能变化，不再读取或写入原控件。
+    if after_transform is not None and (reason := after_transform()) is not None:
+        return TextRewriteOutcome(
+            False, "已停止文本改写，未写入原文", safety_block_reason=reason,
+        )
     validation_error = _validate_output(instruction, target.text, transformed)
     if validation_error is not None:
         return TextRewriteOutcome(False, validation_error)

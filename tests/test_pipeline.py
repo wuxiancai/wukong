@@ -5,6 +5,7 @@ import tempfile
 import unittest
 import wave
 from contextlib import redirect_stdout
+from functools import partial
 from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
@@ -20,7 +21,7 @@ from permissions import (
     ScreenText,
     TextSelectionContext,
 )
-from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot
+from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot, rewrite_text
 
 
 class PipelineTest(unittest.TestCase):
@@ -890,6 +891,43 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once_with(
             "云端问答未开启；请先在设置中允许云端问答，本地命令仍可使用"
         )
+
+    def test_text_rewrite_does_not_reread_or_write_after_session_becomes_unsafe(self) -> None:
+        for unsafe in (
+            RuntimeSafetyState(True, False),
+            RuntimeSafetyState(None, False),
+            RuntimeSafetyState(False, True),
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                self.text_context.reset_mock()
+                self.text_context.return_value = TextSelectionContext(
+                    role="AXTextArea", text="测试原文", selection_start=0,
+                    selection_length=4, context_token="fixture",
+                )
+                state = main.SessionState()
+                write = Mock()
+
+                def transform(system, user, **kwargs):
+                    self.runtime_safety.return_value = unsafe
+                    return "改写结果"
+
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="把选中的改正式些"),
+                    patch.object(main, "rewrite_text", new=partial(rewrite_text, replace=write)),
+                    patch.object(main, "chat_from_system_prompt", side_effect=transform) as cloud,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(state)
+
+                cloud.assert_called_once()
+                write.assert_not_called()
+                self.text_context.assert_called_once()
+                speak.assert_not_called()
+                self.assertIsNone(state.last_rewrite)
+                self.assertIn("已停止文本改写，未写入原文", output.getvalue())
 
     def test_voice_undo_restores_latest_text_rewrite_snapshot(self) -> None:
         snapshot = TextRewriteSnapshot(

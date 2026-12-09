@@ -1877,6 +1877,7 @@ def run_voice_turn(state: SessionState) -> bool:
                     usage_category="selected_text",
                 ),
                 context_reader=read_text_context,
+                after_transform=runtime_safety_block_reason,
             )
         except CloudConsentRequired as exc:
             respond(
@@ -1908,6 +1909,9 @@ def run_voice_turn(state: SessionState) -> bool:
             intent_match.risk,
             outcome.succeeded,
         )
+        if outcome.safety_block_reason is not None:
+            print(f"助手回复：{outcome.message}")
+            return True
         if audit_warning is not None:
             respond(
                 audit_warning,
