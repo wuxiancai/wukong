@@ -150,8 +150,13 @@ class NativeTextEditIntegrationTest(FixtureProcessMixin, unittest.TestCase):
             self.skipTest("隔离 helper 无既有辅助功能授权")
         original = read_text_context(pid=self.pid, runner=runner)
         self.assertEqual(original.selection_length, 0)
-        write_selected_text(" append", pid=self.pid, insertion_only=True, runner=runner)
+        inserted = write_selected_text(" append", pid=self.pid, insertion_only=True, runner=runner)
+        self.assertIs(inserted["verified"], True)
         self.assertEqual(read_text_context(pid=self.pid, runner=runner).text, original.text + " append")
+        # 再插入相同的字符串仍须证明是第二次插入，不能只验证其中存在该子串。
+        again = write_selected_text(" append", pid=self.pid, insertion_only=True, runner=runner)
+        self.assertIs(again["verified"], True)
+        self.assertEqual(read_text_context(pid=self.pid, runner=runner).text, original.text + " append append")
 
     def test_text_history_rejects_non_text_focus(self) -> None:
         invoke_menu("dasheng-ax-fixture/Focus Button", pid=self.pid)

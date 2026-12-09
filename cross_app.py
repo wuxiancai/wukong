@@ -13,7 +13,6 @@ from permissions import (
     activate_running_app,
     automation_message,
     read_current_window_text,
-    read_focused_value,
     read_selected_text,
     write_selected_text,
 )
@@ -183,8 +182,8 @@ class CrossAppActionExecutor:
 
         uncertain = "无法确认写入结果，已停止重试；请检查目标 App"
         try:
-            write_selected_text(content, pid=pid, insertion_only=True)
-            if content not in read_focused_value(pid=pid):
+            result = write_selected_text(content, pid=pid, insertion_only=True)
+            if result.get("verified") is not True:
                 return StepOutcome.failure(uncertain)
         except PermissionUnavailable as exc:
             if exc.code == "AX_TEXT_INSERTION_REQUIRED":

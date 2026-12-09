@@ -1959,7 +1959,6 @@ class PipelineTest(unittest.TestCase):
                     patch.object(main, "chat_from_system_prompt", return_value="测试用总结"),
                     patch("cross_app.activate_running_app", side_effect=activate) as activate_mock,
                     patch("cross_app.write_selected_text") as write,
-                    patch("cross_app.read_focused_value", return_value="测试用总结") as read_back,
                     patch.object(main, "speak_text") as speak,
                     redirect_stdout(io.StringIO()) as output,
                 ):
@@ -1971,7 +1970,6 @@ class PipelineTest(unittest.TestCase):
 
                 activate_mock.assert_called_once()
                 write.assert_not_called()
-                read_back.assert_not_called()
                 speak.assert_not_called()
                 self.assertIsNone(state.pending_orchestration)
                 self.assertIn("尚未写入目标 App", output.getvalue())

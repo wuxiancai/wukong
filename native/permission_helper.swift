@@ -1153,15 +1153,22 @@ func commandWriteSelected(_ arguments: [String], insertionOnly: Bool = false) th
         throw JSONError(code: "SECURE_FIELD", message: "不在安全输入框中写入文本")
     }
 
+    var expectedText: String?
     if insertionOnly {
         guard let selectedRange = rangeValue(element, kAXSelectedTextRangeAttribute as String),
-              selectedRange.location >= 0, selectedRange.length == 0
+              selectedRange.length == 0,
+              let before = attributeString(element, kAXValueAttribute as String),
+              stringSelection(text: before, range: selectedRange) != nil
         else {
             throw JSONError(
                 code: "AX_TEXT_INSERTION_REQUIRED",
                 message: "目标必须有可验证的光标且未选中文本"
             )
         }
+        expectedText = (before as NSString).replacingCharacters(
+            in: NSRange(location: selectedRange.location, length: 0),
+            with: text
+        )
     }
 
     let result = AXUIElementSetAttributeValue(
@@ -1172,7 +1179,12 @@ func commandWriteSelected(_ arguments: [String], insertionOnly: Bool = false) th
     guard result == .success else {
         throw JSONError(code: "AX_TEXT_WRITE_FAILED", message: "当前控件不允许写入选中文本")
     }
-    return ["ok": true, "pid": Int(pid), "characters": text.count]
+    var response: [String: Any] = ["ok": true, "pid": Int(pid), "characters": text.count]
+    if let expectedText {
+        // 比较同一控件插入后的完整文本，而非检查原来也可能存在的子串。
+        response["verified"] = attributeString(element, kAXValueAttribute as String) == expectedText
+    }
+    return response
 }
 
 func focusedTextContext(

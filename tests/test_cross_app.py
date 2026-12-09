@@ -90,11 +90,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
                 "cross_app.activate_running_app",
                 return_value={"ok": True, "pid": 321},
             ) as activate,
-            patch("cross_app.write_selected_text") as write,
-            patch(
-                "cross_app.read_focused_value",
-                return_value="已有内容\n需要搬运的文本",
-            ) as read_back,
+            patch("cross_app.write_selected_text", return_value={"verified": True}) as write,
         ):
             outcome = executor(step, {"source_text": "需要搬运的文本"})
 
@@ -102,9 +98,8 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         self.assertIn("未发送", outcome.message)
         activate.assert_called_once()
         write.assert_called_once_with("需要搬运的文本", pid=321, insertion_only=True)
-        read_back.assert_called_once_with(pid=321)
 
-    def test_deliver_readback_mismatch_fails_explicitly(self) -> None:
+    def test_existing_identical_text_does_not_count_as_a_new_write(self) -> None:
         executor = CrossAppActionExecutor(
             lambda system, user: "不应调用 LLM",
             app_resolver=lambda app: AppResolution(
@@ -125,8 +120,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
                 "cross_app.activate_running_app",
                 return_value={"ok": True, "pid": 321},
             ),
-            patch("cross_app.write_selected_text"),
-            patch("cross_app.read_focused_value", return_value="没有内容"),
+            patch("cross_app.write_selected_text", return_value={"verified": False}),
         ):
             outcome = executor(step, {"source_text": "需要搬运的文本"})
 
@@ -147,16 +141,15 @@ class CrossAppActionExecutorTest(unittest.TestCase):
             TaskStep(2, "cross_app.deliver", {"destination": "备忘录"}, "写入备忘录", "R2"),
         ))
 
-        for failure in ("mismatch", "read_error", "write_error"):
+        for failure in ("mismatch", "missing_verification", "write_error"):
             with self.subTest(failure=failure):
                 with (
                     patch("cross_app.activate_running_app", return_value={"pid": 321}),
-                    patch("cross_app.write_selected_text", side_effect=(
-                        RuntimeError("写后回执中断") if failure == "write_error" else None
-                    )) as write,
-                    patch("cross_app.read_focused_value", return_value="未读到结果", side_effect=(
-                        OSError("回读失败") if failure == "read_error" else None
-                    )),
+                    patch(
+                        "cross_app.write_selected_text",
+                        return_value={} if failure == "missing_verification" else {"verified": False},
+                        side_effect=RuntimeError("写后回执中断") if failure == "write_error" else None,
+                    ) as write,
                 ):
                     report = execute_plan(plan, executor)
 

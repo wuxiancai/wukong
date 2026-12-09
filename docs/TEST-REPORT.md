@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-10 01:21:47（Asia/Shanghai）
+最后更新：2026-12-10 01:22:55（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,7 +8,7 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-10 01:21:47（Asia/Shanghai）。
+- 最近完整回归：`make test`，2026-12-10 01:22:55（Asia/Shanghai）。
 - 结果：Python 730 项测试通过，1093 个子用例通过；Swift Package 58 项测试通过。
 - 原生权限 helper：当前决定性锁态回归使用隔离编译的严格 helper；下面的 App 与自用 ZIP 仍是既有验签构建，未替换。
 - 本机构建：`.build/macos-app/DaSheng.app` 是既有验签构建（不含终版分支最新源代码），当时 `scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `8c9c2eeedfedc5c0d2f46751eeb3032364f50b25a05f41935767f13bf186f962`；helper SHA-256 `f19e3b99a2c6f2939256619d98086c976e9551bad97c34b5c1125328ea12ddcb`。
