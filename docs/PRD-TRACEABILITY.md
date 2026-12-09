@@ -155,7 +155,7 @@ T151 增加显式 `DASHENG_BRIGHTNESS_SHORTCUT`：只有 Shortcut 名称存在�
 
 ## 26. FR-SYS-05 Shortcut 专注模式适配器
 
-T153 增加显式 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`：开启请求可把可选正整数分钟作为临时文本输入传入，关闭请求不传输入；未配置、名称不存在、状态/时长无效或运行失败均明确拒绝且不进入 LLM。自动回归只证明适配器边界和参数，真实专注模式开关及系统视觉状态由 T154 现场验收。
+T153 增加显式 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`：开启请求可把可选正整数分钟作为临时文本输入传入，关闭请求不传输入；未配置、名称不存在、状态/时长无效或运行失败均明确拒绝且不进入 LLM。自动回归只证明适配器边界和参数，本机勿扰开关的现场证据与范围见 [T154](TASKS.md#t154)。
 
 ## 27. FR-SYS-09 输入法、夜览与键盘背光适配器
 

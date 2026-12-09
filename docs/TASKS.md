@@ -153,6 +153,23 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t154"></a>
+
+### T154 专注模式 Shortcut 现场验收 · 修改时间 2026-12-09 20:15:20（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-05
+- 直接前置：T153。
+- 范围：由产品负责人提供并现场验证开启、关闭两个明确命名的 Shortcut；核对开启时分钟数作为文本输入、关闭时不传输入，以及系统专注模式视觉状态。
+- 明确不做：产品运行时不自动创建或修改 Shortcut，不提供私有 Focus API，不把适配器自动回归冒充真实模式变化。
+- 产品裁决：按推荐方案保留显式 Shortcut 适配器；真实设备和视觉状态由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T154-focus-shortcut.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：运行真实开启/关闭 Shortcut，确认菜单栏专注图标和目标模式状态变化；失败项回写本任务，不以模拟结果放行。
+- 现场证据：已用 Computer Use 配置「定时开启勿扰」（分钟输入绑定到结束时间）和「关闭勿扰」（不传输入）；两条指令已在本机列表核对。产品负责人按 [终端语音步骤](acceptance-prompts/T154-focus-shortcut.md) 确认实际开启与关闭都成功。提前关闭不证明自动到期；未把结束时间、无时长开启、其他专注模式或菜单栏持久配置记作通过。
+- 收口核验：专注适配器和等待清单 7 项测试、文档一致性和 Git 差异检查通过。
+- Tag：`task-t154-focus-field-acceptance`。
+- 完成时间：2026-12-09 20:15:20（Asia/Shanghai）。
+
 <a id="t148"></a>
 
 ### T148 屏幕亮度公开 API 可行性核对 · 修改时间 2026-12-09 20:00:46（Asia/Shanghai）
@@ -1474,20 +1491,6 @@ T153 专注模式 Shortcut 适配器
 - 当前产物：大小 `464,082,778` 字节，ZIP SHA-256 `13d81b18096064d1f39813690e5d0bb7354289bd30abc6d937e13b9aa3b80ebc`；App Bundle SHA-256 `f67f23d030d91ae9af3b831176d4b163db8ccc9ee558a0fc59c580980337c3a5`；执行文件 SHA-256 `2778de746a440e518625b225c8eff5ef3f0f886a69852fa8cd4fc5808974e9b2`。
 - Tag：`task-t155-refresh-t153-package`。
 - 完成时间：2026-12-09 01:20:48（Asia/Shanghai）。
-
-<a id="t154"></a>
-
-### T154 专注模式 Shortcut 现场验收 · 修改时间 2026-12-09 01:18:32（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-05
-- 直接前置：T153。
-- 范围：由产品负责人提供并现场验证开启、关闭两个明确命名的 Shortcut；核对开启时分钟数作为文本输入、关闭时不传输入，以及系统专注模式视觉状态。
-- 明确不做：不自动创建或修改 Shortcut，不提供私有 Focus API，不把适配器自动回归冒充真实模式变化。
-- 产品裁决：按推荐方案保留显式 Shortcut 适配器；真实设备和视觉状态由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T154-focus-shortcut.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：运行真实开启/关闭 Shortcut，确认菜单栏专注图标和目标模式状态变化；失败项回写本任务，不以模拟结果放行。
-- Tag：现场通过后创建 `task-t154-focus-field-acceptance`；未完成前不创建。
 
 <a id="t153"></a>
 

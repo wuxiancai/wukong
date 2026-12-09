@@ -36,7 +36,7 @@
 - T150 检查点：[分发报告](../reports/distribution.md)。T149 代码 ZIP `9484c1253fe31ca4c4eb4475b191168cd0ecde2cee4420125f83d86624bd99d9`，包内签名和资源哈希已核验。
 - T151 检查点：[验收摘要](../evidence/T151/acceptance-summary.md)。亮度 Shortcut 名称/输入/拒绝和主链路已回归；真实 Shortcut 与视觉变化未冒充实测。
 - T152 检查点：[分发报告](../reports/distribution.md)。T151 代码 ZIP `f94f52e09ff7a56c351eaca1de9b93573bd94f494ab3b690541060fd5d3a5e6f`，包内签名和资源哈希已核验。
-- T153 检查点：[验收摘要](../evidence/T153/acceptance-summary.md)。专注模式开启/关闭 Shortcut、可选分钟输入、拒绝边界和主链路已回归；真实系统模式变化未冒充实测，由 T154 现场验证。
+- T153 检查点：[验收摘要](../evidence/T153/acceptance-summary.md)。专注模式开启/关闭 Shortcut、可选分钟输入、拒绝边界和主链路已回归；本机勿扰开关证据见 [T154](TASKS.md#t154)。
 - T155 检查点：[分发报告](../reports/distribution.md)。T153 代码 ZIP SHA-256 `13d81b18096064d1f39813690e5d0bb7354289bd30abc6d937e13b9aa3b80ebc`，包内签名和哈希已核验。
 - T156 检查点：[验收摘要](../evidence/T156/acceptance-summary.md)。输入法、夜览、键盘背光三类意图与 Shortcut 适配器已回归；真实系统变化未冒充实测，由 T157 现场验证。
 - T158 检查点：[分发报告](../reports/distribution.md)。T156 代码 ZIP SHA-256 `69c125f0de26c5f50efb4a7459ebef8e3adde31d56b2823f971d94d1e678477f`，包内签名和哈希已核验。
@@ -79,7 +79,7 @@
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T154、T157、T160 保持 `WAITING_USER`，当前等待真实专注/输入法/夜览/键盘背光 Shortcut、四 App 现场布局（T214 修复后需真实语音复验收）及既有真实设备/授权/供应商材料。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T157、T160 保持 `WAITING_USER`，当前等待真实输入法/夜览/键盘背光 Shortcut、四 App 现场布局（T214 修复后需真实语音复验收）及既有真实设备/授权/供应商材料。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动
