@@ -131,6 +131,7 @@ T232 修复四宫格口令的顿号停顿
 T233 四宫格自动打开口令中未运行的 App
 T234 修复布局上下颠倒及窗口超格误报
 T235 修复 App 名在四角口令中被多步编排丢弃
+T236 四角口令补真实 ASR 名称变体
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -161,23 +162,22 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
-<a id="t235"></a>
+<a id="t236"></a>
 
-### T235 修复 App 名在四角口令中被多步编排丢弃 · 修改时间 2026-12-09 21:21:18（Asia/Shanghai）
+### T236 四角口令补真实 ASR 名称变体 · 修改时间 2026-12-09 21:27:50（Asia/Shanghai）
 
 - 状态：PASSED
-- PRD 需求：FR-APP-03、FR-AGENT-01。
-- 直接前置：T234、T160 真人反馈。
-- 根因：通用多步编排把 ASR 在 App 名后插入的顿号当成步骤分隔，忽略单独的 App 名，产生四条只操作前台窗的 `window.tile`，故逐步成功不代表四窗布局成功。
-- 修复：将完整的点名四角口令交给同一条四宫格布局；按角而非说话顺序绑定 App。缺角、重复角或重复 App 提示窗口布局参数无效，不执行前台移动。仍遵守原有窗口尺寸、读回、失败停止与按需打开规则。
-- 验证：原始转写和乱序口令、缺角及重复对象先红后绿；语音管线回归确认尺寸拒绝不报「4/4」。216 项定向、865 子用例通过；`make test` 通过 Python 659 项、1062 个子用例及 Swift 45 项；App 重建验签通过。未代用户移动个人窗口，T160 仍待真人视觉验收。
-- 如何验证：`.venv/bin/python -m pytest -q tests/test_intent_matcher.py tests/test_pipeline.py -k 'named_corner_assignments or asr_named_grid'` 应通过；真机步骤见 [四宫格语音验收](acceptance-prompts/T160-four-app-grid.md)。
-- Tag：`task-t235-preserve-named-grid-targets`。
-- 完成时间：2026-12-09 21:21:18（Asia/Shanghai）。
+- PRD 需求：FR-APP-03。
+- 直接前置：T235、T160 复测日志。
+- 修复：仅「App 放某角」布局词槽接受 `Sufferly`／「苹果浏览器」为 Safari、「放达」为访达；不把含糊的「文本」自动解释成文本编辑，不改变明确的「音乐」，不扩大其他命令的别名。
+- 验证：实际转写回归先红后绿；离线合成「终端放左上角，文本编辑放右上角，苹果浏览器放左下角，访达放右下角」经本地 Whisper small 原样识别，四个 App 路径唯一。完整 `make test` 通过 Python 660 项、1065 子用例、Swift 45 项；App 重建并通过验签。未启动麦克风、未移动真实桌面窗口；T160 仍待验。
+- 如何验证：`.venv/bin/python -m pytest -q tests/test_intent_matcher.py -k named_grid_repairs` 应通过；真人见 [四宫格语音验收](acceptance-prompts/T160-four-app-grid.md)。
+- Tag：`task-t236-local-grid-app-name-variants`。
+- 完成时间：2026-12-09 21:27:50（Asia/Shanghai）。
 
 <a id="t160"></a>
 
-### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 21:21:18（Asia/Shanghai）
+### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 21:27:50（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - PRD 需求：FR-APP-03、FR-AGENT-01。
@@ -191,8 +191,23 @@ T153 专注模式 Shortcut 适配器
 - 本轮现场：用户报告「Terminal 已放到左上格；Music 当前未运行，请先打开」。已命中本地直接布局；这是部分完成，不算四窗通过。按其要求由 T233 加上自动打开，待真人重验。
 - 本轮真实桌面：T233 后口令命中，应用自动打开与回复已到执行层，但四格未对齐。只读测得主屏可用 1625×1020 点，终端和音乐 y=540（错在下排），备忘录 y=30（错在上排）；音乐 980×600 点、备忘录 868×510 点均超过当时单格宽度。Finder 只读时的窗口也非左下目标。T234 修正 AX 坐标及虚假成功，整组不得记通过。
 - 本轮现场：App 名后带 ASR 顿号的口令被误拆成四个只操作前台窗口的步骤，现场摆放与「4/4」回报不符。T235 已用该原始转写修正并回归；此次不得算通过。
+- 再次复测：21:22:44–21:23:47 四次均命中四宫格并记录失败。前三次依次出现 Sufferly、文本、放达，皆在整组解析时遇到不存在的目标；末次四个目标身份正确，随后实测音乐窗口仍为 980×600 点，单格约 812×510 点，访达未到目标格。T236 收窄修正有证据的名称变体，真人仍待验。
 - 最新封存记录（历史）：结果=blocked；结束时间=2026-12-09T10:56:41+08:00；证据：[record.json](../evidence/T160/20261209-103958/record.json)。
 - Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
+
+<a id="t235"></a>
+
+### T235 修复 App 名在四角口令中被多步编排丢弃 · 修改时间 2026-12-09 21:21:18（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-AGENT-01。
+- 直接前置：T234、T160 真人反馈。
+- 根因：通用多步编排把 ASR 在 App 名后插入的顿号当成步骤分隔，忽略单独的 App 名，产生四条只操作前台窗的 `window.tile`，故逐步成功不代表四窗布局成功。
+- 修复：将完整的点名四角口令交给同一条四宫格布局；按角而非说话顺序绑定 App。缺角、重复角或重复 App 提示窗口布局参数无效，不执行前台移动。仍遵守原有窗口尺寸、读回、失败停止与按需打开规则。
+- 验证：原始转写和乱序口令、缺角及重复对象先红后绿；语音管线回归确认尺寸拒绝不报「4/4」。216 项定向、865 子用例通过；`make test` 通过 Python 659 项、1062 个子用例及 Swift 45 项；App 重建验签通过。未代用户移动个人窗口，T160 仍待真人视觉验收。
+- 如何验证：`.venv/bin/python -m pytest -q tests/test_intent_matcher.py tests/test_pipeline.py -k 'named_corner_assignments or asr_named_grid'` 应通过；真机步骤见 [四宫格语音验收](acceptance-prompts/T160-four-app-grid.md)。
+- Tag：`task-t235-preserve-named-grid-targets`。
+- 完成时间：2026-12-09 21:21:18（Asia/Shanghai）。
 
 <a id="t234"></a>
 

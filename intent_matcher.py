@@ -720,6 +720,16 @@ _NAMED_CORNER_GRID = (
     rf"^{_NAMED_CORNER_CLAUSE}(?:[,、]{_NAMED_CORNER_CLAUSE}){{2,3}}$"
 )
 _NAMED_CORNER_RE = re.compile(_NAMED_CORNER_CLAUSE)
+# 仅四角口令使用已观察到的误写，不给其他动作新增模糊别名。
+_NAMED_CORNER_APP_NAMES = {
+    "sufferly": "Safari",
+    "苹果浏览器": "Safari",
+    "放达": "Finder",
+}
+
+
+def _named_corner_app(app: str) -> str:
+    return _NAMED_CORNER_APP_NAMES.get(app) or _layout_app(app)
 
 
 def _named_corner_layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
@@ -727,7 +737,7 @@ def _named_corner_layout_slots(slots: dict[str, object], raw: str) -> dict[str, 
     if normalized.startswith(("打开", "启动")):
         return slots
     corners = {
-        _window_position(corner): _layout_app(app)
+        _window_position(corner): _named_corner_app(app)
         for app, corner in _NAMED_CORNER_RE.findall(normalized)
     }
     order = ("tl", "tr", "bl", "br")

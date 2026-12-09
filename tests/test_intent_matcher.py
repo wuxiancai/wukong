@@ -340,6 +340,25 @@ class IntentMatcherTest(unittest.TestCase):
                 self.assertEqual(match.slots.get("layout"), "grid_2x2")
                 self.assertEqual(match.slots.get("apps"), ["Terminal", "Music", "Notes", "Finder"])
 
+    def test_named_grid_repairs_observed_names_but_does_not_guess_other_targets(self) -> None:
+        for name, corner_app, textedit in (
+            ("Sufferly", "访达", "TextEdit"),
+            ("苹果浏览器", "放达", "TextEdit"),
+            ("音乐", "访达", "文本"),
+        ):
+            with self.subTest(name=name, corner_app=corner_app):
+                spoken_editor = "文本编辑" if textedit == "TextEdit" else "文本"
+                match = intent_matcher.match_intent(
+                    f"终端放左上角、{corner_app}、放右下角、{spoken_editor}放右上角、{name}放左下角"
+                )
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "window.layout_multi")
+                target = "Music" if name == "音乐" else "Safari"
+                self.assertEqual(match.slots.get("apps"), ["Terminal", textedit, target, "Finder"])
+        self.assertNotIn("sufferly", intent_matcher.INTENT_APP_ALIASES)
+        self.assertNotIn("放达", intent_matcher.INTENT_APP_ALIASES)
+
     def test_invalid_named_corner_assignments_do_not_become_anonymous_steps(self) -> None:
         raw = "终端、放左上角、备忘录、放左下角、音乐、放右上角、访达、放右下角"
         for invalid in (
