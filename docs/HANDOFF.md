@@ -1,10 +1,10 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 19:25:18（Asia/Shanghai）
+最后更新：2026-12-09 22:05:12（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：codex/orb-preset-2-hud。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试。四宫格验收证据见任务台账，不因本机测试开启云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T223 停录死锁已通过负责人手动开/停语音复验；T224 已补齐该标题口令本地路由并通过自动验证和 App 重建验签。T225 已排除 Safari 网页内部标签组；浏览器标签现场验收与确认记录查任务台账，不复跑。保留未纳入本任务的冻结 PRD 与 reports/provider-privacy.md 既有改动。
+- 当前分支：`codex/feat-next-cycle`，终版开发。自用版已结案，当前从 [T92](TASKS.md#t92) 恢复；候选与复现入口见 [锁屏信号核对](../reports/t92-lock-boundary-review.md)。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。键盘背光永久排除；输入法和夜览证据见 T157。
 - `.build/macos-app/DaSheng.app` 已按最新本机代码重建并验签。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 已包含四宫格修复，校验值见 [分发报告](../reports/distribution.md)。
