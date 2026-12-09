@@ -898,6 +898,17 @@ def classify_text(text: str) -> dict[str, object]:
     }
 
 
+def unsupported_plan_reason(plan: TaskPlan, executor: StepExecutor) -> str | None:
+    check = getattr(executor, "unsupported_reason", None)
+    if not callable(check):
+        return None
+    for step in plan.steps:
+        reason = check(step)
+        if isinstance(reason, str) and reason:
+            return f"第 {step.index} 步「{step.description}」：{reason}。计划未执行"
+    return None
+
+
 def preview_plan_text(text: str) -> dict[str, object]:
     """仅用现有识别规则与计划生成器查看结构化候选。"""
     empty: dict[str, object] = {"executed": False, "steps": []}
@@ -915,7 +926,13 @@ def preview_plan_text(text: str) -> dict[str, object]:
     if builder is None:
         return {**empty, "status": "not_a_plan"}
     try:
-        return describe_plan_preview(builder(match))
+        plan = builder(match)
+        preview = describe_plan_preview(plan)
+        if match.intent == "agent.multi_action":
+            reason = unsupported_plan_reason(plan, ExistingActionExecutor())
+            if reason:
+                return {**empty, "status": "invalid_plan", "reason": reason}
+        return preview
     except ValueError as exc:
         return {**empty, "status": "invalid_plan", "reason": str(exc)}
 
@@ -2089,7 +2106,12 @@ def run_voice_turn(state: SessionState) -> bool:
                 speaking_label="正在朗读任务计划错误...",
             )
             return True
-        progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
+        executor = ExistingActionExecutor()
+        unsupported = unsupported_plan_reason(plan, executor)
+        if unsupported:
+            respond(unsupported, state, speaking_label="正在朗读任务计划错误...")
+            return True
+        progress = start_plan_session(plan, runtime_guarded_executor(executor))
         present_orchestration(progress, state, label="命中多步编排")
         return not _lock_was_attempted(progress)
 

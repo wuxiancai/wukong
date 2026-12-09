@@ -85,3 +85,11 @@ def test_preview_does_not_silently_drop_unrecognized_plan_clause(monkeypatch, ca
     assert result["steps"] == []
     clear = preview(monkeypatch, capsys, "静音，现在几点")
     assert [step["intent"] for step in clear["steps"]] == ["sys.volume.mute", "sys.status.query"]
+
+
+def test_preview_refuses_steps_missing_from_active_executor(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "静音，退出备忘录")
+    assert result["status"] == "invalid_plan"
+    assert "第 2 步" in result["reason"]
+    assert "尚未接入" in result["reason"]
+    assert result["steps"] == []

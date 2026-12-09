@@ -123,17 +123,22 @@ class ExistingActionExecutor:
         if handlers:
             self._handlers.update(handlers)
 
+    def unsupported_reason(self, step: TaskStep) -> str | None:
+        if step.intent == "sys.network.wifi":
+            return WIFI_CONTROL_DISABLED_MESSAGE
+        if step.intent not in self._handlers:
+            return "该动作尚未接入执行"
+        return None
+
     def __call__(
         self,
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
-        if step.intent == "sys.network.wifi":
-            return StepOutcome.failure(WIFI_CONTROL_DISABLED_MESSAGE)
-        handler = self._handlers.get(step.intent)
-        if handler is None:
-            return StepOutcome.failure(f"步骤类型 {step.intent} 尚未接入执行")
-        return handler(step, shared)
+        reason = self.unsupported_reason(step)
+        if reason:
+            return StepOutcome.failure(reason)
+        return self._handlers[step.intent](step, shared)
 
     def _volume(
         self,

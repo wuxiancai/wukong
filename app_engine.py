@@ -1341,6 +1341,10 @@ class EventingExecutor:
         self.audit_context = audit_context
         self.before_action = before_action
 
+    def unsupported_reason(self, step: Any) -> str | None:
+        check = getattr(self.inner, "unsupported_reason", None)
+        return check(step) if callable(check) else None
+
     def _audit(self, step: Any, *, event: str, status: str, result: str = "") -> None:
         if step.risk not in {"R2", "R3"}:
             return

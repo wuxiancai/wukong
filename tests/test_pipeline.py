@@ -1643,6 +1643,30 @@ class PipelineTest(unittest.TestCase):
         cloud.assert_not_called()
         self.assertIn("第 2 段无法识别", output.getvalue())
 
+    def test_unimplemented_plan_step_prevents_earlier_supported_action(self) -> None:
+        from app_engine import EventingExecutor
+        from orchestration_actions import ExistingActionExecutor
+
+        for executor in (ExistingActionExecutor(), EventingExecutor(ExistingActionExecutor())):
+            with (
+                self.subTest(executor=type(executor).__name__),
+                patch.object(main, "record_audio", return_value=Path("unused.wav")),
+                patch.object(main, "transcribe_audio", return_value="静音，退出备忘录"),
+                patch.object(main, "speak_text"),
+                patch.object(main, "ExistingActionExecutor", return_value=executor),
+                patch("orchestration_actions.read_output_audio_state", return_value=(45, False)) as system,
+                patch("orchestration_actions.handle_volume_command", return_value="已静音"),
+                patch.object(main, "chat_completion") as cloud,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                state = main.SessionState()
+                main.run_voice_turn(state)
+                system.assert_not_called()
+                self.assertIsNone(state.pending_orchestration)
+                cloud.assert_not_called()
+                self.assertIn("第 2 步", output.getvalue())
+                self.assertIn("尚未接入", output.getvalue())
+
     def test_s1_stops_at_unverified_system_step_without_running_later_actions(self) -> None:
         from orchestration_actions import ExistingActionExecutor
 
