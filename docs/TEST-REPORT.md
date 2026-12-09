@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 21:27:50（Asia/Shanghai）
+最后更新：2026-12-09 21:36:35（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,10 +8,10 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 21:27:50（Asia/Shanghai）。
-- 结果：Python 660 项测试通过，1065 个子用例通过；Swift Package 45 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 21:36:35（Asia/Shanghai）。
+- 结果：Python 662 项测试通过，1065 个子用例通过；Swift Package 45 项测试通过。
 - 原生权限 helper：`make build-permissions` 通过，包含 T221 默认浏览器激活命令；当前 App 包内 helper 已通过构建及严格验签。
-- 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `c5b13c72e21fad5c013bb164a1e29c217e814ff75d2e6fb42e41ad1eec1c7229`；helper SHA-256 `f80f69121ea42b6ef13172f2a240e6555eb1d7edec620eb73482aa65afcea597`。
+- 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `bcf7cff0c01e9b4e7e36823b3218f0740981ad56168f24534b9bb3291ab8f54f`；helper SHA-256 `836276a23a7ba001817498a8f47f336bca9e84b4c723d8ad9637f83974e729ea`。
 - 音频后端：`sounddevice==0.5.6` 使用官方 PortAudio commit `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`。`make portaudio-fixed` 会重复构建/安装固定库到存在的项目与 App 构建虚拟环境；`make test` 自动执行该步骤。运行版本应显示 `PortAudio V19.7.0-devel, revision 1240f06`。最终 App 内库架构为 arm64，包内 SHA-256 `969bcc123fd5c303836bd4a12f64655c9ec1b9b990bf33665efc60d9feef5026`。
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip`，大小 `464,168,057` 字节，SHA-256 `f0e17c6fa5a06bab0d0e7fcfbd4bfd20227221e1ccc79ac3c681288574df266e`；是 T231 已校验的自用包，不含本轮布局修复，不能当作新修复交付。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
@@ -36,7 +36,7 @@ make test
 预期：
 
 ```text
-660 passed, 1065 subtests passed
+662 passed, 1065 subtests passed
 ```
 
 Swift 完整回归应同时显示 `45 tests`、`0 failures`。`make test` 先调用固定 PortAudio 构建/版本安装脚本。

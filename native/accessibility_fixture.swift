@@ -85,6 +85,18 @@ final class FixtureDecoyTabGroupView: NSView {
     override func accessibilityChildren() -> [Any]? { [child] }
 }
 
+// 模拟窗口接受移动，但把窗口上边缘留在可用区顶部下方。
+final class FixtureTopInsetWindow: NSWindow {
+    override func setAccessibilityFrame(_ frame: NSRect) {
+        var adjusted = frame
+        let inset: CGFloat = CommandLine.arguments.contains("--large-grid-inset") ? 72 : 22
+        if let screen, adjusted.maxY > screen.visibleFrame.maxY - inset {
+            adjusted.origin.y = screen.visibleFrame.maxY - inset - adjusted.height
+        }
+        super.setAccessibilityFrame(adjusted)
+    }
+}
+
 final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
     private let pidFile: String
     private let eventFile: String
@@ -117,7 +129,9 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = NSWindow(
+        let windowClass: NSWindow.Type = CommandLine.arguments.contains("--top-inset-grid-window")
+            ? FixtureTopInsetWindow.self : NSWindow.self
+        let window = windowClass.init(
             contentRect: NSRect(x: 180, y: 180, width: 520, height: 240),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,

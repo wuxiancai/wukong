@@ -1484,14 +1484,36 @@ func arrangeVerifiedGridWindow(_ window: AXUIElement, from original: CGRect, to 
     } catch {
         throw JSONError(code: "AX_WRITE_FAILED", message: "无法移动窗口" + restore())
     }
-    // 终端按字符网格取整，允许格内留下少量空隙，但不允许偏离起点或越过右、下边界。
-    guard let placed = readFrame(), abs(placed.minX - target.minX) <= tolerance,
-          abs(placed.minY - target.minY) <= tolerance,
-          placed.width > 0, placed.height > 0,
-          placed.maxX <= target.maxX + tolerance, placed.maxY <= target.maxY + tolerance
-    else {
-        throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "窗口实际位置不在指定格内" + restore())
+    // 允许格内有空隙，但仍检查四条边，不能把跨格或明显偏位的窗口算成功。
+    func fits(_ frame: CGRect, topInset: CGFloat = 0) -> Bool {
+        abs(frame.minX - target.minX) <= tolerance
+            && frame.minY >= target.minY - tolerance
+            && frame.minY <= target.minY + topInset + tolerance
+            && frame.width > 0 && frame.height > 0
+            && frame.maxX <= target.maxX + tolerance && frame.maxY <= target.maxY + tolerance
     }
+    if let placed = readFrame() {
+        if fits(placed) { return }
+        let inset = placed.minY - target.minY
+        let allowedInset = min(44, target.height / 8)
+        // 某些窗口会在顶部留出标题栏高度。只按实际读回的垂直留白缩一次，
+        // 然后仍以目标格边界复核，不放宽对越界、水平错位或大幅偏移的判断。
+        if inset > tolerance && inset <= allowedInset,
+           abs(placed.minX - target.minX) <= tolerance, placed.maxX <= target.maxX + tolerance {
+            if fits(placed, topInset: allowedInset) { return }
+            let usableHeight = floor(target.height - inset)
+            if usableHeight >= 100 {
+                do {
+                    try setSize(window, sizeKey, CGSize(width: placed.width, height: usableHeight))
+                    try setPoint(window, positionKey, target.origin)
+                    if let adjusted = readFrame(), fits(adjusted, topInset: allowedInset) { return }
+                } catch {
+                    // 进入统一恢复分支；恢复也必须以读回为准。
+                }
+            }
+        }
+    }
+    throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "窗口实际位置不在指定格内" + restore())
 }
 
 func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {

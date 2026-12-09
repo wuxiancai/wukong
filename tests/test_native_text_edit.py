@@ -221,6 +221,32 @@ class NativeGridMinimumSizeIntegrationTest(FixtureProcessMixin, unittest.TestCas
         for key in ("x", "y", "width", "height"):
             self.assertEqual(after[key], before[key])
 
+    def test_top_inset_window_stays_inside_its_grid_cell(self) -> None:
+        runner = NativePermissionRunner()
+        if not FIXTURE.is_file() or runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("AX fixture 或已有辅助权限不可用")
+        self.launch_fixture("--top-inset-grid-window")
+
+        result = runner.run(["ax-arrange-window", "--position", "tr", "--pid", str(self.pid)])
+        target = result["target"]
+        window = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        self.assertEqual(window["x"], target["x"])
+        self.assertEqual(window["y"], target["y"] + 22)
+        self.assertGreaterEqual(window["height"], target["height"] * 0.8)
+        self.assertLessEqual(window["y"] + window["height"], target["y"] + target["height"] + 2)
+
+    def test_large_top_inset_is_rejected_and_original_frame_is_restored(self) -> None:
+        runner = NativePermissionRunner()
+        if not FIXTURE.is_file() or runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("AX fixture 或已有辅助权限不可用")
+        self.launch_fixture("--top-inset-grid-window", "--large-grid-inset")
+        before = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        with self.assertRaises(PermissionUnavailable) as caught:
+            runner.run(["ax-arrange-window", "--position", "tr", "--pid", str(self.pid)])
+        self.assertEqual(caught.exception.code, "AX_WINDOW_FRAME_UNVERIFIED")
+        after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        self.assertEqual(after, before)
+
 
 if __name__ == "__main__":
     unittest.main()
