@@ -45,11 +45,11 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 
 ## T154 / FR-SYS-05 专注模式 Shortcut 现场验收
 
-T153 已实现开启和关闭两个显式 Shortcut 适配器，自动回归只证明配置、名称、输入和主链路由正确，不能证明系统真的进入或退出专注模式。需要你提供两个明确命名的 Shortcut，并现场核对模式视觉变化；不提供、记录或提交任何账号密钥。
+T153 已实现开启和关闭两个显式 Shortcut 适配器，自动回归只证明配置、名称、输入和主链路由正确，不能证明系统真的进入或退出专注模式。已准备「定时开启勿扰」和「关闭勿扰」，待本人按步骤验证模式变化；不提供、记录或提交任何账号密钥。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T154 FR-SYS-05 | 提供并现场验证专注模式开启/关闭 Shortcut，或接受继续仅识别 | [T154-focus-shortcut.md](acceptance-prompts/T154-focus-shortcut.md)；适配器代码见 `fastpath.py` 和 `tests/test_focus_shortcut.py` |
+| T154 FR-SYS-05 | 验证勿扰定时开启与关闭的真实状态 | [T154-focus-shortcut.md](acceptance-prompts/T154-focus-shortcut.md)；适配器代码见 `fastpath.py` 和 `tests/test_focus_shortcut.py` |
 
 ## T157 / FR-SYS-09 输入法、夜览与键盘背光现场验收
 
