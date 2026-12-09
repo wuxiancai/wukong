@@ -401,13 +401,6 @@ func restorableWindow(pid: pid_t) throws -> AXUIElement {
     return candidates[0]
 }
 
-func firstWindow(pid: pid_t) throws -> AXUIElement {
-    guard let window = windows(pid: pid).first else {
-        throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
-    }
-    return window
-}
-
 func windowDescription(_ window: AXUIElement, index: Int) -> [String: Any] {
     let point = pointValue(window, kAXPositionAttribute as String) ?? .zero
     let size = sizeValue(window, kAXSizeAttribute as String) ?? .zero
@@ -1822,7 +1815,15 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
         guard result == .success else {
             throw JSONError(code: "AX_FULLSCREEN_UNSUPPORTED", message: "当前窗口不支持全屏")
         }
-        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+        let deadline = Date().addingTimeInterval(1.2)
+        repeat {
+            let actual = windowDescription(window, index: 0)
+            if actual["fullscreen"] as? Bool == true {
+                return ["ok": true, "pid": Int(pid), "window": actual]
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.025))
+        } while Date() < deadline
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "未能确认原窗口已进入全屏，请检查窗口")
     }
 
     guard action == "maximize" else {

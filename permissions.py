@@ -641,7 +641,15 @@ def resize_front_window(
     arguments = ["ax-resize-window", "--action", action]
     if record_undo:
         arguments.append("--undo-snapshot")
-    return runner.run(arguments)
+    result = runner.run(arguments)
+    if action == "fullscreen":
+        window = result.get("window")
+        if not isinstance(window, dict) or window.get("fullscreen") is not True:
+            raise PermissionUnavailable(
+                "accessibility", "AX_WINDOW_WRITE_FAILED",
+                "未能确认原窗口已进入全屏，请检查窗口",
+            )
+    return result
 
 
 def tab_close_target(

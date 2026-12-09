@@ -366,6 +366,21 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertIn("辅助功能", result.message or "")
         self.assertIn("系统设置", result.message or "")
 
+    def test_fullscreen_requires_explicit_readback_before_reporting_success(self) -> None:
+        for flag in (False, None, "true", True):
+            with self.subTest(flag=flag):
+                runner = Mock()
+                runner.run.return_value = {
+                    "ok": True, "window": {} if flag is None else {"fullscreen": flag},
+                }
+                result = handle_accessibility_command(
+                    "窗口全屏", match("window.size", action="fullscreen"), runner=runner,
+                )
+                self.assertIs(result.succeeded, flag is True)
+                if flag is not True:
+                    self.assertIn("未能确认", result.message or "")
+                runner.run.assert_called_once_with(["ax-resize-window", "--action", "fullscreen"])
+
     def test_window_layout_failure_reports_confirmed_or_unconfirmed_restoration(self) -> None:
         for restored in ("已恢复原位", "未能确认恢复原位"):
             with self.subTest(restored=restored):
