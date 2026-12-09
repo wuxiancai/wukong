@@ -77,7 +77,7 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T160 FR-APP-03 | 准备四个运行中 App 并现场验证 2×2 布局，或接受当前仅自动回归 | [T160-four-app-grid.md](acceptance-prompts/T160-four-app-grid.md)；实现见 `window_layout.py` 和 `tests/test_window_layout.py` |
+| T160 FR-APP-03 | 准备四个运行中 App 并现场验证 2×2 布局，或接受当前仅自动回归<br>最新现场记录：fail（2026-12-09T10:26:09+08:00）[record.json](../evidence/T160/20261209-100811/record.json) | [T160-four-app-grid.md](acceptance-prompts/T160-four-app-grid.md)；实现见 `window_layout.py` 和 `tests/test_window_layout.py` |
 
 ## T165 / FR-APP-04 真实 App 标签页序号与标题
 

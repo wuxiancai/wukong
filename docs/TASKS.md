@@ -1093,6 +1093,7 @@ T153 专注模式 Shortcut 适配器
 - 产品裁决：沿用明确 App + 安全 AX frame 方案；现场视觉与 Automation 授权由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：四个 App 窗口分别落在左上、右上、左下、右下；失败停止、无密码提示和 Automation 授权结果写回本任务。
+- 最新现场记录：结果=fail；结束时间=2026-12-09T10:26:09+08:00；证据：[record.json](../evidence/T160/20261209-100811/record.json)。
 - Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
 
 <a id="t159"></a>
