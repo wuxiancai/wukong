@@ -76,6 +76,7 @@ T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
 T224 修复 ASR 标题说法“切换到 Apple 标签页”漏出本地路由
+T225 排除 Safari 网页内部标签组
 T223 修复 macOS 录音停止时 PortAudio/CoreAudio 死锁
 T222 标签激活未立即前台时重试一次
 T221 标签序号/标题切换前激活默认浏览器
@@ -151,6 +152,38 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t225"></a>
+
+### T225 排除 Safari 网页内部标签组 · 修改时间 2026-12-09 18:19:58（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04。
+- 直接前置：T165 真人复测、T224。
+- 现场证据：18:15:34、18:15:47 两轮本机 ASR 观察和动作审计均为本地 `tab.navigate`，动作失败；App 对话历史及 Computer Use 界面确认“当前 App 的标签页结构不明确，未执行切换”。未复制私有历史或录音。
+- 根因：Safari 单窗口内 `AXWebArea` 下的 `AXTabGroup` 声明了 9 个网页控件，误与 4 个原生标签组成两个候选集合；修复前只读探针返回 `TAB_GROUP_AMBIGUOUS`。
+- 范围：枚举标签组或递归补找标签按钮时跳过 `AXWebArea`，保留浏览器原生标签、多个真实集合时拒绝和原有选择规则。不读取网页正文，不修改语音、权限或云端策略。
+- 验证结果：原生夹具的网页区域假标签复现 `1 failed`，修复后定向套件 `81 passed, 15 subtests passed`；Safari 只读探针恢复 4 个原生标签，唯一 Apple 为已选中的第 2 个；Chrome 只读探针仍返回 8 个原生标签。注入原 ASR 文本、以真实 Safari 只读标签集合执行，返回“已在第 2 个标签页：Apple”，未调用点击。完整 `make test` 通过 Python 630 项、1033 个子用例与 Swift 45 项；App 重建、严格验签与合成转写通过，Computer Use 确认重开后空闲。未代开麦克风或改动真实标签。T165 真人复测仍待完成。
+- 如何验证：在项目目录运行 `make build-permissions && .venv/bin/python -m pytest -q tests/test_native_tabs.py tests/test_tab_control.py tests/test_permissions.py`，应显示 `81 passed, 15 subtests passed`；真人复测按 [WAITING_USER.md](WAITING_USER.md)。
+- Tag：`task-t225-ignore-web-tab-groups`。
+- 完成时间：2026-12-09 18:19:58（Asia/Shanghai）。
+
+<a id="t165"></a>
+
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 18:19:58（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04。
+- 直接前置：T164。
+- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
+- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
+- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
+- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。T224 已补充该 ASR 标题说法并通过自动回归、完整 App 重建和验签；仍待负责人真人复测 no-op。唯一标题和重复标题歧义场景仍待现场验收；Safari 网页正文不会用于本轮检查或证据。
+- 2026-12-09 18:15:34、18:15:47（Asia/Shanghai）：标题与序号两条真人口令均命中本地 `tab.navigate`，但因标签组不明确被拒绝；根因、证据及修复见 T225。修复后本人语音仍待复测。
+- 最新已封存现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
+- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
+
 <a id="t224"></a>
 
 ### T224 修复 ASR 标题说法“切换到 Apple 标签页”漏出本地路由 · 修改时间 2026-12-09 18:12:45（Asia/Shanghai）
@@ -167,22 +200,6 @@ T153 专注模式 Shortcut 适配器
 - 本次收口复核：标签路由、主流程和标签控制共 154 项、832 个子用例通过；App 严格验签与合成转写通过，并确认 App 内置引擎含本次 ASR 标题规则。未开启真实麦克风。
 - Tag：`task-t224-tab-title-asr-routing`。
 - 完成时间：2026-12-09 18:12:45（Asia/Shanghai）。
-
-<a id="t165"></a>
-
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 17:56:08（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-04。
-- 直接前置：T164。
-- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
-- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
-- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。T224 已补充该 ASR 标题说法并通过自动回归、完整 App 重建和验签；仍待负责人真人复测 no-op。唯一标题和重复标题歧义场景仍待现场验收；Safari 网页正文不会用于本轮检查或证据。
-- 最新现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
-- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t223"></a>
 

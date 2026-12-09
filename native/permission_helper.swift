@@ -1642,8 +1642,11 @@ func collectTabGroups(
         return
     }
     let role = attributeString(element, kAXRoleAttribute as String) ?? ""
-    // Safari 与部分 AppKit 壳使用 AXOpaqueProviderGroup 承载标签栏，
-    // 网页内容里也可能出现标准的 AXTabGroup，必须靠子元素判定真假。
+    // 网页里的控件可能也声明 AXTabs，但不属于浏览器的标签栏。
+    guard role != "AXWebArea" else {
+        return
+    }
+    // Safari 与部分 AppKit 壳使用 AXOpaqueProviderGroup 承载标签栏。
     if role == "AXTabGroup" || role == "AXOpaqueProviderGroup" {
         groups.append(element)
     }
@@ -1661,6 +1664,9 @@ func collectTabButtons(
         return
     }
     for child in attributeElements(element, kAXChildrenAttribute as String) {
+        guard attributeString(child, kAXRoleAttribute as String) != "AXWebArea" else {
+            continue
+        }
         if attributeString(child, kAXSubroleAttribute as String) == "AXTabButton" {
             tabs.append(child)
         } else {

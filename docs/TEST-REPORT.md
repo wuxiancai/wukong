@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 17:56:08（Asia/Shanghai）
+最后更新：2026-12-09 18:19:58（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,11 +8,11 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 17:36:30（Asia/Shanghai）。
+- 最近完整回归：`make test`，2026-12-09 18:18（Asia/Shanghai）。
 - 结果：Python 630 项测试通过，1033 个子用例通过；Swift Package 45 项测试通过。
-- 原生权限 helper：`make build-permissions` 通过，包含 T221 默认浏览器激活命令；T224 App 包内 helper 已复核存在并可用。
-- 本机构建：`.build/macos-app/DaSheng.app` 已从 T224 工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `e96151298180e787fc792e3c1490e55108f39d93a26200f8090cd8c59bda4057`；helper SHA-256 `769db0979d3e8e43e1620c7f8fc3389210e7053fe4a51e34f6d4c31b9487a4d8`。
-- 音频后端：`sounddevice==0.5.6` 使用官方 PortAudio commit `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`。`make portaudio-fixed` 会重复构建/安装固定库到存在的项目与 App 构建虚拟环境；`make test` 自动执行该步骤。运行版本应显示 `PortAudio V19.7.0-devel, revision 1240f06`。最终 App 内库架构为 arm64，包内 SHA-256 `159d0257620a565755eeeab1f19bf94d2b365ca0d2b49d2ad07fc19b78815590`。
+- 原生权限 helper：`make build-permissions` 通过，包含 T221 默认浏览器激活命令；当前 App 包内 helper 已通过构建及严格验签。
+- 本机构建：`.build/macos-app/DaSheng.app` 已从 T225 工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `94cf6ea2ab2d1ef7b80829acc3b1b27abf5a8058bc2f95d79dce280b96beed2f`；helper SHA-256 `32c20168dc3a3508935d59881e5f1262a4f286c8b57f41398b7837551f9581af`。
+- 音频后端：`sounddevice==0.5.6` 使用官方 PortAudio commit `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`。`make portaudio-fixed` 会重复构建/安装固定库到存在的项目与 App 构建虚拟环境；`make test` 自动执行该步骤。运行版本应显示 `PortAudio V19.7.0-devel, revision 1240f06`。最终 App 内库架构为 arm64，包内 SHA-256 `bcfa0f8f643c678d103944c0cab4f2821f9ecfcbdab8129bb0cf1e53145eee70`。
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，大小 `464,136,596` 字节，SHA-256 `35e7226be175f2b11f2335a188f722a5cd62b7d0bd3e003408889bc07a64a643`；它未包含 T213 helper 修复，不能作为当前代码交付证据，待批次收口重建。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。

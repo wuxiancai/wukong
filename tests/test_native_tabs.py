@@ -72,7 +72,7 @@ class NativeTabsIntegrationTest(unittest.TestCase):
         # 让 AppKit 有机会处理 AXPress 后的选中状态。
         time.sleep(0.2)
 
-    def test_opaque_provider_tab_bar_ignores_decoy_tab_group(self) -> None:
+    def test_browser_tabs_ignore_web_area_and_decoy_tab_group(self) -> None:
         tabs = list_tabs(pid=self.pid)
 
         self.assertEqual(tuple(tab["title"] for tab in tabs), TAB_TITLES)

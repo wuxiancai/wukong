@@ -61,6 +61,15 @@ final class FixtureTabBarView: NSView {
     override func accessibilityLabel() -> String? { "标签页栏，3个标签页" }
 }
 
+final class FixtureWebAreaView: NSView {
+    let webTabs = FixtureTabBarView()
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        NSAccessibility.Role(rawValue: "AXWebArea")
+    }
+    override func accessibilityChildren() -> [Any]? { [webTabs] }
+}
+
 final class FixtureDecoyGroupChildView: NSView {
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .group }
@@ -257,6 +266,19 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
             frame: NSRect(x: 20, y: 170, width: 460, height: 30)
         )
         content.addSubview(decoy)
+
+        // 网页内的标签控件也可以有可选中的标签；不能当成浏览器标签栏。
+        let webArea = FixtureWebAreaView(frame: NSRect(x: 20, y: 20, width: 460, height: 70))
+        let webTabs = webArea.webTabs
+        webTabs.frame = webArea.bounds
+        webArea.addSubview(webTabs)
+        webTabs.list.frame = webTabs.bounds
+        webTabs.addSubview(webTabs.list)
+        let webTab = FixtureTabButtonView(title: "网页内标签", selected: true, frame: webTabs.bounds)
+        webTab.container = webTabs.list
+        webTabs.list.addSubview(webTab)
+        webTabs.list.buttons = [webTab]
+        content.addSubview(webArea)
 
         let bar = FixtureTabBarView(frame: NSRect(x: 20, y: 110, width: 460, height: 40))
         let list = bar.list
