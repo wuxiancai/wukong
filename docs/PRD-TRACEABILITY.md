@@ -159,7 +159,7 @@ T153 增加显式 `DASHENG_FOCUS_ON_SHORTCUT` 和 `DASHENG_FOCUS_OFF_SHORTCUT`�
 
 ## 27. FR-SYS-09 输入法、夜览与键盘背光适配器
 
-T156 增加 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brightness.set` 三个 R1 快路径意图。输入法使用可选目标文本，夜览使用独立开启/关闭 Shortcut，键盘背光接受 0–100 或 `on/off/max/min/up/down`。泛 App 打开、退出和切换规则显式排除这些系统控制宾语；真实输入法、夜览和键盘背光变化由 T157 现场验收。
+T156 增加 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brightness.set` 三个 R1 快路径意图。输入法使用可选目标文本，夜览使用独立开启/关闭 Shortcut，键盘背光接受 0–100 或 `on/off/max/min/up/down`。泛 App 打开、退出和切换规则显式排除这些系统控制宾语；输入法、夜览现场证据查 [T157](TASKS.md#t157)；键盘背光仅为历史适配器记录，排除于当前产品范围。
 
 ## 28. FR-APP-03 四 App 2×2 布局
 

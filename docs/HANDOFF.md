@@ -6,7 +6,7 @@
 
 - 当前分支：codex/orb-preset-2-hud。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T223 停录死锁已通过负责人手动开/停语音复验；T224 已补齐该标题口令本地路由并通过自动验证和 App 重建验签。T225 已排除 Safari 网页内部标签组；浏览器标签现场验收与确认记录查任务台账，不复跑。保留未纳入本任务的冻结 PRD 与 reports/provider-privacy.md 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。T157 只剩键盘背光待适配与实测；已验证的输入法启动方式见 T157 步骤。
+- 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。键盘背光永久排除；输入法和夜览证据见 T157。
 - `.build/macos-app/DaSheng.app` 已按最新本机代码重建并验签。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
@@ -38,7 +38,7 @@
 - T152 检查点：[分发报告](../reports/distribution.md)。T151 代码 ZIP `f94f52e09ff7a56c351eaca1de9b93573bd94f494ab3b690541060fd5d3a5e6f`，包内签名和资源哈希已核验。
 - T153 检查点：[验收摘要](../evidence/T153/acceptance-summary.md)。专注模式开启/关闭 Shortcut、可选分钟输入、拒绝边界和主链路已回归；本机勿扰开关证据见 [T154](TASKS.md#t154)。
 - T155 检查点：[分发报告](../reports/distribution.md)。T153 代码 ZIP SHA-256 `13d81b18096064d1f39813690e5d0bb7354289bd30abc6d937e13b9aa3b80ebc`，包内签名和哈希已核验。
-- T156 检查点：[验收摘要](../evidence/T156/acceptance-summary.md)。输入法、夜览、键盘背光三类意图与 Shortcut 适配器已回归；真实系统变化未冒充实测，由 T157 现场验证。
+- T156 检查点：[验收摘要](../evidence/T156/acceptance-summary.md)。输入法、夜览、键盘背光三类意图与 Shortcut 适配器已回归；当前范围与真人证据见 [T157](TASKS.md#t157)，历史适配器不代表键盘背光受支持。
 - T158 检查点：[分发报告](../reports/distribution.md)。T156 代码 ZIP SHA-256 `69c125f0de26c5f50efb4a7459ebef8e3adde31d56b2823f971d94d1e678477f`，包内签名和哈希已核验。
 - T159 检查点：[验收摘要](../evidence/T159/acceptance-summary.md)。四 App 的 2×2 frame 顺序、失败停止和五步打开/布局已回归；真实桌面布局未冒充实测，由 T160 现场验证。
 - T161 检查点：[分发报告](../reports/distribution.md)。T159 代码 ZIP SHA-256 `033476cd64c910e0f92a3b977ffb85927f02ab3616533a49f5d088ef0476261a`，包内签名和哈希已核验。
@@ -79,7 +79,7 @@
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T157、T160 保持 `WAITING_USER`，当前等待真实输入法/夜览/键盘背光 Shortcut、四 App 现场布局（T214 修复后需真实语音复验收）及既有真实设备/授权/供应商材料。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T160 保持 `WAITING_USER`，当前等待四 App 现场布局（T214 修复后需真实语音复验收）及既有真实设备/授权/供应商材料。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动

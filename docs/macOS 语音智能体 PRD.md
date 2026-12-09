@@ -191,7 +191,7 @@ Idle ──(PTT/唤醒词/点击)──► Listening ──(VAD 静音 300ms)─
 | FR-SYS-06 | 截图（全屏/窗口/选区） | 类型, 保存位置 | `screencapture` |
 | FR-SYS-07 | 锁屏 / 睡眠 / 唤醒显示器 | 当前仅多步编排开放锁屏；睡眠和唤醒显示器未开放 | macOS Control-Command-Q（实时语音确认限 T90） |
 | FR-SYS-08 | 媒体控制（播放/暂停/上下曲） | — | MediaRemote / 媒体键 |
-| FR-SYS-09 | 输入法切换、键盘亮度、Night Shift | — | Shortcuts / AX |
+| FR-SYS-09 | 输入法切换、Night Shift；键盘背光永久不开发 | — | Shortcuts / AX |
 | FR-SYS-10 | 电池/网络/时间等状态查询 | — | 系统 API，**离线可用** |
 
 **要求：L1 全部离线可执行，不经过云端 LLM**（走本地意图匹配快路径，见 §5.3）。
