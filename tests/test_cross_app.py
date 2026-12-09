@@ -101,7 +101,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         self.assertTrue(outcome.ok)
         self.assertIn("未发送", outcome.message)
         activate.assert_called_once()
-        write.assert_called_once_with("需要搬运的文本", pid=321)
+        write.assert_called_once_with("需要搬运的文本", pid=321, insertion_only=True)
         read_back.assert_called_once_with(pid=321)
 
     def test_deliver_readback_mismatch_fails_explicitly(self) -> None:
@@ -161,7 +161,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
                     report = execute_plan(plan, executor)
 
                 self.assertFalse(report.success)
-                write.assert_called_once_with("需要搬运的文本", pid=321)
+                write.assert_called_once_with("需要搬运的文本", pid=321, insertion_only=True)
                 self.assertEqual(len(report.completed), 1)
                 self.assertIn("请检查目标 App", report.message)
 

@@ -462,9 +462,10 @@ def write_selected_text(
     *,
     runner: CommandRunner | None = None,
     pid: int | None = None,
+    insertion_only: bool = False,
 ) -> None:
     runner = runner or NativePermissionRunner()
-    arguments = ["ax-write-selected", "--stdin"]
+    arguments = ["ax-insert-text" if insertion_only else "ax-write-selected", "--stdin"]
     if pid is not None:
         arguments.extend(["--pid", str(pid)])
     runner.run(arguments, input_text=text)

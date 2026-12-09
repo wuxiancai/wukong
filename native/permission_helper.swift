@@ -1134,7 +1134,7 @@ func commandReadValue(_ arguments: [String]) throws -> [String: Any] {
     ]
 }
 
-func commandWriteSelected(_ arguments: [String]) throws -> [String: Any] {
+func commandWriteSelected(_ arguments: [String], insertionOnly: Bool = false) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     try requireSafeEventInput()
     let pid = targetPID(arguments)
@@ -1151,6 +1151,17 @@ func commandWriteSelected(_ arguments: [String]) throws -> [String: Any] {
     let element = try focusedElement(pid: pid)
     guard !secureField(element) else {
         throw JSONError(code: "SECURE_FIELD", message: "不在安全输入框中写入文本")
+    }
+
+    if insertionOnly {
+        guard let selectedRange = rangeValue(element, kAXSelectedTextRangeAttribute as String),
+              selectedRange.location >= 0, selectedRange.length == 0
+        else {
+            throw JSONError(
+                code: "AX_TEXT_INSERTION_REQUIRED",
+                message: "目标必须有可验证的光标且未选中文本"
+            )
+        }
     }
 
     let result = AXUIElementSetAttributeValue(
@@ -2149,6 +2160,8 @@ struct PermissionHelper {
                 response = try commandTextContext(arguments)
             case "ax-write-selected":
                 response = try commandWriteSelected(arguments)
+            case "ax-insert-text":
+                response = try commandWriteSelected(arguments, insertionOnly: true)
             case "ax-replace-value":
                 response = try commandReplaceTextValue(arguments)
             case "ax-text-history":

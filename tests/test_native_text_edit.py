@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from permissions import (
     replace_text_value,
     set_window_frame,
     text_history,
+    write_selected_text,
 )
 
 
@@ -119,6 +121,37 @@ class NativeTextEditIntegrationTest(FixtureProcessMixin, unittest.TestCase):
         self.assertEqual(written.text, "written")
         self.assertEqual(written.selection_start, len("written"))
         self.assertEqual(written.selection_length, 0)
+
+    def test_insert_only_never_replaces_nonempty_selection(self) -> None:
+        helper_path = os.environ.get("DASHENG_T92_TEST_HELPER")
+        runner = NativePermissionRunner(helper=Path(helper_path)) if helper_path else NativePermissionRunner()
+        if runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("隔离 helper 无既有辅助功能授权")
+        initial = read_text_context(pid=self.pid, runner=runner)
+        replace_text_value(
+            initial.text,
+            context_token=initial.context_token,
+            selection_start=2,
+            selection_length=1,
+            pid=self.pid,
+            runner=runner,
+        )
+        before = read_text_context(pid=self.pid, runner=runner)
+        self.assertEqual(before.selection_length, 1)
+        with self.assertRaises(PermissionUnavailable) as error:
+            write_selected_text("no overwrite", pid=self.pid, insertion_only=True, runner=runner)
+        self.assertEqual(error.exception.code, "AX_TEXT_INSERTION_REQUIRED")
+        self.assertEqual(read_text_context(pid=self.pid, runner=runner), before)
+
+    def test_insert_only_accepts_empty_selection(self) -> None:
+        helper_path = os.environ.get("DASHENG_T92_TEST_HELPER")
+        runner = NativePermissionRunner(helper=Path(helper_path)) if helper_path else NativePermissionRunner()
+        if runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("隔离 helper 无既有辅助功能授权")
+        original = read_text_context(pid=self.pid, runner=runner)
+        self.assertEqual(original.selection_length, 0)
+        write_selected_text(" append", pid=self.pid, insertion_only=True, runner=runner)
+        self.assertEqual(read_text_context(pid=self.pid, runner=runner).text, original.text + " append")
 
     def test_text_history_rejects_non_text_focus(self) -> None:
         invoke_menu("dasheng-ax-fixture/Focus Button", pid=self.pid)

@@ -183,9 +183,13 @@ class CrossAppActionExecutor:
 
         uncertain = "无法确认写入结果，已停止重试；请检查目标 App"
         try:
-            write_selected_text(content, pid=pid)
+            write_selected_text(content, pid=pid, insertion_only=True)
             if content not in read_focused_value(pid=pid):
                 return StepOutcome.failure(uncertain)
+        except PermissionUnavailable as exc:
+            if exc.code == "AX_TEXT_INSERTION_REQUIRED":
+                return StepOutcome.failure("未写入：请把光标放到目标 App 的插入位置，不要选中文字")
+            return StepOutcome.failure(uncertain)
         except Exception:
             # 一旦尝试写入，即使回执异常也可能已修改内容，不能再写一遍。
             return StepOutcome.failure(uncertain)
