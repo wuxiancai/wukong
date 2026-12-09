@@ -24,6 +24,16 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 
 输出当前安全输入、麦克风占用、Wi-Fi 电源和系统音量。`screen_lock.status=unknown` 表示缺少可接受的公开锁屏信号，必须保持未知；不能将其改成通过。
 
+## 汇总回合阶段耗时
+
+从项目根目录运行下面的命令，把路径替换为已存在的 `engine-events.jsonl`：
+
+```bash
+./.venv/bin/python -m tools.summarize_turn_timing evidence/<任务>/<时间>/engine-events.jsonl
+```
+
+输出有效回合数，以及录音、转写、回复就绪各阶段的样本数、缺失数、P50 和 P95（毫秒）。P50 取中位数，P95 取向上取整排名；没有样本显示 `null`，不按 0 算。回复就绪不是扬声器首声。命令只读指定文件，不输出正文，不执行真实录音。
+
 ## 弹出单个产品节点
 
 每个节点单独弹窗，不能在一次弹窗中合并多个裁决或现场动作。示例：
