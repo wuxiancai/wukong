@@ -369,7 +369,9 @@ class ExistingActionExecutor:
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
-        result = handle_vision_command(_intent_match(step))
+        result = handle_vision_command(
+            _intent_match(step), before_publish=self._check_safety,
+        )
         outcome = _permission_outcome(result)
         if not outcome.ok:
             return outcome

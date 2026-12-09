@@ -1391,6 +1391,7 @@ def handle_vision_command(
     intent_match: object | None,
     *,
     runner: CommandRunner | None = None,
+    before_publish: Callable[[], str | None] | None = None,
 ) -> PermissionCommandResult:
     if _intent_value(intent_match, "intent") != "screen.extract":
         return PermissionCommandResult(handled=False)
@@ -1429,6 +1430,15 @@ def handle_vision_command(
             speech_text=message,
             kind="vision_ocr",
             succeeded=False,
+        )
+
+    if before_publish is not None and (reason := before_publish()) is not None:
+        return PermissionCommandResult(
+            handled=True,
+            message="会话安全状态变化，已丢弃屏幕文字",
+            kind="vision_ocr",
+            succeeded=False,
+            safety_block_reason=reason,
         )
 
     if not screen.text:

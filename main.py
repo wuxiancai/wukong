@@ -2052,14 +2052,16 @@ def run_voice_turn(state: SessionState) -> bool:
                 speak_text(screen_capture_result.speech_text)
         return True
 
-    vision_result = handle_vision_command(intent_match)
+    vision_result = handle_vision_command(
+        intent_match, before_publish=runtime_safety_block_reason,
+    )
     if vision_result.handled:
         audit_warning = _audit_structured_action(
             intent_match.intent if intent_match is not None else "single_step",
             intent_match.risk if intent_match is not None else "R1",
             vision_result.succeeded,
         )
-        if audit_warning is not None:
+        if audit_warning is not None and vision_result.safety_block_reason is None:
             vision_result = replace(
                 vision_result,
                 message=audit_warning,

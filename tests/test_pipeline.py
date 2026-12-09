@@ -24,6 +24,7 @@ from permissions import (
     ScreenText,
     TextSelectionContext,
     handle_screen_capture_command,
+    handle_vision_command,
 )
 from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot, rewrite_text
 
@@ -1453,6 +1454,37 @@ class PipelineTest(unittest.TestCase):
 
         chat.assert_not_called()
         speak.assert_called_once_with("已截取整个屏幕并复制到剪贴板")
+
+    def test_vision_text_is_not_published_if_session_changes_during_ocr(self) -> None:
+        utterances = ("提取当前窗口的文字", "提取当前窗口的文字，现在几点")
+        for phrase in utterances:
+            with self.subTest(phrase=phrase):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                state = main.SessionState()
+
+                def read_window(**kwargs):
+                    self.runtime_safety.return_value = RuntimeSafetyState(False, True)
+                    return ScreenText("测试标题", "不应出现的屏幕原文")
+
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=phrase),
+                    patch.object(main, "handle_vision_command", new=handle_vision_command),
+                    patch.object(main, "ExistingActionExecutor", new=ExistingActionExecutor),
+                    patch("permissions.read_current_window_text", side_effect=read_window) as ocr,
+                    patch("orchestration_actions.handle_status_query", return_value="现在 10:00") as next_action,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(state)
+
+                ocr.assert_called_once()
+                rendered = output.getvalue()
+                self.assertNotIn("不应出现的屏幕原文", rendered)
+                self.assertNotIn("不应出现的屏幕原文", state.last_reply or "")
+                next_action.assert_not_called()
+                speak.assert_not_called()
+                self.assertIn("已丢弃屏幕文字", rendered)
 
     def test_screenshot_is_not_published_if_session_changes_during_capture(self) -> None:
         for transcript in ("截全屏", "截图保存到桌面，现在几点"):
