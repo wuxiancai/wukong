@@ -24,3 +24,13 @@
 按原冻结要求保留 `BLOCKED`，待有可信实现；不以私有键、屏幕是否熄灭、空闲时长、登录窗口名或受保护数据可用来证明未锁。也不把「所有状态都拒绝」误当作完成：必须同时验证已知安全时正常使用。若产品决定采用前台人工恢复/显式确认替代部分自动锁屏感知，应先明确缩小支持范围并记录基线变更，不能称为原要求达标。
 
 合格候选进入生产前，至少覆盖：启动及重启时已锁/未知、锁定时停止采集并拒绝新指令、清理尚未执行的指令和确认、锁定期间没有转写/上云/写入、解锁不重放旧指令、显式恢复后正常执行，以及快速切换用户和休眠唤醒。录音/语言失败不能代替锁屏拒绝证据。真实测试须本人锁屏和解锁；不由开发者操作或留存登录数据。
+
+## 已选路线：Endpoint Security 可部署性（不申请、不安装）
+
+负责人确认保留冻结版原要求，只验证 Apple 授权路线。
+
+1. **SDK 与本机运行分开看。** Apple SDK 的 `libEndpointSecurity` 可正常链接，存在 LoginWindow 的锁定/解锁通知。macOS 26.5.1 上把临时测试程序直接以当前普通用户运行，只调用 `es_new_client`、不订阅事件，实际返回 `ERR_NOT_PRIVILEGED (5)`。这验证了普通进程的权限门槛，不是 `ERR_NOT_ENTITLED` 实测；正式 App 的签名清单另证未包含 Endpoint Security 专项 entitlement。本轮没有提权、安装扩展或改变系统权限。
+2. **开发与分发要分别验证。** [Apple 对专项授权的说明](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.developer.endpoint-security.client)要求向 Apple 申请。[受管权限签名配置](https://developer.apple.com/help/account/reference/provisioning-with-managed-capabilities/)说明批准可只覆盖部分分发方式，[Apple DTS 的 Endpoint Security 示例](https://developer.apple.com/forums/thread/721563)进一步区分开发授权和 Developer ID 分发授权。没有发现当前免费自用签名能跳过这些门槛，也没有依据保证个人应用获批。若采用系统扩展，还需按 [Apple 系统扩展示例](https://developer.apple.com/documentation/endpointsecurity/monitoring-system-events-with-endpoint-security)单独设计部署与用户批准流程。不能以会员、开发签名或一次开发授权替代正式分发授权。
+3. **拿到授权后仍有安全门槛。** 验证图形会话绑定、冷启动/监控重启时的状态来源，以及延迟或遗漏通知时是否能保守禁用。[`global_seq_num`](https://developer.apple.com/documentation/endpointsecurity/es_message_t/global_seq_num)可发现后续消息所暴露的序号缺口；据此不能断言最后一个未届达的锁屏事件不存在。收到“解锁”也不能自动重放旧语音或旧确认。这些条件尚无部署证据。
+
+若后续获准向 Apple 咨询，先确认两件事：仅订阅本人图形会话的锁定/解锁、用于停止录音及拒绝命令，是否符合这个语音工具的开发与 Developer ID 分发授权范围；有没有公开支持的方式，把实时事件绑定到本 App 的图形会话，并在观察者启动或失联恢复时取得可信初始状态。确认前不建议仅为这一个功能付费加入开发者计划。
