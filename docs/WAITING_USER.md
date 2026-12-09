@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 19:17:49（Asia/Shanghai）
+最后更新：2026-12-09 19:21:39（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -92,9 +92,3 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 | 任务 | 本人仍需验证 | 后续 |
 |---|---|---|
 | T227 FR-RISK-01 | 只需核对播报中点「取消任务」时旧提示是否立即停；HUD 点确认的实际关闭与停旧播报已验，不重复 | [两轮操作步骤](acceptance-prompts/T174-T227-HUD-controls.md) |
-
-## T216 / FR-VOICE-04 播报与录音交接
-
-| 任务 | 本人仍需验证 | 后续 |
-|---|---|---|
-| T216 FR-VOICE-04 | 播报中按一次 Option + 空格，确认旧语音停止、新一轮聆听开启且没有占用提示 | [三步操作](acceptance-prompts/T216-hotkey-audio-handoff.md) |

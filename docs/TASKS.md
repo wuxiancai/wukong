@@ -155,16 +155,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t216"></a>
 
-### T216 麦克风自占用误报导致 App 录音被拦 · 修改时间 2026-12-09 19:17:49（Asia/Shanghai）
+### T216 麦克风自占用误报导致 App 录音被拦 · 修改时间 2026-12-09 19:21:39（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - PRD 需求：FR-VOICE-04（麦克风占用与让出）。
 - 直接前置：T227 确认停播、T174 真实确认关闭后按热键报告占用。
 - 现象与定位：曾观察运行中空闲探针偶发 busy，退出后释放；本轮审计确认 GUI 已执行，系统权限日志同批记录 DaSheng 自有关键词监听向 Core Audio 请求输入。代码重放证明，旧代码在播报监听仍持有输入时先跑同步麦克风门禁，会把自身计为占用。未把历史日志解读为旧 `say` 进程仍在，也未从全局 busy 字段直接认定具体进程。
 - 修复：播放时快捷键先停当前播报，录音请求排到同一 worker 等待监听退出；之后仍走实际占用门禁，交接时最多短时复核。等待自有监听退出，撤销启动凭据防止旧监听晚启动。不放宽外部 App 占用或麦克风权限。
 - 验证：修复前 3 项新回归失败；新增覆盖自占用交接、Core Audio 短暂延迟、外部占用拒绝、启动未 ready 的监听回收。全量 `make test`：Python 641 项、1042 个子用例，Swift 45 项。真实本地无音频子进程已确认回收，撤销凭据后原生 helper 不进入权限/录音流程；App 重建、严格验签、合成转写通过，重启后显示空闲、只读占用探针 busy=false。未代开麦克风，实际快捷键交接待本人一次复验。
 - 如何验证：`make test` 应显示 `641 passed, 1042 subtests passed` 和 Swift 45 项无失败；真人按 [T216 热键交接](acceptance-prompts/T216-hotkey-audio-handoff.md)。
-- Tag：真人补验通过后创建 `task-t216-release-own-microphone-before-recording`。
+- 真人验收：负责人在新版热键交接验证后明确反馈“正常了”。本机历史可独立核对新版后续会话，当前只读占用为 busy=false；历史没有完整的热键时序，不以它单独证明播报中交接，也不声称额外做过外部 App 的真人占用测试。
+- Tag：`task-t216-release-own-microphone-before-recording`。
+- 完成时间：2026-12-09 19:21:39（Asia/Shanghai）。
 
 <a id="t227"></a>
 
