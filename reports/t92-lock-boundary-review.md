@@ -46,8 +46,22 @@
 
 负责人明确区分锁定、正常未锁和睡眠/显示器关闭。建模时显示器电源是独立信号，系统入睡/唤醒是事件；锁状态仍另列 `unknown`，不可从屏幕亮灭或控制台归属推导。依据：[公开会话属性](https://developer.apple.com/documentation/coregraphics/window-server-session-properties)、[显示器睡眠状态](https://developer.apple.com/documentation/coregraphics/cgdisplayisasleep%28_%3A%29)、[AppKit 屏幕睡眠通知](https://developer.apple.com/documentation/appkit/nsworkspace/screensdidsleepnotification)。
 
-在真实正常桌面读回 macOS 26.5.1：会话存在、当前会话在控制台、主显示器 awake；私有 `CGSSessionScreenIsLocked` 字段**不存在**。这解释旧实现返回 false 的原因，不能把它算作已验证的解锁信号。未观察到真实锁屏下的字段值。
+在真实正常桌面读回 macOS 26.5.1：会话存在、当前会话在控制台、主显示器 awake；私有 `CGSSessionScreenIsLocked` 字段**不存在**。这解释旧实现返回 false 的原因，不能把它算作已验证的解锁信号。这是正常桌面的单次读回；本人锁屏/解锁采样见下。
 
 `spikes/t92_session_probe.swift` 仅输出时间、事件和上述状态，不记录用户名、屏幕和录音，也不依赖管理员权限。默认单次读回；加 `--watch` 后监听公开的系统睡眠、显示器睡眠及会话切换通知，另每 4 秒观察状态变化，60 秒结束。私有字段只进单独的提示列，绝不填入可信锁态。4 秒校验适用于观测和诊断，不能凭它承诺「锁起即停」；生产门禁仍未接入该探针。
 
 本人验证时可在正常桌面的终端运行 `/usr/bin/swift spikes/t92_session_probe.swift --watch`，看到 snapshot 后按 Control+Command+Q，等约 8 秒，自行解锁并等待 finished；只核对这几行。无需修改电源、系统权限或运行大圣的麦克风；这一轮只验证本机线索，不能以两次观测代替可靠的系统契约。
+
+### 本人真实系统快捷键采样
+
+按本轮步骤操作后，负责人提供三条脱敏观测（UTC+08:00）：
+
+| 时间 | 私有锁屏提示 | 主显示器 | 在控制台 | 公开可信锁态 |
+|---|---|---|---|---|
+| 22:53:59 | unknown | awake | yes | unknown |
+| 22:54:11 | locked | awake | yes | unknown |
+| 22:54:15 | unknown | awake | yes | unknown |
+
+这一次真实锁屏中，私有字段确实出现正向提示；显示器一直是 awake，控制台状态一直为 yes。解锁后提示消失而不是变成明确的 unlocked。因每 4 秒采样且未独立记录用户按键时刻，不推算检测延迟；不外推为系统菜单、自动锁屏、切换会话或其他 macOS 版本的证据。该提示最多可作为额外拒执线索，不能作为自动恢复或开放麦克风的依据。
+
+只读诊断取样完成，不需重复同一轮。后续生产方案仍需证明安全恢复与未知状态默认拒绝，不能因这一次观测关闭 T92。
