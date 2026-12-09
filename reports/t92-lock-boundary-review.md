@@ -65,3 +65,18 @@
 这一次真实锁屏中，私有字段确实出现正向提示；显示器一直是 awake，控制台状态一直为 yes。解锁后提示消失而不是变成明确的 unlocked。因每 4 秒采样且未独立记录用户按键时刻，不推算检测延迟；不外推为系统菜单、自动锁屏、切换会话或其他 macOS 版本的证据。该提示最多可作为额外拒执线索，不能作为自动恢复或开放麦克风的依据。
 
 只读诊断取样完成，不需重复同一轮。后续生产方案仍需证明安全恢复与未知状态默认拒绝，不能因这一次观测关闭 T92。
+
+## 公开源码复核：IORegistry、Electron 和 Codex
+
+在本机 macOS 26.5.1（25F80，Darwin 25.5.0 / XNU 12377.121.6）读取正常桌面，确实多得到一个**显式布尔值**：IORegistry 的 `IOConsoleLocked=false`；此时 Core Graphics 私有字段仍缺失，公开会话字段显示 on-console / login-done，主显示器 awake。这个值不是把缺失字段填成 false，但它也不是本图形会话的未锁证明。
+
+| 候选 | 实际依据 | 对 T92 的结论 |
+|---|---|---|
+| IORegistry `IOConsoleLocked` | 本机普通用户可通过 [公开的 IOKit 读取函数](https://developer.apple.com/documentation/iokit/1514293-ioregistryentrycreatecfproperty/) 取得该值。核对 [同版本 XNU 的更新逻辑](https://github.com/apple-oss-distributions/xnu/blob/xnu-12377.121.6/iokit/Kernel/IOService.cpp#L7506-L7581)：它是 registry root 上的全局值，与活跃控制台登录状态、系统电源、启动器状态及锁屏时间有关。 | 公共读取函数不等于该属性有公开契约。不能把 false 当作当前图形会话未锁；也不能把 true 一律解释为屏幕已锁，它也可能因为系统睡眠或无控制台登录而为真。一次正常桌面读回不证明锁定转场。 |
+| Electron 的 `lock-screen` / `unlock-screen` | [Electron macOS 源码](https://github.com/electron/electron/blob/main/shell/browser/api/electron_api_power_monitor_mac.mm) 订阅系统分布式通知名称，并未提供可信初始快照。Apple 的 [DistributedNotificationCenter 文档](https://developer.apple.com/documentation/foundation/distributednotificationcenter?language=objc) 不保证安全通信；[Apple DTS](https://developer.apple.com/forums/thread/850327) 把这些锁屏广播归为实现细节。 | 通知可记录或用于保守撤销，不能在启动、重启或漏收时证明未锁；`unlock` 不放行。引入 Electron 不改善来源。 |
+| Codex CLI 和其他应用的会话探测 | [Codex CLI macOS 源码](https://github.com/openai/codex/blob/main/codex-rs/tui/src/session_lock/macos.rs) 读同一 Core Graphics 私有提示。 | 适合其自身策略，不能替代大圣要求的正向解锁证明。 |
+| 公开系统信号 | [Apple DTS](https://developer.apple.com/forums/thread/850327) 明确 AppKit 受保护数据可用性不能保证覆盖所有图形锁。Endpoint Security 有正式锁/解锁事件，但目前的专项授权、会话绑定与可信启动/失联恢复条件未完成。 | 当前保留原规格不变。既不把屏幕亮着、任一私有否定值或广播当作解锁授权，也不采用单次状态缓存或自动重放。 |
+
+只读诊断现在同时记录两个提示、公开会话属性、显示器和公开睡眠/切换事件，并加上两种分布式广播作时间对照。不记录身份、屏幕或录音，不修改系统权限，不调用锁屏或解锁。复核可运行 `/usr/bin/swift spikes/t92_session_probe.swift --watch 2`，应有 `snapshot` 和 `finished`；已在正常桌面测得 `io_console_locked_hint=no`、`session_login_done=yes`、`private_lock_hint=unknown`、`screen_lock_status=unknown`。默认仍观察 60 秒；可设 1–1800 秒。250 ms 周期仅用于对照转场提示，不是承诺的检出上限。新增候选的真人锁定/解锁覆盖尚未实测；上次已完成的快捷键取样不需重做，更不能凭新的私有读数把冻结基线标成通过。
+
+**停在产品边界，不再用重测凑通过。** 只要保持“未知不放行”、不采用无契约信号授权、不联系 Apple 或引入额外权限，现有证据仍不足以交付完整 T92。下一条能改变结论的证据是：有可部署的受支持来源，同时给出当前图形会话的初始/实时状态和观测失联语义。仅在找到此类来源后，再把锁屏菜单、快捷键、自动锁定、恢复及重启合并做一次端到端验收；在此之前没有必须请本人执行的重复锁屏试验。
