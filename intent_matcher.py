@@ -714,6 +714,31 @@ def _layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     return slots
 
 
+# Whisper 会在 App 名和「放到某角」之间插入顿号，不能按通用多步拆开。
+_NAMED_CORNER_CLAUSE = r"(?:把|将)?([^,、]+?)[,、]?放(?:到)?(左上|右上|左下|右下)(?:角|方)?"
+_NAMED_CORNER_GRID = (
+    rf"^{_NAMED_CORNER_CLAUSE}(?:[,、]{_NAMED_CORNER_CLAUSE}){{2,3}}$"
+)
+_NAMED_CORNER_RE = re.compile(_NAMED_CORNER_CLAUSE)
+
+
+def _named_corner_layout_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
+    normalized = normalize_intent_text(raw)
+    if normalized.startswith(("打开", "启动")):
+        return slots
+    corners = {
+        _window_position(corner): _layout_app(app)
+        for app, corner in _NAMED_CORNER_RE.findall(normalized)
+    }
+    order = ("tl", "tr", "bl", "br")
+    if not all(corner in corners for corner in order):
+        return slots
+    apps = [corners[corner] for corner in order]
+    if any(not app for app in apps) or len({app.casefold() for app in apps}) != 4:
+        return slots
+    return {"layout": "grid_2x2", "apps": apps}
+
+
 def _is_valid_four_app_layout(slots: dict[str, object], raw: str) -> bool:
     apps = slots.get("apps")
     normalized = normalize_intent_text(raw)
@@ -931,6 +956,8 @@ def _session_control_action(value: str) -> str:
 
 def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     normalized = normalize_intent_text(raw)
+    if re.fullmatch(_NAMED_CORNER_GRID, normalized):
+        return slots
     if normalized.startswith(("打开", "启动")) and any(
         marker in normalized for marker in ("四宫格", "四格", "2x2")
     ):
@@ -1744,6 +1771,14 @@ RULES: list[RuleSpec] = [
         source="Top50补充",
         postprocess=_multi_action_slots,
         validate=_is_valid_three_app_open_layout,
+    ),
+    RuleSpec(
+        "A030",
+        "window.layout_multi",
+        256,
+        _NAMED_CORNER_GRID,
+        source="Top50补充",
+        postprocess=_named_corner_layout_slots,
     ),
     RuleSpec(
         "A030",

@@ -327,6 +327,33 @@ class IntentMatcherTest(unittest.TestCase):
         self.assertIsNone(intent_matcher.match_intent(raw.replace("备忘录", "终端")))
         self.assertIsNone(intent_matcher.match_intent(raw + "吗？"))
 
+    def test_four_named_corner_assignments_preserve_names_and_corner_order(self) -> None:
+        for raw in (
+            "终端、放左上角、备忘录、放左下角、音乐、放右上角、访达、放右下角",
+            "把访达放到右下角，音乐放右上角，终端放左上角，备忘录放左下角",
+        ):
+            with self.subTest(raw=raw):
+                match = intent_matcher.match_intent(raw)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "window.layout_multi")
+                self.assertEqual(match.slots.get("layout"), "grid_2x2")
+                self.assertEqual(match.slots.get("apps"), ["Terminal", "Music", "Notes", "Finder"])
+
+    def test_invalid_named_corner_assignments_do_not_become_anonymous_steps(self) -> None:
+        raw = "终端、放左上角、备忘录、放左下角、音乐、放右上角、访达、放右下角"
+        for invalid in (
+            raw.replace("放右下角", "放左下角"),
+            raw.replace("访达", "命令行"),
+            raw.removesuffix("、访达、放右下角"),
+        ):
+            with self.subTest(raw=invalid):
+                match = intent_matcher.match_intent(invalid)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.intent, "window.layout_multi")
+                self.assertNotIn("apps", match.slots)
+
     def test_context_guards_block_matching(self) -> None:
         for context in (
             {"screen_locked": True},

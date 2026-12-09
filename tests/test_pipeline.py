@@ -576,6 +576,30 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with(outcome.message)
 
+    def test_asr_named_grid_reports_actual_layout_failure_not_four_step_success(self) -> None:
+        state = main.SessionState()
+        failure = "Terminal 已放到左上格；Music 窗口最小尺寸超过单格"
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(
+                main, "transcribe_audio",
+                return_value="终端、放左上角、备忘录、放左下角、音乐、放右上角、访达、放右下角",
+            ),
+            patch.object(main, "layout_running_apps", return_value=main.LayoutOutcome(False, failure)) as layout,
+            patch.object(main, "ExistingActionExecutor") as executor,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.run_voice_turn(state)
+
+        layout.assert_called_once_with(["Terminal", "Music", "Notes", "Finder"], "grid_2x2")
+        executor.assert_not_called()
+        chat.assert_not_called()
+        self.assertIn(failure, output.getvalue())
+        self.assertNotIn("全部通过校验", output.getvalue())
+
     def test_close_other_tabs_requires_r2_confirmation_before_handler(self) -> None:
         state = main.SessionState()
         executor = Mock(
