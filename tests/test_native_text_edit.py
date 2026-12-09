@@ -256,7 +256,7 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
             raise unittest.SkipTest("当前测试进程没有辅助功能权限")
 
     def setUp(self) -> None:
-        self.launch_fixture("--auxiliary-window")
+        self.launch_fixture("--auxiliary-window", "--minimizable-window")
 
     def test_ax_uses_screen_top_as_smaller_y(self) -> None:
         runner = NativePermissionRunner()
@@ -270,6 +270,22 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
         for left, right in (("tl", "tr"), ("bl", "br")):
             self.assertEqual(frames[left]["y"], frames[right]["y"])
             self.assertEqual(frames[left]["x"] + frames[left]["width"], frames[right]["x"])
+
+    def test_minimize_targets_main_window_not_first_auxiliary_window(self) -> None:
+        helper = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper:
+            self.skipTest("需要隔离编译的新版 helper")
+        runner = NativePermissionRunner(helper=Path(helper))
+        if runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("隔离 helper 无既有辅助功能授权")
+        original = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        self.assertEqual(original[0]["title"], "DaSheng AX Auxiliary")
+        result = runner.run(["ax-resize-window", "--action", "minimize", "--pid", str(self.pid)])
+        self.assertEqual(result["window"]["title"], "DaSheng AX Fixture")
+        self.assertIs(result["window"]["minimized"], True)
+        after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        auxiliary = next(item for item in after if item["title"] == "DaSheng AX Auxiliary")
+        self.assertIs(auxiliary["minimized"], False)
 
     def test_window_undo_uses_identity_and_geometry_of_the_native_target(self) -> None:
         helper = os.environ.get("DASHENG_T92_TEST_HELPER")

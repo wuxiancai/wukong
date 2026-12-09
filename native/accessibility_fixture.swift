@@ -131,9 +131,11 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let windowClass: NSWindow.Type = CommandLine.arguments.contains("--top-inset-grid-window")
             ? FixtureTopInsetWindow.self : NSWindow.self
+        var style: NSWindow.StyleMask = [.titled, .closable, .resizable]
+        if CommandLine.arguments.contains("--minimizable-window") { style.insert(.miniaturizable) }
         let window = windowClass.init(
             contentRect: NSRect(x: 180, y: 180, width: 520, height: 240),
-            styleMask: [.titled, .closable, .resizable],
+            styleMask: style,
             backing: .buffered,
             defer: false
         )

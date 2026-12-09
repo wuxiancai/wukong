@@ -362,6 +362,25 @@ func layoutWindow(pid: pid_t) throws -> AXUIElement {
     return mainWindow
 }
 
+func minimizableWindow(pid: pid_t) throws -> AXUIElement {
+    let key = kAXMinimizedAttribute as String
+    let candidates = windows(pid: pid).filter { window in
+        guard attributeString(window, kAXRoleAttribute as String) == "AXWindow",
+              attributeBool(window, key) == false, attributeSettable(window, key),
+              let size = sizeValue(window, kAXSizeAttribute as String)
+        else { return false }
+        return size.width >= 100 && size.height >= 100
+    }
+    if let main = attribute(applicationElement(pid: pid), kAXMainWindowAttribute as String),
+       let matched = candidates.first(where: { CFEqual($0, main) }) {
+        return matched
+    }
+    guard candidates.count == 1 else {
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法唯一确认可最小化的窗口，未操作")
+    }
+    return candidates[0]
+}
+
 func firstWindow(pid: pid_t) throws -> AXUIElement {
     guard let window = windows(pid: pid).first else {
         throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
@@ -1722,6 +1741,8 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
     let window: AXUIElement
     if action == "maximize" || action == "fullscreen" {
         window = try layoutWindow(pid: pid)
+    } else if action == "minimize" {
+        window = try minimizableWindow(pid: pid)
     } else {
         window = try firstWindow(pid: pid)
     }
@@ -1735,7 +1756,15 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
         guard result == .success else {
             throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法修改窗口最小化状态")
         }
-        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+        let deadline = Date().addingTimeInterval(0.35)
+        repeat {
+            let actual = windowDescription(window, index: 0)
+            if actual["minimized"] as? Bool == true {
+                return ["ok": true, "pid": Int(pid), "window": actual]
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.025))
+        } while Date() < deadline
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "未能确认窗口已最小化，请检查原窗口")
     }
 
     if action == "restore" {
