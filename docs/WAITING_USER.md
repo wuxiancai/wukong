@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 18:47:09（Asia/Shanghai）
+最后更新：2026-12-09 18:51:18（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -89,8 +89,8 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 
-T226 已修复确认目标未绑定；测试窗口仍需本人复测取消、超时及确认后只保留当前标签。已通过的 T165 同名场景不重做。证据只查 [TASKS.md](TASKS.md#t174)。
+本人语音确认后的实际关闭已通过，不再重复该路径。仍需在临时测试窗口验证 HUD 点取消、倒计时没有操作时超时、以及 HUD 点确认。证据只查 [TASKS.md](TASKS.md#t174)。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T174 FR-APP-04 | 在临时测试窗口验 HUD 取消、超时和确认后仅保留当前标签；卡片若未显示 Safari 为原窗口不要确认 | [临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)、[T174-close-other-tabs.md](acceptance-prompts/T174-close-other-tabs.md)；实现见 `tab_control.py`、`main.py` 和 `tests/test_pipeline.py` |
+| T174 FR-APP-04 | 按临时测试窗口步骤补验 HUD 的「取消任务」、自动超时和「确认执行」；前两轮保持三个标签，最后一轮仅保留当前标签。不要在日常窗口点确认 | [临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)、[T174-close-other-tabs.md](acceptance-prompts/T174-close-other-tabs.md)；实现见 `tab_control.py`、`main.py` 和 `tests/test_pipeline.py` |
