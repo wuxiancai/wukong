@@ -1280,6 +1280,35 @@ class ExistingActionExecutorTest(unittest.TestCase):
         self.assertEqual(outcome.data["undo_snapshot"]["volume"], 50)
         volume.assert_called_once_with("音量调到30%")
 
+    def test_relative_volume_applies_requested_delta_and_checks_readback(self) -> None:
+        for direction, start, delta, actual, requested, succeeded in (
+            ("down", 45, 5, 40, 40, True),
+            ("up", 95, 10, 100, 100, True),
+            ("up", 45, 10, 45, 55, False),
+        ):
+            with self.subTest(direction=direction, start=start, actual=actual):
+                item = TaskStep(1, "sys.volume.relative", {"direction": direction, "step": delta}, "调节音量")
+                with (
+                    patch("orchestration_actions.read_output_audio_state",
+                          side_effect=[(start, False), (actual, False)]),
+                    patch("orchestration_actions.handle_volume_command",
+                          return_value=f"音量 {requested}%") as volume,
+                ):
+                    result = ExistingActionExecutor()(item, {})
+                volume.assert_called_once_with(f"音量调到{requested}%")
+                self.assertEqual(result.validated, succeeded)
+                self.assertFalse(result.retryable)
+
+    def test_relative_volume_at_limit_does_not_write_again(self) -> None:
+        item = TaskStep(1, "sys.volume.relative", {"direction": "up", "step": 10}, "调大音量")
+        with (
+            patch("orchestration_actions.read_output_audio_state", return_value=(100, True)),
+            patch("orchestration_actions.handle_volume_command") as volume,
+        ):
+            result = ExistingActionExecutor()(item, {})
+        self.assertTrue(result.validated)
+        volume.assert_not_called()
+
     def test_app_open_failure_is_explicit(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(

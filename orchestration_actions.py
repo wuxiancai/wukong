@@ -52,10 +52,6 @@ def _volume_text(step: TaskStep) -> str | None:
         if isinstance(value, int):
             return f"音量调到{value}%"
         return None
-    if step.intent == "sys.volume.relative":
-        direction = "大" if step.slots.get("direction") == "up" else "小"
-        step_value = step.slots.get("step", 10)
-        return f"音量调{direction}{step_value}%"
     if step.intent == "sys.volume.mute":
         return "静音" if step.slots.get("state") == "on" else "取消静音"
     return None
@@ -143,21 +139,35 @@ class ExistingActionExecutor:
         shared: Mapping[str, object],
     ) -> StepOutcome:
         text = _volume_text(step)
-        if text is None:
+        target_volume = step.slots.get("value") if step.intent == "sys.volume.set" else None
+        relative = step.intent == "sys.volume.relative"
+        direction = step.slots.get("direction")
+        delta = step.slots.get("step", 10)
+        if relative:
+            if direction not in {"up", "down"} or type(delta) is not int or not 1 <= delta <= 50:
+                return StepOutcome.failure("音量步骤参数不完整")
+        elif text is None:
             return StepOutcome.failure("音量步骤参数不完整")
         try:
             volume, muted = read_output_audio_state()
         except RuntimeError:
             return StepOutcome.failure("无法记录音量撤销状态")
+        if relative:
+            # 使用同一份初始读数计算目标和撤销值，不拼无法匹配的相对口令。
+            target_volume = max(0, min(100, volume + (delta if direction == "up" else -delta)))
+            if target_volume == volume:
+                return StepOutcome.success(f"音量已经是 {volume}%")
+            text = f"音量调到{target_volume}%"
+        assert text is not None
         reply = handle_volume_command(text)
         if not isinstance(reply, str):
             return StepOutcome.failure("音量步骤没有返回结果", retryable=True)
-        if step.intent in {"sys.volume.set", "sys.volume.mute"}:
+        if target_volume is not None or step.intent == "sys.volume.mute":
             try:
                 actual_volume, actual_muted = read_output_audio_state()
             except RuntimeError:
                 return StepOutcome.failure("已尝试设置，但无法读回音量状态")
-            if step.intent == "sys.volume.set" and actual_volume != step.slots.get("value"):
+            if target_volume is not None and actual_volume != target_volume:
                 return StepOutcome.failure(f"读回音量为 {actual_volume}%，与目标不一致")
             if step.intent == "sys.volume.mute" and actual_muted != (step.slots.get("state") == "on"):
                 return StepOutcome.failure("读回静音状态与目标不一致")
