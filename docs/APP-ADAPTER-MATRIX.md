@@ -1,6 +1,6 @@
 # Top 20 App 适配矩阵
 
-最后更新：2026-12-09 00:27:19（Asia/Shanghai）
+最后更新：2026-12-09 19:23:44（Asia/Shanghai）
 
 ## 1. 边界与证据
 
@@ -17,27 +17,21 @@
 
 ## 2. 当前机器快照
 
-2026-12-09 00:27:19（Asia/Shanghai）只读检查结果：
+2026-12-09 00:27:19（Asia/Shanghai）安装盘点基线：
 
 - 已安装：Safari、Google Chrome、Xcode、Terminal、Notes、Mail、WeChat、Music、Finder、Preview、Reminders、TextEdit，共 12 个。
-- 主进程正在运行：Google Chrome、Terminal、Notes、Finder、TextEdit，共 5 个。
+- 当时运行 5 个主进程；下方运行状态以本次只读复查为准。
 - 其余 8 个 App 未安装，不能填写真实 AX 结果。
 
 安装检查只查看系统 App 目录，不打开 App；运行检查只读取进程。没有移动窗口、写入文本或执行菜单点击。
 
-2026-12-09 00:30:23 运行只读探针 `.venv/bin/python scripts/probe_top20_accessibility.py`：
+2026-12-09 19:23:44（Asia/Shanghai）运行只读探针 `.venv/bin/python scripts/probe_top20_accessibility.py`：
 
-- 发现 5 个运行中的 Top 20 App。
-- C1：Google Chrome、Terminal、Finder、TextEdit 成功读取窗口；Notes 当前无窗口。
-- C5：5 个 App 均成功遍历菜单，只记录标题数量，不记录标题正文；这不等于已完成菜单 `AXPress` 调用。
-- C6：Finder 为 `AXGroup`，TextEdit 为 `AXTextArea`；Chrome、Terminal、Notes 当前没有可读焦点元素。
-- C2/C3/C4 未执行，未安装 App 未探测。
-
-2026-12-09 00:36:33 增加 `ax-capabilities` 只读探测后，运行中 App 的 settable 结果：
-
-- C2 frame settable：Chrome、Terminal、Finder、TextEdit 为 true；Notes 当前无窗口。
-- C3/C4 选中文本可读/可写：当前只有 TextEdit 为 true。
-- 这些是属性可写性，不是实际写回；真实 C2/C3/C4 仍需现场测试。
+- 检出 7 个运行中的目标 App，均能只读列举菜单。没有点菜单，也未保存标题。
+- C1：Chrome、Terminal、WeChat、Finder 有可读窗口；Safari、Notes、TextEdit 当时无窗口。
+- C2：Chrome、Terminal、WeChat 的窗口 frame 属性可设置，未写入；C3/C4 本次未取得可读/可写的选区（与当时焦点有关）。
+- C6：Chrome 和 Finder 有可读焦点角色；其余未取得。未打开未运行的 App，未读网页或文档正文。
+- 当前定向回归 93 项、35 个子用例通过。只读结果不改下面较早取得的真实写回记录和 SP-08 通过数。
 
 ## 3. 动作与选择器
 
@@ -46,7 +40,7 @@
 | `app.open` | Spotlight 唯一解析 `.app` 路径，再用固定 `/usr/bin/open` | 只支持精确可解析名称；歧义或未安装失败 |
 | `app.switch` | AppleEvents 激活明确且正在运行的 App，取得 PID | 未运行不自动启动；需要 Automation 授权 |
 | `window.layout_multi` | 明确命名的 2 或 3 个已运行 App；PID 绑定到 `kAXWindowsAttribute` 的第一个窗口，再写 frame | 已验证 Finder/Terminal/TextEdit 的三栏 frame；其他 App 未按 App 实测 |
-| `tab.manage` / `tab.navigate` | Safari、Chrome、Terminal 的精确 AX 菜单路径，唯一匹配才 `AXPress` | 关闭其他标签、按序号/标题跳转未开放 |
+| `tab.manage` / `tab.navigate` | Safari、Chrome、Terminal 的精确 AX 菜单路径，唯一匹配才 `AXPress` | 关闭其他标签需 R2 确认并复核原窗口；序号和标题走标准标签集合，剩余现场范围见 [T165](TASKS.md#t165) |
 | 文本读取/编辑 | `kAXFocusedUIElementAttribute`、`kAXValueAttribute`、`kAXSelectedTextAttribute`、选区范围和内容令牌 | TextEdit 已验证；其他 App 的完整输入矩阵未测；安全输入 fail-closed |
 | `app.menu_invoke` | 递归读取可见菜单标题，完整路径唯一后 `AXPress` | 删除、清空、发送、付款、关机、重启等不可逆词拒绝 |
 | 屏幕读取 | ScreenCaptureKit 当前活动窗口；Vision OCR 后先脱敏 | 只读当前窗口，不后台录屏；未按 Top 20 App 做完整 OCR 矩阵 |
@@ -57,7 +51,7 @@
 
 | App | 安装/运行 | C1 | C2 | C3 | C4 | C5 | C6 | 当前结论 |
 |---|---|---|---|---|---|---|---|---|
-| Safari | 已安装 / 未运行主进程 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 通用 AX；无本轮真实结果 |
+| Safari | 已安装 / 运行（无窗口） | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 通用 AX；无本轮真实结果 |
 | Google Chrome | 已安装 / 运行 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 标签页安全子集；其余未按 App 实测 |
 | Arc | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 不推测 |
 | Microsoft Edge | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 不推测 |
@@ -68,7 +62,7 @@
 | Notes | 已安装 / 运行 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 通用 AX；真实写入矩阵未测 |
 | Mail | 已安装 / 未运行主进程 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 通用 AX；无本轮真实结果 |
 | Slack | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 不推测 |
-| WeChat | 已安装 / 未运行主进程 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 通用 AX；真实写入矩阵未测 |
+| WeChat | 已安装 / 运行 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 通用 AX；真实写入矩阵未测 |
 | Lark | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 不推测 |
 | Figma | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 未安装 | 不推测 |
 | Music | 已安装 / 未运行主进程 | 机制 | 机制 | 未测 | 未测 | 机制 | 机制 | 媒体控制独立；无窗口/文本矩阵结果 |

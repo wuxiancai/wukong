@@ -153,6 +153,28 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t165"></a>
+
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 19:23:44（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04。
+- 直接前置：T164。
+- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
+- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
+- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
+- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。T224 已补充该 ASR 标题说法并通过自动回归、完整 App 重建和验签；后续现场见下。Safari 网页正文未用于检查或证据。
+- 2026-12-09 18:15:34、18:15:47（Asia/Shanghai）：标题与序号两条真人口令均命中本地 `tab.navigate`，但因标签组不明确被拒绝；根因、证据及修复见 T225。修复后现场复测见下。
+- 2026-12-09 18:22:07–18:23:01（Asia/Shanghai），产品负责人在 T225 版复测并确认正常。本机动作审计记录 5 次 `tab.navigate` 均为 `succeeded / ok`，与 App 历史对应：已选 Apple 保持第 2 个标签（无切换）、3 次按序号跳转、1 次按唯一标题切换。此处只记证据摘要，不复制日志或无关标签标题。
+- 2026-12-09 18:31:35（Asia/Shanghai），本人在临时标签窗口复测同名指令。本机 ASR 命中本地 `tab.navigate`，历史显示“找到多个同名标签页，未执行”，动作审计无成功切换。本轮同名拒绝通过。
+- 本次只读复核：真实 Safari 进程无窗口时，原生 helper 返回 `TAB_GROUP_NOT_FOUND`；向同一本地路径注入测试指令，确认拒绝并且未调用实际标签点击。仅覆盖无组安全分支，不作为真人语音、完整跨 App 验收。
+- 仍待：无标签组的真人语音及其余未核实的跨 App 场景。
+- 上次由验收工具封存的现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
+- 本批预检：已准备纯本地的两个同名、一个唯一标题页面。[临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)；仍须本人验证，不将自动结果标为现场通过。
+- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
+
 <a id="t216"></a>
 
 ### T216 麦克风自占用误报导致 App 录音被拦 · 修改时间 2026-12-09 19:21:39（Asia/Shanghai）
@@ -221,27 +243,6 @@ T153 专注模式 Shortcut 适配器
 - 如何验证：`make test` 应显示 `634 passed, 1042 subtests passed` 和 Swift `45 tests` 无失败；`./scripts/verify_macos_app.sh` 应显示 `Verified`。实际关闭由 T174 在临时测试窗口本人复验。
 - Tag：`task-t226-bind-tab-close-window`。
 - 完成时间：2026-12-09 18:47:09（Asia/Shanghai）。
-
-<a id="t165"></a>
-
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 18:35:48（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-04。
-- 直接前置：T164。
-- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
-- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
-- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。T224 已补充该 ASR 标题说法并通过自动回归、完整 App 重建和验签；后续现场见下。Safari 网页正文未用于检查或证据。
-- 2026-12-09 18:15:34、18:15:47（Asia/Shanghai）：标题与序号两条真人口令均命中本地 `tab.navigate`，但因标签组不明确被拒绝；根因、证据及修复见 T225。修复后现场复测见下。
-- 2026-12-09 18:22:07–18:23:01（Asia/Shanghai），产品负责人在 T225 版复测并确认正常。本机动作审计记录 5 次 `tab.navigate` 均为 `succeeded / ok`，与 App 历史对应：已选 Apple 保持第 2 个标签（无切换）、3 次按序号跳转、1 次按唯一标题切换。此处只记证据摘要，不复制日志或无关标签标题。
-- 2026-12-09 18:31:35（Asia/Shanghai），本人在临时标签窗口复测同名指令。本机 ASR 命中本地 `tab.navigate`，历史显示“找到多个同名标签页，未执行”，动作审计无成功切换。本轮同名拒绝通过。
-- 仍待：无标签组和其余未核实的跨 App 场景。
-- 上次由验收工具封存的现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
-- 本批预检：已准备纯本地的两个同名、一个唯一标题页面。[临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)；仍须本人验证，不将自动结果标为现场通过。
-- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t225"></a>
 
