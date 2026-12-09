@@ -375,6 +375,9 @@ def build_multi_action_plan(intent_match: object) -> TaskPlan:
     if getattr(intent_match, "intent", None) != "agent.multi_action":
         raise ValueError("不是多动作意图")
     slots = getattr(intent_match, "slots", None)
+    missing_target = slots.get("_missing_volume_target") if isinstance(slots, Mapping) else None
+    if type(missing_target) is int:
+        raise ValueError(f"第 {missing_target} 段未指定调整目标；请明确说明，例如「音量调大 5%」，再重说整条指令")
     raw_steps = slots.get("steps") if isinstance(slots, Mapping) else None
     if not isinstance(raw_steps, list) or len(raw_steps) < 2:
         raise ValueError("多动作计划至少需要 2 个已识别步骤")

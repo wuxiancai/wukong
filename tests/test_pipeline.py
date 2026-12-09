@@ -1615,6 +1615,20 @@ class PipelineTest(unittest.TestCase):
             main.run_voice_turn(main.SessionState())
         system.assert_not_called()
 
+    def test_multistep_ambiguous_volume_stops_before_any_action(self) -> None:
+        with (
+            patch.object(main, "record_audio", return_value=Path("unused.wav")),
+            patch.object(main, "transcribe_audio", return_value="静音，调大5%，现在几点"),
+            patch.object(main, "speak_text"),
+            patch.object(main, "ExistingActionExecutor") as executor,
+            patch.object(main, "chat_completion") as cloud,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            main.run_voice_turn(main.SessionState())
+        executor.assert_not_called()
+        cloud.assert_not_called()
+        self.assertIn("请明确说明", output.getvalue())
+
     def test_s1_stops_at_unverified_system_step_without_running_later_actions(self) -> None:
         from orchestration_actions import ExistingActionExecutor
 

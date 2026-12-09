@@ -73,7 +73,7 @@ from fastpath import (
     WIFI_CONTROL_DISABLED_MESSAGE,
     is_probable_volume_command,
 )
-from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
+from intent_matcher import IntentMatch, match_intent, missing_relative_volume_target, recognized_intent_notice
 from orchestration import (
     OrchestrationProgress,
     OrchestrationSession,
@@ -2283,7 +2283,7 @@ def run_voice_turn(state: SessionState) -> bool:
         else "R1"
     )
     if intent_match is not None and intent_match.intent == "sys.volume.relative" and intent_match.rid == "R007":
-        if not any(marker in working_transcript for marker in ("音量", "声音")):
+        if missing_relative_volume_target(intent_match, working_transcript):
             respond("请说清要调整什么，例如「音量调小 5%」。", state, speaking_label="正在朗读提示...")
             return True
         # 复用分类器已解析的明确方向和步长，避免退回只支持默认步长的文本匹配。

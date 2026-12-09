@@ -964,6 +964,13 @@ def _session_control_action(value: str) -> str:
     return "silent_mode"
 
 
+def missing_relative_volume_target(match: IntentMatch, text: str) -> bool:
+    return (
+        match.intent == "sys.volume.relative" and match.rid == "R007"
+        and not any(marker in text for marker in ("音量", "声音"))
+    )
+
+
 def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     normalized = normalize_intent_text(raw)
     if re.fullmatch(_NAMED_CORNER_GRID, normalized):
@@ -1048,7 +1055,7 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
     ]
     steps: list[dict[str, object]] = []
     risks: list[str] = []
-    for part in parts:
+    for part_index, part in enumerate(parts, 1):
         quit_match = re.fullmatch(
             r"(?:退出|关闭|关掉)(?P<first>.+?)和(?P<second>.+)",
             part,
@@ -1072,6 +1079,9 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
         match = match_intent(part)
         if match is None or match.intent == "agent.multi_action":
             continue
+        if missing_relative_volume_target(match, part):
+            # 不悄悄跳过，也不把其余清楚步骤当作可先执行的独立计划。
+            slots.setdefault("_missing_volume_target", part_index)
         steps.append({"intent": match.intent, "slots": match.slots})
         risks.append(match.risk)
     slots["steps"] = steps
@@ -1084,6 +1094,8 @@ def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
     normalized = normalize_intent_text(raw)
     if normalized.startswith(("以后我说", "记住")):
         return False
+    if "_missing_volume_target" in slots:
+        return True
     steps = slots.get("steps")
     if not isinstance(steps, list) or len(steps) < 2:
         return False

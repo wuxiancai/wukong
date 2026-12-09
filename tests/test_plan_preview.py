@@ -66,3 +66,13 @@ def test_bad_preview_flag_never_falls_through_to_recording(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["main.py", "--preview-plan=现在几点"])
     with pytest.raises(SystemExit, match="独立使用"):
         main.main()
+
+
+def test_preview_rejects_entire_plan_if_relative_target_is_missing(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "静音，调大5%，现在几点")
+    assert result["status"] == "invalid_plan"
+    assert "第 2 段" in result["reason"]
+    assert result["steps"] == []
+    clear = preview(monkeypatch, capsys, "静音，音量调大5%，现在几点")
+    assert clear["status"] == "preview"
+    assert len(clear["steps"]) == 3
