@@ -424,6 +424,8 @@ python main.py --ask-text "请用一句话介绍你自己。"
 
 终端模式必须显式设置 `DASHENG_CLOUD_CONSENT=1` 才会发送云端问答；默认 `0`。App 模式使用设置页中的“允许云端问答”开关。
 
+终端一次只接受一种模式。可运行 `./.venv/bin/python main.py --help` 查看用法；拼错选项、缺少值或叠加模式时会直接报错，不进入录音。
+
 不录音，只验证一句话命中的 Top 50 意图：
 
 ```bash

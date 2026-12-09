@@ -940,14 +940,32 @@ def list_llm_models(config: LLMConfig | None = None) -> list[str]:
     return sorted(model_ids)
 
 
-def get_cli_option(name: str) -> str | None:
-    """读取带一个值的命令行参数。"""
-    if name not in sys.argv[1:]:
-        return None
-    value_index = sys.argv.index(name) + 1
-    if value_index >= len(sys.argv):
-        raise RuntimeError(f'用法：python main.py {name} "文字"')
-    return sys.argv[value_index]
+CLI_MODES = {
+    "--help": "",
+    "--version": "",
+    "--list-models": "",
+    "--list-input-devices": "",
+    "--permission-status": "",
+    "--classify-text": "文本",
+    "--preview-plan": "多步指令",
+    "--ask-text": "问题",
+    "--say-text": "文本",
+    "--export-aliases": "文件",
+    "--import-aliases": "文件",
+}
+
+
+def parse_cli_mode(args: list[str]) -> tuple[str | None, str]:
+    """只有无参数才进入录音；先拒绝拼错、缺值和混用的模式。"""
+    if not args:
+        return None, ""
+    mode = args[0]
+    value_label = CLI_MODES.get(mode)
+    value = args[1] if len(args) == 2 else ""
+    if (value_label is None or len(args) != (2 if value_label else 1)
+            or (value_label and (not value.strip() or value.startswith("-")))):
+        raise SystemExit("参数无效；每次只可独立使用一种模式。运行 python main.py --help 查看用法。")
+    return mode, value
 
 
 def normalize_session_phrase(text: str) -> str:
@@ -2387,60 +2405,54 @@ def run_conversation() -> None:
 
 def main() -> None:
     """打印版本，并处理命令行模式或连续语音会话。"""
-    args = sys.argv[1:]
-    if any(arg == "--preview-plan" or arg.startswith("--preview-plan=") for arg in args):
-        # 独立只读模式，不能组合问答、朗读或写入类命令。
-        if len(args) != 2 or args[0] != "--preview-plan" or args[1].startswith("--"):
-            raise SystemExit('请独立使用：python main.py --preview-plan "多步指令"')
-        print(json.dumps(preview_plan_text(args[1]), ensure_ascii=False))
+    mode, value = parse_cli_mode(sys.argv[1:])
+    if mode == "--help":
+        print("用法：python main.py [一种模式及其参数]；无参数进入录音。")
+        for option, label in CLI_MODES.items():
+            print(f"  {option}" + (f' "{label}"' if label else ""))
+        return
+    if mode == "--preview-plan":
+        print(json.dumps(preview_plan_text(value), ensure_ascii=False))
         return
 
     print(f"DaSheng 语音智能体 {VERSION}")
-    if "--version" in sys.argv[1:]:
+    if mode == "--version":
         return
 
     try:
-        if "--list-models" in sys.argv[1:]:
+        if mode == "--list-models":
             for model_id in list_llm_models():
                 print(model_id)
             return
 
-        if "--list-input-devices" in sys.argv[1:]:
+        if mode == "--list-input-devices":
             print(json.dumps(list_input_devices(), ensure_ascii=False))
             return
 
-        ask_text = get_cli_option("--ask-text")
-        if ask_text is not None:
-            print(f"助手回复：{chat_completion(ask_text)}")
+        if mode == "--ask-text":
+            print(f"助手回复：{chat_completion(value)}")
             return
 
-        classify_query = get_cli_option("--classify-text")
-        if classify_query is not None:
-            print(json.dumps(classify_text(classify_query), ensure_ascii=False))
+        if mode == "--classify-text":
+            print(json.dumps(classify_text(value), ensure_ascii=False))
             return
 
-        if "--permission-status" in sys.argv[1:]:
+        if mode == "--permission-status":
             print(json.dumps(permission_status(), ensure_ascii=False))
             return
 
-        export_aliases = get_cli_option("--export-aliases")
-        if export_aliases is not None:
-            count = export_alias_config(Path(export_aliases))
-            print(f"已导出语音别名：{count} 条 -> {export_aliases}")
+        if mode == "--export-aliases":
+            count = export_alias_config(Path(value))
+            print(f"已导出语音别名：{count} 条 -> {value}")
             return
 
-        import_aliases = get_cli_option("--import-aliases")
-        if import_aliases is not None:
-            result = import_alias_config(Path(import_aliases))
-            print(
-                f"已导入语音别名：{result.imported} 条，"
-                f"覆盖 {result.overwritten} 条"
-            )
+        if mode == "--import-aliases":
+            result = import_alias_config(Path(value))
+            print(f"已导入语音别名：{result.imported} 条，覆盖 {result.overwritten} 条")
             return
 
-        say_text = get_cli_option("--say-text")
-        if say_text is not None:
-            speak_text(say_text)
+        if mode == "--say-text":
+            speak_text(value)
             return
 
         ensure_transcription_ready()
