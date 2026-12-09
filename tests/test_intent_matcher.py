@@ -308,6 +308,17 @@ class IntentMatcherTest(unittest.TestCase):
         )
         self.assertIsNone(duplicate)
 
+    def test_four_app_layout_accepts_local_asr_enumeration_separators(self) -> None:
+        raw = "左上放命令行、右上放音乐、左下放访达、右下放备忘录"
+        matched = intent_matcher.match_intent(raw)
+        self.assertIsNotNone(matched)
+        assert matched is not None
+        self.assertEqual(matched.intent, "window.layout_multi")
+        self.assertEqual(matched.slots["layout"], "grid_2x2")
+        self.assertEqual(matched.slots["apps"], ["Terminal", "Music", "Finder", "Notes"])
+        self.assertIsNone(intent_matcher.match_intent(raw.replace("备忘录", "终端")))
+        self.assertIsNone(intent_matcher.match_intent(raw + "吗？"))
+
     def test_context_guards_block_matching(self) -> None:
         for context in (
             {"screen_locked": True},
