@@ -169,7 +169,7 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t92"></a>
 
-### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 22:55:06（Asia/Shanghai）
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 22:58:41（Asia/Shanghai）
 
 - 状态：BLOCKED
 - PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
@@ -191,6 +191,7 @@ T153 专注模式 Shortcut 适配器
 - 系统信号核对：本机 Apple `eslogger --list-events` 列出 `lw_session_lock` / `lw_session_unlock`。系统手册说明它要求 root 和完全磁盘访问，且不是应用 API；仅列举事件，未订阅、提权或授权。支持的生产实现仍缺 Apple 专项权限、实时状态/图形会话绑定与失联后初始态证据。
 - 状态验证补充：本机正常桌面有控制台会话且主显示器 awake，但私有锁屏字段缺失。新增只读 `spikes/t92_session_probe.swift`，观测锁态提示、显示器睡眠和系统/会话事件；私有字段不作放行，4 秒采样仅用于诊断，未接入生产。单次输出与 60 秒观察窗口通过；未联系 Apple。
 - 本人真实快捷键锁屏取样：22:53:59 → 22:54:11 → 22:54:15，私有提示 unknown → locked → unknown；主屏 awake、控制台 yes、公开锁态 unknown 始终不变。确认私有字段在这次锁定中可给出线索，但解锁不产生明确 unlocked，不作为放行或自动恢复；没有可计算的实际检测延迟。未接入生产，不复测同一轮，不计 T92 通过。
+- 原生边界收严：未公开键仅在 true 时作为锁定拒执线索；false、会话不可读或缺字段都输出 null，后续接口保留 false 给将来的可信未锁来源。本机正常桌面旧 helper 输出 false，隔离编译的新 helper 输出 null；回归先红后绿。定向 111 项通过；全量 Python 670 项（1067 子用例）、Swift 46 项通过，使用隔离编译的严格 helper 运行该原生回归。未替换现有 App、共用 helper 或自用 ZIP；严口径下本机正常桌面也将暂停，不能视为终版可用或 T92 整体验收。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 

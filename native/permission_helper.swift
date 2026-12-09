@@ -418,9 +418,9 @@ func commandStatus() -> [String: Any] {
 
 func commandRuntimeSafety() -> [String: Any] {
     let session = CGSessionCopyCurrentDictionary() as NSDictionary?
-    let screenLocked = (
-        session?["CGSSessionScreenIsLocked"] as? NSNumber
-    )?.boolValue ?? false
+    let privateLockHint = (session?["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue
+    // 私有字段只能增加一次保守拒绝。字段为 false、缺失或会话不可读，均不能授权放行。
+    let screenLocked: Any = privateLockHint == true ? true : NSNull()
     return [
         "ok": true,
         "screen_locked": screenLocked,
