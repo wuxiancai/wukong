@@ -1078,6 +1078,7 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
             continue
         match = match_intent(part)
         if match is None or match.intent == "agent.multi_action":
+            slots.setdefault("_unrecognized_plan_part", part_index)
             continue
         if missing_relative_volume_target(match, part):
             # 不悄悄跳过，也不把其余清楚步骤当作可先执行的独立计划。

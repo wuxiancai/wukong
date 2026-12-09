@@ -76,3 +76,12 @@ def test_preview_rejects_entire_plan_if_relative_target_is_missing(monkeypatch, 
     clear = preview(monkeypatch, capsys, "静音，音量调大5%，现在几点")
     assert clear["status"] == "preview"
     assert len(clear["steps"]) == 3
+
+
+def test_preview_does_not_silently_drop_unrecognized_plan_clause(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "静音，咕噜火星香蕉，现在几点")
+    assert result["status"] == "invalid_plan"
+    assert "第 2 段" in result["reason"]
+    assert result["steps"] == []
+    clear = preview(monkeypatch, capsys, "静音，现在几点")
+    assert [step["intent"] for step in clear["steps"]] == ["sys.volume.mute", "sys.status.query"]

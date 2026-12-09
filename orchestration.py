@@ -378,6 +378,9 @@ def build_multi_action_plan(intent_match: object) -> TaskPlan:
     missing_target = slots.get("_missing_volume_target") if isinstance(slots, Mapping) else None
     if type(missing_target) is int:
         raise ValueError(f"第 {missing_target} 段未指定调整目标；请明确说明，例如「音量调大 5%」，再重说整条指令")
+    unrecognized = slots.get("_unrecognized_plan_part") if isinstance(slots, Mapping) else None
+    if type(unrecognized) is int:
+        raise ValueError(f"第 {unrecognized} 段无法识别，请重说整条指令")
     raw_steps = slots.get("steps") if isinstance(slots, Mapping) else None
     if not isinstance(raw_steps, list) or len(raw_steps) < 2:
         raise ValueError("多动作计划至少需要 2 个已识别步骤")
