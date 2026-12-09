@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 18:57:18（Asia/Shanghai）
+最后更新：2026-12-09 19:10:13（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -89,8 +89,14 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 
-取消、超时和语音确认后的实际关闭均已记录，不重复。仍需核对最后一轮是否实际点击 HUD「确认执行」，因为本机日志将该轮来源记录为 voice。先厘清来源，不要求重新执行。证据只查 [TASKS.md](TASKS.md#t174)。
+语音取消/确认及超时相关既有证据保留。产品负责人确认最后成功轮为语音入口；另报告 HUD 确认按钮不可点及点取消后旧播报不停。T227 已修复并重新打包，两轮本人复测可同时覆盖 T174 和 T227。证据只查 [TASKS.md](TASKS.md#t174)。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T174 FR-APP-04 | 核对最后一轮使用的是 HUD「确认执行」按钮还是语音；只有确需补验时才从临时测试窗口发起 | [临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)、[T174-close-other-tabs.md](acceptance-prompts/T174-close-other-tabs.md)；实现见 `tab_control.py`、`main.py` 和 `tests/test_pipeline.py` |
+| T174 FR-APP-04 | 只补验 HUD 点确认后的真实关闭和 T227 停播，不重复语音确认或超时 | [临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)、[T174-close-other-tabs.md](acceptance-prompts/T174-close-other-tabs.md)；实现见 `tab_control.py`、`main.py` 和 `tests/test_pipeline.py` |
+
+## T227 / FR-RISK-01 HUD 按钮与停播
+
+| 任务 | 本人仍需验证 | 后续 |
+|---|---|---|
+| T227 FR-RISK-01 | 在临时 Safari 窗口，播报时点取消及点确认各一次；旧提示均应立即停，取消不改标签，确认只留当前测试页 | [两轮操作步骤](acceptance-prompts/T174-T227-HUD-controls.md) |

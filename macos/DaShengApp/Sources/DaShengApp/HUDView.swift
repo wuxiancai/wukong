@@ -139,19 +139,24 @@ struct HUDView: View {
                             )
                         )
                     }
-                    HStack {
-                        Button(language.text("取消任务", "Cancel task"), role: .cancel) {
-                            engine.cancelExecution()
+                    HStack(spacing: 12) {
+                        Button(action: engine.cancelExecution) {
+                            Text(language.text("取消任务", "Cancel task"))
+                                .frame(minWidth: 94, minHeight: 28)
+                                .contentShape(Rectangle())
                         }
-                        Button(
-                            language.text("确认执行", "Confirm"),
-                            role: .destructive
-                        ) {
-                            engine.confirmExecution()
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("hud.confirmation.cancel")
+                        Button(action: engine.confirmExecution) {
+                            Text(language.text("确认执行", "Confirm"))
+                                .frame(minWidth: 94, minHeight: 28)
+                                .contentShape(Rectangle())
                         }
-                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                        .accessibilityIdentifier("hud.confirmation.execute")
                     }
-                    .controlSize(.small)
+                    .controlSize(.regular)
                 }
                 .frame(maxWidth: 330)
             }

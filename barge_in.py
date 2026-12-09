@@ -6,6 +6,7 @@ import json
 import os
 import select
 from pathlib import Path
+from collections.abc import Callable
 import signal
 import subprocess
 import tempfile
@@ -128,14 +129,17 @@ class BargeInMonitor:
         except OSError as exc:
             raise BargeInError("START_FAILED", "无法启动实时监听") from exc
 
-    def wait_ready(self, timeout: float = 15) -> None:
+    def wait_ready(
+        self, timeout: float = 15, *, stop_requested: Callable[[], bool] | None = None
+    ) -> bool:
         if self.process is None:
             raise BargeInError("NOT_STARTED", "实时监听尚未启动")
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            message = self._next_message(
-                max(0.0, deadline - time.monotonic()),
-            )
+            if stop_requested is not None and stop_requested():
+                return False
+            remaining = max(0.0, deadline - time.monotonic())
+            message = self._next_message(min(0.05, remaining) if stop_requested is not None else remaining)
             if message is None:
                 if self.process.poll() is not None:
                     break
@@ -143,7 +147,7 @@ class BargeInMonitor:
                 continue
             if message.get("status") == "ready":
                 self._load_helper_pid()
-                return
+                return True
         self.close()
         raise BargeInError("READY_TIMEOUT", "实时监听启动超时")
 

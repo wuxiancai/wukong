@@ -160,17 +160,21 @@ def test_engine_accepts_one_time_gui_confirmation_command(monkeypatch) -> None:
             secure_input=False,
         ),
     )
-    command = app_engine.parse_command(
-        '{"id":"confirm","type":"confirm_execution",'
-        '"index":2,"token":"opaque-token"}'
-    )
     engine = app_engine.HeadlessEngine(speech_enabled=False)
+    waiting = start_plan_session(
+        TaskPlan((TaskStep(1, "tab.manage", {"action": "close_others"}, "关闭其他标签页", "R2"),)),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    engine._session_state.pending_orchestration = waiting.session
+    command = app_engine.EngineCommand("confirm_execution", "confirm", {
+        "index": 1, "token": waiting.session.confirmation_token,
+    })
 
     assert engine._dispatch(command)
     queued = engine.commands.get_nowait()
     assert queued.command_type == "confirm_execution"
-    assert queued.payload["index"] == 2
-    assert queued.payload["token"] == "opaque-token"
+    assert queued.payload["index"] == 1
+    assert queued.payload["token"] == waiting.session.confirmation_token
 
 
 def test_rerun_command_clears_pending_orchestration(monkeypatch) -> None:
@@ -615,6 +619,38 @@ def test_expire_confirmation_command_clears_only_the_matching_expired_session(
         kind == "action_finished" and fields["status"] == "cancelled"
         for kind, fields in events
     )
+
+
+@pytest.mark.parametrize(("command_type", "response"), [
+    ("confirm_execution", "确认执行"),
+    ("cancel_confirmation", "取消任务"),
+])
+def test_hud_decision_interrupts_prompt_and_reaches_worker(monkeypatch, command_type, response):
+    engine = app_engine.HeadlessEngine()
+    waiting = start_plan_session(
+        TaskPlan((TaskStep(1, "tab.manage", {"action": "close_others"}, "关闭其他标签页", "R2"),)),
+        lambda step, shared: StepOutcome.success("不应执行"),
+    )
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(app_engine, "emit_event", lambda *args, **kwargs: None)
+
+    def old_prompt(text, *, stop_requested, **kwargs):
+        token = waiting.session.confirmation_token
+        assert not stop_requested()
+        engine._dispatch(app_engine.EngineCommand(command_type, None, {"index": 1, "token": "stale"}))
+        assert not stop_requested() and engine.commands.empty()
+        engine._dispatch(app_engine.EngineCommand(command_type, None, {"index": 1, "token": token}))
+        assert stop_requested()
+        return False
+
+    monkeypatch.setattr(app_engine, "_original_speak_text", old_prompt)
+    monkeypatch.setattr(app_engine, "_original_present_orchestration",
+                        lambda progress, state, *, label: engine._speak_text("确认提示"))
+    engine._present_orchestration(waiting, engine._session_state, label="确认")
+    assert engine._record_audio(Path("must-not-record.wav")) == Path("must-not-record.wav")
+    assert engine._transcribe_audio(Path("must-not-record.wav")) == response
+    assert engine._session_state.confirmation_source == "gui"
+    assert engine.commands.empty()
 
 
 def test_engine_passes_speech_rate_to_say_backend(monkeypatch) -> None:

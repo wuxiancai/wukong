@@ -324,8 +324,9 @@ final class EngineClient: ObservableObject {
     }
 
     func cancelExecution() {
+        guard let current = confirmation else { return }
+        send(type: "cancel_confirmation", index: current.index, token: current.token)
         clearConfirmationTimeout()
-        submit("取消任务")
         confirmation = nil
     }
 

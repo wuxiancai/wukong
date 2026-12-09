@@ -537,6 +537,7 @@ def speak_text(
     voice: str = SAY_VOICE,
     barge_in_helper: Path | None = BARGE_IN_HELPER,
     rate: float = 1.0,
+    stop_requested: Callable[[], bool] | None = None,
 ) -> bool:
     """使用 macOS say 朗读；返回是否由停用词提前中止。"""
     text = text.strip()
@@ -552,6 +553,8 @@ def speak_text(
         command.extend(["-r", str(words_per_minute)])
     command.extend(["-f", "-"])
 
+    if stop_requested is not None and stop_requested():
+        return False
     monitor: BargeInMonitor | None = None
     if barge_in_helper is not None and barge_in_helper.exists():
         candidate = BargeInMonitor(
@@ -560,13 +563,17 @@ def speak_text(
         )
         try:
             candidate.start()
-            candidate.wait_ready()
+            if stop_requested is None:
+                candidate.wait_ready()
+            elif not candidate.wait_ready(stop_requested=stop_requested):
+                candidate.close()
+                return False
             monitor = candidate
         except BargeInError as exc:
             candidate.close()
             print(f"实时打断不可用：{exc.message}")
 
-    if monitor is None:
+    if monitor is None and stop_requested is None:
         try:
             completed = subprocess.run(
                 command,
@@ -583,6 +590,8 @@ def speak_text(
 
     process: subprocess.Popen[str] | None = None
     try:
+        if stop_requested is not None and stop_requested():
+            return False
         process = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -595,6 +604,11 @@ def speak_text(
         process.stdin.write(text)
         process.stdin.close()
         while process.poll() is None:
+            if stop_requested is not None and stop_requested():
+                return False
+            if monitor is None:
+                time.sleep(0.04)
+                continue
             try:
                 if monitor.poll():
                     process.terminate()
@@ -606,7 +620,10 @@ def speak_text(
                     print("朗读已停止")
                     return True
             except BargeInError:
-                break
+                if stop_requested is None:
+                    break
+                monitor.close()
+                monitor = None
         if process.stdout is not None:
             process.stdout.read()
         if process.stderr is not None:
@@ -618,14 +635,18 @@ def speak_text(
     except OSError as exc:
         raise RuntimeError("say 朗读失败") from exc
     finally:
-        monitor.close()
-        if process is not None and process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=2)
+        # 先停掉旧的 say，不等监听辅助进程退出才停止出声。
+        try:
+            if process is not None and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=2)
+        finally:
+            if monitor is not None:
+                monitor.close()
 
 
 def load_env_file(path: Path) -> None:

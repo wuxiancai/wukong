@@ -134,6 +134,20 @@ class InterruptibleSpeechTest(unittest.TestCase):
         self.assertTrue(FakeMonitor.instances[0].closed)
         print_output.assert_any_call("朗读已停止")
 
+    def test_gui_stop_terminates_say_even_without_voice_monitor(self) -> None:
+        process = FakeProcess()
+        checks = iter((False, False, True))
+        with patch("main.subprocess.Popen", return_value=process):
+            result = main.speak_text(
+                "旧的确认播报",
+                say_command=Path("/usr/bin/say"),
+                barge_in_helper=None,
+                stop_requested=lambda: next(checks, True),
+            )
+        self.assertFalse(result, "GUI 停止不能伪装成语音停用词")
+        self.assertTrue(process.terminated)
+        self.assertEqual(process.written, "旧的确认播报")
+
     def test_speech_without_barge_in_returns_not_interrupted(self) -> None:
         with patch(
             "main.subprocess.run",

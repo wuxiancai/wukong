@@ -243,6 +243,8 @@ class HeadlessEngine:
         self._speech_rate = 1.0
         self._cloud_consent = False
         main.set_cloud_consent(False)
+        self._confirmation_speech_stop: threading.Event | None = None
+        self._quiet_gui_cancel = False
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token: str | None = None
         self._pending_confirmation_step_index: int | None = None
@@ -297,6 +299,32 @@ class HeadlessEngine:
         main.append_asr_observation = self._append_asr_observation
         builtins.print = self._silent_print
 
+    def _matches_gui_confirmation(self, command: EngineCommand) -> bool:
+        session = self._session_state.pending_orchestration
+        index, token = command.payload.get("index"), command.payload.get("token")
+        return (
+            session is not None
+            and session.pending_kind == "confirm"
+            and type(index) is int
+            and session.pending_step_index == index
+            and isinstance(token, str)
+            and bool(token)
+            and session.confirmation_token == token
+            and session.confirmation_deadline is not None
+            and time.monotonic() < session.confirmation_deadline
+        )
+
+    def _use_gui_confirmation(self, command: EngineCommand) -> bool:
+        # 再次验证队列中的旧卡片不能作用到新的确认，也不交给 ASR。
+        if not self._matches_gui_confirmation(command):
+            return False
+        self._quiet_gui_cancel = command.command_type == "cancel_confirmation"
+        self._pending_text = "取消任务" if self._quiet_gui_cancel else "确认执行"
+        self._pending_confirmation_source = "gui"
+        self._pending_confirmation_token = command.payload["token"]
+        self._pending_confirmation_step_index = command.payload["index"]
+        return True
+
     def _dispatch(self, command: EngineCommand) -> bool:
         command_type = command.command_type
         if command_type == "expire_confirmation":
@@ -316,6 +344,8 @@ class HeadlessEngine:
             if remaining > 0:
                 self._emit_confirmation_required(session, remaining)
                 return True
+            if self._confirmation_speech_stop is not None:
+                self._confirmation_speech_stop.set()
             step = session.plan.steps[session.pending_step_index - 1]
             if step.risk in {"R2", "R3"}:
                 self._append_risk_audit(
@@ -349,8 +379,13 @@ class HeadlessEngine:
             "submit_text",
             "rerun_text",
             "confirm_execution",
+            "cancel_confirmation",
             "abort",
         }:
+            if command_type in {"confirm_execution", "cancel_confirmation"}:
+                if not self._matches_gui_confirmation(command):
+                    emit_event("error", code="INVALID_CONFIRMATION", message="确认卡已过期或变化，请重新发起。")
+                    return True
             if command_type in {
                 "start_recording",
                 "submit_text",
@@ -383,25 +418,6 @@ class HeadlessEngine:
                     self._session_state.pending_orchestration = None
                 self._pending_text = text.strip()
                 self._pending_confirmation_source = "terminal"
-            if command_type == "confirm_execution":
-                index = command.payload.get("index")
-                token = command.payload.get("token")
-                if (
-                    not isinstance(index, int)
-                    or isinstance(index, bool)
-                    or not isinstance(token, str)
-                    or not token
-                ):
-                    emit_event(
-                        "error",
-                        code="INVALID_CONFIRMATION",
-                        message="confirm_execution 需要整数 index 和非空 token",
-                    )
-                    return True
-                self._pending_text = "确认执行"
-                self._pending_confirmation_source = "gui"
-                self._pending_confirmation_token = token
-                self._pending_confirmation_step_index = index
             if command_type == "start_recording":
                 try:
                     main.ensure_microphone_available()
@@ -450,7 +466,10 @@ class HeadlessEngine:
                             )
                 self._session_state.pending_orchestration = None
                 emit_event("state", value="idle")
+            stop = self._confirmation_speech_stop
             self.commands.put(command)
+            if stop is not None and command_type in {"confirm_execution", "cancel_confirmation", "abort"}:
+                stop.set()
             return True
 
         if command_type == "set_muted":
@@ -675,6 +694,7 @@ class HeadlessEngine:
         self._current_transcript = ""
         self._current_intent = None
         self._current_reply = ""
+        self._quiet_gui_cancel = False
         while self.running:
             safety = self._read_runtime_safety()
             if safety is None or not safety.safe:
@@ -702,11 +722,10 @@ class HeadlessEngine:
                     self._pending_confirmation_source = "terminal"
                     return output_path
                 continue
-            if command.command_type == "confirm_execution":
-                self._pending_confirmation_source = "gui"
-                self._pending_confirmation_token = command.payload.get("token")
-                self._pending_confirmation_step_index = command.payload.get("index")
-                return output_path
+            if command.command_type in {"confirm_execution", "cancel_confirmation"}:
+                if self._use_gui_confirmation(command):
+                    return output_path
+                continue
             if command.command_type == "start_recording":
                 try:
                     main.ensure_microphone_available()
@@ -786,6 +805,11 @@ class HeadlessEngine:
                 try:
                     command = self.commands.get(timeout=0.1)
                 except queue.Empty:
+                    continue
+                if command.command_type in {"confirm_execution", "cancel_confirmation"}:
+                    if self._use_gui_confirmation(command):
+                        emit_event("recording", active=False)
+                        return output_path
                     continue
                 if command.command_type in {"stop_recording", "shutdown"}:
                     break
@@ -883,6 +907,10 @@ class HeadlessEngine:
         self._current_reply = progress.message
         emit_event("assistant_reply", text=progress.message)
         session = progress.session
+        if session is not None and session.pending_kind == "confirm":
+            # 先安装新的会话与停播信号，再让 HUD 展示可点击的卡片。
+            self._confirmation_speech_stop = threading.Event()
+            state.pending_orchestration = session
         if session is not None:
             steps = [
                 {
@@ -927,7 +955,10 @@ class HeadlessEngine:
                 "undo_available",
                 label="最近编排",
             )
-        _original_present_orchestration(progress, state, label=label)
+        try:
+            _original_present_orchestration(progress, state, label=label)
+        finally:
+            self._confirmation_speech_stop = None
 
     @staticmethod
     def _emit_confirmation_required(session: Any, remaining: float) -> None:
@@ -944,11 +975,16 @@ class HeadlessEngine:
             message=(
                 f"{step.description}，风险 {step.risk}；"
                 f"{render_confirmation_summary(step, session.completed)}。"
-                "请在30秒内说“确认执行”，否则自动取消。"
+                "请在30秒内点击下方“确认执行”或“取消任务”。"
             ),
         )
 
     def _speak_text(self, text: str, **kwargs: Any) -> None:
+        if self._quiet_gui_cancel:
+            return
+        stop = self._confirmation_speech_stop
+        if stop is not None:
+            kwargs["stop_requested"] = stop.is_set
         emit_event("state", value="speaking")
         interrupted = False
         try:
@@ -962,7 +998,7 @@ class HeadlessEngine:
         finally:
             emit_event("state", value="idle")
 
-        if not interrupted:
+        if not interrupted or (stop is not None and stop.is_set()):
             return
         session = self._session_state.pending_orchestration
         if (
