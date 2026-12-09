@@ -13,6 +13,7 @@ from permissions import (
     invoke_menu,
     read_text_context,
     replace_text_value,
+    set_window_frame,
     text_history,
 )
 
@@ -21,17 +22,8 @@ FIXTURE = Path(__file__).parents[1] / ".build" / "dasheng-ax-fixture"
 NATIVE_TEXT = "e\u0301x👨‍👩‍👧‍👦"
 
 
-@unittest.skipUnless(sys.platform == "darwin", "macOS AX integration")
-class NativeTextEditIntegrationTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        if not FIXTURE.is_file():
-            raise unittest.SkipTest("AX fixture 尚未构建")
-        status = NativePermissionRunner().run(["status"])
-        if status.get("accessibility") is not True:
-            raise unittest.SkipTest("当前测试进程没有辅助功能权限")
-
-    def setUp(self) -> None:
+class FixtureProcessMixin:
+    def launch_fixture(self, *extra_arguments: str) -> None:
         self.temp_dir = tempfile.TemporaryDirectory(prefix="dasheng-text-edit-")
         self.temp = Path(self.temp_dir.name)
         self.pid_path = self.temp / "pid"
@@ -39,7 +31,7 @@ class NativeTextEditIntegrationTest(unittest.TestCase):
         self.process = subprocess.Popen(
             [
                 str(FIXTURE),
-                "--text-edit-mode",
+                *extra_arguments,
                 "--pid-file",
                 str(self.pid_path),
                 "--event-file",
@@ -70,6 +62,20 @@ class NativeTextEditIntegrationTest(unittest.TestCase):
                 return int(self.pid_path.read_text(encoding="utf-8").strip())
             time.sleep(0.05)
         raise AssertionError("AX fixture 未启动")
+
+
+@unittest.skipUnless(sys.platform == "darwin", "macOS AX integration")
+class NativeTextEditIntegrationTest(FixtureProcessMixin, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not FIXTURE.is_file():
+            raise unittest.SkipTest("AX fixture 尚未构建")
+        status = NativePermissionRunner().run(["status"])
+        if status.get("accessibility") is not True:
+            raise unittest.SkipTest("当前测试进程没有辅助功能权限")
+
+    def setUp(self) -> None:
+        self.launch_fixture("--text-edit-mode")
 
     def test_unicode_selection_uses_python_scalar_offsets(self) -> None:
         context = read_text_context(pid=self.pid)
@@ -129,6 +135,62 @@ class NativeTextEditIntegrationTest(unittest.TestCase):
             text_history("undo", pid=self.pid)
 
         self.assertEqual(raised.exception.code, "SECURE_FIELD")
+
+
+@unittest.skipUnless(sys.platform == "darwin", "macOS AX integration")
+class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCase):
+    """回归：Finder/TextEdit 首个 AX 窗口可能是 66×20 辅助窗口，布局必须选中主窗口。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not FIXTURE.is_file():
+            raise unittest.SkipTest("AX fixture 尚未构建")
+        status = NativePermissionRunner().run(["status"])
+        if status.get("accessibility") is not True:
+            raise unittest.SkipTest("当前测试进程没有辅助功能权限")
+
+    def setUp(self) -> None:
+        self.launch_fixture("--auxiliary-window")
+
+    def test_window_commands_select_main_window_not_first_auxiliary_window(self) -> None:
+        runner = NativePermissionRunner()
+        windows = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        self.assertEqual(windows[0]["title"], "DaSheng AX Auxiliary")
+        self.assertEqual(windows[1]["title"], "DaSheng AX Fixture")
+        auxiliary_before = windows[0]
+
+        arranged_result = runner.run(
+            ["ax-arrange-window", "--position", "left", "--pid", str(self.pid)]
+        )
+        arranged = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        main_window = next(
+            window for window in arranged if window["title"] == "DaSheng AX Fixture"
+        )
+        target = arranged_result["target"]
+        self.assertEqual(main_window["x"], target["x"])
+        self.assertEqual(main_window["width"], target["width"])
+
+        adjusted = {
+            "x": target["x"] + 20,
+            "y": target["y"] + 20,
+            "width": max(120, target["width"] - 80),
+            "height": max(120, target["height"] - 80),
+        }
+        set_window_frame(pid=self.pid, **adjusted)
+        updated = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        updated_main = next(
+            window for window in updated if window["title"] == "DaSheng AX Fixture"
+        )
+        updated_auxiliary = next(
+            window for window in updated if window["title"] == "DaSheng AX Auxiliary"
+        )
+        for key, value in adjusted.items():
+            self.assertEqual(updated_main[key], value)
+        for key in ("x", "y", "width", "height"):
+            self.assertEqual(updated_auxiliary[key], auxiliary_before[key])
+
+        capabilities = runner.run(["ax-capabilities", "--pid", str(self.pid)])
+        self.assertTrue(capabilities["c2_frame_writable"])
 
 
 if __name__ == "__main__":

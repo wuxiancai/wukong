@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 03:03:00（Asia/Shanghai）
+最后更新：2026-12-09 09:24:47（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -46,10 +46,6 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 ## T144 输入设备真实验证
 
 输入设备选择机制、名称/索引配置和 `--list-input-devices` 只读枚举已有自动回归，但需要产品负责人有空时用真实内置麦克风、耳机/外接设备和蓝牙设备验证设备名称唯一性、切换后的录音以及录音中拔插失败边界；未完成前不把 FR-AUD-04 记作现场通过。
-
-## T135 Automation 真实激活授权
-
-T135 的三栏 frame 写回已用 Finder、Terminal、TextEdit 验证，但完整“打开并布局三个 App”的 AppleEvents 激活阶段本轮遇到 macOS Automation 授权超时。下次在现场运行该命令时，如果系统弹出 Automation 授权，需要产品负责人本人允许后重跑；未完成前不把完整激活链路记作现场通过。
 
 ## T148 / FR-SYS-02 屏幕亮度适配器
 

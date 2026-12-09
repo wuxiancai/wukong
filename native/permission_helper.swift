@@ -319,6 +319,49 @@ func windows(pid: pid_t) -> [AXUIElement] {
     attributeElements(applicationElement(pid: pid), kAXWindowsAttribute as String)
 }
 
+func isLayoutWindow(_ window: AXUIElement) -> Bool {
+    let role = attributeString(window, kAXRoleAttribute as String) ?? ""
+    guard role == "AXWindow" else {
+        return false
+    }
+    if attributeBool(window, kAXMinimizedAttribute as String) == true {
+        return false
+    }
+    guard
+        attributeSettable(window, kAXPositionAttribute as String),
+        attributeSettable(window, kAXSizeAttribute as String)
+    else {
+        return false
+    }
+    let size = sizeValue(window, kAXSizeAttribute as String) ?? .zero
+    return size.width >= 100 && size.height >= 100
+}
+
+func layoutWindow(pid: pid_t) throws -> AXUIElement {
+    let appWindows = windows(pid: pid)
+    let application = applicationElement(pid: pid)
+    guard
+        let mainValue = attribute(application, kAXMainWindowAttribute as String),
+        CFGetTypeID(mainValue) == AXUIElementGetTypeID()
+    else {
+        guard let window = appWindows.first(where: { isLayoutWindow($0) }) else {
+            throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
+        }
+        return window
+    }
+    let mainWindow = unsafeBitCast(mainValue, to: AXUIElement.self)
+    guard
+        isLayoutWindow(mainWindow),
+        appWindows.contains(where: { CFEqual($0, mainWindow) })
+    else {
+        guard let window = appWindows.first(where: { isLayoutWindow($0) }) else {
+            throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
+        }
+        return window
+    }
+    return mainWindow
+}
+
 func firstWindow(pid: pid_t) throws -> AXUIElement {
     guard let window = windows(pid: pid).first else {
         throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
@@ -920,7 +963,10 @@ func commandAXCapabilities(_ arguments: [String]) -> [String: Any] {
     let pid = targetPID(arguments)
     let application = applicationElement(pid: pid)
     let appWindows = windows(pid: pid)
-    let window = appWindows.first
+    let window = appWindows.first(where: { isLayoutWindow($0) })
+        ?? appWindows.first(where: {
+            attributeString($0, kAXRoleAttribute as String) == "AXWindow"
+        })
     let focused = try? focusedElement(pid: pid)
 
     let frameWritable = window.map {
@@ -1315,7 +1361,7 @@ func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
     let position = argumentValue("--position", in: arguments) ?? "center"
-    let window = try firstWindow(pid: pid)
+    let window = try layoutWindow(pid: pid)
     let currentPoint = pointValue(window, kAXPositionAttribute as String) ?? .zero
     let currentSize = sizeValue(window, kAXSizeAttribute as String) ?? .zero
     let area = visibleFrame(
@@ -1350,7 +1396,7 @@ func commandSetWindowFrame(_ arguments: [String]) throws -> [String: Any] {
     guard width >= 100, height >= 100 else {
         throw JSONError(code: "AX_INVALID_FRAME", message: "窗口尺寸无效")
     }
-    let window = try firstWindow(pid: pid)
+    let window = try layoutWindow(pid: pid)
     try setPoint(
         window,
         kAXPositionAttribute as String,
@@ -1368,7 +1414,12 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
     let action = requiredArgument("--action", in: arguments)
-    let window = try firstWindow(pid: pid)
+    let window: AXUIElement
+    if action == "maximize" || action == "fullscreen" {
+        window = try layoutWindow(pid: pid)
+    } else {
+        window = try firstWindow(pid: pid)
+    }
 
     if action == "minimize" {
         let result = AXUIElementSetAttributeValue(

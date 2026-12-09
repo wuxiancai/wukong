@@ -6,7 +6,9 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
     private let eventFile: String
     private let holdSeconds: Double
     private let textEditMode: Bool
+    private let auxiliaryWindowMode: Bool
     private var window: NSWindow?
+    private var auxiliaryWindow: NSWindow?
     private var firstTextView: NSTextView?
     private var secondTextView: NSTextView?
     private var secureTextField: NSSecureTextField?
@@ -16,12 +18,14 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
         pidFile: String,
         eventFile: String,
         holdSeconds: Double,
-        textEditMode: Bool
+        textEditMode: Bool,
+        auxiliaryWindowMode: Bool
     ) {
         self.pidFile = pidFile
         self.eventFile = eventFile
         self.holdSeconds = holdSeconds
         self.textEditMode = textEditMode
+        self.auxiliaryWindowMode = auxiliaryWindowMode
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -97,6 +101,19 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
 
         self.window = window
         window.makeKeyAndOrderFront(nil)
+        if auxiliaryWindowMode {
+            // 复现 Finder/TextEdit 现场的 66×20 辅助窗口：显示后排在 AX 窗口列表第一位。
+            let auxiliaryWindow = NSWindow(
+                contentRect: NSRect(x: 366, y: 192, width: 66, height: 20),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            auxiliaryWindow.title = "DaSheng AX Auxiliary"
+            auxiliaryWindow.isExcludedFromWindowsMenu = true
+            self.auxiliaryWindow = auxiliaryWindow
+            auxiliaryWindow.makeKeyAndOrderFront(nil)
+        }
         NSApplication.shared.activate(ignoringOtherApps: true)
         window.makeFirstResponder(firstTextView)
         try? "\(ProcessInfo.processInfo.processIdentifier)\n".write(
@@ -198,12 +215,14 @@ else {
 
 let holdSeconds = Double(argumentValue("--hold-seconds", in: arguments) ?? "60") ?? 60
 let textEditMode = arguments.contains("--text-edit-mode")
+let auxiliaryWindowMode = arguments.contains("--auxiliary-window")
 let application = NSApplication.shared
 let delegate = FixtureAppDelegate(
     pidFile: pidFile,
     eventFile: eventFile,
     holdSeconds: holdSeconds,
-    textEditMode: textEditMode
+    textEditMode: textEditMode,
+    auxiliaryWindowMode: auxiliaryWindowMode
 )
 application.delegate = delegate
 application.setActivationPolicy(.regular)

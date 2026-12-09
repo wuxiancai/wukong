@@ -70,6 +70,7 @@ T150 刷新 T149 后的本机自用 ZIP
 T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
 T212 会话控制 no-op 复核收口
+T213 AX 主窗口选择修复与 T135 现场复核（T135 + T212）
 T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
@@ -132,6 +133,26 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t213"></a>
+
+### T213 AX 主窗口选择修复与 T135 现场复核 · 修改时间 2026-12-09 09:24:47（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03
+- 直接前置：T135、T212。
+- 范围：修复 `ax-arrange-window`、`ax-set-frame`、最大化/全屏和 `ax-capabilities` 对 AX 窗口的选择；优先当前主窗口，主窗口无效时回退到首个未最小化、frame 可写且不小于 `100×100` 的普通窗口；在夹具中前置 `66×20` 辅助窗口，覆盖三栏与尺寸操作。
+- 明确不做：不改变三栏/2×2 布局算法、Automation 授权、R1/R2/R3、命令词或窗口恢复策略；不把旧 ZIP 冒充修复后产物。
+- 产品裁决：产品负责人于 `2026-12-09T08:47:25+08:00` 在现场弹窗选择 `C`：先修复窗口选择，再重新执行 T135 现场验收；记录见 [T135 失败轮次](../evidence/T135/20261209-084155/record.json)。
+- 写入路径：`native/permission_helper.swift`、`native/accessibility_fixture.swift`、`tests/test_native_text_edit.py`、`docs/acceptance-prompts/T135-*.md`、`docs/LESSONS.md`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/WAITING_USER.md`、`audit/STATE.md`、`evidence/T213/acceptance-summary.md`。
+- 验证入口：AX 窗口选择定向回归、完整 `make test`、`make build-app`、`make verify-app`、USS 状态检查、等待清单回归、PRD 编号覆盖和 `git diff --check`。
+- 修复结果：布局和尺寸命令不再取 AX 窗口列表首项；辅助窗口保持原 frame，主窗口按目标移动，`ax-capabilities` 不再把辅助窗口误报为 frame 不可写。
+- 自动回归：修复前夹具稳定复现辅助窗口被选中；修复后 `tests/test_native_text_edit.py` 为 `6 passed`；完整 `make test` 通过 Python `614 passed, 1033 subtests passed`，Swift `45 tests, 0 failures`。证据：[T213 验收摘要](../evidence/T213/acceptance-summary.md)。
+- 现场复核：产品负责人于 `2026-12-09T08:58:30+08:00` 确认 Finder、Terminal、TextEdit 三栏分布；位置为 `(0,30)/(540,30)/(1080,30)`，宽度约 `540/538/540`，TextEdit 高度经明确补到 `1015`；三个窗口最终均恢复原 frame，`restored=True`。证据：[T135 通过轮次](../evidence/T135/20261209-085409/record.json)。
+- 构建核验：`.build/macos-app/DaSheng.app` 已从当前工作树重建并通过 `scripts/verify_macos_app.sh`；App 主程序 SHA-256 `32bc8735297a1f9724c771b65aa93191b444ce1dabda7fa3db77a3bc50403acb`，helper SHA-256 `b9e31e21f784f5b6c792141072e196f31cc31edcf79e0d8ddf958becf7f7c914`。本机 ZIP 仍是 T211 产物，未在 T213 重建，不得作为当前代码交付证据。
+- 未完成边界：本机 ZIP 待后续批次收口从 T213 或更新代码重建；其余 `WAITING_USER` 现场项不变。
+- Tag：`task-t213-ax-layout-main-window`。
+- 完成时间：2026-12-09 09:24:47（Asia/Shanghai）。
 
 <a id="t212"></a>
 

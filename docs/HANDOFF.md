@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 03:51:17（Asia/Shanghai）
+最后更新：2026-12-09 09:24:47（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单，T211 已刷新并核验最新本机 ZIP；当前授权内没有下一项可自动开发任务。T183 设置页视觉与真实清理交互等待产品负责人；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单。当前授权内没有下一项可自动开发任务；T183 设置页视觉与真实清理交互等待产品负责人，T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T210 最终 `make test` 通过，Python 613 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 与 `.build/local-dist/DaSheng-local.zip` 均已由 T210 代码重建；T211 的 ZIP 完整性、严格签名、plist、执行文件和内容清单核验通过。
+- 最近完整回归：T213 最终 `make test` 通过，Python 614 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已由 T213 当前工作树重建并通过严格签名、plist、执行文件、资源和引擎启动核验。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，未包含 T213 helper 修复，待批次收口重建。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。
@@ -18,7 +18,8 @@
 - T132 检查点：[验收摘要](../evidence/T132/acceptance-summary.md)。“打开 A 和 B，左右分屏”生成两个 App 打开步骤和一个携带 App/方向的双 App 布局步骤，失败停止。
 - T133 检查点：[验收摘要](../evidence/T133/acceptance-summary.md)。Safari/Chrome/Terminal 只执行唯一真实 AX 标签页菜单项；未适配、缺失、多候选和未支持动作均停止。
 - T134 检查点：[验收摘要](../evidence/T134/acceptance-summary.md)。单个明确项目临时文件已经真实移动到废纸篓并恢复；R3 GUI 来源令牌与其他来源拒绝复用现有编排回归。
-- T135 检查点：[验收摘要](../evidence/T135/acceptance-summary.md)。Finder、Terminal、TextEdit 的三栏 frame 已在真实 AX 上核验并恢复；完整 Automation 激活链路仍等待系统授权。
+- T213 检查点：[验收摘要](../evidence/T213/acceptance-summary.md)。AX 布局窗口选择已修复，T135 完整 Automation 激活与三栏现场通过；App 已重建，ZIP 待批次收口刷新。
+- T135 检查点：[现场通过记录](../evidence/T135/20261209-085409/record.json)。Finder、Terminal、TextEdit 的完整激活和三栏布局已由产品负责人确认，三个窗口均已恢复原 frame；缺陷修复与自动回归见 T213。
 - T136 检查点：[验收摘要](../evidence/T136/acceptance-summary.md)。三 App 指令生成三个打开步骤和一个三栏布局步骤；没有新增真实打开操作，底层 frame 写回复用 T135。
 - T137 检查点：[验收摘要](../evidence/T137/acceptance-summary.md)。别名配置导入/导出已通过严格校验、原子写入、权限和无效配置不覆盖回归；实际导出未打印别名正文。
 - T138 检查点：[验收摘要](../evidence/T138/acceptance-summary.md)。别名创建短语不再被多动作抢占，目标序列保留大小写并由既有计划执行。
