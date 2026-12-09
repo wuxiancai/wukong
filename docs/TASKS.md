@@ -151,7 +151,7 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t222"></a>
 
-### T222 默认浏览器激活未立即前台时重试一次 · 修改时间 2026-12-09 13:15:20（Asia/Shanghai）
+### T222 默认浏览器激活未立即前台时重试一次 · 修改时间 2026-12-09 13:33:08（Asia/Shanghai）
 
 - 状态：PASSED
 - PRD 需求：FR-APP-04。
@@ -160,9 +160,25 @@ T153 专注模式 Shortcut 适配器
 - 发现依据：T165 真人语音正确命中标签页安全子集，但默认 Chrome 的一次激活返回未前台，实际第4标签保持选中；证据：[T165 现场记录](../evidence/T165/20261209-125047/record.json)。
 - 验证入口：`.venv/bin/python -m pytest tests/test_tab_control.py -k "default_browser or index_selection" -q`、`make test`、`python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`、`git diff --check`。
 - 状态边界：不更换 AppleEvents/AppKit 激活方案，不启动未运行浏览器，不绕过 Automation 权限，不以标签切换代替前台确认。
-- 验证结果：新增回归修复前复现失败；修复后定向 `5 passed, 10 deselected`。完整 `make test` 通过：Python 628 项、1033 个子用例，Swift 45 项；文档一致性和差异检查通过。T165 真人现场失败记录仍保留为 WAITING_USER，未据此宣称现场验收通过。
+- 验证结果：新增回归修复前复现失败；修复后定向 `5 passed, 10 deselected`。完整 `make test` 通过：Python 628 项、1033 个子用例，Swift 45 项；文档一致性和差异检查通过。T165 总任务仍为 WAITING_USER，首轮失败与随后序号切换通过记录均保留，唯一标题、已选目标和歧义场景未冒充通过。
 - Tag：`task-t222-default-browser-activation-retry`。
 - 完成时间：2026-12-09 13:15:20（Asia/Shanghai）。
+
+<a id="t165"></a>
+
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 13:33:08（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04。
+- 直接前置：T164。
+- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
+- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
+- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
+- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过；唯一标题、已选目标 no-op 和歧义拒绝仍待现场验证。
+- 最新现场记录：结果=pass；结束时间=2026-12-09T13:27:35+08:00；证据：[record.json](../evidence/T165/20261209-131850/record.json)。
+- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t221"></a>
 
@@ -1138,22 +1154,6 @@ T153 专注模式 Shortcut 适配器
 - 当前产物：大小 `464,093,939` 字节，ZIP SHA-256 `11c9fb2266e8cf59bd1de52723f509c43498137497a7a7f2be0acd12baa87296`；App Bundle SHA-256 `529735cf8beb5130111e488dcdcfdf480dbca58080af28c896e77b627ece35e4`；执行文件 SHA-256 `97892a885c3a0572fafeee7052fa18ad742340c8b37d628731e05312c8238585`。
 - Tag：`task-t166-refresh-t164-package`。
 - 完成时间：2026-12-09 01:48:27（Asia/Shanghai）。
-
-<a id="t165"></a>
-
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 01:45:56（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-04。
-- 直接前置：T164。
-- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
-- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
-- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 计算器前台真人语音命令命中意图，但默认 Chrome 首次激活未到前台、第4标签保持选中，T222 已增加一次有界重试。仍需现场复验。
-- 最新现场记录：结果=fail；结束时间=2026-12-09T13:05:38+08:00；证据：[record.json](../evidence/T165/20261209-125047/record.json)。
-- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t164"></a>
 
