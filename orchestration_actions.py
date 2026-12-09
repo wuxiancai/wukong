@@ -6,7 +6,7 @@ from typing import Callable, Mapping
 
 from alias_store import AliasError, save_alias, save_aliases
 from fastpath import (
-    handle_appearance_command,
+    apply_appearance_mode,
     handle_app_open,
     handle_file_find,
     handle_shortcut_list,
@@ -204,15 +204,17 @@ class ExistingActionExecutor:
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
-        if step.slots.get("mode") not in ("dark", "light", "toggle"):
+        mode = step.slots.get("mode")
+        if mode not in ("dark", "light", "toggle"):
             return StepOutcome.failure("外观模式参数无效")
         try:
-            reply = handle_appearance_command(_intent_match(step))
+            reply, before = apply_appearance_mode(mode)
         except RuntimeError as exc:
             return StepOutcome.failure(str(exc))
-        if reply is None:
-            return StepOutcome.failure("外观步骤没有返回结果")
-        return StepOutcome.success(reply, data={"reply": reply})
+        data: dict[str, object] = {"reply": reply}
+        if before is not None:
+            data["undo_snapshot"] = {"kind": "appearance", "mode": before}
+        return StepOutcome.success(reply, data=data)
 
     def _status(
         self,

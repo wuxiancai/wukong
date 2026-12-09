@@ -747,9 +747,16 @@ def handle_appearance_command(intent_match: object) -> str | None:
         return None
     slots = getattr(intent_match, "slots", None)
     mode = slots.get("mode") if isinstance(slots, dict) else None
-    if mode not in {"dark", "light", "toggle"}:
+    if mode not in ("dark", "light", "toggle"):
         return "外观模式参数无效"
+    reply, _ = apply_appearance_mode(mode)
+    return reply
 
+
+def apply_appearance_mode(mode: str) -> tuple[str, str | None]:
+    """报告校验结果；确实改变后才返回同一次操作读取的原外观。"""
+    if mode not in ("dark", "light", "toggle"):
+        raise ValueError("外观模式参数无效")
     current = read_system_appearance()
     target = (
         ("light" if current == "dark" else "dark")
@@ -758,7 +765,7 @@ def handle_appearance_command(intent_match: object) -> str | None:
     )
     target_label = "深色" if target == "dark" else "浅色"
     if current == target:
-        return f"已经是{target_label}模式"
+        return f"已经是{target_label}模式", None
 
     try:
         set_system_appearance(target)
@@ -769,7 +776,7 @@ def handle_appearance_command(intent_match: object) -> str | None:
         ) from exc
     if read_system_appearance() != target:
         raise RuntimeError("外观切换失败：系统回读结果与目标模式不一致")
-    return f"已切换到{target_label}模式"
+    return f"已切换到{target_label}模式", current
 
 
 def handle_media_control(intent_match: object) -> str | None:

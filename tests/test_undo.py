@@ -99,6 +99,39 @@ class UndoTest(unittest.TestCase):
         self.assertTrue(result.success)
         self.assertEqual(calls, ["volume:30", "window:1"])
 
+    def test_restores_appearance_with_other_actions_in_reverse_order(self) -> None:
+        calls = []
+        record = UndoRecord("测试", (
+            {"kind": "volume", "volume": 30, "muted": False},
+            {"kind": "appearance", "mode": "light"},
+        ))
+        with (
+            patch("fastpath.read_system_appearance", side_effect=["dark", "light"]),
+            patch("fastpath.set_system_appearance", side_effect=lambda mode: calls.append(mode)),
+            patch("undo.restore_output_audio_state", side_effect=lambda *_: calls.append("volume")),
+            patch("undo.read_output_audio_state", return_value=(30, False)),
+        ):
+            result = undo_last(record)
+        self.assertTrue(result.success)
+        self.assertEqual(calls, ["light", "volume"])
+        self.assertEqual(result.restored, ("外观", "音量"))
+
+    def test_appearance_readback_failure_stops_remaining_undo(self) -> None:
+        record = UndoRecord("测试", (
+            {"kind": "volume", "volume": 30, "muted": False},
+            {"kind": "appearance", "mode": "light"},
+        ))
+        with (
+            patch("fastpath.read_system_appearance", return_value="dark"),
+            patch("fastpath.set_system_appearance") as change,
+            patch("undo.restore_output_audio_state") as volume,
+        ):
+            result = undo_last(record)
+        self.assertFalse(result.success)
+        self.assertIn("恢复第 1 个外观状态失败", result.message)
+        self.assertEqual(change.call_count, 2)
+        volume.assert_not_called()
+
     def test_failed_restore_retries_once_and_stops(self) -> None:
         record = UndoRecord(
             "测试",

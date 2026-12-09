@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping, Sequence
 
-from fastpath import read_output_audio_state, restore_output_audio_state
+from fastpath import apply_appearance_mode, read_output_audio_state, restore_output_audio_state
 from permissions import frontmost_window_info, set_window_frame
 
 
@@ -72,6 +72,12 @@ def _restore_snapshot(snapshot: Mapping[str, object]) -> None:
     if kind == "window":
         _restore_window(snapshot)
         return
+    if kind == "appearance":
+        mode = snapshot.get("mode")
+        if mode not in ("dark", "light"):
+            raise RuntimeError("外观撤销快照无效")
+        apply_appearance_mode(mode)
+        return
     raise RuntimeError("不支持撤销该步骤")
 
 
@@ -91,7 +97,7 @@ def undo_last(record: UndoRecord | None) -> UndoResult:
             except (RuntimeError, OSError) as exc:
                 last_error = exc if isinstance(exc, RuntimeError) else RuntimeError("撤销失败")
         kind = snapshot.get("kind")
-        label = "音量" if kind == "volume" else "窗口"
+        label = "外观" if kind == "appearance" else ("音量" if kind == "volume" else "窗口")
         if last_error is not None:
             completed_text = "、".join(restored) or "无"
             return UndoResult(

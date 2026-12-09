@@ -1324,6 +1324,21 @@ class ExistingActionExecutorTest(unittest.TestCase):
                 if actual != "dark":
                     self.assertIn("回读结果与目标模式不一致", outcome.message)
 
+    def test_appearance_captures_undo_only_after_a_verified_change(self) -> None:
+        step = TaskStep(1, "sys.appearance.toggle", {"mode": "dark"}, "深色外观")
+        for reads, snapshot in (
+            (["light", "dark"], {"kind": "appearance", "mode": "light"}),
+            (["dark"], None),
+            (["light", "light"], None),
+        ):
+            with (
+                self.subTest(reads=reads),
+                patch("fastpath.read_system_appearance", side_effect=reads),
+                patch("fastpath.set_system_appearance"),
+            ):
+                outcome = ExistingActionExecutor()(step, {})
+                self.assertEqual(outcome.data.get("undo_snapshot"), snapshot)
+
     def test_app_open_failure_is_explicit(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(
