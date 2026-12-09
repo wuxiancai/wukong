@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 21:04:50（Asia/Shanghai）
+最后更新：2026-12-09 21:41:04（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -39,10 +39,8 @@
 - 每个实测参数需真实数据文件、样本数和 Asia/Shanghai 采集时间；不适用必须写理由。六个角色签字不得由产品负责人代签。
 - 红绿与依赖清单见 [RELEASE-GATE.md](RELEASE-GATE.md)；只读自检 `python3 scripts/check_frozen_prd.py` 当前应显示未通过，任何红项都不得改判定逻辑凑绿。
 
-## T160 / FR-APP-03 四个 App 的 2×2 现场布局验收
+## T160 / FR-APP-03 打开四个 App 后四宫格平铺
 
-T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺失/失败停止和五步计划；用户补充要求四宫格自动打开未运行 App；仍待真实桌面核对四格与 Automation 授权。产品负责人于 2026-12-09 裁决：本地 whisper small 对带口音英文识别率不足，真人四宫格验收在当前 ASR 下无法稳定通过，保持 `WAITING_USER`，原轮待更高精度 ASR。最新负责人要求现在开始；本轮先禁用云端问答，用中文口令验证直接布局，T217 尚未接入。
-
-| 任务 | 需要你选择 | 弹窗/后续 |
+| 任务 | 需要你操作 | 弹窗/后续 |
 |---|---|---|
-| T160 FR-APP-03 | 使用能容纳四个窗口的显示区域或替换大窗口 App，再验 2×2；当前音乐组合不算通过<br>最新现场记录：blocked（2026-12-09T10:56:41+08:00）[record.json](../evidence/T160/20261209-103958/record.json) | [T160-four-app-grid.md](acceptance-prompts/T160-four-app-grid.md)；实现见 `window_layout.py` 和 `tests/test_window_layout.py` |
+| T160 FR-APP-03 | 只剩独立的「打开四个 App 后四宫格平铺」语音编排。核对五步结果和实际窗位；无需重做点名四角。 | [五步真人验证](acceptance-prompts/T160-four-app-grid.md) |
