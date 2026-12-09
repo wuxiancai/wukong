@@ -1776,16 +1776,14 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
         throw JSONError(code: "UNSUPPORTED_WINDOW_ACTION", message: "暂不支持该窗口大小操作")
     }
     let snapshot = windowUndoSnapshot(window, pid: pid, arguments: arguments)
-    let currentPoint = pointValue(window, kAXPositionAttribute as String) ?? .zero
-    let currentSize = sizeValue(window, kAXSizeAttribute as String) ?? .zero
-    let area = visibleFrame(
-        containing: CGPoint(
-            x: currentPoint.x + currentSize.width / 2,
-            y: currentPoint.y + currentSize.height / 2
-        )
-    )
-    try setPoint(window, kAXPositionAttribute as String, area.origin)
-    try setSize(window, kAXSizeAttribute as String, area.size)
+    guard let original = readWindowFrame(window), !original.isEmpty else {
+        throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "无法读取窗口尺寸，未最大化")
+    }
+    let area = visibleFrame(containing: CGPoint(x: original.midX, y: original.midY))
+    guard !area.isEmpty else {
+        throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "无法读取屏幕可用范围，未最大化")
+    }
+    try arrangeVerifiedWindow(window, from: original, to: area)
     var result: [String: Any] = ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
     result["undo_window"] = snapshot
     return result
