@@ -6,7 +6,7 @@
 
 - 当前分支：codex/orb-preset-2-hud。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T223 停录死锁已通过负责人手动开/停语音复验；T224 已补齐该标题口令本地路由并通过自动验证和 App 重建验签。T225 已排除 Safari 网页内部标签组；浏览器标签现场验收与确认记录查任务台账，不复跑。保留未纳入本任务的冻结 PRD 与 reports/provider-privacy.md 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。当前现场只复验夜览开／关。
+- 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。当前现场优先用「打开屏幕护眼／关闭屏幕护眼」复验夜览开／关。
 - `.build/macos-app/DaSheng.app` 已按最新本机代码重建并验签。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。

@@ -268,6 +268,16 @@ def test_night_shift_correction_does_not_guess_from_substrings_or_questions() ->
     for text in (
         "打开夜烂？", "关闭一览？", "不要打开夜烂", "口述打开夜缆",
         "打开夜烂App", "关闭一览表", "打开热烂然后调亮屏幕", "打开一览",
+        "不要关闭越南模式", "关闭业栏然后打开相机", "关闭夜纱这个应用",
+        "打开屏幕护眼？", "请重复关闭屏幕护眼", "打开其他护眼软件",
     ):
         correction = asr_normalize.correct_command_text(text)
         assert correction.candidate is None, text
+
+
+def test_whisper_prompt_contains_night_shift_words_but_not_mishearings() -> None:
+    prompt = asr_normalize.build_asr_prompt_hints()
+    for phrase in ("打开夜览", "关闭夜览", "打开屏幕护眼", "关闭屏幕护眼"):
+        assert phrase in prompt
+    for phrase in ("夜蓝", "业栏", "越南模式", "夜纱"):
+        assert phrase not in prompt
