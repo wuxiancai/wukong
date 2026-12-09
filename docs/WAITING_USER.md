@@ -49,7 +49,7 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T148 FR-SYS-02 | 提供并现场验证快捷指令亮度适配器，或接受仅识别 | T151 适配器已实现；当前无真实 Shortcut/视觉验证，不实现私有 API |
+| T148 FR-SYS-02 | 提供并现场验证快捷指令亮度适配器，或接受仅识别 | [T148-brightness-shortcut.md](acceptance-prompts/T148-brightness-shortcut.md)；未配置可核对的适配器前不做语音复试 |
 
 ## T154 / FR-SYS-05 专注模式 Shortcut 现场验收
 
