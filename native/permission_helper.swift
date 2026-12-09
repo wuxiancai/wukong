@@ -1500,25 +1500,31 @@ func targetRect(position: String, in frame: CGRect) -> CGRect {
     }
 }
 
+func readWindowFrame(_ window: AXUIElement) -> CGRect? {
+    guard let origin = pointValue(window, kAXPositionAttribute as String),
+          let size = sizeValue(window, kAXSizeAttribute as String)
+    else { return nil }
+    return CGRect(origin: origin, size: size)
+}
+
+func restorePreviousWindowFrame(_ window: AXUIElement, original: CGRect) -> String {
+    try? setSize(window, kAXSizeAttribute as String, original.size)
+    try? setPoint(window, kAXPositionAttribute as String, original.origin)
+    let tolerance: CGFloat = 2
+    guard let frame = readWindowFrame(window), abs(frame.minX - original.minX) <= tolerance,
+          abs(frame.minY - original.minY) <= tolerance,
+          abs(frame.width - original.width) <= tolerance,
+          abs(frame.height - original.height) <= tolerance
+    else { return "，未能确认恢复原位" }
+    return "，已恢复原位"
+}
+
 func arrangeVerifiedWindow(_ window: AXUIElement, from original: CGRect, to target: CGRect) throws {
     let positionKey = kAXPositionAttribute as String
     let sizeKey = kAXSizeAttribute as String
     let tolerance: CGFloat = 2
-    func readFrame() -> CGRect? {
-        guard let origin = pointValue(window, positionKey), let size = sizeValue(window, sizeKey)
-        else { return nil }
-        return CGRect(origin: origin, size: size)
-    }
-    func restore() -> String {
-        try? setSize(window, sizeKey, original.size)
-        try? setPoint(window, positionKey, original.origin)
-        guard let frame = readFrame(), abs(frame.minX - original.minX) <= tolerance,
-              abs(frame.minY - original.minY) <= tolerance,
-              abs(frame.width - original.width) <= tolerance,
-              abs(frame.height - original.height) <= tolerance
-        else { return "，未能确认恢复原位" }
-        return "，已恢复原位"
-    }
+    func readFrame() -> CGRect? { readWindowFrame(window) }
+    func restore() -> String { restorePreviousWindowFrame(window, original: original) }
     // AX 写入成功不代表 App 采用了尺寸；先缩放再移位，超出单格就恢复，不挤占其他格。
     do {
         try setSize(window, sizeKey, target.size)
@@ -1669,6 +1675,32 @@ func commandSetWindowFrame(_ arguments: [String], requiresIdentity: Bool = false
         else {
             throw JSONError(code: "AX_WINDOW_ID_CHANGED", message: "无法确认原窗口，未恢复窗口位置")
         }
+        guard let before = readWindowFrame(window), !before.isEmpty else {
+            throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "无法读取撤销前的窗口位置，未恢复")
+        }
+        let target = CGRect(x: x, y: y, width: width, height: height)
+        let positionKey = kAXPositionAttribute as String
+        let sizeKey = kAXSizeAttribute as String
+        do {
+            try setSize(window, sizeKey, target.size)
+            try setPoint(window, positionKey, target.origin)
+        } catch {
+            throw JSONError(
+                code: "AX_WINDOW_WRITE_FAILED",
+                message: "系统拒绝还原窗口位置或大小" + restorePreviousWindowFrame(window, original: before)
+            )
+        }
+        // 与 Python 侧读回使用相同的整数坐标，不把被 App 限制的尺寸算作已撤销。
+        guard let actual = readWindowFrame(window),
+              actual.minX.rounded() == target.minX.rounded(), actual.minY.rounded() == target.minY.rounded(),
+              actual.width.rounded() == target.width.rounded(), actual.height.rounded() == target.height.rounded()
+        else {
+            throw JSONError(
+                code: "AX_WINDOW_FRAME_UNVERIFIED",
+                message: "未能还原目标大小或位置" + restorePreviousWindowFrame(window, original: before)
+            )
+        }
+        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
     }
     try setPoint(
         window,

@@ -382,6 +382,36 @@ class NativeGridMinimumSizeIntegrationTest(FixtureProcessMixin, unittest.TestCas
         after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
         self.assertEqual(after, before)
 
+    def test_undo_window_size_limit_does_not_leave_partial_frame(self) -> None:
+        helper = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper:
+            self.skipTest("需要隔离编译的新版 helper")
+        runner = NativePermissionRunner(helper=Path(helper))
+        status = runner.run(["status"])
+        if not FIXTURE.is_file() or not (status.get("accessibility") and status.get("screen_capture")):
+            self.skipTest("测试夹具尚无既有授权")
+        self.launch_fixture("--oversized-grid-window")
+        deadline = time.monotonic() + 4
+        while runner.run(["automation-frontmost"]).get("pid") != self.pid:
+            if time.monotonic() >= deadline:
+                self.fail("测试应用没有切到前台")
+            time.sleep(0.05)
+        runner.run(["screen-capture-info", "--pid", str(self.pid)])
+        arranged = runner.run([
+            "ax-arrange-window", "--position", "top", "--pid", str(self.pid),
+        ])
+        before = arranged["window"]
+        window_id = runner.run(["screen-capture-info", "--pid", str(self.pid)])["window"]["window_id"]
+        with self.assertRaises(PermissionUnavailable) as caught:
+            set_window_frame(
+                pid=self.pid, window_id=window_id, x=before["x"] + 40, y=before["y"] + 35,
+                width=200, height=before["height"], runner=runner,
+            )
+        self.assertEqual(caught.exception.code, "AX_WINDOW_FRAME_UNVERIFIED")
+        self.assertIn("已恢复原位", str(caught.exception))
+        after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        self.assertEqual(after, before)
+
     def test_top_inset_window_stays_inside_its_grid_cell(self) -> None:
         runner = NativePermissionRunner()
         if not FIXTURE.is_file() or runner.run(["status"]).get("accessibility") is not True:
