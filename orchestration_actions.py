@@ -6,6 +6,7 @@ from typing import Callable, Mapping
 
 from alias_store import AliasError, save_alias, save_aliases
 from fastpath import (
+    handle_appearance_command,
     handle_app_open,
     handle_file_find,
     handle_shortcut_list,
@@ -98,6 +99,7 @@ class ExistingActionExecutor:
             "sys.volume.mute": self._volume,
             "sys.power": self._power,
             "sys.status.query": self._status,
+            "sys.appearance.toggle": self._appearance,
             "app.open": self._app_open,
             "app.switch": self._app_switch,
             "tab.manage": self._tab_manage,
@@ -196,6 +198,21 @@ class ExistingActionExecutor:
             return StepOutcome.failure(str(exc))
         message = "已发送锁屏快捷键；系统锁定状态需现场核对"
         return StepOutcome.success(message, data={"reply": message})
+
+    def _appearance(
+        self,
+        step: TaskStep,
+        shared: Mapping[str, object],
+    ) -> StepOutcome:
+        if step.slots.get("mode") not in ("dark", "light", "toggle"):
+            return StepOutcome.failure("外观模式参数无效")
+        try:
+            reply = handle_appearance_command(_intent_match(step))
+        except RuntimeError as exc:
+            return StepOutcome.failure(str(exc))
+        if reply is None:
+            return StepOutcome.failure("外观步骤没有返回结果")
+        return StepOutcome.success(reply, data={"reply": reply})
 
     def _status(
         self,

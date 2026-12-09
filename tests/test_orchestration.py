@@ -1309,6 +1309,21 @@ class ExistingActionExecutorTest(unittest.TestCase):
         self.assertTrue(result.validated)
         volume.assert_not_called()
 
+    def test_orchestrated_appearance_reuses_readback_validated_handler(self) -> None:
+        step = TaskStep(1, "sys.appearance.toggle", {"mode": "dark"}, "深色外观")
+        for actual in ("dark", "light"):
+            with self.subTest(actual=actual):
+                with (
+                    patch("fastpath.read_system_appearance", side_effect=["light", actual]),
+                    patch("fastpath.set_system_appearance") as set_mode,
+                ):
+                    outcome = ExistingActionExecutor()(step, {})
+                set_mode.assert_called_once_with("dark")
+                self.assertEqual(outcome.validated, actual == "dark")
+                self.assertFalse(outcome.retryable)
+                if actual != "dark":
+                    self.assertIn("回读结果与目标模式不一致", outcome.message)
+
     def test_app_open_failure_is_explicit(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(
