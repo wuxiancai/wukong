@@ -41,3 +41,13 @@
 
 - 本机只读运行 `/usr/bin/eslogger --list-events`，确认两个 LoginWindow 事件名。系统自带手册明确：真正订阅需要管理员权限和完全磁盘访问，输出不是供 App 依赖的稳定接口。因此可作为将来的受控观测工具，**不**作为 DaSheng 的生产锁态判定。没有运行带权限的事件订阅，也没有锁屏。
 - 运行时已先处理收到锁定或未知状态后的拒绝行为；这个回归不证明当前签名已能取得真实锁屏事件。生产来源与真实现场闭环仍是本任务阻塞。
+
+## 分开观察图形会话、显示器和系统睡眠
+
+负责人明确区分锁定、正常未锁和睡眠/显示器关闭。建模时显示器电源是独立信号，系统入睡/唤醒是事件；锁状态仍另列 `unknown`，不可从屏幕亮灭或控制台归属推导。依据：[公开会话属性](https://developer.apple.com/documentation/coregraphics/window-server-session-properties)、[显示器睡眠状态](https://developer.apple.com/documentation/coregraphics/cgdisplayisasleep%28_%3A%29)、[AppKit 屏幕睡眠通知](https://developer.apple.com/documentation/appkit/nsworkspace/screensdidsleepnotification)。
+
+在真实正常桌面读回 macOS 26.5.1：会话存在、当前会话在控制台、主显示器 awake；私有 `CGSSessionScreenIsLocked` 字段**不存在**。这解释旧实现返回 false 的原因，不能把它算作已验证的解锁信号。未观察到真实锁屏下的字段值。
+
+`spikes/t92_session_probe.swift` 仅输出时间、事件和上述状态，不记录用户名、屏幕和录音，也不依赖管理员权限。默认单次读回；加 `--watch` 后监听公开的系统睡眠、显示器睡眠及会话切换通知，另每 4 秒观察状态变化，60 秒结束。私有字段只进单独的提示列，绝不填入可信锁态。4 秒校验适用于观测和诊断，不能凭它承诺「锁起即停」；生产门禁仍未接入该探针。
+
+本人验证时可在正常桌面的终端运行 `/usr/bin/swift spikes/t92_session_probe.swift --watch`，看到 snapshot 后按 Control+Command+Q，等约 8 秒，自行解锁并等待 finished；只核对这几行。无需修改电源、系统权限或运行大圣的麦克风；这一轮只验证本机线索，不能以两次观测代替可靠的系统契约。

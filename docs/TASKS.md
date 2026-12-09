@@ -169,7 +169,7 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t92"></a>
 
-### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 22:31:24（Asia/Shanghai）
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 22:39:54（Asia/Shanghai）
 
 - 状态：BLOCKED
 - PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
@@ -189,6 +189,7 @@ T153 专注模式 Shortcut 适配器
 - 主动锁屏子项（原 T239，现已合并）：沿用 T90 已验收的触发与确认。发出锁屏前关闭指令通道、清除排队命令/确认、停止语音引擎；系统调用不确定也不续跑，自己解锁后可重新启动。Python/Swift 回归与 App 重建验签通过；未在新版本上代锁屏。代码 `df0eef2`；历史子项 tag `task-t239-quiesce-before-own-lock` 原样保留，不是 T92 整体验收。
 - 外部锁屏门禁加固：运行时明确区分 locked、unlocked、unknown；锁住或未知时清除未执行指令及待确认、停止播报，拒绝音量和清理统计等原先未检查的设置写入。已注入锁定/未知回归，当前系统探针仍未换成可信来源；旧生产 helper 历史兼容布尔值不是验收证据。
 - 系统信号核对：本机 Apple `eslogger --list-events` 列出 `lw_session_lock` / `lw_session_unlock`。系统手册说明它要求 root 和完全磁盘访问，且不是应用 API；仅列举事件，未订阅、提权或授权。支持的生产实现仍缺 Apple 专项权限、实时状态/图形会话绑定与失联后初始态证据。
+- 状态验证补充：本机正常桌面有控制台会话且主显示器 awake，但私有锁屏字段缺失。新增只读 `spikes/t92_session_probe.swift`，观测锁态提示、显示器睡眠和系统/会话事件；私有字段不作放行，4 秒采样仅用于诊断，未接入生产。单次输出与 60 秒观察窗口通过；本人真实锁屏/解锁采样仍待，未联系 Apple。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 
