@@ -287,6 +287,25 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
         auxiliary = next(item for item in after if item["title"] == "DaSheng AX Auxiliary")
         self.assertIs(auxiliary["minimized"], False)
 
+    def test_restore_targets_minimized_main_window_not_visible_auxiliary(self) -> None:
+        helper = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper:
+            self.skipTest("需要隔离编译的新版 helper")
+        runner = NativePermissionRunner(helper=Path(helper))
+        if runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("隔离 helper 无既有辅助功能授权")
+        base = ["ax-resize-window", "--pid", str(self.pid), "--action"]
+        minimized = runner.run([*base, "minimize"])
+        self.assertEqual(minimized["window"]["title"], "DaSheng AX Fixture")
+        self.assertIs(minimized["window"]["minimized"], True)
+        restored = runner.run([*base, "restore"])
+        self.assertEqual(restored["window"]["title"], "DaSheng AX Fixture")
+        self.assertIs(restored["window"]["minimized"], False)
+        with self.assertRaises(PermissionUnavailable) as ordinary:
+            runner.run([*base, "restore"])
+        self.assertEqual(ordinary.exception.code, "AX_WINDOW_WRITE_FAILED")
+        self.assertIn("没有", str(ordinary.exception))
+
     def test_window_undo_uses_identity_and_geometry_of_the_native_target(self) -> None:
         helper = os.environ.get("DASHENG_T92_TEST_HELPER")
         if not helper:

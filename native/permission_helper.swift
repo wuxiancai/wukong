@@ -381,6 +381,26 @@ func minimizableWindow(pid: pid_t) throws -> AXUIElement {
     return candidates[0]
 }
 
+func restorableWindow(pid: pid_t) throws -> AXUIElement {
+    let minimizedKey = kAXMinimizedAttribute as String
+    let candidates = windows(pid: pid).filter { window in
+        attributeString(window, kAXRoleAttribute as String) == "AXWindow"
+            && (attributeBool(window, minimizedKey) == true
+                || attributeBool(window, axFullScreenAttribute) == true)
+    }
+    if let main = attribute(applicationElement(pid: pid), kAXMainWindowAttribute as String),
+       let matched = candidates.first(where: { CFEqual($0, main) }) {
+        return matched
+    }
+    if candidates.isEmpty {
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "没有可恢复的最小化或全屏窗口")
+    }
+    guard candidates.count == 1 else {
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "有多个可恢复窗口，无法确认目标，未操作")
+    }
+    return candidates[0]
+}
+
 func firstWindow(pid: pid_t) throws -> AXUIElement {
     guard let window = windows(pid: pid).first else {
         throw JSONError(code: "WINDOW_NOT_FOUND", message: "当前 App 没有可操作窗口")
@@ -1743,8 +1763,10 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
         window = try layoutWindow(pid: pid)
     } else if action == "minimize" {
         window = try minimizableWindow(pid: pid)
+    } else if action == "restore" {
+        window = try restorableWindow(pid: pid)
     } else {
-        window = try firstWindow(pid: pid)
+        throw JSONError(code: "UNSUPPORTED_WINDOW_ACTION", message: "暂不支持该窗口大小操作")
     }
 
     if action == "minimize" {
@@ -1768,25 +1790,27 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
     }
 
     if action == "restore" {
-        if attributeBool(window, axFullScreenAttribute) == true {
-            let fullscreenResult = AXUIElementSetAttributeValue(
-                window,
-                axFullScreenAttribute as CFString,
-                kCFBooleanFalse
-            )
-            guard fullscreenResult == .success else {
-                throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法退出全屏")
+        let minimizedKey = kAXMinimizedAttribute as String
+        let wasFullscreen = attributeBool(window, axFullScreenAttribute) == true
+        let wasMinimized = attributeBool(window, minimizedKey) == true
+        guard wasFullscreen || wasMinimized else {
+            throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "窗口状态已变化，没有可恢复的状态")
+        }
+        for key in [wasFullscreen ? axFullScreenAttribute : nil, wasMinimized ? minimizedKey : nil].compactMap({ $0 }) {
+            let result = AXUIElementSetAttributeValue(window, key as CFString, kCFBooleanFalse)
+            guard result == .success else {
+                throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "未能恢复窗口，请检查原窗口")
             }
         }
-        let minimizedResult = AXUIElementSetAttributeValue(
-            window,
-            kAXMinimizedAttribute as CFString,
-            kCFBooleanFalse
-        )
-        guard minimizedResult == .success else {
-            throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法还原窗口")
-        }
-        return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+        let deadline = Date().addingTimeInterval(1.2)
+        repeat {
+            if (!wasFullscreen || attributeBool(window, axFullScreenAttribute) == false)
+                && (!wasMinimized || attributeBool(window, minimizedKey) == false) {
+                return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.025))
+        } while Date() < deadline
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "未能确认原窗口已恢复，请检查原窗口")
     }
 
     if action == "fullscreen" {
