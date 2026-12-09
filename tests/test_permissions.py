@@ -282,6 +282,16 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertEqual(state.pause_reason, "screen_locked")
         runner.run.assert_called_once_with(["runtime-safety"])
 
+    def test_runtime_safety_unknown_is_not_a_safe_unlocked_state(self) -> None:
+        for native in ({"screen_locked": None}, {}):
+            with self.subTest(native=native):
+                runner = Mock()
+                runner.run.return_value = {"ok": True, "secure_input": False, **native}
+                state = runtime_safety_state(runner=runner)
+                self.assertIsNone(state.screen_locked)
+                self.assertFalse(state.safe)
+                self.assertEqual(state.pause_reason, "screen_lock_unknown")
+
     def test_runtime_safety_state_rejects_invalid_native_response(self) -> None:
         runner = Mock()
         runner.run.return_value = {

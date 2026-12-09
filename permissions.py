@@ -75,12 +75,12 @@ class MicrophoneBusy(RuntimeError):
 
 @dataclass(frozen=True)
 class RuntimeSafetyState:
-    screen_locked: bool
+    screen_locked: bool | None
     secure_input: bool
 
     @property
     def safe(self) -> bool:
-        return not self.screen_locked and not self.secure_input
+        return self.screen_locked is False and not self.secure_input
 
     @property
     def pause_reason(self) -> str | None:
@@ -88,6 +88,8 @@ class RuntimeSafetyState:
             return "screen_locked"
         if self.secure_input:
             return "secure_input"
+        if self.screen_locked is None:
+            return "screen_lock_unknown"
         return None
 
 
@@ -206,7 +208,7 @@ def runtime_safety_state(
     result = runner.run(["runtime-safety"])
     screen_locked = result.get("screen_locked")
     secure_input = result.get("secure_input")
-    if not isinstance(screen_locked, bool) or not isinstance(secure_input, bool):
+    if (screen_locked is not None and not isinstance(screen_locked, bool)) or not isinstance(secure_input, bool):
         raise RuntimeError("系统返回的运行时安全状态无效")
     return RuntimeSafetyState(
         screen_locked=screen_locked,

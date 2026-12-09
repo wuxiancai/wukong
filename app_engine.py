@@ -228,7 +228,7 @@ class HeadlessEngine:
     def __init__(self, *, speech_enabled: bool = True) -> None:
         self.speech_enabled = speech_enabled
         self.running = True
-        self._dispatch_lock = threading.Lock()
+        self._dispatch_lock = threading.RLock()
         self._lock_requested = False
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
@@ -336,6 +336,13 @@ class HeadlessEngine:
 
     def _dispatch_active(self, command: EngineCommand) -> bool:
         command_type = command.command_type
+        if command_type in {"set_volume", "clear_privacy_usage"}:
+            safety = self._read_runtime_safety()
+            if safety is None or not safety.safe:
+                self._pause_for_safety(safety.pause_reason if safety is not None else "state_check_failed")
+                return True
+            if self._safety_pause_reason is not None:
+                return True
         if command_type == "expire_confirmation":
             session = self._session_state.pending_orchestration
             token = command.payload.get("token")
@@ -676,12 +683,15 @@ class HeadlessEngine:
             message = "检测到安全输入，已暂停麦克风与听写"
         else:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
-        changed = self._safety_pause_reason != reason
-        if changed:
-            self._safety_resume.clear()
-            self._safety_pause_reason = reason
-            emit_event("safety_blocked", reason=reason, message=message)
-            emit_event("state", value="paused")
+        with self._dispatch_lock:
+            changed = self._safety_pause_reason != reason
+            if reason in {"screen_locked", "screen_lock_unknown", "state_check_failed"}:
+                self._discard_pending_commands()
+            if changed:
+                self._safety_resume.clear()
+                self._safety_pause_reason = reason
+                emit_event("safety_blocked", reason=reason, message=message)
+                emit_event("state", value="paused")
 
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
@@ -1085,15 +1095,23 @@ class HeadlessEngine:
         # 先与设置/指令通道串行收口，再发出锁屏。失败也不能用系统状态猜测后自动恢复。
         with self._dispatch_lock:
             self._lock_requested = True
-            self._pending_text = None
-            self._pending_confirmation_token = None
-            self._pending_confirmation_step_index = None
-            self._session_state.pending_orchestration = None
-            while True:
-                try:
-                    self.commands.get_nowait()
-                except queue.Empty:
-                    break
+            self._discard_pending_commands()
+
+    def _discard_pending_commands(self) -> None:
+        # 调用方持有 _dispatch_lock；不保留锁屏前的指令或确认。
+        self._pending_text = None
+        self._pending_confirmation_source = "voice"
+        self._pending_confirmation_token = None
+        self._pending_confirmation_step_index = None
+        self._session_state.pending_orchestration = None
+        for stop in (self._confirmation_speech_stop, self._playback_stop):
+            if stop is not None:
+                stop.set()
+        while True:
+            try:
+                self.commands.get_nowait()
+            except queue.Empty:
+                break
 
     def _existing_action_executor(self) -> Any:
         return EventingExecutor(

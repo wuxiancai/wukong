@@ -1099,3 +1099,28 @@ def test_voice_loop_does_not_retry_after_own_lock_even_if_reporting_fails(monkey
 
     assert turns == ["turn"]
     assert events[-1] == ("engine_stopped", {"reason": "lock_requested"})
+
+
+@pytest.mark.parametrize("locked", [True, None])
+def test_lock_or_unknown_blocks_setting_writes_and_drops_queued_commands(monkeypatch, locked) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        engine, "_read_runtime_safety",
+        lambda: app_engine.permissions.RuntimeSafetyState(locked, False),
+    )
+    writes = []
+    monkeypatch.setattr(app_engine.fastpath, "read_output_audio_state", lambda: (30, False))
+    monkeypatch.setattr(app_engine.fastpath, "restore_output_audio_state", lambda *_: writes.append("volume"))
+    monkeypatch.setattr(app_engine.privacy_usage, "clear", lambda: writes.append("privacy"))
+    engine._pending_text = "旧请求"
+    engine.commands.put(app_engine.EngineCommand("submit_text", "queued", {"text": "旧请求"}))
+    engine.commands.put(app_engine.EngineCommand("start_recording", "queued", {}))
+
+    engine._dispatch(app_engine.EngineCommand("set_volume", None, {"volume": 75}))
+    engine._dispatch(app_engine.EngineCommand("clear_privacy_usage", None, {}))
+
+    assert writes == []
+    assert engine._pending_text is None
+    assert engine.commands.empty()
+    assert engine._safety_pause_reason == ("screen_locked" if locked else "screen_lock_unknown")

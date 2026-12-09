@@ -134,7 +134,6 @@ T235 修复 App 名在四角口令中被多步编排丢弃
 T236 四角口令补真实 ASR 名称变体
 T237 四宫格兼容窗口顶部留白而不允许跨格
 T238 刷新四宫格验收后的本机自用 ZIP
-T239 大圣发起锁屏前停止指令通道
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -165,27 +164,16 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+
 <a id="t239"></a>
-
-### T239 大圣发起锁屏前停止指令通道 · 修改时间 2026-12-09 22:22:53（Asia/Shanghai）
-
-- 状态：PASSED
-- PRD 需求：FR-RISK-06、FR-STATE-02（仅大圣发起锁屏的收口子集）。
-- 直接前置：T90 已验收的锁屏动作；T92 终版原范围差异。
-- 产品裁决：大圣能按既有确认流程锁屏即可；锁屏请求后不得继续操作，解锁由本人完成。暂停 Apple 专项授权路线。本次不覆盖系统菜单、系统快捷键、自动锁屏等外部触发，不改冻结版原文或将 T92 记为 PASSED。
-- 根因与修复：原流程停止语音回合但仍接收协议设置命令。App 引擎在执行已确认的最后一步锁屏前先封住指令通道，清队列、确认和待处理文本；锁请求异常也不重开，不执行后续动作。App 进入暂停且不提供旧确认或撤销；用户解锁后可手动重启。仍沿用原锁屏动作和确认门槛，不新增权限或系统扩展。
-- 验证：原生界面和 Python 回归先红后绿；覆盖待处理指令、锁屏调用中音量修改、锁请求异常、结果记录异常、禁止自动恢复和 HUD 暂停。全量 `make test`：Python 665 项、1065 子用例，Swift 46 项；终版开发 App 重建验签通过。本轮用替身，不代用户锁屏、不把这次自动回归冒充真实锁屏重验；既往真人锁屏见 T90。
-- 如何验证：`.venv/bin/python -m pytest -q tests/test_app_engine.py -k own_lock` 应通过；真实场景仅在本人准备好时从新构建 App 发起既有末步锁屏计划，自己解锁，确认未重放，菜单手动重启后再发新指令。
-- Tag：`task-t239-quiesce-before-own-lock`。
-- 完成时间：2026-12-09 22:22:53（Asia/Shanghai）。
 
 <a id="t92"></a>
 
-### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 22:22:53（Asia/Shanghai）
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 22:31:24（Asia/Shanghai）
 
 - 状态：BLOCKED
 - PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
-- 范围：原生 helper 暴露安全输入和屏幕锁定状态；录音开始、录音中和执行前检查；安全输入时停止采集并暂停，锁屏时拒绝任何新指令，状态恢复后允许显式恢复。
+- 范围：负责人恢复任意来源锁屏要求，并将主动锁屏子项并入本任务；解锁由本人完成，不回放旧指令。原生 helper 暴露安全输入和屏幕锁定状态；录音开始、录音中和执行前检查；安全输入时停止采集并暂停，锁屏时拒绝任何新指令，状态恢复后允许显式恢复。
 - 明确不做：不读取安全输入框内容、不自动猜测锁屏密码、不修改 TCC、不使用 AppleScript/System Events 替代 Computer Use。
 - 直接前置：无；复用现有 helper 权限模型。
 - 写入路径：`native/permission_helper.swift`、`permissions.py`、`main.py`、`app_engine.py`、`macos/DaShengApp/Sources/DaShengApp/EngineClient.swift`、`Models.swift`、相关测试、`docs/ARCHITECTURE.md`、`docs/UX.md`、`docs/TASKS.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
@@ -198,7 +186,9 @@ T153 专注模式 Shortcut 适配器
 - 验收工具 fail-closed（2026-12-07 22:59）：T92 pass 封存现在要求探针给出可验收的 `locked` 状态；公开信号 `unknown` 或无探针时直接拒绝 pass，结论只能为“无法判定/blocked”。失败回归 `test_finish_pass_rejects_t92_when_screen_lock_signal_is_unknown`，未改生产 R2/R3 判定；真机锁屏检出仍待现场验收。
 - 终版启动：负责人确认自用版结案，先处理 T92。本机只读复现公开接口为 unknown、生产接口以未文档化键缺失默认 false；二者不得混用。当前签名无 Endpoint Security 授权，AppKit 受保护数据状态只可作保守暂停信号。定向回归 7 项通过，未操作真实锁屏、未动运行时。候选与放行条件见 [锁屏信号核对](../reports/t92-lock-boundary-review.md)。
 - 终版裁决：保留原冻结要求，优先验证 Apple Endpoint Security 授权路线；本轮不申请、不安装。SDK 链接成功；普通用户临时探针调用 `es_new_client` 返回 `ERR_NOT_PRIVILEGED (5)`，没有订阅；现有 App 签名无专项 entitlement。开发与 Developer ID 分发授权须分别核验；仍无启动锁状态、图形会话绑定及通知失联证据。
-- 最新产品边界：仅要求大圣主动锁屏后停手，由本人解锁；已另立 T239。暂停 Apple 专项路线；本条冻结版「任意途径锁屏拒执」不视为通过，保留历史证据与正式范围差异。
+- 主动锁屏子项（原 T239，现已合并）：沿用 T90 已验收的触发与确认。发出锁屏前关闭指令通道、清除排队命令/确认、停止语音引擎；系统调用不确定也不续跑，自己解锁后可重新启动。Python/Swift 回归与 App 重建验签通过；未在新版本上代锁屏。代码 `df0eef2`；历史子项 tag `task-t239-quiesce-before-own-lock` 原样保留，不是 T92 整体验收。
+- 外部锁屏门禁加固：运行时明确区分 locked、unlocked、unknown；锁住或未知时清除未执行指令及待确认、停止播报，拒绝音量和清理统计等原先未检查的设置写入。已注入锁定/未知回归，当前系统探针仍未换成可信来源；旧生产 helper 历史兼容布尔值不是验收证据。
+- 系统信号核对：本机 Apple `eslogger --list-events` 列出 `lw_session_lock` / `lw_session_unlock`。系统手册说明它要求 root 和完全磁盘访问，且不是应用 API；仅列举事件，未订阅、提权或授权。支持的生产实现仍缺 Apple 专项权限、实时状态/图形会话绑定与失联后初始态证据。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 

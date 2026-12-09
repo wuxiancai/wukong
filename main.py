@@ -396,8 +396,10 @@ def wait_for_runtime_safety() -> None:
         if reason != last_reason:
             if reason == "screen_locked":
                 print("屏幕已锁定，等待解锁后再开始录音")
-            else:
+            elif reason == "secure_input":
                 print("检测到安全输入，已暂停麦克风与听写")
+            else:
+                print("无法确认锁屏状态，已暂停录音")
             last_reason = reason
         time.sleep(0.5)
 
