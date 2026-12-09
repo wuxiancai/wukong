@@ -155,6 +155,22 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t157"></a>
+
+### T157 输入法、夜览与键盘背光现场验收 · 修改时间 2026-12-09 20:29:22（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-09。
+- 直接前置：T156。
+- 范围：由产品负责人提供并现场验证输入法、夜览开启/关闭和键盘背光 Shortcut，核对临时输入、系统菜单栏状态和目标设备视觉变化。
+- 明确不做：不自动创建或修改 Shortcut，不调用私有 API，不把适配器自动回归冒充真实现场状态。
+- 产品裁决：沿用显式 Shortcut 适配器；真实设备与视觉状态由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T157-system-shortcuts.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐项运行真实 Shortcut，确认输入法切换、夜览状态和键盘背光变化；失败项回写本任务。
+- 夜览现场子项：T229 后，负责人按终端版语音步骤复测「打开屏幕护眼／关闭屏幕护眼」，反馈正常。此处记录真人现场反馈；不把菜单栏常驻配置记为已验。
+- 剩余：输入法切换、键盘背光。当前系统快捷指令库搜索未找到相应内置动作，等待可用适配器及现场验证。
+- Tag：整项现场通过后创建 `task-t157-extended-system-field-acceptance`；未完成前不创建。
+
 <a id="t229"></a>
 
 ### T229 夜览词表提示与更易辨认的中文口令 · 修改时间 2026-12-09 20:26:47（Asia/Shanghai）
@@ -1471,20 +1487,6 @@ T153 专注模式 Shortcut 适配器
 - 当前产物：大小 `464,085,895` 字节，ZIP SHA-256 `69c125f0de26c5f50efb4a7459ebef8e3adde31d56b2823f971d94d1e678477f`；App Bundle SHA-256 `b5d0b87a0574ed98c80e371b670c6239d379cc6d3ffa582354fb60796a3986cb`；执行文件 SHA-256 `84a7ae0d6f9085f43f1c8dfc89b7bca604bd923c2ad2dd57aeca5f989ffe9858`。
 - Tag：`task-t158-refresh-t156-package`。
 - 完成时间：2026-12-09 01:28:11（Asia/Shanghai）。
-
-<a id="t157"></a>
-
-### T157 输入法、夜览与键盘背光现场验收 · 修改时间 2026-12-09 01:26:35（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-09。
-- 直接前置：T156。
-- 范围：由产品负责人提供并现场验证输入法、夜览开启/关闭和键盘背光 Shortcut，核对临时输入、系统菜单栏状态和目标设备视觉变化。
-- 明确不做：不自动创建或修改 Shortcut，不调用私有 API，不把适配器自动回归冒充真实现场状态。
-- 产品裁决：沿用显式 Shortcut 适配器；真实设备与视觉状态由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T157-system-shortcuts.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：逐项运行真实 Shortcut，确认输入法切换、夜览状态和键盘背光变化；失败项回写本任务。
-- Tag：现场通过后创建 `task-t157-extended-system-field-acceptance`；未完成前不创建。
 
 <a id="t156"></a>
 

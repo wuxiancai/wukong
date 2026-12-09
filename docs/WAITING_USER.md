@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 20:15:20（Asia/Shanghai）
+最后更新：2026-12-09 20:29:22（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -45,11 +45,11 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 
 ## T157 / FR-SYS-09 输入法、夜览与键盘背光现场验收
 
-T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开／关快捷指令已准备；新误听已补齐，优先用「打开屏幕护眼／关闭屏幕护眼」复验真实系统状态。输入法和键盘背光仍待可用适配器；不提供、记录或提交账号密钥。
+T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开／关的终端版真人验收不用重复，证据见 [T157](TASKS.md#t157)。输入法和键盘背光仍待可用适配器和现场验证。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T157 FR-SYS-09 | 先复测夜览开／关；输入法和键盘背光待适配 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
+| T157 FR-SYS-09 | 仅剩输入法切换和键盘背光待适配与现场验证 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
 
 ## T160 / FR-APP-03 四个 App 的 2×2 现场布局验收
 
