@@ -46,11 +46,13 @@ class CrossAppActionExecutor:
         selection_reader: SelectionReader = read_selected_text,
         window_reader: WindowReader = read_current_window_text,
         app_resolver: AppResolver = resolve_app_path,
+        before_delivery: Callable[[], str | None] | None = None,
     ) -> None:
         self._llm_transform = llm_transform
         self._selection_reader = selection_reader
         self._window_reader = window_reader
         self._app_resolver = app_resolver
+        self._before_delivery = before_delivery
 
     def __call__(
         self,
@@ -172,6 +174,12 @@ class CrossAppActionExecutor:
         pid = activated.get("pid")
         if not isinstance(pid, int):
             return StepOutcome.failure("目标 App 激活结果缺少 PID")
+
+        if self._before_delivery is not None and (reason := self._before_delivery()) is not None:
+            return StepOutcome.failure(
+                "会话安全状态变化，尚未写入目标 App",
+                data={"safety_block_reason": reason},
+            )
 
         uncertain = "无法确认写入结果，已停止重试；请检查目标 App"
         try:

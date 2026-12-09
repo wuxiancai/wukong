@@ -12,6 +12,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 import main
+from cross_app import CrossAppActionExecutor
+from fastpath import AppResolution
 from orchestration import StepOutcome
 from screen_context import ScreenContextResult, handle_screen_context_command
 from undo import UndoRecord, UndoResult
@@ -1928,6 +1930,51 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("继续多步编排", second_output.getvalue())
         self.assertIn("任务完成", second_output.getvalue())
         chat.assert_not_called()
+
+    def test_cross_app_delivery_stops_if_activation_changes_session_safety(self) -> None:
+        for unsafe in (
+            RuntimeSafetyState(True, False),
+            RuntimeSafetyState(None, False),
+            RuntimeSafetyState(False, True),
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                state = main.SessionState()
+
+                def activate(path):
+                    self.runtime_safety.return_value = unsafe
+                    return {"pid": 321}
+
+                make_executor = partial(
+                    CrossAppActionExecutor,
+                    selection_reader=lambda: "测试用来源文本",
+                    app_resolver=lambda app: AppResolution(Path("/Applications/Notes.app"), 1),
+                )
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", side_effect=[
+                        "把选中的内容总结一下放到备忘录新建一条", "确认执行",
+                    ]),
+                    patch.object(main, "CrossAppActionExecutor", new=make_executor),
+                    patch.object(main, "chat_from_system_prompt", return_value="测试用总结"),
+                    patch("cross_app.activate_running_app", side_effect=activate) as activate_mock,
+                    patch("cross_app.write_selected_text") as write,
+                    patch("cross_app.read_focused_value", return_value="测试用总结") as read_back,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(state)
+                    self.assertIsNotNone(state.pending_orchestration)
+                    activate_mock.assert_not_called()
+                    speak.reset_mock()
+                    main.run_voice_turn(state)
+
+                activate_mock.assert_called_once()
+                write.assert_not_called()
+                read_back.assert_not_called()
+                speak.assert_not_called()
+                self.assertIsNone(state.pending_orchestration)
+                self.assertIn("尚未写入目标 App", output.getvalue())
 
     def test_shortcut_run_requires_confirmation_before_execution(self) -> None:
         state = main.SessionState()
