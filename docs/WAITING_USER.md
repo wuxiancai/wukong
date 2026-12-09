@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 19:42:04（Asia/Shanghai）
+最后更新：2026-12-09 19:45:44（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -42,10 +42,6 @@
 ## Top 20 App 真实验证
 
 T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6 以及 C2/C3/C4 settable 脱敏探针，但真实 20×6 AX 矩阵尚未完成：当前 20 个候选中 8 个未安装，C2/C3/C4 实际写回、C5 的 `AXPress` 和逐 App 核对需要现场操作。需要产品负责人在有空时提供可用的 Top 20 App 环境，配合逐项验证；未完成前只保留 [APP-ADAPTER-MATRIX.md](APP-ADAPTER-MATRIX.md) 中的 `机制`/`未测` 状态，不标记 SP-08 通过。
-
-## T144 输入设备真实验证
-
-内置麦克风的终端版录音不用重测。剩余：用外接或蓝牙麦克风核对设备名称唯一性、切换后的实际录音及录音中断开设备时的失败边界。证据见 [T144](TASKS.md#t144)；未完成前不把 FR-AUD-04 记作整项现场通过。
 
 ## T148 / FR-SYS-02 屏幕亮度适配器
 
