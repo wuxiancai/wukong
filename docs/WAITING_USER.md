@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 19:29:08（Asia/Shanghai）
+最后更新：2026-12-09 19:38:22（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -81,8 +81,8 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T165 / FR-APP-04 真实 App 标签页序号与标题
 
-已选标签不切换、按序号跳转、唯一标题跳转已完成本轮真人复测；证据只查 [TASKS.md](TASKS.md#t165)。同名拒绝也已验，不重复。Safari 无窗口时的真人语音拒绝也已验，不重复。仍待其余跨 App 场景。完整范围见 [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md)。
+已选标签不切换、按序号跳转、唯一标题跳转已完成本轮真人复测；证据只查 [TASKS.md](TASKS.md#t165)。同名拒绝也已验，不重复。Safari 无窗口时的真人语音拒绝也已验，不重复。从计算器按标题切到默认 Chrome 已通过。仍待核对其余跨 App 范围。完整范围见 [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md)。
 
 | 任务 | 本人仍需验证 | 后续 |
 |---|---|---|
-| T165 FR-APP-04 | 其余未核实的跨 App 场景；已通过场景不重复 | [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md) |
+| T165 FR-APP-04 | 其余未核实的跨 App 场景；Terminal 直切与默认浏览器路由的范围先核对，再安排本人操作 | [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md) |
