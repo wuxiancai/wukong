@@ -153,6 +153,20 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t148"></a>
+
+### T148 屏幕亮度公开 API 可行性核对 · 修改时间 2026-12-09 19:56:25（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-02
+- 直接前置：无。
+- 范围：核对 macOS 26.5.1 上是否有不引入私有 API 的公开亮度读写入口，并保存编译失败和工具可用性证据。
+- 明确不做：不启用 DisplayServices/其他私有 API，不用 System Events 快捷键模拟冒充精确 0–100 设置，不改当前仅识别行为。
+- 验证结果：`CGDisplayIOServicePort` 在当前 macOS SDK 被标记为不可用；系统没有 `brightness` CLI；只有 `/usr/bin/shortcuts` 和 `/usr/bin/osascript` 可用。
+- 当前结论：公开 IOKit 路径不可行；通过 Computer Use 配置 macOS 快捷指令「设置屏幕亮度」。T151 的实际适配器传入文本 `60` 成功，系统设置内建屏亮度滑块有变化，随后恢复原值；自动亮度未改。滑块位置不用于证明百分比校准。尚待本人完成语音入口验证，不把其他显示器记为已验。
+- 证据：[公开 API 可行性记录](../evidence/T148/public-brightness-api.md)。
+- Tag：不创建，保持 `WAITING_USER`。
+
 <a id="t144"></a>
 
 ### T144 精确选择输入设备并安全回退到默认设备 · 修改时间 2026-12-09 19:45:44（Asia/Shanghai）
@@ -1561,20 +1575,6 @@ T153 专注模式 Shortcut 适配器
 - 未冒充实测：未切换真实设备，也未进行录音中拔插；继续保留在 `WAITING_USER`。
 - Tag：`task-t149-input-device-index`。
 - 完成时间：2026-12-09 01:01:52（Asia/Shanghai）。
-
-<a id="t148"></a>
-
-### T148 屏幕亮度公开 API 可行性核对 · 修改时间 2026-12-09 00:58:45（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-02
-- 直接前置：无。
-- 范围：核对 macOS 26.5.1 上是否有不引入私有 API 的公开亮度读写入口，并保存编译失败和工具可用性证据。
-- 明确不做：不启用 DisplayServices/其他私有 API，不用 System Events 快捷键模拟冒充精确 0–100 设置，不改当前仅识别行为。
-- 验证结果：`CGDisplayIOServicePort` 在当前 macOS SDK 被标记为不可用；系统没有 `brightness` CLI；只有 `/usr/bin/shortcuts` 和 `/usr/bin/osascript` 可用。
-- 当前结论：公开 IOKit 路径不可行；需要产品负责人提供明确命名的 Shortcut 亮度适配器，或接受 FR-SYS-02 保持仅识别。真实显示器矩阵和视觉变化随后验收。
-- 证据：[公开 API 可行性记录](../evidence/T148/public-brightness-api.md)。
-- Tag：不创建，保持 `WAITING_USER`。
 
 ### T147 刷新 T146 后的本机自用 ZIP · 修改时间 2026-12-09 00:55:34（Asia/Shanghai）
 

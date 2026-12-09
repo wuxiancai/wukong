@@ -45,11 +45,11 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 
 ## T148 / FR-SYS-02 屏幕亮度适配器
 
-公开 IOKit 亮度入口在当前 macOS 26.5.1 SDK 中不可用，系统没有 `brightness` CLI。T151 已提供 `DASHENG_BRIGHTNESS_SHORTCUT` 适配器；需要你提供一个明确命名的 Shortcut，并现场确认它能接收 `0`–`100` 文本输入和改变目标显示器亮度，或接受屏幕亮度继续只做识别。未完成前 FR-SYS-02 保持 `WAITING_USER`。
+公开 IOKit 亮度入口在当前 macOS 26.5.1 SDK 中不可用，系统没有 `brightness` CLI。T151 已提供 `DASHENG_BRIGHTNESS_SHORTCUT` 适配器；已配置「设置屏幕亮度」，实际文本输入已证明能改变内建屏亮度；下一步只需本人走一次语音入口。未完成前 FR-SYS-02 保持 `WAITING_USER`。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T148 FR-SYS-02 | 提供并现场验证快捷指令亮度适配器，或接受仅识别 | [T148-brightness-shortcut.md](acceptance-prompts/T148-brightness-shortcut.md)；未配置可核对的适配器前不做语音复试 |
+| T148 FR-SYS-02 | 用已配置的「设置屏幕亮度」做一次真人语音验证 | [T148-brightness-shortcut.md](acceptance-prompts/T148-brightness-shortcut.md)；内建屏与语音验证步骤 |
 
 ## T154 / FR-SYS-05 专注模式 Shortcut 现场验收
 
