@@ -137,4 +137,16 @@ final class EngineSafetyNoticeTests: XCTestCase {
         XCTAssertTrue(client.undoAvailable)
         XCTAssertEqual(client.actions.map(\.status), ["success", "failure", "cancelled"])
     }
+
+    @MainActor
+    func testUndoUnavailableClearsOldButtonWithoutTouchingPlan() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"plan","steps":[{"index":1,"description":"查询时间","risk":"R0"}]}"#))
+        client.handle(try event(#"{"type":"undo_available"}"#))
+        XCTAssertTrue(client.undoAvailable)
+
+        client.handle(try event(#"{"type":"undo_unavailable"}"#))
+        XCTAssertFalse(client.undoAvailable)
+        XCTAssertEqual(client.actions.first?.description, "查询时间")
+    }
 }

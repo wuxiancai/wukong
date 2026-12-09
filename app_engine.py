@@ -1065,6 +1065,8 @@ class HeadlessEngine:
                 "undo_available",
                 label="最近编排",
             )
+        else:
+            emit_event("undo_unavailable")
         try:
             _original_present_orchestration(progress, state, label=label)
         finally:

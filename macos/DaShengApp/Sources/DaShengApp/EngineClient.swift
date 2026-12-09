@@ -633,6 +633,9 @@ final class EngineClient: ObservableObject {
             )
         case "safety_resumed":
             errorMessage = nil
+        case "undo_unavailable":
+            undoHideTask?.cancel()
+            undoAvailable = false
         case "undo_available":
             undoAvailable = true
             undoHideTask?.cancel()

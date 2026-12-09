@@ -1198,11 +1198,10 @@ def present_orchestration(
     print(f"助手回复：{progress.message}")
     state.last_reply = progress.message
     state.pending_orchestration = progress.session
-    if progress.undo_snapshots:
-        state.last_undo = UndoRecord(
-            label="最近编排",
-            snapshots=progress.undo_snapshots,
-        )
+    state.last_undo = (
+        UndoRecord(label="最近编排", snapshots=progress.undo_snapshots)
+        if progress.undo_snapshots else None
+    )
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
         return
