@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 17:42:08（Asia/Shanghai）
+最后更新：2026-12-09 17:56:08（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -81,11 +81,11 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T165 / FR-APP-04 真实 App 标签页序号与标题
 
-T164 已通过自动回归和 native helper 构建证明标准 AX 标签集合枚举、序号边界、唯一标题匹配、已选中状态和 `AXPress` 路径。T221 已实现序号/标题切换在浏览器不在前台时先激活已运行的系统默认 Safari/Chrome，再确认前台并切标签；仍需真实语音现场确认这段顺序和标签变化。
+T164 已通过自动回归和 native helper 构建证明标准 AX 标签集合枚举、序号边界、唯一标题匹配、已选中状态和 `AXPress` 路径。T221 已实现序号/标题切换前激活已运行的系统默认 Safari/Chrome 并复核前台；序号切换真人复验已通过。最近 no-op 失败的 ASR 说法已由 T224 修复并通过自动验证，当前只等待真人复测 no-op；唯一标题和重复标题歧义仍待现场验收。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T165 FR-APP-04 | 序号跳转真人通过。最新 no-op 现场测试中，ASR 原文“切换到Apple标签页”未命中本地路由并进入云端不可用回退，已留失败记录；本地路由修复已通过自动验证，等待负责人真人复测。请在新版 App 空闲时手动用快捷键开始语音，说“请跳到 Apple 标签页”，再手动结束；预期听到“已在第 2 个标签页”并回到空闲，Safari 保持 Apple 选中。唯一标题与重复标题歧义拒绝仍待之后验收。<br>最新现场记录：fail（2026-12-09T17:33:52+08:00）[record.json](../evidence/T165/20261209-172135/record.json) | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 intent_matcher.py、main.py、tab_control.py |
+| T165 FR-APP-04 | 序号跳转已有真人通过。新版 DaSheng 已启动并显示空闲，Safari 的 Apple 测试标签沿用上轮选中状态。请按弹窗说明自行切换到 Safari、手动用快捷键开始语音，说“请跳到 Apple 标签页”，再手动结束；预期听到“已在第 2 个标签页”并回到空闲，Safari 仍选中 Apple。不要让我代开或代停语音。唯一标题与重复标题歧义拒绝仍待之后验收。<br>上一轮 no-op 记录：fail（2026-12-09T17:33:52+08:00）[record.json](../evidence/T165/20261209-172135/record.json) | [T165 已选标签 no-op 真人复测](acceptance-prompts/T165-selected-tab-noop-retest.md)；全量验收范围：[T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `intent_matcher.py`、`main.py`、`tab_control.py` |
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 

@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T224 修复 ASR 标题说法“切换到 Apple 标签页”漏出本地路由
 T223 修复 macOS 录音停止时 PortAudio/CoreAudio 死锁
 T222 标签激活未立即前台时重试一次
 T221 标签序号/标题切换前激活默认浏览器
@@ -150,6 +151,39 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t224"></a>
+
+### T224 修复 ASR 标题说法“切换到 Apple 标签页”漏出本地路由 · 修改时间 2026-12-09 18:12:45（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04。
+- 直接前置：T165 现场失败记录 `evidence/T165/20261209-172135/record.json`。
+- 发现依据：真实 ASR 将“请跳到 Apple 标签页”识别为“切换到Apple标签页”；Safari 的 Apple 第 2 个标签已选中时，命令没有得到本地 no-op 结果，而落入云端不可用回退。
+- 根因：`tab.navigate` 标题分支只接收“跳到”，未接收真实 ASR 使用的“切换到”；未匹配后主流程按普通对话进入 LLM。
+- 范围：仅为标签标题匹配补充“切换到”前缀，新增精确 ASR 匹配回归和主流程本地路由回归；不改变浏览器激活、标签选择、安全边界或网页内容处理。
+- 验证入口：`.venv/bin/python -m pytest tests/test_intent_matcher.py -k tab_navigate_covers_real_spoken_variants -q`；`.venv/bin/python -m pytest tests/test_pipeline.py -k asr_title_switch_variant_uses_local_tab_route_not_llm -q`；`make test`；`./scripts/build_macos_app.sh`；`./scripts/verify_macos_app.sh`；`python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`；`git diff --check`。
+- 验证结果：新匹配回归在修复前按真实识别文本复现 `1 failed`；修复后匹配回归与本地路由回归分别 `1 passed`。完整 `make test` 通过 Python 630 项、1033 个子用例和 Swift 45 项；App 重建、严格签名、固定 PortAudio、资源与合成转写核验通过。完整回归和 App 核验未开启麦克风；真实 no-op 复测仍由 T165 `WAITING_USER` 记录。
+- 如何验证：在项目目录运行上述两条定向 pytest 命令，应各显示 `1 passed`；运行 `make test` 应显示 `630 passed, 1033 subtests passed` 和 Swift `45 tests, 0 failures`；运行 `./scripts/verify_macos_app.sh` 应显示 `Verified`。
+- 本次收口复核：标签路由、主流程和标签控制共 154 项、832 个子用例通过；App 严格验签与合成转写通过，并确认 App 内置引擎含本次 ASR 标题规则。未开启真实麦克风。
+- Tag：`task-t224-tab-title-asr-routing`。
+- 完成时间：2026-12-09 18:12:45（Asia/Shanghai）。
+
+<a id="t165"></a>
+
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 17:56:08（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04。
+- 直接前置：T164。
+- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
+- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
+- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
+- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。T224 已补充该 ASR 标题说法并通过自动回归、完整 App 重建和验签；仍待负责人真人复测 no-op。唯一标题和重复标题歧义场景仍待现场验收；Safari 网页正文不会用于本轮检查或证据。
+- 最新现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
+- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
+
 <a id="t223"></a>
 
 ### T223 修复 macOS 录音停止时 PortAudio/CoreAudio 死锁 · 修改时间 2026-12-09 17:42:08（Asia/Shanghai）
@@ -183,22 +217,6 @@ T153 专注模式 Shortcut 适配器
 - 验证结果：新增回归修复前复现失败；修复后定向 `5 passed, 10 deselected`。完整 `make test` 通过：Python 628 项、1033 个子用例，Swift 45 项；文档一致性和差异检查通过。T165 总任务仍为 WAITING_USER，首轮失败与随后序号切换通过记录均保留，唯一标题、已选目标和歧义场景未冒充通过。
 - Tag：`task-t222-default-browser-activation-retry`。
 - 完成时间：2026-12-09 13:15:20（Asia/Shanghai）。
-
-<a id="t165"></a>
-
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 17:42:08（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-04。
-- 直接前置：T164。
-- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
-- 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
-- 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音命中意图后 macOS 本地化 App 名被误拒绝，已由 T219 修复；Safari 实际标签栏 AX 选择已由 T220 修复；T222 已修复默认浏览器首次激活未立即到前台。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。本地标题规则已补充该 ASR 说法并通过自动回归，等待负责人真人复测。唯一标题和重复标题歧义仍待现场验收；Safari 网页正文不用于检查或记录。
-- 最新现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
-- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t221"></a>
 

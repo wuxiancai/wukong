@@ -643,6 +643,26 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(audit["status"], "succeeded")
         self.assertNotIn("新建标签页", audit_path.read_text(encoding="utf-8"))
 
+    def test_asr_title_switch_variant_uses_local_tab_route_not_llm(self) -> None:
+        outcome = main.TabOutcome(True, "已在第 2 个标签页")
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(
+                main,
+                "transcribe_audio",
+                return_value="切换到Apple标签页",
+            ),
+            patch.object(main, "handle_tab_command", return_value=outcome) as tab_command,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                main.run_voice_turn(main.SessionState())
+
+        tab_command.assert_called_once()
+        chat.assert_not_called()
+        speak.assert_called_once_with("已在第 2 个标签页")
+
     def test_file_trash_creates_r3_confirmation_without_executing(self) -> None:
         with tempfile.TemporaryDirectory(prefix="t134-", dir=main.PROJECT_ROOT) as temp_dir:
             target = Path(temp_dir) / "temporary file.txt"

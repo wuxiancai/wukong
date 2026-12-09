@@ -564,7 +564,14 @@ class IntentMatcherTest(unittest.TestCase):
         )
 
     def test_tab_navigate_covers_real_spoken_variants(self) -> None:
-        # T165 现场证据：负责人说“跳转到第三个标签页”“跳到Apple标签页”，修复前均漏到 LLM。
+        # T165 现场证据：ASR 原文“切换到Apple标签页”漏到 LLM。
+        by_switched_title = intent_matcher.match_intent("切换到Apple标签页")
+        self.assertIsNotNone(by_switched_title)
+        assert by_switched_title is not None
+        self.assertEqual(by_switched_title.intent, "tab.navigate")
+        self.assertEqual(by_switched_title.slots["title"], "apple")
+
+        # 既有现场口语变体仍需命中序号与标题两种路径。
         by_index = intent_matcher.match_intent("跳转到第三个标签页")
         self.assertIsNotNone(by_index)
         assert by_index is not None
