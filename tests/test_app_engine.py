@@ -617,6 +617,7 @@ def test_expire_confirmation_command_clears_only_the_matching_expired_session(
     assert any(kind == "confirmation_expired" for kind, _ in events)
     assert any(
         kind == "action_finished" and fields["status"] == "cancelled"
+        and fields["token"] == session.confirmation_token
         for kind, fields in events
     )
 

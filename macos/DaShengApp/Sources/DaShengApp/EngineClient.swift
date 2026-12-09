@@ -537,6 +537,9 @@ final class EngineClient: ObservableObject {
                 message: nil
             )
         case "action_finished":
+            if let token = event.token, let activeConfirmationToken, token != activeConfirmationToken {
+                break
+            }
             updateAction(
                 index: event.index,
                 description: event.description,
@@ -560,6 +563,9 @@ final class EngineClient: ObservableObject {
                 )
             }
         case "confirmation_expired":
+            if let activeConfirmationToken, event.token != activeConfirmationToken {
+                break
+            }
             if activeConfirmationToken == event.token {
                 clearConfirmationTimeout()
             }
@@ -568,6 +574,9 @@ final class EngineClient: ObservableObject {
             }
             errorMessage = event.message ?? "确认超时，待执行步骤已自动取消"
         case "confirmation_cancelled":
+            if let activeConfirmationToken, event.token != activeConfirmationToken {
+                break
+            }
             if activeConfirmationToken == event.token {
                 clearConfirmationTimeout()
             }

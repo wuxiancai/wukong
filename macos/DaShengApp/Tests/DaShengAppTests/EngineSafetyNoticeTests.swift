@@ -46,4 +46,20 @@ final class EngineSafetyNoticeTests: XCTestCase {
         client.handle(try event(#"{"type":"safety_resumed"}"#))
         XCTAssertNil(client.visibleErrorMessage(language: .english))
     }
+    @MainActor
+    func testOldConfirmationResultsDoNotAlterNewConfirmation() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"plan","steps":[{"index":1,"description":"新步骤","risk":"R3"}]}"#))
+        client.handle(try event(#"{"type":"confirmation_required","index":1,"risk":"R3","token":"new"}"#))
+        for type in ["confirmation_expired", "confirmation_cancelled", "action_finished"] {
+            client.handle(try event("{\"type\":\"\(type)\",\"token\":\"old\",\"index\":1,\"status\":\"cancelled\"}"))
+            XCTAssertEqual(client.confirmation?.token, "new")
+            XCTAssertEqual(client.actions.first?.status, "waiting_confirmation")
+            XCTAssertNil(client.errorMessage)
+        }
+        client.handle(try event(#"{"type":"confirmation_cancelled","token":"new","index":1,"message":"已取消"}"#))
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(client.actions.first?.status, "cancelled")
+        XCTAssertEqual(client.errorMessage, "已取消")
+    }
 }

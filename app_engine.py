@@ -388,6 +388,7 @@ class HeadlessEngine:
                 description=step.description,
                 risk=step.risk,
                 status="cancelled",
+                token=token,
                 message="确认超时，待执行步骤未执行",
             )
             emit_event(
@@ -474,6 +475,7 @@ class HeadlessEngine:
                         description=step.description,
                         risk=step.risk,
                         status="cancelled",
+                        token=session.confirmation_token,
                         message="已取消，待执行动作未执行",
                     )
                     emit_event(
