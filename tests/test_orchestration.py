@@ -535,6 +535,25 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertIn("锁屏必须是计划最后一步", progress.message)
         self.assertEqual(calls, [])
 
+    def test_nonterminal_lock_rejects_plan_before_an_earlier_safe_step(self) -> None:
+        calls: list[int] = []
+        plan = TaskPlan((
+            TaskStep(1, "sys.volume.mute", {"state": "on"}, "静音", "R1"),
+            TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R1"),
+            TaskStep(3, "sys.status.query", {"target": "time"}, "查询", "R0"),
+        ))
+
+        def record(step, _shared):
+            calls.append(step.index)
+            return StepOutcome.success("不应执行")
+
+        result = start_plan_session(plan, record)
+        self.assertFalse(result.success)
+        self.assertIsNone(result.session)
+        self.assertEqual(calls, [])
+        self.assertIn("锁屏必须是计划最后一步", result.message)
+        self.assertFalse(result.lock_attempted)
+
     def test_r3_intent_cannot_be_downgraded_by_task_risk_field(self) -> None:
         calls: list[int] = []
 

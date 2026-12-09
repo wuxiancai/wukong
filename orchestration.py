@@ -720,11 +720,17 @@ def _advance_session(
     )
 
 
+def _lock_order_error(plan: TaskPlan) -> str | None:
+    if any(is_r3_lock(step) for step in plan.steps[:-1]):
+        return "锁屏必须是计划最后一步"
+    return None
+
+
 def describe_plan_preview(plan: TaskPlan) -> dict[str, object]:
     """静态描述已有计划；不创建会话、令牌或执行器。"""
     plan = _normalize_plan_risk(plan)
-    if any(is_r3_lock(step) for step in plan.steps[:-1]):
-        raise ValueError("锁屏必须是计划最后一步")
+    if reason := _lock_order_error(plan):
+        raise ValueError(reason)
     return {
         "status": "preview",
         "executed": False,
@@ -756,6 +762,8 @@ def start_plan_session(
         raise ValueError("任务超时必须大于 0")
     plan = _normalize_plan_risk(plan)
     session = OrchestrationSession(plan=plan)
+    if reason := _lock_order_error(plan):
+        return _stop_session(session, reason)
     document_step = next(
         (
             step
