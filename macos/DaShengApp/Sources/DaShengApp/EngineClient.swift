@@ -216,15 +216,7 @@ final class EngineClient: ObservableObject {
     func abort() {
         clearConfirmationTimeout()
         confirmation = nil
-        actions = actions.map { action in
-            guard ["pending", "waiting_confirmation"].contains(action.status) else {
-                return action
-            }
-            var cancelled = action
-            cancelled.status = "cancelled"
-            cancelled.message = "已取消，未执行"
-            return cancelled
-        }
+        cancelUnstartedActions()
         send(type: "abort")
         microphoneActive = false
         audioLevel = 0
@@ -358,9 +350,22 @@ final class EngineClient: ObservableObject {
         activeConfirmationIndex = nil
     }
 
+    private func cancelUnstartedActions() {
+        actions = actions.map { action in
+            guard ["pending", "waiting_confirmation"].contains(action.status) else {
+                return action
+            }
+            var cancelled = action
+            cancelled.status = "cancelled"
+            cancelled.message = "已取消，未执行"
+            return cancelled
+        }
+    }
+
     private func clearPendingControls() {
         clearConfirmationTimeout()
         confirmation = nil
+        cancelUnstartedActions()
         undoHideTask?.cancel()
         undoAvailable = false
     }

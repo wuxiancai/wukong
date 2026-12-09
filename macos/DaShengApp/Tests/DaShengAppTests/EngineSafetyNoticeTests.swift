@@ -62,4 +62,19 @@ final class EngineSafetyNoticeTests: XCTestCase {
         XCTAssertEqual(client.actions.first?.status, "cancelled")
         XCTAssertEqual(client.errorMessage, "已取消")
     }
+
+    @MainActor
+    func testSystemPauseMarksOnlyUnstartedStepsCancelled() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"plan","steps":[{"index":1,"description":"已完成","risk":"R1"},{"index":2,"description":"已派发","risk":"R1"},{"index":3,"description":"等待确认","risk":"R3"},{"index":4,"description":"待开始","risk":"R1"}]}"#))
+        client.handle(try event(#"{"type":"action_finished","index":1,"status":"success","message":"已验证"}"#))
+        client.handle(try event(#"{"type":"action_started","index":2}"#))
+        client.handle(try event(#"{"type":"confirmation_required","index":3,"risk":"R3","token":"cleared"}"#))
+        client.handle(try event(#"{"type":"safety_blocked","reason":"system_session_suspended"}"#))
+
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(client.actions.map(\.status), ["success", "running", "cancelled", "cancelled"])
+        XCTAssertEqual(client.actions.first?.message, "已验证")
+        XCTAssertEqual(client.actions.last?.message, "已取消，未执行")
+    }
 }
