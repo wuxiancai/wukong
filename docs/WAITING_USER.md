@@ -49,7 +49,7 @@ T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开�
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T157 FR-SYS-09 | 仅键盘背光待支持的适配器与现场验证 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
+| T157 FR-SYS-09 | 仅剩键盘背光；[本机只读复核](../reports/t157-keyboard-backlight-probe.md) 发现相对调节入口，未证实可写精确值 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
 
 ## T160 / FR-APP-03 四个 App 的 2×2 现场布局验收
 
