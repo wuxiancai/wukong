@@ -25,6 +25,10 @@ if [ ! -x "$PYENV/bin/pyinstaller" ]; then
         pyinstaller==6.16.0
 fi
 
+"$ROOT/scripts/build_fixed_portaudio.sh"
+PORTAUDIO_BUILD_INFO="$("$PYENV/bin/python" -c 'from pathlib import Path; import _sounddevice_data; print(Path(_sounddevice_data.__file__).parent / "portaudio-binaries" / "portaudio-build-info.txt")')"
+test -f "$PORTAUDIO_BUILD_INFO"
+
 rm -rf "$BUILD" || true
 mkdir -p "$CONTENTS/MacOS" "$RESOURCES"
 
@@ -37,6 +41,7 @@ make -C "$ROOT" build-permissions build-barge-in
     --name dasheng-engine \
     --paths "$ROOT" \
     --collect-data zhconv \
+    --add-data "$PORTAUDIO_BUILD_INFO:_sounddevice_data/portaudio-binaries" \
     --distpath "$BUILD/pyinstaller-dist" \
     --workpath "$BUILD/pyinstaller-work" \
     --specpath "$BUILD/pyinstaller-spec" \
@@ -131,6 +136,17 @@ sign_macho() {
 while IFS= read -r -d '' file; do
     sign_macho "$file"
 done < <(find "$RESOURCES/engine" -type f -print0)
+
+PORTAUDIO_DIR="$RESOURCES/engine/_internal/_sounddevice_data/portaudio-binaries"
+PORTAUDIO_LIB="$PORTAUDIO_DIR/libportaudio.dylib"
+PORTAUDIO_INFO="$PORTAUDIO_DIR/portaudio-build-info.txt"
+PORTAUDIO_SHA256="$(shasum -a 256 "$PORTAUDIO_LIB" | awk '{print $1}')"
+PORTAUDIO_ARCHES="$(lipo "$PORTAUDIO_LIB" -archs | tr ' ' '\n' | sort | paste -sd, -)"
+awk -F= -v sha256="$PORTAUDIO_SHA256" -v arches="$PORTAUDIO_ARCHES" \
+    '$1 == "sha256" { print "sha256=" sha256; next }
+     $1 == "architectures" { print "architectures=" arches; next }
+     { print }' "$PORTAUDIO_INFO" > "$PORTAUDIO_INFO.tmp"
+mv "$PORTAUDIO_INFO.tmp" "$PORTAUDIO_INFO"
 
 sign_macho \
     "$RESOURCES/engine/dasheng-engine" \

@@ -1,5 +1,23 @@
 # 开发经验
 
+## 2026-12-09 17:22:17（Asia/Shanghai）：macOS 停录死锁需固定 PortAudio 原生版本
+
+**真实失败**
+
+T165 真人语音结束后，热键和点击都未能让 DaSheng 离开“正在聆听”。线程采样显示一个线程卡在 CoreAudio `AudioOutputUnitStop`，另一个线程卡在 PortAudio CoreAudio 回调的锁获取。
+
+**根因**
+
+`sounddevice 0.5.6` 自带 PortAudio `V19.7.0-devel`；该版本存在上游记录的 macOS CoreAudio 停止死锁。仅修正应用层录音状态不能解除原生音频线程的互锁。
+
+**修复**
+
+固定构建上游修复 commit `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`，将通用 dylib 原子替换到项目和 App 构建虚拟环境，保持 `sounddevice` API 不变。构建同时写入完整 commit、运行版本前缀和 SHA-256；PyInstaller 裁剪架构并完成嵌套签名后，再计算最终包内哈希。
+
+**防复发**
+
+`make test` 校验 `sounddevice` 实际加载路径、PortAudio 运行版本、commit、哈希和架构；`verify_macos_app.sh` 校验最终签名 App 中的 commit、运行版本、实际哈希和架构。真实麦克风开始/结束仍由负责人现场复验，自动测试不替代真人录音证据。
+
 ## 2026-12-09 13:15:20（Asia/Shanghai）：默认浏览器激活未前台时要有限重试
 
 **真实失败**

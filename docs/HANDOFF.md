@@ -1,13 +1,13 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 13:33:08（Asia/Shanghai）
+最后更新：2026-12-09 17:42:08（Asia/Shanghai）
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签序号/标题切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试并保持前台复核。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T165 序号语音路径真人复验通过，唯一标题/已选目标/歧义场景仍待现场验证；T174 仍待真实现场复验。保留未纳入本任务的冻结 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签序号/标题切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试并保持前台复核。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T165 序号语音路径真人复验通过；最近已选目标 no-op 真实语音转写为“切换到Apple标签页”，因未命中本地意图进入云端不可用回退，失败记录已归档。T223 PortAudio/CoreAudio 停录死锁已通过真实手动开/停录音复验；当前修复 no-op 口令路由并准备重新真人验证。App 已从修复后代码重建、验签并重启到空闲；Safari Apple 测试标签仍已选中。T165 的唯一标题和歧义场景仍待后续现场验证。T174 仍待现场复验。保留未纳入本任务的冻结 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
-- 最近完整回归：T222 `make test` 通过，Python 628 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
-- `.build/macos-app/DaSheng.app` 仍是 T213 构建，未包含 T214/T218/T219/T220/T221/T222；`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
+- 最近完整回归：T223 `make test` 通过，Python 629 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
+- `.build/macos-app/DaSheng.app` 已从 T223 当前代码重建并通过签名/资源/PortAudio 固定版本核验。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
 - T125 检查点：[验收摘要](../evidence/T124/acceptance-summary.md)。审查发现的历史、问句/前缀、上下文令牌和模式优先级问题已修复；最终真实语音正文写入已复核。
 - T126 检查点：[验收摘要](../evidence/T126/acceptance-summary.md)。五种改写、云端前 AX 上下文校验、失败不改原文和“撤销”恢复快照已通过自动回归；真实云端 smoke 成功。现场合成语音被环境无关说话覆盖，未记作通过。
 - T127 检查点：[验收摘要](../evidence/T127/acceptance-summary.md)。口述模式按句末标点分段，临时阈值默认 3、可配置；终端与 App 的两条录音链路都完整保留 180 秒 WAV 首尾。真实本人连续 3 分钟语音见 T128。

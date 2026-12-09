@@ -9,7 +9,7 @@ BARGE_IN_HELPER := $(BARGE_IN_APP)/Contents/MacOS/dasheng-barge-in
 SWIFT_TARGET := $(shell uname -m)-apple-macosx14.0
 SWIFT_PACKAGE_DIR := macos/DaShengApp
 
-.PHONY: build-permissions build-barge-in test test-swift build-app verify-app package-local notarize-app permission-spike-ax permission-status clean-build
+.PHONY: build-permissions build-barge-in portaudio-fixed test test-swift build-app verify-app package-local notarize-app permission-spike-ax permission-status clean-build
 
 build-permissions: $(PERMISSION_HELPER) $(AX_FIXTURE)
 build-barge-in: $(BARGE_IN_HELPER)
@@ -36,7 +36,10 @@ $(BARGE_IN_HELPER): native/barge_in_helper.swift native/barge_in_info.plist
 		native/barge_in_helper.swift -o $(BARGE_IN_HELPER)
 	$(CODESIGN) --force --deep --sign - $(BARGE_IN_APP)
 
-test: build-permissions build-barge-in test-swift
+portaudio-fixed:
+	scripts/build_fixed_portaudio.sh
+
+test: portaudio-fixed build-permissions build-barge-in test-swift
 	$(PYTHON) -m pytest -q
 
 test-swift:

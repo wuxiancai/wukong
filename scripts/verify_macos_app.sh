@@ -17,6 +17,20 @@ test -f "$RESOURCES/HUDOrbWebView.html"
 test -f "$RESOURCES/models/whisper/ggml-small.bin"
 test -x "$RESOURCES/whisper/bin/whisper-cli"
 
+PORTAUDIO_DIR="$RESOURCES/engine/_internal/_sounddevice_data/portaudio-binaries"
+PORTAUDIO_INFO="$PORTAUDIO_DIR/portaudio-build-info.txt"
+PORTAUDIO_LIB="$PORTAUDIO_DIR/libportaudio.dylib"
+PORTAUDIO_COMMIT="1240f06f0227ae3d0b4967f41012221c3d7cb6cf"
+test -f "$PORTAUDIO_INFO"
+test -f "$PORTAUDIO_LIB"
+grep -Fqx "commit=$PORTAUDIO_COMMIT" "$PORTAUDIO_INFO"
+grep -Fqx "runtime_revision=${PORTAUDIO_COMMIT:0:7}" "$PORTAUDIO_INFO"
+portaudio_sha256="$(shasum -a 256 "$PORTAUDIO_LIB" | awk '{print $1}')"
+grep -Fqx "sha256=$portaudio_sha256" "$PORTAUDIO_INFO"
+portaudio_arches="$(lipo "$PORTAUDIO_LIB" -archs | tr ' ' '\n' | sort | paste -sd, -)"
+grep -Fqx "architectures=$portaudio_arches" "$PORTAUDIO_INFO"
+strings "$PORTAUDIO_LIB" | grep -F "revision ${PORTAUDIO_COMMIT:0:7}" >/dev/null
+
 plutil -lint "$APP/Contents/Info.plist"
 codesign --verify --deep --strict --verbose=2 "$APP"
 

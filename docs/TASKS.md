@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T223 修复 macOS 录音停止时 PortAudio/CoreAudio 死锁
 T222 标签激活未立即前台时重试一次
 T221 标签序号/标题切换前激活默认浏览器
 T220 Safari 实际标签栏 AX 选择修复
@@ -149,6 +150,25 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t223"></a>
+
+### T223 修复 macOS 录音停止时 PortAudio/CoreAudio 死锁 · 修改时间 2026-12-09 17:42:08（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AUD-01。
+- 发现依据：T165 真人语音结束后，App 仍显示“正在聆听”；热键与点击均未停止。线程采样显示停录线程卡在 `Pa_StopStream → AudioOutputUnitStop → HALC_ProxyIOContext::StopIOProc`，另一音频线程卡在 `startStopCallback → AudioUnitGetProperty`。项目 `.venv` 的 `sounddevice 0.5.6` 当前加载 PortAudio `V19.7.0-devel`。
+- 根因：该线程栈与 PortAudio 上游 macOS CoreAudio 停止死锁 #1174 完全吻合；修复已在 PR #1175 合并到上游，最终修复 commit 为 `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`，但当前 `sounddevice` 稳定发行包仍携带 19.7.0。
+- 范围：取得负责人授权后，固定采用该 PortAudio 修复 commit，更新项目虚拟环境与 App 构建环境中 `sounddevice` 使用的 `libportaudio.dylib`，保留现有 Python `sounddevice` API、16 kHz 单声道录音和语音交互；补充可重复构建/版本核验并重建 App。
+- 明确不做：不迁移到 AVAudioEngine，不改变语音交互或自动开启麦克风，不安装系统级音频服务。
+- 产品负责人决定：2026-12-09 16:57:36（Asia/Shanghai）通过 T223 阻塞弹窗授权固定更新 PortAudio 到 `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`；证据见 `evidence/T223/20261209-165544/prompt-20261209-165736-portaudio-update-approval.json`。保留 `sounddevice` API，不安装系统级音频服务。
+- 自动验证：`make test` 通过（Python 629 项、1033 个子用例；Swift 45 项）；`./scripts/build_macos_app.sh` 与 `./scripts/verify_macos_app.sh` 通过。项目和 App 构建环境运行版本均显示 `revision 1240f06`，最终 App 包内 PortAudio 哈希与架构标记已核对。详细结果见 [本轮自动验证](../evidence/T223/20261209-171813/build-verification.md)。
+- 现场验收：产品负责人手动开启并结束真实语音；停录后 Computer Use 截图显示 DaSheng 回到空闲。T165 的已选目标 no-op 未通过，作为独立失败记录继续处理，不影响本任务停录验收。记录：[record.json](../evidence/T223/20261209-171813/record.json)。
+- 当前验收记录：[record.json](../evidence/T223/20261209-171813/record.json)。
+- 如何验证：在项目目录运行 `make test`、`./scripts/build_macos_app.sh`、`./scripts/verify_macos_app.sh`；应看到 Python/Swift 回归通过、签名/资源核验通过和固定 PortAudio commit 标记。真实语音由负责人手动开始/结束；预期停录后 DaSheng 回到“空闲”。
+- 最新现场记录：结果=pass；结束时间=2026-12-09T17:31:20+08:00；证据：[record.json](../evidence/T223/20261209-171813/record.json)。
+- Tag：`task-t223-portaudio-stop-deadlock`。
+- 完成时间：2026-12-09 17:31:20（Asia/Shanghai）。
+
 <a id="t222"></a>
 
 ### T222 默认浏览器激活未立即前台时重试一次 · 修改时间 2026-12-09 13:33:08（Asia/Shanghai）
@@ -166,7 +186,7 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t165"></a>
 
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 13:33:08（Asia/Shanghai）
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 17:42:08（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - PRD 需求：FR-APP-04。
@@ -176,8 +196,8 @@ T153 专注模式 Shortcut 适配器
 - 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 首轮计算器前台真人测试确认默认 Chrome 首次激活未到前台，T222 增加一次有界重试。之后真人序号切换复验通过；唯一标题、已选目标 no-op 和歧义拒绝仍待现场验证。
-- 最新现场记录：结果=pass；结束时间=2026-12-09T13:27:35+08:00；证据：[record.json](../evidence/T165/20261209-131850/record.json)。
+- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音命中意图后 macOS 本地化 App 名被误拒绝，已由 T219 修复；Safari 实际标签栏 AX 选择已由 T220 修复；T222 已修复默认浏览器首次激活未立即到前台。之后真人序号切换复验通过。T223 停录死锁真人复验已通过；2026-12-09 17:31 的已选目标 no-op 测试中，ASR“切换到Apple标签页”未命中本地标题规则并进入云端不可用回退，失败证据：[record.json](../evidence/T165/20261209-172135/record.json)。本地标题规则已补充该 ASR 说法并通过自动回归，等待负责人真人复测。唯一标题和重复标题歧义仍待现场验收；Safari 网页正文不用于检查或记录。
+- 最新现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t221"></a>
