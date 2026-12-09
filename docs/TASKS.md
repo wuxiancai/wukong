@@ -156,7 +156,7 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t227"></a>
 
-### T227 HUD 确认按钮及确认、取消即时停播 · 修改时间 2026-12-09 19:10:13（Asia/Shanghai）
+### T227 HUD 确认按钮及确认、取消即时停播 · 修改时间 2026-12-09 19:16:56（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - PRD 需求：FR-RISK-01、FR-APP-04。
@@ -165,13 +165,14 @@ T153 专注模式 Shortcut 适配器
 - 修复：改为明显、带独立无障碍标识的原生点击控件，不依赖窗口默认快捷动作。两个出口均携带本张卡片的令牌和步骤，过期、错误或已消费的卡片不接受。有效点击通知当前 `say` 停止，取消不再念新的结果；确认后的新结果播报保持原有政策。不改变 R2/R3 审批或已绑定的窗口身份。
 - 验证：修复前新增 3 例失败；定向 52 项通过。完整 `make test` 通过 Python 637 项、1042 个子用例，Swift 45 项。真实隔离子进程模拟在约 34 毫秒内终止旧播放进程（不播放声音、不用麦克风）；新版 App 重建、严格验签及合成转写通过，Computer Use 重开后空闲。独立 HUD 夹具构建成功，但 Computer Use 启动夹具超时，没有把实际点击标为通过。
 - 如何验证：`.venv/bin/python -m pytest -q tests/test_app_engine.py tests/test_barge_in.py tests/test_speech.py` 应显示 `52 passed`；`./scripts/verify_macos_app.sh` 应显示 `Verified`。真实按钮与停播按[两轮操作步骤](acceptance-prompts/T174-T227-HUD-controls.md)，不关闭任何日常标签。
+- 现场补证：19:11:02 的真实确认按钮已执行，负责人确认旧提示随即停止；19:12:01 的取消按钮也已走 GUI 且不执行，仍待本人核对取消时的听感。确认后按热键的自占用误报由 T216 处理，不重复验已通过的按钮确认。
 - Tag：真实按钮与停播补验通过后创建 `task-t227-hud-confirmation-stop-speech`。
 
 <a id="t174"></a>
 
-### T174 关闭其他标签页 R2 现场验收 · 修改时间 2026-12-09 19:10:13（Asia/Shanghai）
+### T174 关闭其他标签页 R2 现场验收 · 修改时间 2026-12-09 19:16:56（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - PRD 需求：FR-APP-04、FR-RISK-01。
 - 直接前置：T173。
 - 范围：由产品负责人在真实 Safari、Chrome 或 Terminal 多标签环境中验证确认前不关闭、确认后只关闭其他标签、取消/超时保持原状。
@@ -187,7 +188,9 @@ T153 专注模式 Shortcut 适配器
 - 2026-12-09 18:54–18:56（Asia/Shanghai），负责人报告真人验证成功。18:54:34 审计收到“取消任务”并结束，未启动动作（HUD 取消按钮经文本命令入口，审计来源字段为 terminal）；18:55:21 记录 expired、未执行；18:56:08 记录成功关闭，来源字段仍为 voice。取消和超时已记录通过；最后一轮是否实际点击 HUD 确认尚需核对，不能把 voice 记录改写成 gui。未复制原始日志。
 - 剩余现场：只核对 HUD 点击确认路径；取消、超时和语音确认不重复。
 - 最新反馈：负责人明确上一轮是语音确认；另一次发现 HUD「确认执行」无法点击，点「取消任务」后旧提示继续播完。修复见 T227，两个按钮与停播合并复验：[两轮操作步骤](acceptance-prompts/T174-T227-HUD-controls.md)。
-- Tag：现场通过后创建 `task-t174-close-other-tabs-field-acceptance`；未完成前不创建。
+- 真实验收：19:11:02（Asia/Shanghai）审计记录真实 HUD 点击确认（`gui`），目标 Safari 原窗口，执行成功并被接受；负责人确认实际关闭生效。19:12:01 的 GUI 取消未执行任何关闭。此前的真实超时和语音确认仍有效。确认后重新录音的麦克风异常分出 T216，不把它记作通过。
+- Tag：`task-t174-close-other-tabs-field-acceptance`。
+- 完成时间：2026-12-09 19:16:56（Asia/Shanghai）。
 
 <a id="t226"></a>
 
