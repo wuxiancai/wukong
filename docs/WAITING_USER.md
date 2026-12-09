@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 18:19:58（Asia/Shanghai）
+最后更新：2026-12-09 18:24:35（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -81,11 +81,7 @@ T159 已通过自动回归证明 `tl/tr/bl/br` frame 调用顺序、重复/缺�
 
 ## T165 / FR-APP-04 真实 App 标签页序号与标题
 
-T164 已通过自动回归和 native helper 构建证明标准 AX 标签集合枚举、序号边界、唯一标题匹配、已选中状态和 `AXPress` 路径。T221 已实现序号/标题切换前激活已运行的系统默认 Safari/Chrome 并复核前台；序号切换真人复验已通过。最近 no-op 失败的 ASR 说法已由 T224 修复并通过自动验证，18:15 的复测又暴露网页内部标签组误判，已由 T225 修复并通过真实 Safari 只读核验。真人复测 no-op、序号、唯一标题和重复标题歧义仍待继续。
-
-| 任务 | 需要你选择 | 弹窗/后续 |
-|---|---|---|
-| T165 FR-APP-04 | 序号跳转已有真人通过。新版 DaSheng 已启动并显示空闲，Safari 的 Apple 测试标签沿用上轮选中状态。请在新版 DaSheng 空闲时自行切换到 Safari、手动用快捷键开始语音，说“请跳到 Apple 标签页”，再手动结束；预期听到“已在第 2 个标签页”并回到空闲，Safari 仍选中 Apple。不要让我代开或代停语音。唯一标题与重复标题歧义拒绝仍待之后验收。<br>上一轮 no-op 记录：fail（2026-12-09T17:33:52+08:00）[record.json](../evidence/T165/20261209-172135/record.json) | [T165 已选标签 no-op 真人复测](acceptance-prompts/T165-selected-tab-noop-retest.md)；全量验收范围：[T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `intent_matcher.py`、`main.py`、`tab_control.py` |
+已选标签不切换、按序号跳转、唯一标题跳转已完成本轮真人复测；证据只查 [TASKS.md](TASKS.md#t165)。仍待本人验证重复标题时提示歧义且不切换、无标签组时安全拒绝，以及其余未核实的跨 App 场景。详见 [T165 全量验收说明](acceptance-prompts/T165-tab-index-title.md)。
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 
