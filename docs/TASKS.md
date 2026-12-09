@@ -128,6 +128,7 @@ T229 夜览词表提示与更易辨认的中文口令
 T230 接入可选的公开原生输入法
 T231 刷新 T230 后的本机自用包
 T232 修复四宫格口令的顿号停顿
+T233 四宫格自动打开口令中未运行的 App
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -158,6 +159,36 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t233"></a>
+
+### T233 四宫格自动打开口令中未运行的 App · 修改时间 2026-12-09 21:04:50（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-AGENT-01。
+- 直接前置：T159、T232、T160 真人反馈及明确授权。
+- 修复：四宫格先确认四个名称各自解析到不同 App；遇未运行或无可用窗口时，用现有打开路径调用一次，限时等待 App 与窗口，再用已绑定 PID 放到相应格位。权限拒绝／实际写入失败不重试、不误报为未运行；保留已摆放结果。两／三 App 的既有规则不变，不启用云端。
+- 验证：修复前复现未运行分支终止；回归覆盖冷启动成功、窗口延迟、有进程但无窗口、超时、重复／缺失、权限拒绝及两窗不自动打开。178 项定向测试与 54 子用例通过；完整 `make test` 通过 Python 653 项、1057 个子用例，Swift 45 项。新版 App 已重建并通过严格验签；真实四窗仍待 T160 复验，未代用户启动音乐。
+- 如何验证：`.venv/bin/python -m pytest -q tests/test_window_layout.py` 应无失败；[本机语音复测步骤](acceptance-prompts/T160-four-app-grid.md)。
+- Tag：`task-t233-grid-launch-closed-apps`。
+- 完成时间：2026-12-09 21:04:50（Asia/Shanghai）。
+
+<a id="t160"></a>
+
+### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 21:04:50（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-03、FR-AGENT-01。
+- 直接前置：T159。
+- 范围：现场验证四个明确、唯一 App 的直接四宫格（含未运行时自动打开）和多步“打开四个 App 后四宫格平铺”。
+- 明确不做：不新增坐标点击、快捷键注入、未命名窗口支持或超过五步计划；不把自动 frame 顺序冒充真实桌面视觉通过。
+- 产品裁决：沿用明确 App + 安全 AX frame 方案；现场视觉与 Automation 授权由产品负责人验收。负责人于 2026-12-09 追加裁决：本地 whisper small 对带口音英文识别率不足，真人验收在当前 ASR 下无法稳定通过，保持 WAITING_USER，待云端高精度 ASR（T217）后再真人验证。
+- 本轮裁决：负责人要求现在开始验收，先以禁用云端问答的终端版和四个中文 App 名做直接语音布局。不改变 T217 授权，也不把历史阻塞记录或合成语音预检当真人通过。
+- 写入路径：`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：四个 App 窗口分别落在左上、右上、左下、右下；失败停止、无密码提示和 Automation 授权结果写回本任务。
+- 本轮现场：用户报告「Terminal 已放到左上格；Music 当前未运行，请先打开」。已命中本地直接布局；这是部分完成，不算四窗通过。按其要求由 T233 加上自动打开，待真人重验。
+- 最新封存记录（历史）：结果=blocked；结束时间=2026-12-09T10:56:41+08:00；证据：[record.json](../evidence/T160/20261209-103958/record.json)。
+- Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
+
 <a id="t232"></a>
 
 ### T232 修复四宫格口令的顿号停顿 · 修改时间 2026-12-09 20:58:15（Asia/Shanghai）
@@ -171,22 +202,6 @@ T153 专注模式 Shortcut 适配器
 - 如何验证：`.venv/bin/python -m pytest -q tests/test_intent_matcher.py -k local_asr_enumeration` 应通过，真人流程见 [四宫格验收](acceptance-prompts/T160-four-app-grid.md)。
 - Tag：`task-t232-grid-spoken-separators`。
 - 完成时间：2026-12-09 20:58:15（Asia/Shanghai）。
-
-<a id="t160"></a>
-
-### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 20:58:15（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-03、FR-AGENT-01。
-- 直接前置：T159。
-- 范围：由产品负责人准备四个明确且可唯一识别的运行中 App，现场验证直接四宫格和多步“打开四个 App 后四宫格平铺”。
-- 明确不做：不新增坐标点击、快捷键注入、未命名窗口支持或超过五步计划；不把自动 frame 顺序冒充真实桌面视觉通过。
-- 产品裁决：沿用明确 App + 安全 AX frame 方案；现场视觉与 Automation 授权由产品负责人验收。负责人于 2026-12-09 追加裁决：本地 whisper small 对带口音英文识别率不足，真人验收在当前 ASR 下无法稳定通过，保持 WAITING_USER，待云端高精度 ASR（T217）后再真人验证。
-- 本轮裁决：负责人要求现在开始验收，先以禁用云端问答的终端版和四个中文 App 名做直接语音布局。不改变 T217 授权，也不把历史阻塞记录或合成语音预检当真人通过。
-- 写入路径：`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：四个 App 窗口分别落在左上、右上、左下、右下；失败停止、无密码提示和 Automation 授权结果写回本任务。
-- 最新现场记录：结果=blocked；结束时间=2026-12-09T10:56:41+08:00；证据：[record.json](../evidence/T160/20261209-103958/record.json)。
-- Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
 
 <a id="t231"></a>
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from fastpath import AppResolution
 from permissions import PermissionUnavailable
@@ -234,8 +235,8 @@ class WindowLayoutTest(unittest.TestCase):
             if calls == 4:
                 raise PermissionUnavailable(
                     "automation",
-                    "AUTOMATION_TARGET_NOT_RUNNING",
-                    "目标 App 当前未运行",
+                    "AUTOMATION_PERMISSION_DENIED",
+                    "目标 App 自动化权限被拒绝",
                 )
             return {"ok": True, "pid": calls}
 
@@ -268,6 +269,99 @@ class WindowLayoutTest(unittest.TestCase):
 
         self.assertFalse(outcome.success)
         self.assertIn("左右或上下", outcome.message)
+
+    def test_grid_opens_missing_app_once_and_waits_for_its_window(self) -> None:
+        apps = ["Terminal", "Music", "Finder", "Notes"]
+        paths = {name: Path(f"/Applications/{name}.app") for name in apps}
+        activator = Mock(side_effect=[
+            {"pid": 1},
+            PermissionUnavailable("automation", "AUTOMATION_TARGET_NOT_RUNNING", "not running"),
+            PermissionUnavailable("automation", "AUTOMATION_TARGET_NOT_RUNNING", "starting"),
+            {"pid": 2},
+            {"pid": 3},
+            {"pid": 4},
+        ])
+        placed = Mock(side_effect=[
+            None, PermissionUnavailable("accessibility", "WINDOW_NOT_FOUND", "starting"), None, None, None,
+        ])
+        launcher = Mock()
+        with patch("window_layout.sleep", create=True):
+            outcome = layout_running_apps(
+                apps, "grid_2x2", resolver=lambda name: AppResolution(paths[name], 1),
+                activator=activator, arranger=placed, launcher=launcher,
+            )
+        self.assertTrue(outcome.success, outcome.message)
+        launcher.assert_called_once_with(paths["Music"])
+        self.assertEqual(
+            [(c.args[0], c.kwargs["pid"]) for c in placed.call_args_list],
+            [("tl", 1), ("tr", 2), ("tr", 2), ("bl", 3), ("br", 4)],
+        )
+
+    def test_grid_checks_all_resolved_paths_before_moving_or_launching(self) -> None:
+        activated, placed, launched = Mock(), Mock(), Mock()
+        def resolve(name: str) -> AppResolution:
+            if name == "Unknown":
+                return AppResolution(None, 0)
+            return AppResolution(Path("/Applications/Same.app"), 1)
+        for names in (
+            ["Terminal", "Music", "Finder", "Unknown"],
+            ["Terminal", "Alias", "Finder", "Notes"],
+        ):
+            with self.subTest(names=names):
+                result = layout_running_apps(
+                    names, "grid_2x2", resolver=resolve, activator=activated,
+                    arranger=placed, launcher=launched,
+                )
+                self.assertFalse(result.success)
+                activated.assert_not_called()
+                placed.assert_not_called()
+                launched.assert_not_called()
+
+    def test_grid_does_not_retry_after_permission_error(self) -> None:
+        launched = Mock()
+        denied = PermissionUnavailable("automation", "AUTOMATION_PERMISSION_DENIED", "denied")
+        activator, placed = Mock(side_effect=denied), Mock()
+        result = layout_running_apps(
+            ["Terminal", "Music", "Finder", "Notes"], "grid_2x2",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=activator, arranger=placed, launcher=launched,
+        )
+        self.assertFalse(result.success)
+        self.assertIn("权限", result.message)
+        activator.assert_called_once()
+        placed.assert_not_called()
+        launched.assert_not_called()
+
+
+    def test_grid_running_app_without_window_opens_once_then_times_out(self) -> None:
+        readiness = PermissionUnavailable("accessibility", "WINDOW_NOT_FOUND", "no window")
+        launched, activate, place, pause = Mock(), Mock(return_value={"pid": 2}), Mock(side_effect=readiness), Mock()
+        with (
+            patch("window_layout.monotonic", side_effect=[0, 0, 1, 7, 7]),
+            patch("window_layout.sleep", pause),
+        ):
+            result = layout_running_apps(
+                ["Terminal", "Music", "Finder", "Notes"], "grid_2x2",
+                resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+                activator=activate, arranger=place, launcher=launched,
+            )
+        self.assertFalse(result.success)
+        self.assertIn("Terminal 启动后未等到可摆放的窗口", result.message)
+        launched.assert_called_once_with(Path("/Applications/Terminal.app"))
+        self.assertEqual(place.call_count, 2)
+        pause.assert_called_once()
+
+    def test_two_app_layout_does_not_auto_open_a_closed_app(self) -> None:
+        launcher = Mock()
+        activate = Mock(side_effect=PermissionUnavailable("automation", "AUTOMATION_TARGET_NOT_RUNNING", "not running"))
+        result = layout_running_apps(
+            ["Terminal", "Music"], "side_by_side",
+            resolver=lambda name: AppResolution(Path(f"/Applications/{name}.app"), 1),
+            activator=activate, arranger=Mock(), launcher=launcher,
+        )
+        self.assertFalse(result.success)
+        self.assertIn("请先打开", result.message)
+        launcher.assert_not_called()
 
 
 if __name__ == "__main__":
