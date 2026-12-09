@@ -237,6 +237,19 @@ class AccessibilityPermissionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "undo.*redo"):
             text_history("delete")
 
+    def test_input_source_helper_uses_fixed_target_and_verifies_result(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {"changed": False}
+        self.assertEqual(permissions.select_input_source("英文", runner=runner), {"changed": False})
+        runner.run.assert_called_once_with(["input-source-select", "英文"])
+        runner.run.reset_mock()
+        with self.assertRaises(ValueError):
+            permissions.select_input_source("--pid", runner=runner)
+        runner.run.assert_not_called()
+        runner.run.return_value = {"changed": 1}
+        with self.assertRaises(RuntimeError):
+            permissions.select_input_source("中文", runner=runner)
+
     def test_media_control_uses_fixed_action_arguments(self) -> None:
         runner = Mock()
         runner.run.return_value = {"ok": True, "action": "next"}

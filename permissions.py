@@ -423,6 +423,18 @@ def write_selected_text(
     runner.run(arguments, input_text=text)
 
 
+def select_input_source(
+    target: str, *, runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    if target not in {"中文", "英文", "拼音", "五笔"}:
+        raise ValueError("不支持的原生输入法目标")
+    runner = runner or NativePermissionRunner()
+    result = runner.run(["input-source-select", target])
+    if not isinstance(result.get("changed"), bool):
+        raise RuntimeError("系统未确认输入法状态")
+    return result
+
+
 def send_media_control(
     action: str,
     *,

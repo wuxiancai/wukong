@@ -283,3 +283,42 @@ class ExtendedSystemShortcutTest(TestCase):
                 self.assertIsNone(run.call_args.kwargs["input_text"])
                 app.assert_not_called()
                 chat.assert_not_called()
+
+    def test_native_input_method_requires_opt_in_and_explicit_target(self) -> None:
+        from unittest.mock import MagicMock
+
+        switch = MagicMock(return_value={"changed": True})
+        explicit = SimpleNamespace(intent="sys.inputmethod.switch", slots={"target": "中文"})
+        cycle = SimpleNamespace(intent="sys.inputmethod.switch", slots={})
+        env = {"DASHENG_NATIVE_INPUT_SOURCE": "1"}
+        with patch("fastpath.list_shortcut_names", return_value=("Switch Input",)) as names, patch(
+            "fastpath.run_shortcut"
+        ) as run:
+            result = handle_extended_system_shortcut(explicit, environ=env, input_switcher=switch)
+            self.assertEqual(result, "已通过系统切换到中文输入法")
+            switch.assert_called_once_with("中文")
+            names.assert_not_called()
+            switch.reset_mock()
+            self.assertIn("未配置", handle_extended_system_shortcut(cycle, environ=env, input_switcher=switch))
+            self.assertIn("未配置", handle_extended_system_shortcut(explicit, environ={}, input_switcher=switch))
+            result = handle_extended_system_shortcut(
+                explicit, environ={**env, "DASHENG_INPUT_METHOD_SHORTCUT": "Switch Input"},
+                input_switcher=switch,
+            )
+            self.assertIn("已通过快捷指令", result)
+            switch.assert_not_called()
+            run.assert_called_once()
+
+    def test_native_input_method_failure_does_not_retry_or_claim_success(self) -> None:
+        from unittest.mock import MagicMock
+
+        from permissions import PermissionUnavailable
+
+        match = SimpleNamespace(intent="sys.inputmethod.switch", slots={"target": "英文"})
+        switch = MagicMock(side_effect=PermissionUnavailable("system", "INPUT_SOURCE_AMBIGUOUS", "输入法不唯一，未切换"))
+        with patch("fastpath.run_shortcut") as run:
+            self.assertEqual(handle_extended_system_shortcut(
+                match, environ={"DASHENG_NATIVE_INPUT_SOURCE": "1"}, input_switcher=switch,
+            ), "输入法不唯一，未切换")
+        switch.assert_called_once_with("英文")
+        run.assert_not_called()

@@ -125,6 +125,7 @@ T226 关闭其他标签页确认目标绑定与复核
 T227 HUD 确认按钮及确认、取消即时停播
 T228 修复夜览口令误走 App 路由
 T229 夜览词表提示与更易辨认的中文口令
+T230 接入可选的公开原生输入法
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -154,6 +155,20 @@ T153 专注模式 Shortcut 适配器
 
 
 <a id="t217"></a>
+
+<a id="t230"></a>
+
+### T230 接入可选的公开原生输入法 · 修改时间 2026-12-09 20:37:21（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-09（输入法子项）。
+- 直接前置：T156、T157、[公开接口探针](../reports/t157-input-source-probe.md)及负责人授权。
+- 范围：显式开启 `DASHENG_NATIVE_INPUT_SOURCE=1` 且没有配置输入法快捷指令时，接受中文／英文／拼音／五笔的明确目标；只选择已启用、可选、唯一匹配的源。已有快捷指令仍优先；没有目标的循环切换保持快捷指令路径。
+- 防护：使用公开 TIS 接口，不模拟按键、不写入或读取正文、无自动提权。验证前台和普通文本框焦点，拒绝安全输入；执行前复核焦点和原源，执行后读取当前源，未确认不报成功。缺失或多匹配不执行，已在目标为 no-op。
+- 验证：通过 Computer Use 打开空白文稿，独立原型实切并恢复。编译后的实际 helper 再次实切，观察到目标源，重复请求为 no-op，最后恢复原源；任意目标被拒绝。完整 `make test` 通过 Python 647 项、1055 个子用例、Swift 45 项；App 已重建并通过严格验签。未代用户录音，菜单栏真人语音仍属 T157。
+- 如何验证：`.venv/bin/python -m pytest -q tests/test_system_shortcuts.py tests/test_permissions.py` 应无失败；真人按 [输入法现场步骤](acceptance-prompts/T157-system-shortcuts.md)。
+- Tag：`task-t230-native-input-source`。
+- 完成时间：2026-12-09 20:37:21（Asia/Shanghai）。
 
 <a id="t157"></a>
 

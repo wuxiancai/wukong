@@ -281,6 +281,10 @@ DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT="键盘背光快捷指令名称" \
 
 “切换到中文输入法”会把 `中文` 作为临时文本输入传给输入法 Shortcut，“切换输入法”不传输入。夜览使用独立的开启/关闭 Shortcut。键盘背光 Shortcut 会收到 `0`–`100`、`on`、`off`、`max`、`min`、`up` 或 `down`。未配置、名称不存在、参数无效或运行失败时不会执行，也不会进入 LLM；真实系统状态仍需现场确认。
 
+### 可选：使用 macOS 原生输入法切换
+
+设置 `DASHENG_NATIVE_INPUT_SOURCE=1` 可测试明确目标（中文、英文、拼音或五笔）。设置了 `DASHENG_INPUT_METHOD_SHORTCUT` 时仍优先使用快捷指令；无目标的「切换输入法」也保留快捷指令路径。原生路径要求普通文本框在前台和已有辅助功能授权，不会自动启用输入法或模拟按键；缺失或多匹配时明确拒绝。图形版的单次启动与验收见 [T157 输入法步骤](docs/acceptance-prompts/T157-system-shortcuts.md)。
+
 ## 流式中止
 
 已实现可替换流式 ASR 接口、Whisper 分块后端和 Apple Speech 本地关键词监听。朗读时会启动 `.app` bundle 形式的本地监听器，若检测到“停/停止/取消”会终止 `say`；等待确认或澄清的编排也可以直接取消。

@@ -45,11 +45,11 @@ T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6
 
 ## T157 / FR-SYS-09 输入法、夜览与键盘背光现场验收
 
-T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开／关的终端版真人验收不用重复，证据见 [T157](TASKS.md#t157)。输入法和键盘背光仍待可用适配器和现场验证。
+T156 已实现三类显式 Shortcut 适配器并通过自动回归，夜览开／关的终端版真人验收不用重复，证据见 [T157](TASKS.md#t157)。输入法新增显式启用的原生适配，已核对真实辅助程序切换与恢复；仍待本人从菜单栏 App 走语音入口。键盘背光待可用适配器。
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T157 FR-SYS-09 | 输入法公开路径 [可行性记录](../reports/t157-input-source-probe.md)，未实切；键盘背光待支持的适配器 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
+| T157 FR-SYS-09 | 输入法明确目标的真人语音；键盘背光待支持的适配器 | [T157-system-shortcuts.md](acceptance-prompts/T157-system-shortcuts.md)；适配器代码见 `fastpath.py` 和 `tests/test_system_shortcuts.py` |
 
 ## T160 / FR-APP-03 四个 App 的 2×2 现场布局验收
 

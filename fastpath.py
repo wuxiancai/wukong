@@ -1,6 +1,6 @@
 """只处理音量控制的三条快路径。"""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 import os
@@ -22,6 +22,7 @@ from permissions import (
     PermissionUnavailable,
     accessibility_message,
     send_media_control,
+    select_input_source,
 )
 from operation_timeout import effective_command_timeout
 
@@ -1348,6 +1349,7 @@ def handle_extended_system_shortcut(
     *,
     shortcuts_command: Path = SHORTCUTS,
     environ: Mapping[str, str] | None = None,
+    input_switcher: Callable[[str], dict[str, object]] = select_input_source,
 ) -> str | None:
     intent = getattr(intent_match, "intent", None)
     if intent not in {
@@ -1419,6 +1421,22 @@ def handle_extended_system_shortcut(
     environment = environ if environ is not None else os.environ
     name = (environment.get(variable) or "").strip()
     if not name:
+        if (
+            intent == "sys.inputmethod.switch"
+            and input_text in {"中文", "英文", "拼音", "五笔"}
+            and environment.get("DASHENG_NATIVE_INPUT_SOURCE") == "1"
+        ):
+            try:
+                result = input_switcher(input_text)
+            except PermissionUnavailable as exc:
+                return exc.message
+            except (OSError, RuntimeError, ValueError):
+                return "系统未确认输入法状态，请检查菜单栏"
+            if result.get("changed") is True:
+                return f"已通过系统切换到{input_text}输入法"
+            if result.get("changed") is False:
+                return f"当前已经是{input_text}输入法，未切换"
+            return "系统未确认输入法状态，请检查菜单栏"
         return f"未配置系统控制快捷指令；请设置 {variable}"
     try:
         names = list_shortcut_names(shortcuts_command=shortcuts_command)

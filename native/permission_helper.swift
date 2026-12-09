@@ -954,6 +954,83 @@ func commandWindows(_ arguments: [String]) -> [String: Any] {
     ]
 }
 
+func inputSourceString(_ source: TISInputSource, _ key: CFString) -> String? {
+    guard let value = TISGetInputSourceProperty(source, key) else { return nil }
+    return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
+}
+
+func currentInputSourceID() -> String? {
+    guard let value = TISCopyCurrentKeyboardInputSource() else { return nil }
+    return inputSourceString(value.takeRetainedValue(), kTISPropertyInputSourceID)
+}
+
+func matchesInputSource(_ source: TISInputSource, target: String) -> Bool {
+    if target == "拼音" || target == "五笔" {
+        let name = inputSourceString(source, kTISPropertyLocalizedName) ?? ""
+        let expected: Set<String> = target == "拼音"
+            ? ["拼音", "拼音 - 简体", "拼音－简体", "Pinyin - Simplified", "Pinyin"]
+            : ["五笔", "五笔 - 简体", "五笔－简体", "Wubi - Simplified", "Wubi"]
+        return expected.contains(name)
+    }
+    // 按第一语言判断；一些布局还列出数十种可输入的附加语言。
+    guard let raw = TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages),
+          let languages = Unmanaged<CFArray>.fromOpaque(raw).takeUnretainedValue() as? [String],
+          let major = languages.first?.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first
+    else { return false }
+    return major == (target == "中文" ? "zh" : "en")
+}
+
+func commandSelectInputSource(_ arguments: [String]) throws -> [String: Any] {
+    guard arguments.count == 2, ["中文", "英文", "拼音", "五笔"].contains(arguments[1]) else {
+        throw JSONError(code: "INPUT_SOURCE_INVALID", message: "请指定中文、英文、拼音或五笔输入法")
+    }
+    guard accessibilityTrusted(prompt: false) else {
+        throw JSONError(code: "ACCESSIBILITY_PERMISSION_MISSING", message: "需要已有的辅助功能权限核对文本焦点，未切换输入法")
+    }
+    try requireSafeEventInput()
+    let pid = frontmostPID()
+    let focused = try focusedElement(pid: pid)
+    let role = attributeString(focused, kAXRoleAttribute as String) ?? ""
+    guard !secureField(focused), ["AXTextField", "AXTextArea", "AXComboBox"].contains(role) else {
+        throw JSONError(code: "INPUT_SOURCE_UNSAFE_FOCUS", message: "请先将光标放到普通文本框，未切换输入法")
+    }
+    let filter = [
+        kTISPropertyInputSourceCategory as String: kTISCategoryKeyboardInputSource!,
+        kTISPropertyInputSourceIsEnabled as String: kCFBooleanTrue!,
+        kTISPropertyInputSourceIsSelectCapable as String: kCFBooleanTrue!,
+    ] as CFDictionary
+    guard let entries = TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource],
+          let original = currentInputSourceID() else {
+        throw JSONError(code: "INPUT_SOURCE_UNAVAILABLE", message: "读取当前输入法失败，未切换")
+    }
+    let matches = entries.filter { matchesInputSource($0, target: arguments[1]) }
+    guard !matches.isEmpty else {
+        throw JSONError(code: "INPUT_SOURCE_NOT_FOUND", message: "没有已启用的目标输入法，未切换")
+    }
+    guard matches.count == 1, let target = matches.first,
+          let targetID = inputSourceString(target, kTISPropertyInputSourceID) else {
+        throw JSONError(code: "INPUT_SOURCE_AMBIGUOUS", message: "输入法不唯一，未切换")
+    }
+    try requireSafeEventInput()
+    guard frontmostPID() == pid, (try? focusedElement(pid: pid)).map({ CFEqual($0, focused) }) == true,
+          !secureField(focused), currentInputSourceID() == original else {
+        throw JSONError(code: "INPUT_SOURCE_CONTEXT_CHANGED", message: "焦点或当前输入法已变化，未切换")
+    }
+    if targetID == original { return ["ok": true, "changed": false] }
+    guard TISSelectInputSource(target) == noErr else {
+        throw JSONError(code: "INPUT_SOURCE_SELECT_FAILED", message: "系统拒绝切换输入法")
+    }
+    // 系统状态可能异步更新，只复核一次短窗口，不重试写入。
+    let deadline = Date().addingTimeInterval(0.3)
+    repeat {
+        guard frontmostPID() == pid, !IsSecureEventInputEnabled(),
+              (try? focusedElement(pid: pid)).map({ CFEqual($0, focused) }) == true else { break }
+        if currentInputSourceID() == targetID { return ["ok": true, "changed": true] }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.025))
+    } while Date() < deadline
+    throw JSONError(code: "INPUT_SOURCE_UNVERIFIED", message: "已请求切换，但系统未确认结果，请检查输入法菜单")
+}
+
 func commandFocused(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
@@ -1965,6 +2042,8 @@ struct PermissionHelper {
                 response = try commandMicrophoneOccupancy()
             case "media-control":
                 response = try commandMediaControl(arguments)
+            case "input-source-select":
+                response = try commandSelectInputSource(arguments)
             case "screen-capture-info":
                 response = try await commandCaptureInfo(arguments)
             case "screen-capture-window":
