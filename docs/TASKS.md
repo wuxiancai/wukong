@@ -71,6 +71,7 @@ T151 屏幕亮度 Shortcut 适配器
 T152 刷新 T151 后的本机自用 ZIP
 T212 会话控制 no-op 复核收口
 T213 AX 主窗口选择修复与 T135 现场复核（T135 + T212）
+T214 ASR 误识别短语归一化与四宫格口令回归
 T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
@@ -133,6 +134,22 @@ T153 专注模式 Shortcut 适配器
 ```
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
+
+<a id="t214"></a>
+
+### T214 ASR 误识别短语归一化与四宫格口令回归 · 修改时间 2026-12-09 10:34:44（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-04（领域词/应用名识别率）；同时改善 FR-VOICE-01 中英混说。
+- 直接前置：T160（现场失败证据）。
+- 范围：把现场真实误识短语（试功格评铺/四功格等）归一为“四宫格平铺”，并在应用名别名中补充 Safari/Finder 的英文误识（safety/fine/safri/findder），使多步四宫格口令恢复可执行。
+- 明确不做：不更换 ASR 模型、不改快/慢路径阈值、不放宽红线、不修复与口令无关的幻听（如“截取选择”）。
+- 产品裁决：产品负责人于 2026-12-09 选择方案 3（先修 ASR 鲁棒性再验收）。
+- 写入路径：`asr_normalize.py`、`intent_matcher.py`、`tests/test_intent_matcher.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/LESSONS.md`。
+- 验证入口：`./.venv/bin/python -m pytest tests/test_intent_matcher.py -k multi_action -q`。
+- 验证结果：新增真实失败证据回归“打开终端、safety、fine和备忘录、试功格评铺”，修复后命中 `agent.multi_action`，五步计划与四 App 的 `grid_2x2` 布局正确；定向 `5 passed`；完整 `make test` 通过 Python 615 项、1033 子用例，Swift 45 项。
+- Tag：`task-t214-asr-mishearing-normalization`。
+- 完成时间：2026-12-09 10:34:44（Asia/Shanghai）。
 
 <a id="t183"></a>
 

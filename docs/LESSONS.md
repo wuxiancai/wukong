@@ -1,5 +1,23 @@
 # 开发经验
 
+## 2026-12-09 10:34:44（Asia/Shanghai）：ASR 误识会让多步四宫格口令整条落空
+
+**真实失败**
+
+T160 现场验收中，产品负责人说“打开终端、Safari、Finder和备忘录，四宫格平铺”，ASR 转写成“打开终端、safety、fine和备忘录、试功格评铺”，程序因此报告未找到/可能未安装，窗口未布局。
+
+**根因**
+
+多步四宫格口令依赖两个精确信号：应用名别名表和“四宫格”标记。英文应用名被听成 `safety`/`fine`，标记被听成 `试功格评铺`，两个信号同时缺失，意图整条不命中；仅靠应用名别名无法救回标记。
+
+**修复**
+
+在 `normalize_asr_text` 中用带失败证据的短语表把误识标记归一为“四宫格平铺”，并把标记前的顿号归一为逗号以保持 App 分段数量；在 `INTENT_APP_ALIASES` 补充 `safety`/`safri`→Safari、`fine`/`findder`→Finder。
+
+**防复发**
+
+用真实转写原文建立回归（`tests/test_intent_matcher.py` 的 `test_multi_action_recovers_from_real_asr_mishearings`），断言恢复出五步计划与四个正确应用名。只收录有现场证据的误识短语，不用模糊猜测放宽执行。
+
 ## 2026-12-09 09:24:47（Asia/Shanghai）：AX 窗口列表首项不一定是主窗口
 
 **真实问题**

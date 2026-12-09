@@ -531,6 +531,23 @@ class IntentMatcherTest(unittest.TestCase):
         )
         self.assertIsNone(duplicate)
 
+    def test_multi_action_recovers_from_real_asr_mishearings(self) -> None:
+        # 回归用例来自 T160 现场失败证据：真实语音被听成 safety/fine/试功格评铺。
+        match = intent_matcher.match_intent(
+            "打开终端、safety、fine和备忘录、试功格评铺"
+        )
+
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(match.intent, "agent.multi_action")
+        self.assertEqual(
+            match.slots["steps"][4]["slots"],
+            {
+                "layout": "grid_2x2",
+                "apps": ["Terminal", "Safari", "Finder", "Notes"],
+            },
+        )
+
     def test_alias_creation_wins_over_multi_action_separator(self) -> None:
         phrase = "以后我说收工就打开终端、打开Safari、打开Finder"
 

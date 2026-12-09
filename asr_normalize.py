@@ -45,6 +45,20 @@ class CommandCorrection:
 
 
 APPEARANCE_CANDIDATES = ("深色模式", "浅色模式")
+
+# 真实语音验收中观察到的 ASR 误识短语，归一化到规范口令；只收录有失败证据的条目。
+ASR_PHRASE_CORRECTIONS = {
+    "、试功格评铺": "，四宫格平铺",
+    "、试功格平铺": "，四宫格平铺",
+    "、四功格评铺": "，四宫格平铺",
+    "、四功格平铺": "，四宫格平铺",
+    "试功格评铺": "四宫格平铺",
+    "试功格平铺": "四宫格平铺",
+    "四功格评铺": "四宫格平铺",
+    "四功格平铺": "四宫格平铺",
+    "试功格": "四宫格",
+    "四功格": "四宫格",
+}
 APPEARANCE_ALIASES = {
     "暗黑模式": "深色模式",
     "夜间模式": "深色模式",
@@ -104,6 +118,8 @@ def normalize_asr_text(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text)
     normalized = convert(normalized, "zh-cn")
     normalized = re.sub(r"\s+", " ", normalized).strip()
+    for misheard, canonical in ASR_PHRASE_CORRECTIONS.items():
+        normalized = normalized.replace(misheard, canonical)
     normalized = re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized)
     return normalized.strip()
 
