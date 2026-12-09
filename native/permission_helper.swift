@@ -1777,16 +1777,110 @@ func commandSelectTab(_ arguments: [String]) throws -> [String: Any] {
     return ["ok": true, "pid": Int(pid), "index": index, "already_selected": false]
 }
 
+struct TabCloseTarget: Equatable {
+    let pid: pid_t
+    let windowID: CGWindowID
+    let app: String
+}
+
+func tabCloseTarget() throws -> TabCloseTarget {
+    requireAccessibility(prompt: false)
+    let allowed = [
+        "com.apple.Safari": "Safari",
+        "com.google.Chrome": "Google Chrome",
+        "com.apple.Terminal": "Terminal"
+    ]
+    let unavailable = JSONError(
+        code: "AX_TAB_TARGET_UNAVAILABLE",
+        message: "无法确认原窗口，未关闭标签页。请切回要操作的 Safari、Chrome 或终端窗口后重新发起。"
+    )
+    guard
+        let app = NSWorkspace.shared.frontmostApplication,
+        let bundle = app.bundleIdentifier,
+        let label = allowed[bundle]
+    else { throw unavailable }
+
+    let pid = app.processIdentifier
+    let axApp = applicationElement(pid: pid)
+    guard
+        let focused = attribute(axApp, kAXFocusedWindowAttribute as String),
+        let main = attribute(axApp, kAXMainWindowAttribute as String),
+        CFGetTypeID(focused) == AXUIElementGetTypeID(), CFEqual(focused, main)
+    else { throw unavailable }
+    let window = unsafeBitCast(focused, to: AXUIElement.self)
+    func bounds(_ element: AXUIElement) -> CGRect? {
+        guard
+            attributeString(element, kAXRoleAttribute as String) == "AXWindow",
+            attributeBool(element, kAXMinimizedAttribute as String) != true,
+            let point = pointValue(element, kAXPositionAttribute as String),
+            let size = sizeValue(element, kAXSizeAttribute as String),
+            size.width > 0, size.height > 0
+        else { return nil }
+        return CGRect(origin: point, size: size)
+    }
+    guard let frame = bounds(window) else { throw unavailable }
+    // AX 已确定当前窗口；仅在 AX 和 Window Server 两侧都能精确、唯一对应时取编号。
+    // 不用位置选择目标，也不查询名称、URL、窗口像素或启用屏幕录制权限。
+    let sameFrameAX = windows(pid: pid).filter { bounds($0) == frame }
+    guard sameFrameAX.count == 1, CFEqual(sameFrameAX[0], window) else { throw unavailable }
+    let onscreen = CGWindowListCopyWindowInfo(
+        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+    ) as? [[String: Any]] ?? []
+    let matches = onscreen.filter { row in
+        guard
+            (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+            (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+            let value = row[kCGWindowBounds as String] as? NSDictionary,
+            let rect = CGRect(dictionaryRepresentation: value as CFDictionary)
+        else { return false }
+        return rect == frame
+    }
+    guard
+        matches.count == 1,
+        let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+        number != kCGNullWindowID,
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+    else { throw unavailable }
+    return TabCloseTarget(pid: pid, windowID: number, app: label)
+}
+
+func commandTabCloseTarget() throws -> [String: Any] {
+    let target = try tabCloseTarget()
+    return ["ok": true, "pid": Int(target.pid), "window_id": Int(target.windowID), "app": target.app]
+}
+
 func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
-    requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
     let path = requiredArgument("--path", in: arguments)
     guard !unsafeMenuPath(path) else {
         throw JSONError(code: "UNSAFE_MENU", message: "该菜单操作可能造成不可逆影响，已拒绝")
     }
     let components = path.split(separator: "/").map(String.init).filter { !$0.isEmpty }
-    guard !components.isEmpty else {
+    guard let leaf = components.last else {
         throw JSONError(code: "INVALID_MENU_PATH", message: "菜单路径不能为空")
+    }
+    func isCloseOtherTabs(_ title: String) -> Bool {
+        let normalized = title.precomposedStringWithCompatibilityMapping.lowercased()
+            .filter { !$0.isWhitespace && $0 != "&" && $0 != "…" && $0 != "." }
+        return ["closeothertabs", "关闭其他标签页", "关闭其它标签页"].contains(normalized)
+    }
+    let closeOthers = isCloseOtherTabs(leaf)
+    let rawWindowID = argumentValue("--tab-window-id", in: arguments)
+    let expectedWindowID = rawWindowID.flatMap(UInt32.init)
+    let targetChanged = JSONError(
+        code: "AX_TAB_TARGET_CHANGED",
+        message: "目标窗口未确认或已变化，未关闭标签页。请从原窗口重新发起。"
+    )
+    if closeOthers {
+        guard let expectedWindowID, expectedWindowID != kCGNullWindowID,
+              let requestedPID = argumentValue("--pid", in: arguments).flatMap(Int32.init),
+              requestedPID > 0, pid == requestedPID
+        else { throw targetChanged }
+        let current = try tabCloseTarget()
+        guard current.pid == pid, current.windowID == expectedWindowID else { throw targetChanged }
+    } else {
+        guard rawWindowID == nil else { throw targetChanged }
+        requireAccessibility(prompt: true)
     }
 
     guard
@@ -1796,6 +1890,14 @@ func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
         throw JSONError(code: "MENU_BAR_NOT_FOUND", message: "当前 App 没有可访问菜单栏")
     }
     let menuBar = unsafeBitCast(menuBarValue, to: AXUIElement.self)
+    if closeOthers {
+        let candidates = menuTitles(menuBar).filter { itemPath in
+            itemPath.split(separator: "/").last.map { isCloseOtherTabs(String($0)) } ?? false
+        }
+        guard candidates == [path] else {
+            throw JSONError(code: "AX_TAB_MENU_CHANGED", message: "关闭标签页菜单已变化或不唯一，未执行。")
+        }
+    }
     guard
         let item = findMenuItem(
             menuBar,
@@ -1808,6 +1910,11 @@ func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
     }
     if attributeBool(item, kAXEnabledAttribute as String) == false {
         throw JSONError(code: "MENU_ITEM_DISABLED", message: "指定菜单项目前不可用")
+    }
+    if closeOthers {
+        // 菜单遍历期间也可能切换窗口；真实按下菜单前再复核一次。
+        let current = try tabCloseTarget()
+        guard current.pid == pid, current.windowID == expectedWindowID else { throw targetChanged }
     }
     let result = AXUIElementPerformAction(item, kAXPressAction as CFString)
     guard result == .success else {
@@ -1908,6 +2015,8 @@ struct PermissionHelper {
                 response = try commandTabs(arguments)
             case "ax-select-tab":
                 response = try commandSelectTab(arguments)
+            case "ax-tab-close-target":
+                response = try commandTabCloseTarget()
             case "ax-invoke-menu":
                 response = try commandInvokeMenu(arguments)
             case "trash-path":

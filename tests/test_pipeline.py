@@ -589,6 +589,9 @@ class PipelineTest(unittest.TestCase):
                 side_effect=["关闭其他标签页", "确认执行"],
             ),
             patch.object(main, "handle_tab_command") as tab_handler,
+            patch.object(main, "tab_close_target", return_value={
+                "app": "Safari", "pid": 7, "window_id": 91,
+            }) as capture_target,
             patch.object(main, "ExistingActionExecutor", return_value=executor),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text"),
@@ -601,15 +604,36 @@ class PipelineTest(unittest.TestCase):
             executor.assert_not_called()
             self.assertIsNotNone(state.pending_orchestration)
             self.assertIn("高风险", first_output.getvalue())
+            self.assertIn("Safari", first_output.getvalue())
+            self.assertNotIn("_target_window", first_output.getvalue())
+            self.assertEqual(state.pending_orchestration.plan.steps[0].slots["_target_window"], 91)
 
             second_output = io.StringIO()
             with redirect_stdout(second_output):
                 main.run_voice_turn(state)
 
+        capture_target.assert_called_once_with()
         executor.assert_called_once()
         tab_handler.assert_not_called()
         self.assertIsNone(state.pending_orchestration)
         self.assertIn("任务完成", second_output.getvalue())
+        chat.assert_not_called()
+
+    def test_close_other_tabs_with_no_unique_window_stops_before_confirmation(self) -> None:
+        state = main.SessionState()
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="关闭其他标签页"),
+            patch.object(main, "tab_close_target", side_effect=RuntimeError),
+            patch.object(main, "ExistingActionExecutor") as executor,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text"),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            main.run_voice_turn(state)
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("无法确认", output.getvalue())
+        executor.assert_not_called()
         chat.assert_not_called()
 
     def test_tab_manage_uses_safe_tab_route_not_llm(self) -> None:

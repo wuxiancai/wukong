@@ -111,7 +111,7 @@ from text_rewriting import (
     undo_text_rewrite,
 )
 from window_layout import LayoutOutcome, layout_running_apps
-from tab_control import TabOutcome, handle_tab_command
+from tab_control import TabOutcome, handle_tab_command, tab_close_target
 from file_trash import (
     TrashTargetError,
     parse_trash_target,
@@ -1470,12 +1470,30 @@ def run_voice_turn(state: SessionState) -> bool:
             intent_match.intent == "tab.manage"
             and intent_match.slots.get("action") == "close_others"
         ):
+            try:
+                target = tab_close_target()
+            except PermissionUnavailable as exc:
+                respond(exc.message, state, speaking_label="正在朗读窗口提示...", remember=False)
+                return True
+            except (OSError, RuntimeError):
+                respond(
+                    "无法确认原窗口，未关闭标签页。请切回要操作的窗口后重新发起。",
+                    state,
+                    speaking_label="正在朗读窗口提示...",
+                    remember=False,
+                )
+                return True
             plan = TaskPlan(
                 (
                     TaskStep(
                         index=1,
                         intent="tab.manage",
-                        slots={"action": "close_others"},
+                        slots={
+                            "action": "close_others",
+                            "target": f"{target['app']} 发起时的窗口",
+                            "_target_pid": target["pid"],
+                            "_target_window": target["window_id"],
+                        },
                         description="关闭其他标签页",
                         risk="R2",
                     ),

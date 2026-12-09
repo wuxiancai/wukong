@@ -42,19 +42,43 @@ class TabControlTest(unittest.TestCase):
         self.assertEqual(invoked, [("File/New Tab", 42)])
 
     def test_close_other_tabs_uses_unique_menu_path(self) -> None:
-        invoked: list[tuple[str, int]] = []
+        invoked: list[tuple[str, int, int]] = []
         outcome = handle_tab_command(
-            match("tab.manage", action="close_others"),
-            frontmost=lambda: {"app": "Safari", "pid": 7},
+            match("tab.manage", action="close_others", _target_pid=7, _target_window=91),
+            tab_target_reader=lambda: {"app": "Safari", "pid": 7, "window_id": 91},
             menu_reader=lambda *, pid: (
                 "Window/Close Other Tabs",
                 "Window/Close Tab",
             ),
-            invoker=lambda path, *, pid: invoked.append((path, pid)),
+            invoker=lambda path, *, pid, tab_window_id: invoked.append((path, pid, tab_window_id)),
         )
 
         self.assertEqual(outcome, TabOutcome(True, "已关闭其他标签页"))
-        self.assertEqual(invoked, [("Window/Close Other Tabs", 7)])
+        self.assertEqual(invoked, [("Window/Close Other Tabs", 7, 91)])
+
+    def test_close_others_rejects_changed_or_missing_target_without_reading_menu(self) -> None:
+        for slots, current in (
+            ({}, {"pid": 7, "window_id": 91}),
+            ({"_target_pid": True, "_target_window": 91}, {"pid": 1, "window_id": 91}),
+            ({"_target_pid": 7, "_target_window": 91}, {"pid": 8, "window_id": 91}),
+            ({"_target_pid": 7, "_target_window": 91}, {"pid": 7, "window_id": 92}),
+            ({"_target_pid": 7, "_target_window": 91}, {}),
+        ):
+            with self.subTest(slots=slots, current=current):
+                menu_reader = Mock()
+                invoker = Mock()
+                activator = Mock()
+                outcome = handle_tab_command(
+                    match("tab.manage", action="close_others", **slots),
+                    tab_target_reader=lambda: current,
+                    menu_reader=menu_reader,
+                    invoker=invoker,
+                    default_browser_activator=activator,
+                )
+                self.assertFalse(outcome.success)
+                menu_reader.assert_not_called()
+                invoker.assert_not_called()
+                activator.assert_not_called()
 
     def test_next_and_previous_tab_use_unique_menu_paths(self) -> None:
         for direction, label, menu_path in (

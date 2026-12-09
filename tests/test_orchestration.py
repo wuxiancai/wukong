@@ -690,6 +690,28 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertTrue(completed.success)
         self.assertEqual(calls, [1])
 
+    def test_close_others_cancellation_and_expiration_never_dispatch(self) -> None:
+        request = TaskPlan((
+            TaskStep(1, "tab.manage", {"action": "close_others", "_target_pid": 7,
+                     "_target_window": 91}, "关闭其他标签页", "R2"),
+        ))
+        for response, elapsed in (("取消任务", 0.0), ("确认执行", 60.0)):
+            with self.subTest(response=response, elapsed=elapsed), patch(
+                "orchestration_actions.handle_tab_command"
+            ) as handler:
+                executor = ExistingActionExecutor()
+                waiting = start_plan_session(request, executor, clock=lambda: 100.0)
+                self.assertTrue(waiting.waiting)
+                handler.assert_not_called()
+                deadline = waiting.session.confirmation_deadline
+                self.assertIsNotNone(deadline)
+                now = 100.0 if not elapsed else deadline + elapsed
+                result = continue_plan_session(
+                    waiting.session, response, executor, clock=lambda: now,
+                )
+                self.assertFalse(result.success)
+                handler.assert_not_called()
+
     def test_high_risk_step_can_be_cancelled(self) -> None:
         plan = TaskPlan(
             (TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),)

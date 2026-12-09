@@ -16,6 +16,7 @@ from permissions import (
     list_tabs,
     list_menu_titles,
     select_tab,
+    tab_close_target,
 )
 
 
@@ -110,6 +111,7 @@ def handle_tab_command(
     default_browser_activator: BrowserActivator = activate_default_browser,
     menu_reader: MenuReader = list_menu_titles,
     invoker: MenuInvoker = invoke_menu,
+    tab_target_reader: FrontmostReader = tab_close_target,
     tab_reader: TabReader = list_tabs,
     tab_selector: TabSelector = select_tab,
 ) -> TabOutcome:
@@ -118,12 +120,28 @@ def handle_tab_command(
         return TabOutcome(False, "当前只支持新建、关闭、恢复、下一个和上一个标签页")
     action, success_message = action_pair
 
-    try:
-        current = frontmost()
-    except PermissionUnavailable as exc:
-        return TabOutcome(False, accessibility_message(exc))
-    except (OSError, RuntimeError):
-        return TabOutcome(False, "读取当前 App 失败")
+    tab_window_id: int | None = None
+    if action == "close_others":
+        slots = getattr(match, "slots", {})
+        expected_pid = slots.get("_target_pid")
+        tab_window_id = slots.get("_target_window")
+        if type(expected_pid) is not int or expected_pid <= 0 or type(tab_window_id) is not int or tab_window_id <= 0:
+            return TabOutcome(False, "未确认原窗口，未关闭标签页。请从目标窗口重新发起。")
+        try:
+            current = tab_target_reader()
+        except PermissionUnavailable as exc:
+            return TabOutcome(False, exc.message)
+        except (OSError, RuntimeError):
+            return TabOutcome(False, "无法复核原窗口，未关闭标签页。请切回目标窗口后重新发起。")
+        if (current.get("pid"), current.get("window_id")) != (expected_pid, tab_window_id):
+            return TabOutcome(False, "目标窗口已变化，未关闭标签页。请切回原窗口后重新发起。")
+    else:
+        try:
+            current = frontmost()
+        except PermissionUnavailable as exc:
+            return TabOutcome(False, accessibility_message(exc))
+        except (OSError, RuntimeError):
+            return TabOutcome(False, "读取当前 App 失败")
 
     app = current.get("app")
     pid = current.get("pid")
@@ -242,9 +260,12 @@ def handle_tab_command(
         return TabOutcome(False, "当前 App 找到多个标签页菜单项，未执行")
 
     try:
-        invoker(matches[0], pid=pid)
+        if tab_window_id is None:
+            invoker(matches[0], pid=pid)
+        else:
+            invoker(matches[0], pid=pid, tab_window_id=tab_window_id)
     except PermissionUnavailable as exc:
-        return TabOutcome(False, accessibility_message(exc))
+        return TabOutcome(False, exc.message if tab_window_id is not None else accessibility_message(exc))
     except (OSError, RuntimeError):
         return TabOutcome(False, "标签页操作失败")
     return TabOutcome(True, success_message)

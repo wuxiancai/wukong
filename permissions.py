@@ -581,16 +581,33 @@ def resize_front_window(
     runner.run(["ax-resize-window", "--action", action])
 
 
+def tab_close_target(
+    *, runner: CommandRunner | None = None
+) -> dict[str, object]:
+    runner = runner or NativePermissionRunner()
+    result = runner.run(["ax-tab-close-target"])
+    if (
+        result.get("app") not in ("Safari", "Google Chrome", "Terminal")
+        or any(type(result.get(key)) is not int or result[key] <= 0
+               for key in ("pid", "window_id"))
+    ):
+        raise RuntimeError("无法确认关闭标签页的窗口")
+    return result
+
+
 def invoke_menu(
     menu_path: str,
     *,
     runner: CommandRunner | None = None,
     pid: int | None = None,
+    tab_window_id: int | None = None,
 ) -> None:
     runner = runner or NativePermissionRunner()
     arguments = ["ax-invoke-menu", "--path", menu_path]
     if pid is not None:
         arguments.extend(["--pid", str(pid)])
+    if tab_window_id is not None:
+        arguments.extend(["--tab-window-id", str(tab_window_id)])
     runner.run(arguments)
 
 

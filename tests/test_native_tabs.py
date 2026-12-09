@@ -96,3 +96,18 @@ class NativeTabsIntegrationTest(unittest.TestCase):
             select_tab(9, pid=self.pid)
 
         self.assertEqual(raised.exception.code, "TAB_INDEX_OUT_OF_RANGE")
+
+
+class NativeTabCloseBoundaryTest(unittest.TestCase):
+    def test_unbound_or_malformed_target_never_invokes_close_other_tabs(self) -> None:
+        runner = NativePermissionRunner()
+        if sys.platform != "darwin" or not runner.helper.is_file():
+            self.skipTest("原生 helper 尚未构建")
+        for arguments in (
+            ["--pid", "1"],
+            ["--pid", "not-a-pid", "--tab-window-id", "1"],
+        ):
+            with self.subTest(arguments=arguments):
+                with self.assertRaises(PermissionUnavailable) as raised:
+                    runner.run(["ax-invoke-menu", "--path", "/File/Close Other Tabs", *arguments])
+                self.assertEqual(raised.exception.code, "AX_TAB_TARGET_CHANGED")
