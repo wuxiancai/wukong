@@ -1215,3 +1215,49 @@ def test_own_lock_revokes_shared_safety_before_os_call(monkeypatch) -> None:
 
     assert not engine._probe_runtime_safety().safe
     engine._speak_text("不应再播报")
+
+
+def test_turn_timing_measures_real_stage_boundaries_without_repeating_text(tmp_path, monkeypatch):
+    import io
+    from types import SimpleNamespace
+
+    log = tmp_path / "engine-events.jsonl"
+    log.touch()
+    wire = io.StringIO()
+    clock = [100.0]
+    monkeypatch.setenv("DASHENG_ACCEPTANCE_LOG", str(log))
+    monkeypatch.setattr(app_engine, "EVENT_STREAM", wire)
+    monkeypatch.setattr(app_engine, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
+    def transcribe(*_args, **_kwargs):
+        clock[0] += 0.25
+        return "private-utterance"
+
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", transcribe)
+    monkeypatch.setattr(app_engine, "_original_respond", lambda *_args, **_kwargs: None)
+    client = app_engine.HeadlessEngine(speech_enabled=False)
+    client._turn_started = clock[0]
+    client._transcribe_audio(tmp_path / "unused.wav")
+    clock[0] += 0.5
+    client._respond("private-answer", client._session_state, speaking_label="")
+    client._emit_turn_completed()
+
+    timing = next(row for line in wire.getvalue().splitlines()
+                  if (row := json.loads(line))["type"] == "turn_timing")
+    assert timing == {"type": "turn_timing", "recording_ms": None, "asr_ms": 250.0, "reply_ready_ms": 500.0}
+    stored = next(row for line in log.read_text().splitlines()
+                  if (row := json.loads(line))["type"] == "turn_timing")
+    assert {k: stored[k] for k in timing} == timing
+    assert "private-" not in log.read_text()
+
+
+def test_text_injection_has_no_recording_or_asr_measurement(monkeypatch, tmp_path):
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    client = app_engine.HeadlessEngine(speech_enabled=False)
+    client._pending_text = "现在几点"
+    client._transcribe_audio(tmp_path / "unused.wav")
+    client._emit_turn_completed()
+
+    _, timing = next(pair for pair in events if pair[0] == "turn_timing")
+    assert timing == {"recording_ms": None, "asr_ms": None, "reply_ready_ms": None}

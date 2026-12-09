@@ -56,6 +56,7 @@ ACCEPTANCE_EVENT_FIELDS = {
     "safety_paused": ("reason",),
     "safety_resumed": (),
     "microphone_busy": (),
+    "turn_timing": ("recording_ms", "asr_ms", "reply_ready_ms"),
 }
 
 
@@ -113,6 +114,12 @@ def _write_acceptance_event(event_type: str, fields: dict[str, Any]) -> None:
         for key in allowed
         if key in fields and isinstance(fields[key], (str, int, float, bool))
     }
+    if event_type == "turn_timing":
+        safe_fields = {
+            key: value if type(value) in {int, float} else None
+            for key in allowed
+            for value in (fields.get(key),)
+        }
     payload = {
         "timestamp_asia_shanghai": datetime.now(
             ZoneInfo("Asia/Shanghai")
@@ -238,6 +245,10 @@ class HeadlessEngine:
         self._worker: threading.Thread | None = None
         self._session_state = main.SessionState()
         self._turn_started = 0.0
+        self._recording_ms: float | None = None
+        self._asr_ms: float | None = None
+        self._transcript_ready_at: float | None = None
+        self._reply_ready_ms: float | None = None
         self._current_transcript = ""
         self._current_intent: dict[str, Any] | None = None
         self._active_confirmation_source = "unknown"
@@ -751,6 +762,10 @@ class HeadlessEngine:
 
     def _record_audio(self, output_path: Path) -> Path:
         self._turn_started = time.monotonic()
+        self._recording_ms = None
+        self._asr_ms = None
+        self._transcript_ready_at = None
+        self._reply_ready_ms = None
         self._current_transcript = ""
         self._current_intent = None
         self._current_reply = ""
@@ -916,10 +931,9 @@ class HeadlessEngine:
             wav_file.setsampwidth(2)
             wav_file.setframerate(main.SAMPLE_RATE)
             wav_file.writeframes(audio.tobytes())
-        emit_event(
-            "recording_complete",
-            duration=len(audio) / main.SAMPLE_RATE,
-        )
+        recording_seconds = len(audio) / main.SAMPLE_RATE
+        self._recording_ms = round(recording_seconds * 1000, 3)
+        emit_event("recording_complete", duration=recording_seconds)
         return output_path
 
     def _transcribe_audio(
@@ -935,10 +949,13 @@ class HeadlessEngine:
                 transcript = self._pending_text
                 self._pending_text = None
             else:
+                started = time.monotonic()
                 transcript = _original_transcribe_audio(
                     audio_path,
                     model_path=model_path or main.MODEL_PATH,
                 )
+                self._asr_ms = round((time.monotonic() - started) * 1000, 3)
+            self._transcript_ready_at = time.monotonic()
         finally:
             emit_event("transcribing", active=False)
         emit_event("transcript", text=transcript, final=True)
@@ -958,6 +975,12 @@ class HeadlessEngine:
         self._pending_confirmation_step_index = None
         return transcript
 
+    def _publish_reply(self, text: str) -> None:
+        if self._transcript_ready_at is not None and self._reply_ready_ms is None:
+            self._reply_ready_ms = round((time.monotonic() - self._transcript_ready_at) * 1000, 3)
+        self._current_reply = text
+        emit_event("assistant_reply", text=text)
+
     def _respond(
         self,
         text: str,
@@ -966,8 +989,7 @@ class HeadlessEngine:
         speaking_label: str,
         remember: bool = True,
     ) -> None:
-        self._current_reply = text
-        emit_event("assistant_reply", text=text)
+        self._publish_reply(text)
         _original_respond(
             text,
             state,
@@ -982,8 +1004,7 @@ class HeadlessEngine:
         *,
         label: str,
     ) -> None:
-        self._current_reply = progress.message
-        emit_event("assistant_reply", text=progress.message)
+        self._publish_reply(progress.message)
         if progress.safety_block_reason is not None:
             self._pause_for_safety(progress.safety_block_reason)
         session = progress.session
@@ -1269,6 +1290,12 @@ class HeadlessEngine:
             intent=self._current_intent,
             duration=max(0.0, time.monotonic() - self._turn_started),
             history_eligible=history_eligible,
+        )
+        emit_event(
+            "turn_timing",
+            recording_ms=self._recording_ms,
+            asr_ms=self._asr_ms,
+            reply_ready_ms=self._reply_ready_ms,
         )
 
     def _append_asr_observation(
