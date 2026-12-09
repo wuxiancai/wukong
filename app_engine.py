@@ -1060,7 +1060,7 @@ class HeadlessEngine:
                 self._emit_confirmation_required(session, remaining)
         elif not progress.success:
             emit_event("plan_stopped")
-        if progress.undo_snapshots:
+        if progress.undo_snapshots and progress.safety_block_reason is None:
             emit_event(
                 "undo_available",
                 label="最近编排",

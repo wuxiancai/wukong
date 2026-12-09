@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Callable, Mapping
 
 from fastpath import apply_appearance_mode, read_output_audio_state, restore_output_audio_state
 from permissions import frontmost_window_info, set_window_frame
@@ -20,6 +20,7 @@ class UndoResult:
     success: bool
     message: str
     restored: tuple[str, ...] = ()
+    safety_block_reason: str | None = None
 
 
 def _restore_volume(snapshot: Mapping[str, object]) -> None:
@@ -81,7 +82,11 @@ def _restore_snapshot(snapshot: Mapping[str, object]) -> None:
     raise RuntimeError("不支持撤销该步骤")
 
 
-def undo_last(record: UndoRecord | None) -> UndoResult:
+def undo_last(
+    record: UndoRecord | None,
+    *,
+    before_restore: Callable[[], str | None] | None = None,
+) -> UndoResult:
     if record is None or not record.snapshots:
         return UndoResult(False, "还没有可撤销的智能体动作")
 
@@ -90,6 +95,14 @@ def undo_last(record: UndoRecord | None) -> UndoResult:
     for position, snapshot in enumerate(snapshots, start=1):
         last_error: RuntimeError | None = None
         for _ in range(2):
+            if before_restore is not None and (reason := before_restore()) is not None:
+                completed_text = "、".join(restored) or "无"
+                return UndoResult(
+                    False,
+                    f"撤销已暂停：安全状态不允许继续。已恢复：{completed_text}；其余未确认恢复。",
+                    tuple(restored),
+                    reason,
+                )
             try:
                 _restore_snapshot(snapshot)
                 last_error = None

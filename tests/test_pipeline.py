@@ -2017,6 +2017,31 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(len(state.last_undo.snapshots), 2)
         chat.assert_not_called()
 
+    def test_undo_stops_between_steps_when_runtime_state_becomes_unsafe(self) -> None:
+        earlier = {"kind": "appearance", "mode": "light"}
+        latest = {"kind": "volume", "volume": 30, "muted": False}
+        calls = []
+        state = main.SessionState(last_undo=UndoRecord("测试", (earlier, latest)))
+
+        def restore(snapshot):
+            calls.append(snapshot)
+            self.runtime_safety.return_value = RuntimeSafetyState(None, False)
+
+        with (
+            patch.object(main, "record_audio", return_value=Path("unused.wav")),
+            patch.object(main, "transcribe_audio", return_value="撤销刚才的操作"),
+            patch.object(main, "speak_text") as speak,
+            patch("undo._restore_snapshot", side_effect=restore),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            main.run_voice_turn(state)
+
+        self.assertEqual(calls, [latest])
+        self.assertIsNotNone(state.last_undo)
+        self.assertEqual(state.last_undo.snapshots, (earlier,))
+        self.assertIn("撤销已暂停", output.getvalue())
+        speak.assert_not_called()
+
     def test_partial_undo_retries_only_unrestored_steps(self) -> None:
         original = (
             {"kind": "appearance", "mode": "light"},
@@ -2079,7 +2104,7 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.run_voice_turn(state)
 
-        undo.assert_called_once_with(state.last_undo if state.last_undo else unittest.mock.ANY)
+        undo.assert_called_once_with(unittest.mock.ANY, before_restore=main.runtime_safety_block_reason)
         self.assertIsNone(state.last_undo)
         chat.assert_not_called()
         speak.assert_called_once_with("已按逆序恢复 1 个动作：音量")
