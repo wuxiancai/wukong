@@ -366,6 +366,19 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertIn("辅助功能", result.message or "")
         self.assertIn("系统设置", result.message or "")
 
+    def test_window_layout_failure_reports_confirmed_or_unconfirmed_restoration(self) -> None:
+        for restored in ("已恢复原位", "未能确认恢复原位"):
+            with self.subTest(restored=restored):
+                reason = f"窗口最小尺寸超过单格，无法放入，{restored}"
+                runner = FakeRunner(error={
+                    "permission": "accessibility", "code": "AX_WINDOW_TOO_LARGE", "message": reason,
+                })
+                result = handle_accessibility_command(
+                    "窗口放左边", match("window.tile", position="left"), runner=runner,
+                )
+                self.assertFalse(result.succeeded)
+                self.assertEqual(result.message, reason)
+
     def test_revocation_during_operation_returns_failure_without_crash(self) -> None:
         runner = FakeRunner(
             error={

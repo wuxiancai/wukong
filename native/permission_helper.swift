@@ -1500,7 +1500,7 @@ func targetRect(position: String, in frame: CGRect) -> CGRect {
     }
 }
 
-func arrangeVerifiedGridWindow(_ window: AXUIElement, from original: CGRect, to target: CGRect) throws {
+func arrangeVerifiedWindow(_ window: AXUIElement, from original: CGRect, to target: CGRect) throws {
     let positionKey = kAXPositionAttribute as String
     let sizeKey = kAXSizeAttribute as String
     let tolerance: CGFloat = 2
@@ -1523,7 +1523,7 @@ func arrangeVerifiedGridWindow(_ window: AXUIElement, from original: CGRect, to 
     do {
         try setSize(window, sizeKey, target.size)
     } catch {
-        throw JSONError(code: "AX_WRITE_FAILED", message: "无法调整窗口尺寸" + restore())
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法调整窗口尺寸" + restore())
     }
     guard let sized = readFrame() else {
         throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "无法复核调整后的窗口尺寸" + restore())
@@ -1534,7 +1534,7 @@ func arrangeVerifiedGridWindow(_ window: AXUIElement, from original: CGRect, to 
     do {
         try setPoint(window, positionKey, target.origin)
     } catch {
-        throw JSONError(code: "AX_WRITE_FAILED", message: "无法移动窗口" + restore())
+        throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法移动窗口" + restore())
     }
     // 允许格内有空隙，但仍检查四条边，不能把跨格或明显偏位的窗口算成功。
     func fits(_ frame: CGRect, topInset: CGFloat = 0) -> Bool {
@@ -1630,16 +1630,11 @@ func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
         )
     )
     let rect = targetRect(position: position, in: area)
-    if ["tl", "tr", "bl", "br"].contains(position) {
-        guard currentSize.width > 0, currentSize.height > 0, !rect.isEmpty,
-              pointValue(window, kAXPositionAttribute as String) != nil else {
-            throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "未能读取当前窗口尺寸，未调整")
-        }
-        try arrangeVerifiedGridWindow(window, from: CGRect(origin: currentPoint, size: currentSize), to: rect)
-    } else {
-        try setPoint(window, kAXPositionAttribute as String, rect.origin)
-        try setSize(window, kAXSizeAttribute as String, rect.size)
+    guard currentSize.width > 0, currentSize.height > 0, !rect.isEmpty,
+          pointValue(window, kAXPositionAttribute as String) != nil else {
+        throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "未能读取当前窗口尺寸，未调整")
     }
+    try arrangeVerifiedWindow(window, from: CGRect(origin: currentPoint, size: currentSize), to: rect)
     var result: [String: Any] = [
         "ok": true,
         "pid": Int(pid),

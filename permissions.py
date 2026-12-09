@@ -301,6 +301,8 @@ def accessibility_message(error: PermissionUnavailable) -> str:
         return "标签页切换失败，请重试"
     if error.code == "WINDOW_NOT_FOUND":
         return "当前 App 没有可操作窗口"
+    if error.code in {"AX_WINDOW_TOO_LARGE", "AX_WINDOW_FRAME_UNVERIFIED", "AX_WINDOW_WRITE_FAILED"}:
+        return str(error.message)
     if error.code == "UNSAFE_MENU":
         return "这个菜单操作可能造成不可逆影响，已拒绝执行"
     if error.code == "TIMEOUT":

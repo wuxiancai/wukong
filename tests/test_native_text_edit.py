@@ -366,6 +366,22 @@ class NativeGridMinimumSizeIntegrationTest(FixtureProcessMixin, unittest.TestCas
         for key in ("x", "y", "width", "height"):
             self.assertEqual(after[key], before[key])
 
+    def test_oversized_half_screen_window_is_rejected_and_restored(self) -> None:
+        helper = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper:
+            self.skipTest("需要隔离编译的新版 helper")
+        runner = NativePermissionRunner(helper=Path(helper))
+        if not FIXTURE.is_file() or runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("AX fixture 或已有辅助权限不可用")
+        self.launch_fixture("--oversized-grid-window")
+        before = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        with self.assertRaises(PermissionUnavailable) as caught:
+            runner.run(["ax-arrange-window", "--position", "right", "--pid", str(self.pid)])
+        self.assertEqual(caught.exception.code, "AX_WINDOW_TOO_LARGE")
+        self.assertIn("已恢复原位", str(caught.exception))
+        after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        self.assertEqual(after, before)
+
     def test_top_inset_window_stays_inside_its_grid_cell(self) -> None:
         runner = NativePermissionRunner()
         if not FIXTURE.is_file() or runner.run(["status"]).get("accessibility") is not True:
