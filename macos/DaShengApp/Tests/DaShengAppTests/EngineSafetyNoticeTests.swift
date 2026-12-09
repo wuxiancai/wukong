@@ -106,4 +106,20 @@ final class EngineSafetyNoticeTests: XCTestCase {
         client.handle(plan)
         XCTAssertEqual(client.actions.first?.status, "success")
     }
+
+    @MainActor
+    func testEngineContinuationPreservesCompletedStepsForNamedOption() throws {
+        let client = EngineClient()
+        let plan = try event(#"{"type":"plan","steps":[{"index":1,"description":"先完成","risk":"R1"}]}"#)
+        client.handle(plan)
+        client.handle(try event(#"{"type":"action_finished","index":1,"status":"success"}"#))
+        client.handle(try event(#"{"type":"recording","active":true,"continues_plan":true}"#))
+        XCTAssertEqual(client.actions.first?.status, "success")
+        client.handle(try event(#"{"type":"transcript","text":"TextEdit","final":true,"continues_plan":true}"#))
+        client.handle(plan)
+        XCTAssertEqual(client.actions.first?.status, "success")
+
+        client.handle(try event(#"{"type":"transcript","text":"2","final":true,"continues_plan":false}"#))
+        XCTAssertTrue(client.actions.isEmpty)
+    }
 }

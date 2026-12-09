@@ -127,6 +127,7 @@ struct EngineEvent: Decodable, Equatable {
     let text: String?
     let active: Bool?
     let final: Bool?
+    let continuesPlan: Bool?
     let code: String?
     let message: String?
     let duration: Double?
@@ -167,6 +168,7 @@ struct EngineEvent: Decodable, Equatable {
         case text
         case active
         case final
+        case continuesPlan = "continues_plan"
         case code
         case message
         case duration

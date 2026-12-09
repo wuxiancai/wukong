@@ -474,7 +474,12 @@ final class EngineClient: ObservableObject {
             if event.active == true {
                 transcript = ""
                 reply = ""
-                actions = []
+                if event.continuesPlan != true {
+                    actions = []
+                }
+                if event.continuesPlan == false {
+                    clearConfirmationTimeout()
+                }
                 confirmation = nil
                 status = .listening
             } else {
@@ -507,8 +512,9 @@ final class EngineClient: ObservableObject {
             let nextTranscript = event.text ?? ""
             transcript = nextTranscript
             if event.final != false {
-                // 文字相同也可能是新的命令；partial 或显式确认不开始新计划。
-                if !nextTranscript.isEmpty, !isContinuationTranscript(nextTranscript) {
+                // 优先使用引擎的计划上下文；旧协议才按确认短语兼容。
+                let continues = event.continuesPlan ?? isContinuationTranscript(nextTranscript)
+                if !nextTranscript.isEmpty, !continues {
                     actions = []
                     confirmation = nil
                     clearConfirmationTimeout()

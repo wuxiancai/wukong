@@ -836,7 +836,10 @@ class HeadlessEngine:
         if not self.running:
             raise RuntimeError("引擎已停止")
 
-        emit_event("recording", active=True)
+        emit_event(
+            "recording", active=True,
+            continues_plan=self._session_state.pending_orchestration is not None,
+        )
         emit_event("state", value="listening")
         emit_event("audio_level", level=0.0)
         emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
@@ -958,7 +961,10 @@ class HeadlessEngine:
             self._transcript_ready_at = time.monotonic()
         finally:
             emit_event("transcribing", active=False)
-        emit_event("transcript", text=transcript, final=True)
+        emit_event(
+            "transcript", text=transcript, final=True,
+            continues_plan=self._session_state.pending_orchestration is not None,
+        )
         self._current_transcript = transcript
         self._session_state.confirmation_source = (
             self._pending_confirmation_source

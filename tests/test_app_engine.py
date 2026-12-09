@@ -436,7 +436,7 @@ def test_engine_passes_gui_confirmation_source_to_current_turn(monkeypatch) -> N
     assert engine._session_state.confirmation_step_index == 2
     assert events[-1] == (
         "transcript",
-        {"text": "确认执行", "final": True},
+        {"text": "确认执行", "final": True, "continues_plan": False},
     )
 
 
@@ -1261,3 +1261,19 @@ def test_text_injection_has_no_recording_or_asr_measurement(monkeypatch, tmp_pat
 
     _, timing = next(pair for pair in events if pair[0] == "turn_timing")
     assert timing == {"recording_ms": None, "asr_ms": None, "reply_ready_ms": None}
+
+
+def test_transcript_describes_actual_plan_continuation(tmp_path, monkeypatch):
+    events = []
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    step = TaskStep(1, "app.quit", {"app": "Notes"}, "退出备忘录", "R3")
+    session = start_plan_session(TaskPlan((step,)), lambda *_: pytest.fail("不得执行")).session
+    assert session is not None
+
+    for pending in (session, None):
+        engine._session_state.pending_orchestration = pending
+        engine._pending_text = "确认执行"
+        engine._transcribe_audio(tmp_path / "unused.wav")
+        transcript = next(fields for kind, fields in reversed(events) if kind == "transcript")
+        assert transcript["continues_plan"] is (pending is not None)
