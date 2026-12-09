@@ -126,6 +126,7 @@ T227 HUD 确认按钮及确认、取消即时停播
 T228 修复夜览口令误走 App 路由
 T229 夜览词表提示与更易辨认的中文口令
 T230 接入可选的公开原生输入法
+T231 刷新 T230 后的本机自用包
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -155,6 +156,20 @@ T153 专注模式 Shortcut 适配器
 
 
 <a id="t217"></a>
+
+<a id="t231"></a>
+
+### T231 刷新 T230 后的本机自用包 · 修改时间 2026-12-09 20:53:52（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（方案 B 当前本机自用交付包收口）。
+- 直接前置：T230、T157；代码基线为 `c0e9f4d`，其后只有文档范围调整。
+- 范围：把已从最新产品代码构建和验签的 App 打包，核验 ZIP、解包 App 和安装说明；不重新安装、不发布、不公证、不启用云端 ASR。
+- 验证入口：`make test`、`make package-local`、`unzip -tq .build/local-dist/DaSheng-local.zip`、`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256`，以及对解包 App 运行 `scripts/verify_macos_app.sh`。
+- 验证结果：Python 647 项、1055 个子用例、Swift 45 项通过；ZIP 完整性、SHA 清单、解包 App 严格签名、资源、PortAudio 版本及合成语音转写通过。ZIP 内外 160 个文件、4 个符号链接的内容、链接目标和执行位一致；安装说明与仓库一致，未包含配置文件或录音。
+- 当前产物：`.build/local-dist/DaSheng-local.zip`，大小 `464,168,057` 字节，SHA-256 `f0e17c6fa5a06bab0d0e7fcfbd4bfd20227221e1ccc79ac3c681288574df266e`；内容清单 SHA-256 `9f6c6ac57cb65ea288745d90a7afa03b3efa60bbbe810acb23eb69478a77a5cd`。仅本机自用，不等同于正式发布或干净 Mac 验收。
+- Tag：`task-t231-refresh-local-package`。
+- 完成时间：2026-12-09 20:53:52（Asia/Shanghai）。
 
 <a id="t157"></a>
 

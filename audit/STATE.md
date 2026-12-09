@@ -1,9 +1,5 @@
 # 当前审计状态
 
-- 已修：系统 Shortcut、超时配置、历史保留、隐私统计、Esc 状态矩阵、动作审计、文本改写、朗读/会话/停止审计及 no-op 语义、AX 布局主窗口选择。
-- 验证：Python 614/1033、Swift 45；T213 App 严格签名、资源和引擎启动核验通过。T211 ZIP `35e7226…4a643` 未包含 T213 修复，待批次收口重建。
-- 已提交：T153–T213 中已完成的任务均有本地 commit 和 annotated tag；T183 等现场等待项不创建完成 tag。
-- 待办：T183 隐私仪表盘现场；T148/T154/T157/T160/T165；Top 20 AX、输入设备、T111、外部 Mac、冻结签字；本机 ZIP 刷新。
-- 阻塞/排除：T35 流式门槛 blocked；T92 锁屏信号 unknown blocked；T105 按决定 excluded。
-- 下一步：当前授权内无自动开发项；等待产品负责人处理 `WAITING_USER` 或明确扩大范围。
-- 未查范围：真实设备/浏览器矩阵、供应商合同区域、干净 Mac、NFR/S 与六方签字。
+- 自用包状态及校验见 [分发报告](../reports/distribution.md)，完整回归命令和环境见 [测试报告](../docs/TEST-REPORT.md)。
+- 当前执行范围见 [GOAL](../docs/GOAL.md)；个人现场验收见 [WAITING_USER](../docs/WAITING_USER.md)；正式发布条件见 [RELEASE-GATE](../docs/RELEASE-GATE.md)。
+- 完成状态与 Git 证据只查 [TASKS](../docs/TASKS.md)。本机打包不算正式发布验收。
