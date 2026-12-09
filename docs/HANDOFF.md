@@ -4,7 +4,7 @@
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214 已修复 ASR 误识别导致的多步四宫格口令漏命中。当前授权内没有下一项可自动开发任务；T160/T174 等现场验收继续等待，且 `.build/macos-app/DaSheng.app` 未含 T214，语音复验收前需重建。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中。T160 真人验收被产品负责人裁决保持 WAITING_USER（本地 whisper small 识别率不足，待 T217 云端 ASR）；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。当前授权内没有下一项可自动开发任务；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T213 最终 `make test` 通过，Python 614 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已由 T213 当前工作树重建并通过严格签名、plist、执行文件、资源和引擎启动核验。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，未包含 T213 helper 修复，待批次收口重建。
