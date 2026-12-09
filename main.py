@@ -2186,9 +2186,14 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
 
     if intent_match is not None and intent_match.intent == "agent.undo_last":
-        result = undo_last(state.last_undo)
+        record = state.last_undo
+        result = undo_last(record)
         if result.success:
             state.last_undo = None
+        elif record is not None and result.restored:
+            # 撤销按逆序执行，只留下尚未确认恢复的快照。
+            remaining = record.snapshots[:-len(result.restored)]
+            state.last_undo = replace(record, snapshots=remaining) if remaining else None
         audit_warning = _audit_structured_action(
             intent_match.intent,
             intent_match.risk,

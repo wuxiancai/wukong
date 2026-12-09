@@ -1932,6 +1932,34 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(len(state.last_undo.snapshots), 2)
         chat.assert_not_called()
 
+    def test_partial_undo_retries_only_unrestored_steps(self) -> None:
+        original = (
+            {"kind": "appearance", "mode": "light"},
+            {"kind": "window", "pid": 13},
+            {"kind": "volume", "volume": 30, "muted": False},
+        )
+        state = main.SessionState(last_undo=UndoRecord("测试", original))
+        attempts = []
+        def restore(snapshot):
+            attempts.append(snapshot["kind"])
+            if snapshot["kind"] == "window" and attempts.count("window") <= 2:
+                raise RuntimeError("窗口暂不可用")
+
+        with (
+            patch.object(main, "record_audio", return_value=Path("unused.wav")),
+            patch.object(main, "transcribe_audio", return_value="撤销刚才的操作"),
+            patch.object(main, "speak_text"),
+            patch("undo._restore_snapshot", side_effect=restore),
+            redirect_stdout(io.StringIO()),
+        ):
+            main.run_voice_turn(state)
+            self.assertEqual(attempts, ["volume", "window", "window"])
+            self.assertEqual(state.last_undo.snapshots, original[:2])
+            main.run_voice_turn(state)
+
+        self.assertEqual(attempts, ["volume", "window", "window", "window", "appearance"])
+        self.assertIsNone(state.last_undo)
+
     def test_undo_last_restores_and_clears_session_record(self) -> None:
         state = main.SessionState(
             last_undo=UndoRecord(
