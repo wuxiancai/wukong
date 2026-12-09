@@ -59,6 +59,13 @@ ASR_PHRASE_CORRECTIONS = {
     "试功格": "四宫格",
     "四功格": "四宫格",
 }
+# 仅匹配现场出现的整条夜览口令，不替换普通文本、App 名称片段或复合命令。
+NIGHT_SHIFT_COMMAND_CORRECTIONS = {
+    "打开夜烂": "打开夜览",
+    "打开夜缆": "打开夜览",
+    "打开热烂": "打开夜览",
+    "关闭一览": "关闭夜览",
+}
 APPEARANCE_ALIASES = {
     "暗黑模式": "深色模式",
     "夜间模式": "深色模式",
@@ -297,6 +304,16 @@ def correct_command_text(text: str) -> CommandCorrection:
         return CommandCorrection(text, "", None, "none", "empty")
     if COMMAND_GUARD_PATTERN.search(normalized):
         return CommandCorrection(text, text, None, "none", "guard")
+
+    night_shift_command = NIGHT_SHIFT_COMMAND_CORRECTIONS.get(normalized)
+    if night_shift_command is not None and not text.rstrip().endswith(("?", "？")):
+        return CommandCorrection(
+            original_text=text,
+            canonical_text=night_shift_command,
+            candidate="夜览",
+            confidence="high",
+            reason="known-night-shift-asr-command",
+        )
 
     screenshot = _correct_screenshot_command(normalized)
     if screenshot is not None:

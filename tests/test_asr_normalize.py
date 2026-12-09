@@ -262,3 +262,12 @@ class AsrNormalizeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_night_shift_correction_does_not_guess_from_substrings_or_questions() -> None:
+    for text in (
+        "打开夜烂？", "关闭一览？", "不要打开夜烂", "口述打开夜缆",
+        "打开夜烂App", "关闭一览表", "打开热烂然后调亮屏幕", "打开一览",
+    ):
+        correction = asr_normalize.correct_command_text(text)
+        assert correction.candidate is None, text

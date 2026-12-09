@@ -244,3 +244,33 @@ class ExtendedSystemShortcutTest(TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已通过快捷指令开启夜览")
         self.assertIn("命中扩展系统控制快捷指令", output.getvalue())
+
+    def test_voice_night_shift_recovers_only_observed_transcription_errors(self) -> None:
+        for transcript, shortcut in (
+            ("打开夜烂", "开启夜览"),
+            ("打开夜缆", "开启夜览"),
+            ("打开热烂", "开启夜览"),
+            ("关闭一览", "关闭夜览"),
+        ):
+            with (
+                self.subTest(transcript=transcript),
+                patch.dict(os.environ, {
+                    "DASHENG_NIGHT_SHIFT_ON_SHORTCUT": "开启夜览",
+                    "DASHENG_NIGHT_SHIFT_OFF_SHORTCUT": "关闭夜览",
+                }),
+                patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                patch.object(main, "transcribe_audio", return_value=transcript),
+                patch.object(main, "append_asr_observation"),
+                patch.object(main, "_audit_structured_action", return_value=None),
+                patch.object(main, "handle_app_open", return_value="wrong route") as app,
+                patch.object(main, "chat_completion") as chat,
+                patch.object(main, "speak_text"),
+                patch("fastpath.list_shortcut_names", return_value=("开启夜览", "关闭夜览")),
+                patch("fastpath.run_shortcut") as run,
+            ):
+                self.assertTrue(main.run_voice_turn(main.SessionState()))
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args, (shortcut,))
+                self.assertIsNone(run.call_args.kwargs["input_text"])
+                app.assert_not_called()
+                chat.assert_not_called()
