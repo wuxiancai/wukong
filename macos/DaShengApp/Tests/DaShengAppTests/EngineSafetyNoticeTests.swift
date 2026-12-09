@@ -1,0 +1,49 @@
+import Foundation
+import XCTest
+@testable import DaShengApp
+
+final class EngineSafetyNoticeTests: XCTestCase {
+    private func event(_ data: String) throws -> EngineEvent {
+        try JSONDecoder().decode(EngineEvent.self, from: Data(data.utf8))
+    }
+
+    @MainActor
+    func testActiveNoticeUsesSelectedLanguageAndDistinguishesUnknownFromLocked() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"safety_blocked","reason":"screen_lock_unknown","message":"安全状态未知"}"#))
+        XCTAssertEqual(client.visibleErrorMessage(language: .simplifiedChinese), "安全状态未知")
+        XCTAssertEqual(
+            client.visibleErrorMessage(language: .english),
+            "Cannot verify screen lock. Voice input is paused."
+        )
+        client.handle(try event(#"{"type":"safety_blocked","reason":"screen_locked"}"#))
+        XCTAssertEqual(client.visibleErrorMessage(language: .english), "Screen locked. New voice commands are blocked.")
+        XCTAssertEqual(client.status, .paused)
+    }
+
+    @MainActor
+    func testKnownPauseReasonsAndOwnLockHaveEnglishCopy() throws {
+        let client = EngineClient()
+        for (reason, expected) in [
+            ("secure_input", "Secure input detected. Microphone and dictation paused."),
+            ("state_check_failed", "Safety check failed. Voice input is paused."),
+            ("system_session_suspended", "Sleep or session switch. Resume when you return."),
+        ] {
+            client.handle(try event("{\"type\":\"safety_paused\",\"reason\":\"\(reason)\"}"))
+            XCTAssertEqual(client.visibleErrorMessage(language: .english), expected)
+        }
+        client.handle(try event(#"{"type":"engine_stopped","reason":"lock_requested"}"#))
+        XCTAssertEqual(client.visibleErrorMessage(language: .english), "Unlock your Mac, then restart the voice engine from the DaSheng menu.")
+    }
+
+    @MainActor
+    func testUnknownErrorsAndResumeNeverKeepStaleTranslation() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"microphone_busy","message":"麦克风正在被其他 App 使用，请稍后重试"}"#))
+        XCTAssertEqual(client.visibleErrorMessage(language: .english), "Another app is using the microphone. Try again.")
+        client.handle(try event(#"{"type":"error","message":"Future engine detail"}"#))
+        XCTAssertEqual(client.visibleErrorMessage(language: .english), "Future engine detail")
+        client.handle(try event(#"{"type":"safety_resumed"}"#))
+        XCTAssertNil(client.visibleErrorMessage(language: .english))
+    }
+}

@@ -12,7 +12,16 @@ final class EngineClient: ObservableObject {
     @Published var engineReady = false
     @Published var transcript = ""
     @Published var reply = ""
-    @Published var errorMessage: String?
+    @Published private var notice: EngineNotice?
+    var errorMessage: String? {
+        get { notice?.primary }
+        set { notice = newValue.map { EngineNotice(primary: $0) } }
+    }
+
+    func visibleErrorMessage(language: AppLanguage) -> String? {
+        guard let notice else { return nil }
+        return language == .english ? notice.english ?? notice.primary : notice.primary
+    }
     @Published var microphoneActive = false
     @Published var isMuted = false
     @Published var autoHideDuringScreenShare = true
@@ -583,12 +592,15 @@ final class EngineClient: ObservableObject {
             status = .paused
             microphoneActive = false
             audioLevel = 0
-            errorMessage = event.message
+            notice = EngineNotice.safety(reason: event.reason, fallback: event.message)
         case "microphone_busy":
             status = .paused
             microphoneActive = false
             audioLevel = 0
-            errorMessage = event.message
+            notice = EngineNotice(
+                primary: event.message ?? "麦克风正在被其他 App 使用，请稍后重试",
+                english: "Another app is using the microphone. Try again."
+            )
         case "safety_resumed":
             errorMessage = nil
         case "undo_available":
@@ -655,7 +667,10 @@ final class EngineClient: ObservableObject {
                 audioMid = 0
                 audioHigh = 0
                 status = .paused
-                errorMessage = "锁屏请求后语音引擎已暂停。请自行解锁，再从大圣菜单重新启动语音引擎。"
+                notice = EngineNotice(
+                    primary: "锁屏请求后语音引擎已暂停。请自行解锁，再从大圣菜单重新启动语音引擎。",
+                    english: "Unlock your Mac, then restart the voice engine from the DaSheng menu."
+                )
             } else if !shouldStop {
                 status = .error
                 errorMessage = "语音引擎已停止"
@@ -800,5 +815,35 @@ enum EngineLocator {
             }
         }
         return nil
+    }
+}
+
+
+private struct EngineNotice {
+    var primary: String
+    var english: String? = nil
+
+    static func safety(reason: String?, fallback: String?) -> Self? {
+        let text: (String, String)
+        switch reason {
+        case "secure_input":
+            text = ("检测到安全输入，已暂停麦克风与听写",
+                    "Secure input detected. Microphone and dictation paused.")
+        case "screen_locked":
+            text = ("屏幕已锁定，已拒绝新的语音指令",
+                    "Screen locked. New voice commands are blocked.")
+        case "screen_lock_unknown":
+            text = ("无法确认屏幕锁定状态，已暂停语音输入",
+                    "Cannot verify screen lock. Voice input is paused.")
+        case "state_check_failed":
+            text = ("安全状态检查失败，已暂停语音输入",
+                    "Safety check failed. Voice input is paused.")
+        case "system_session_suspended":
+            text = ("系统睡眠或会话切出，已暂停。返回后请主动恢复。",
+                    "Sleep or session switch. Resume when you return.")
+        default:
+            return fallback.map { Self(primary: $0) }
+        }
+        return Self(primary: fallback ?? text.0, english: text.1)
     }
 }

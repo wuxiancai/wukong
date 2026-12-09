@@ -180,7 +180,7 @@ struct HUDView: View {
                 .frame(maxWidth: 330)
             }
 
-            if let errorMessage = engine.errorMessage, !errorMessage.isEmpty {
+            if let errorMessage = engine.visibleErrorMessage(language: language.language), !errorMessage.isEmpty {
                 Text(errorMessage)
                     .font(.caption)
                     .foregroundStyle(.red)

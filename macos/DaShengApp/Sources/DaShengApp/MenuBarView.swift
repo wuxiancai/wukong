@@ -129,7 +129,7 @@ struct MenuBarView: View {
     }
 
     private var statusText: String {
-        if let errorMessage = engine.errorMessage, !errorMessage.isEmpty {
+        if let errorMessage = engine.visibleErrorMessage(language: language.language), !errorMessage.isEmpty {
             return "DaSheng: \(errorMessage)"
         }
         return "DaSheng: \(engine.status.title(language: language.language))"

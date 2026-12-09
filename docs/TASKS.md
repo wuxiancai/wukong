@@ -167,6 +167,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t242"></a>
+
+### T242 补齐运行时安全与麦克风提示双语显示 · 修改时间 2026-12-10 00:12:08（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-10、NFR-14（T61 / T72 的界面文案子项）
+- 完成时间：2026-12-10 00:12:08（Asia/Shanghai）
+- 直接前置：T72；依赖已有协议结构，不依赖 T92 解锁信号。
+- 范围：HUD 和菜单栏按当前界面语言显示安全暂停、主动锁屏后重启、麦克风占用提示；锁态未知和确实锁屏分开表述。未知事件保留原消息。
+- 明确不做：不改变安全、授权或录音策略；不改变 ASR/TTS 语言，不作为 T92 或真实双语布局现场证据。
+- 验证：`swift test --package-path macos/DaShengApp --filter EngineSafetyNoticeTests` 覆盖 3 条自动用例，包括切换显示语言、锁态区分、旧提示清除；完整回归 Python 686 项／1069 子用例、Swift 51 项通过。未运行真人锁屏、未替换旧构建。
+- Tag：`task-t242-localize-safety-notices`
+
 <a id="t241"></a>
 
 ### T241 增加结构化多步计划只读预览 · 修改时间 2026-12-10 00:07:00（Asia/Shanghai）
