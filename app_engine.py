@@ -25,7 +25,7 @@ import barge_in
 import fastpath
 import permissions
 import privacy_usage
-from orchestration import render_confirmation_summary
+from orchestration import is_r3_lock, render_confirmation_summary
 import risk_audit
 
 
@@ -228,6 +228,8 @@ class HeadlessEngine:
     def __init__(self, *, speech_enabled: bool = True) -> None:
         self.speech_enabled = speech_enabled
         self.running = True
+        self._dispatch_lock = threading.Lock()
+        self._lock_requested = False
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
         self._paused_until = 0.0
@@ -327,6 +329,12 @@ class HeadlessEngine:
         return True
 
     def _dispatch(self, command: EngineCommand) -> bool:
+        with self._dispatch_lock:
+            if self._lock_requested and command.command_type != "shutdown":
+                return True
+            return self._dispatch_active(command)
+
+    def _dispatch_active(self, command: EngineCommand) -> bool:
         command_type = command.command_type
         if command_type == "expire_confirmation":
             session = self._session_state.pending_orchestration
@@ -677,7 +685,7 @@ class HeadlessEngine:
 
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
-            while self.running:
+            while self.running and not self._lock_requested:
                 if self._safety_pause_reason is None:
                     emit_event("state", value="idle")
                 try:
@@ -702,7 +710,10 @@ class HeadlessEngine:
                     keep_running = True
                 if not keep_running:
                     break
-        emit_event("engine_stopped")
+        if self._lock_requested:
+            emit_event("engine_stopped", reason="lock_requested")
+        else:
+            emit_event("engine_stopped")
 
     def _record_audio(self, output_path: Path) -> Path:
         self._turn_started = time.monotonic()
@@ -1068,16 +1079,34 @@ class HeadlessEngine:
             emit_event("intent", intent=self._current_intent)
         return match
 
+    def _quiesce_before_lock(self, step: Any) -> None:
+        if not is_r3_lock(step):
+            return
+        # 先与设置/指令通道串行收口，再发出锁屏。失败也不能用系统状态猜测后自动恢复。
+        with self._dispatch_lock:
+            self._lock_requested = True
+            self._pending_text = None
+            self._pending_confirmation_token = None
+            self._pending_confirmation_step_index = None
+            self._session_state.pending_orchestration = None
+            while True:
+                try:
+                    self.commands.get_nowait()
+                except queue.Empty:
+                    break
+
     def _existing_action_executor(self) -> Any:
         return EventingExecutor(
             _original_existing_action_executor(),
             audit_context=lambda step: self._risk_context(step),
+            before_action=self._quiesce_before_lock,
         )
 
     def _orchestration_executor(self, session: Any) -> Any:
         return EventingExecutor(
             _original_orchestration_executor(session),
             audit_context=lambda step: self._risk_context(step, session),
+            before_action=self._quiesce_before_lock,
         )
 
     def _risk_context(self, step: Any, session: Any | None = None) -> dict[str, Any]:
@@ -1219,9 +1248,13 @@ class HeadlessEngine:
 class EventingExecutor:
     """包装执行器；R2/R3 先持久化审计起始记录，再进入动作。"""
 
-    def __init__(self, inner: Any, audit_context: Any | None = None) -> None:
+    def __init__(
+        self, inner: Any, audit_context: Any | None = None, *,
+        before_action: Any | None = None,
+    ) -> None:
         self.inner = inner
         self.audit_context = audit_context
+        self.before_action = before_action
 
     def _audit(self, step: Any, *, event: str, status: str, result: str = "") -> None:
         if step.risk not in {"R2", "R3"}:
@@ -1254,6 +1287,8 @@ class EventingExecutor:
             status="running",
         )
         try:
+            if self.before_action is not None:
+                self.before_action(step)
             outcome = self.inner(step, shared)
         except Exception:
             self._audit(

@@ -765,6 +765,25 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testEngineClientStopsAfterOwnLockWithoutOfferingUndo() throws {
+        let client = EngineClient()
+        let decoder = JSONDecoder()
+        func event(_ json: String) throws -> EngineEvent {
+            try decoder.decode(EngineEvent.self, from: Data(json.utf8))
+        }
+        client.handle(try event(#"{"type":"engine_ready"}"#))
+        client.handle(try event(#"{"type":"undo_available"}"#))
+        client.handle(try event(#"{"type":"engine_stopped","reason":"lock_requested"}"#))
+
+        XCTAssertFalse(client.engineReady)
+        XCTAssertFalse(client.microphoneActive)
+        XCTAssertFalse(client.undoAvailable)
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(client.status, .paused)
+        XCTAssertTrue(client.errorMessage?.contains("重新启动语音引擎") == true)
+    }
+
+    @MainActor
     func testEngineClientDecodesPrivacyStats() throws {
         let client = EngineClient()
         let event = try JSONDecoder().decode(

@@ -609,7 +609,20 @@ final class EngineClient: ObservableObject {
             errorMessage = event.message ?? event.code ?? "语音引擎错误"
         case "engine_stopped":
             engineReady = false
-            if !shouldStop {
+            if event.reason == "lock_requested" {
+                clearConfirmationTimeout()
+                confirmation = nil
+                undoHideTask?.cancel()
+                undoAvailable = false
+                microphoneActive = false
+                isTranscribing = false
+                audioLevel = 0
+                audioBass = 0
+                audioMid = 0
+                audioHigh = 0
+                status = .paused
+                errorMessage = "锁屏请求后语音引擎已暂停。请自行解锁，再从大圣菜单重新启动语音引擎。"
+            } else if !shouldStop {
                 status = .error
                 errorMessage = "语音引擎已停止"
             }

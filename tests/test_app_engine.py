@@ -1039,3 +1039,63 @@ def test_microphone_spectrum_separates_voice_bands() -> None:
     assert app_engine.microphone_spectrum(tone(120))[0] > 0.5
     assert app_engine.microphone_spectrum(tone(700))[1] > 0.5
     assert app_engine.microphone_spectrum(tone(3000))[2] > 0.5
+
+
+@pytest.mark.parametrize("lock_fails", [False, True])
+def test_own_lock_rejects_queued_and_non_voice_commands_before_system_call(monkeypatch, lock_fails) -> None:
+    import orchestration_actions
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    writes: list[tuple[int, bool]] = []
+    monkeypatch.setattr(app_engine.fastpath, "read_output_audio_state", lambda: (30, False))
+    monkeypatch.setattr(app_engine.fastpath, "restore_output_audio_state", lambda volume, muted: writes.append((volume, muted)))
+
+    step = TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3")
+    executor = engine._existing_action_executor()
+    waiting = start_plan_session(TaskPlan((step,)), executor)
+    assert waiting.waiting
+    engine._session_state.pending_orchestration = waiting.session
+    engine._dispatch(app_engine.EngineCommand("submit_text", "queued", {"text": "音量调到80%"}))
+    assert not engine.commands.empty()
+    lock_calls: list[tuple[bool, str | None]] = []
+
+    def lock_screen():
+        lock_calls.append((engine.commands.empty(), engine._pending_text))
+        # 不依赖系统锁态：在系统调用尚未返回时，设置通道也不能继续改音量。
+        engine._dispatch(app_engine.EngineCommand("set_volume", "during", {"volume": 81}))
+        if lock_fails:
+            raise RuntimeError("系统调用结果不确定")
+
+    monkeypatch.setattr(orchestration_actions, "lock_screen", lock_screen)
+    progress = engine._continue_plan_session(waiting.session, "确认执行", executor, confirmation_source="voice")
+    assert lock_calls == [(True, None)]
+    assert progress.success is not lock_fails
+    engine._dispatch(app_engine.EngineCommand("resume_microphone", None, {}))
+    engine._dispatch(app_engine.EngineCommand("set_volume", "after", {"volume": 82}))
+    engine._dispatch(app_engine.EngineCommand("rerun_text", None, {"text": "音量调到83%"}))
+    assert writes == []
+    assert engine.commands.empty()
+    assert engine._pending_text is None
+    assert engine._dispatch(app_engine.EngineCommand("shutdown", None, {})) is False
+
+
+def test_voice_loop_does_not_retry_after_own_lock_even_if_reporting_fails(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    events = []
+    turns = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda event, **kw: events.append((event, kw)))
+
+    def run_voice_turn(_):
+        turns.append("turn")
+        if len(turns) > 1:
+            return False
+        engine._quiesce_before_lock(TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R3"))
+        raise RuntimeError("模拟锁屏请求后的结果记录失败")
+
+    monkeypatch.setattr(app_engine.main, "run_voice_turn", run_voice_turn)
+    engine._voice_loop()
+
+    assert turns == ["turn"]
+    assert events[-1] == ("engine_stopped", {"reason": "lock_requested"})

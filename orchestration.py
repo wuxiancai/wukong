@@ -266,7 +266,7 @@ def _requires_confirmation(step: TaskStep) -> bool:
     return step.risk in {"R2", "R3"} or step.intent in HIGH_RISK_INTENTS
 
 
-def _is_r3_lock(step: TaskStep) -> bool:
+def is_r3_lock(step: TaskStep) -> bool:
     return (
         step.risk == "R3"
         and step.intent == "sys.power"
@@ -338,7 +338,7 @@ def render_confirmation_summary(
         summary = "无额外参数"
     else:
         summary = "；".join(rendered)
-    if _is_r3_lock(step):
+    if is_r3_lock(step):
         prior_volume = next(
             (
                 item
@@ -621,7 +621,7 @@ def _advance_session(
     deadline = clock() + timeout_seconds
     while session.cursor < len(session.plan.steps):
         step = session.plan.steps[session.cursor]
-        if _is_r3_lock(step) and step.index != len(session.plan.steps):
+        if is_r3_lock(step) and step.index != len(session.plan.steps):
             return _stop_session(
                 session,
                 "锁屏必须是计划最后一步，后续步骤已取消",
@@ -642,7 +642,7 @@ def _advance_session(
                     clock() + confirmation_timeout_seconds()
                 )
             summary = render_confirmation_summary(step, session.completed)
-            if _is_r3_lock(step):
+            if is_r3_lock(step):
                 instruction = (
                     "R3 锁屏可通过实时语音明确说“确认执行”或点击 HUD 按钮确认；"
                     "终端文本不算语音确认。"
@@ -690,7 +690,7 @@ def _advance_session(
                 speech_text="任务失败，已停止",
                 session=None,
                 undo_snapshots=tuple(session.undo_snapshots),
-                lock_attempted=_is_r3_lock(step),
+                lock_attempted=is_r3_lock(step),
             )
         undo_snapshot = result.outcome.data.get("undo_snapshot")
         if isinstance(undo_snapshot, Mapping):
@@ -878,7 +878,7 @@ def continue_plan_session(
             return _stop_session(session, "高风险步骤状态无效，任务已停止")
         target = session.plan.steps[session.pending_step_index - 1]
         is_voice_lock_confirmation = (
-            _is_r3_lock(target) and confirmation_source == "voice"
+            is_r3_lock(target) and confirmation_source == "voice"
         )
         is_valid_gui_confirmation = (
             confirmation_source == "gui"
@@ -895,12 +895,12 @@ def continue_plan_session(
             instruction = (
                 "锁屏 R3 只接受实时语音明确确认或当前 HUD 按钮确认；"
                 "终端文本无效。"
-                if _is_r3_lock(target)
+                if is_r3_lock(target)
                 else "语音确认无效。"
             )
             policy = (
                 "R3 锁屏确认未通过。"
-                if _is_r3_lock(target)
+                if is_r3_lock(target)
                 else "R3 高风险操作只接受当前 HUD 确认卡片的一次性按钮确认。"
             )
             return _render_waiting(

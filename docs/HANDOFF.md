@@ -4,7 +4,7 @@
 
 ## 当前检查点
 
-- 当前分支：`codex/feat-next-cycle`，终版开发。自用版已结案，当前从 [T92](TASKS.md#t92) 恢复；候选与复现入口见 [锁屏信号核对](../reports/t92-lock-boundary-review.md)。
+- 当前分支：`codex/feat-next-cycle`，终版开发。锁屏按 [T239](TASKS.md#t239) 的主动锁屏范围运行；[T92](TASKS.md#t92) 仍是冻结差异，不申请 Apple 专项权限。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。键盘背光永久排除；输入法和夜览证据见 T157。
 - `.build/macos-app/DaSheng.app` 已按最新本机代码重建并验签。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 已包含四宫格修复，校验值见 [分发报告](../reports/distribution.md)。

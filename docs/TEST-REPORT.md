@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 21:51:04（Asia/Shanghai）
+最后更新：2026-12-09 22:22:53（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,12 +8,12 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 21:51:04（Asia/Shanghai）。
-- 结果：Python 662 项测试通过，1065 个子用例通过；Swift Package 45 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 22:22:53（Asia/Shanghai）。
+- 结果：Python 665 项测试通过，1065 个子用例通过；Swift Package 46 项测试通过。
 - 原生权限 helper：`make build-permissions` 通过，包含 T221 默认浏览器激活命令；当前 App 包内 helper 已通过构建及严格验签。
-- 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `f509f3549eebab628f8694781c1b440bfe292b85eb9c56fbfe41a21ed26290e5`；helper SHA-256 `490ff4313b756691ad47ff5beddcac8b56a5d5bbde32ce194036ccff2518c717`。
-- 音频后端：`sounddevice==0.5.6` 使用官方 PortAudio commit `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`。`make portaudio-fixed` 会重复构建/安装固定库到存在的项目与 App 构建虚拟环境；`make test` 自动执行该步骤。运行版本应显示 `PortAudio V19.7.0-devel, revision 1240f06`。最终 App 内库架构为 arm64，包内 SHA-256 `a4d5f7a90e1b94116fc026d9e0144706981a8ced7986a48587112615e354ded2`。
-- 当前 ZIP：`.build/local-dist/DaSheng-local.zip`，大小 `464,171,574` 字节，SHA-256 `27d5b26f32194c7e2d1778869ac79bf9b8fc736b4a1bc0c4f82b39df74487767`；本机自用包校验及安装见 [分发报告](../reports/distribution.md)。
+- 本机构建：`.build/macos-app/DaSheng.app` 已从当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `756d9402b4840a4f97d8e89130671b411ed07c1c3af3ab1f11fe967b0c0682f6`；helper SHA-256 `923b9c0ec0a800c6db7cb5183515356d0bb0b7af7f19f4b228ac574c48d657b0`。
+- 音频后端：`sounddevice==0.5.6` 使用官方 PortAudio commit `1240f06f0227ae3d0b4967f41012221c3d7cb6cf`。`make portaudio-fixed` 会重复构建/安装固定库到存在的项目与 App 构建虚拟环境；`make test` 自动执行该步骤。运行版本应显示 `PortAudio V19.7.0-devel, revision 1240f06`。最终 App 内库架构为 arm64，包内 SHA-256 `b6461d64a5ea36d476c98d50c472f5974b10397b8e31aa83c09833db42ad0d89`。
+- 当前 ZIP：`.build/local-dist/DaSheng-local.zip`，大小 `464,171,574` 字节，SHA-256 `27d5b26f32194c7e2d1778869ac79bf9b8fc736b4a1bc0c4f82b39df74487767`；此 ZIP 为结案自用版，不含后续终版改动；校验及安装见 [分发报告](../reports/distribution.md)。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
 - 补丁检查：`git diff --check` 通过。
 - 当前快路径基线：54 项意图、108 正例、324 负例；fixture fast 79 / escalate 29，官方示例 254/254 命中、fast 180 / escalate 74。该均衡语料不代表真实流量，`F-20`/`F-28` 未冻结。
@@ -36,7 +36,7 @@ make test
 预期：
 
 ```text
-662 passed, 1065 subtests passed
+665 passed, 1065 subtests passed
 ```
 
 Swift 完整回归应同时显示 `45 tests`、`0 failures`。`make test` 先调用固定 PortAudio 构建/版本安装脚本。
