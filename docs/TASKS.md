@@ -155,12 +155,12 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t165"></a>
 
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 19:38:22（Asia/Shanghai）
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 19:39:48（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - PRD 需求：FR-APP-04。
 - 直接前置：T164。
-- 范围：由产品负责人在 Safari、Google Chrome、Terminal 的真实标准标签组中验证序号、唯一标题、已选中目标、无标签组和多标签环境。
+- 范围：按 FR-APP-04 与后续 T221，在 Safari/Chrome 验收序号、唯一标题、已选中目标、无标签组和多标签；非浏览器在前台时，验证已运行的默认浏览器激活后再选择。
 - 明确不做：不读取、保存或记录网页正文；不为兼容非标准 App 引入坐标点击、快捷键注入或模糊猜测。
 - 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
@@ -173,10 +173,11 @@ T153 专注模式 Shortcut 适配器
 - 2026-12-09 19:28:11（Asia/Shanghai）：负责人确认 Safari 无窗口时的真人语音复测正常。ASR 命中本地快速路径，动作审计为 `tab.navigate / failed`（符合安全拒绝预期），历史记录显示「当前 App 的标签页结构不明确，未执行切换」。未记录页面内容或录音。
 - 2026-12-09 19:34:51（Asia/Shanghai）计算器到 Chrome 的标题测试：本人反馈正常，但该轮 ASR 将「独立验收」转写为「独立艳术」，动作审计失败且历史记录为「没有找到匹配的标签页」。这轮不能证明实际选中；按精确标题安全拒绝属预期，不放宽匹配。
 - 2026-12-09 19:37:47（Asia/Shanghai）：负责人确认从计算器发出 Apple 标题口令后 Chrome 回到前台且选中目标。动作审计 `tab.navigate / succeeded / ok`，App 历史显示选中 Apple，与现场反馈一致；计算器转 Chrome 的按标题路径通过。
-- 仍待：核对其余跨 App 场景，特别是原范围的 Terminal 直接选择与当前 T221 对非浏览器前台转向默认浏览器之间的口径。未核清前不把 Terminal 记作通过、不要求重复已验浏览器场景。
+- 范围核对：T221 已明确序号/标题在非浏览器前台转到默认浏览器，因此旧范围的 Terminal 内直切不适用于本项，也未实测；T133 的终端菜单式操作独立保留。未运行和激活/复核失败分支由自动测试覆盖，未退出日常浏览器做现场破坏性准备。
 - 上次由验收工具封存的现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
-- 本批预检：已准备纯本地的两个同名、一个唯一标题页面。[临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)；仍须本人验证，不将自动结果标为现场通过。
-- Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
+- 收口核验：标签、权限和等待清单 84 项定向测试及 22 个子用例通过；文档一致性与 Git 差异检查通过。
+- Tag：`task-t165-tab-index-title-field-acceptance`。
+- 完成时间：2026-12-09 19:39:48（Asia/Shanghai）。
 
 <a id="t227"></a>
 

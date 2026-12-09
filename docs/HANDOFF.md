@@ -4,7 +4,7 @@
 
 ## 当前检查点
 
-- 当前分支：codex/orb-preset-2-hud。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T165 序号切换真人复验通过；已选目标 no-op 上轮因“切换到Apple标签页”漏匹配而进入云端不可用回退，失败已归档。T223 停录死锁已通过负责人手动开/停语音复验；T224 已补齐该标题口令本地路由并通过自动验证和 App 重建验签。T225 已排除 Safari 网页内部标签组；T165 本轮真人复测已记录，下一批只验剩余场景；T174 仍待现场验证。保留未纳入本任务的冻结 PRD 与 reports/provider-privacy.md 既有改动。
+- 当前分支：codex/orb-preset-2-hud。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过；T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化 App 名；T220 已修复 Safari 标签栏读取；T221 已实现标签切换前激活并复核系统默认浏览器；T222 已为首次激活未生效增加一次有界重试。T160 真人验收因本地 whisper small 识别率不足保持 WAITING_USER，待 T217 云端 ASR；T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。T223 停录死锁已通过负责人手动开/停语音复验；T224 已补齐该标题口令本地路由并通过自动验证和 App 重建验签。T225 已排除 Safari 网页内部标签组；浏览器标签现场验收与确认记录查任务台账，不复跑。保留未纳入本任务的冻结 PRD 与 reports/provider-privacy.md 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T216 完整回归通过，Python 641 项、1042 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已从 T216 工作树重建、验签并重启到空闲。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，待批次收口从最新代码重建。
@@ -44,7 +44,7 @@
 - T161 检查点：[分发报告](../reports/distribution.md)。T159 代码 ZIP SHA-256 `033476cd64c910e0f92a3b977ffb85927f02ab3616533a49f5d088ef0476261a`，包内签名和哈希已核验。
 - T162 检查点：[验收摘要](../evidence/T162/acceptance-summary.md)。多说法别名解析、整批原子校验、同目标绑定和既有 R2 计划复用已回归；未新增真实麦克风矩阵，不改变设备边界。
 - T163 检查点：[分发报告](../reports/distribution.md)。T162 代码 ZIP SHA-256 `3d6aa8fc6f04a46a7e78ffde489230b23c8903efae0652922d13de41d304e20d`，包内签名和哈希已核验。
-- T164 检查点：[验收摘要](../evidence/T164/acceptance-summary.md)。标准 `AXTabGroup` 枚举、序号/唯一标题、已选中状态和 `AXPress` 已回归；真实浏览器标签组未冒充实测，由 T165 现场验证。
+- T164 检查点：[验收摘要](../evidence/T164/acceptance-summary.md)。标准 `AXTabGroup` 枚举、序号/唯一标题、已选中状态和 `AXPress` 已回归；浏览器标签组现场证据见 [T165](TASKS.md#t165)。
 - T166 检查点：[分发报告](../reports/distribution.md)。T164 代码 ZIP SHA-256 `11c9fb2266e8cf59bd1de52723f509c43498137497a7a7f2be0acd12baa87296`，包内签名和哈希已核验。
 - T167 检查点：[审计状态](../audit/STATE.md)。当前自动工作边界、最新回归、ZIP、开放等待和阻塞已同步；Goal 保持 active。
 - T168 检查点：[验收摘要](../evidence/T168/acceptance-summary.md)。连续云端失败会给出可配置引导且成功清零，本地快路径保持可用；默认 3 次仍是临时值。
@@ -79,7 +79,7 @@
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。
-- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T148、T154、T157、T160、T165 保持 `WAITING_USER`，当前等待真实亮度/专注/输入法/夜览/键盘背光 Shortcut、四 App 现场布局（T214 修复后需真实语音复验收）、浏览器标签组及既有真实设备/授权/供应商材料。
+- 产品决定：负责人选择暂不启动 T57，保留当前 HUD“点击开始/停止”录音交互。T127–T164 已完成；T148、T154、T157、T160 保持 `WAITING_USER`，当前等待真实亮度/专注/输入法/夜览/键盘背光 Shortcut、四 App 现场布局（T214 修复后需真实语音复验收）及既有真实设备/授权/供应商材料。
 - 完成后的具体顺序遵循 [DOCUMENTATION.md](DOCUMENTATION.md)。
 
 ## 启动
