@@ -160,11 +160,6 @@ class CrossAppActionExecutor:
             return StepOutcome.failure(f"没有找到 {app_name}，可能未安装")
         try:
             activated = activate_running_app(resolution.path)
-            pid = activated.get("pid")
-            if not isinstance(pid, int):
-                return StepOutcome.failure("目标 App 激活结果缺少 PID")
-            write_selected_text(content, pid=pid)
-            focused_value = read_focused_value(pid=pid)
         except PermissionUnavailable as exc:
             message = (
                 automation_message(exc)
@@ -173,10 +168,19 @@ class CrossAppActionExecutor:
             )
             return StepOutcome.failure(message)
         except (OSError, RuntimeError):
-            return StepOutcome.failure("写入目标 App 失败", retryable=True)
+            return StepOutcome.failure("激活目标 App 失败", retryable=True)
+        pid = activated.get("pid")
+        if not isinstance(pid, int):
+            return StepOutcome.failure("目标 App 激活结果缺少 PID")
 
-        if content not in focused_value:
-            return StepOutcome.failure("写入后回读校验失败", retryable=True)
+        uncertain = "无法确认写入结果，已停止重试；请检查目标 App"
+        try:
+            write_selected_text(content, pid=pid)
+            if content not in read_focused_value(pid=pid):
+                return StepOutcome.failure(uncertain)
+        except Exception:
+            # 一旦尝试写入，即使回执异常也可能已修改内容，不能再写一遍。
+            return StepOutcome.failure(uncertain)
         return StepOutcome.success(
             f"已将内容写入 {destination} 当前焦点，未发送",
             data={"delivered": True, "destination": destination},

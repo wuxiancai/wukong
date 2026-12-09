@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from cross_app import CrossAppActionExecutor
 from fastpath import AppResolution
-from orchestration import TaskStep
+from orchestration import TaskPlan, TaskStep, execute_plan
 from permissions import PermissionUnavailable, ScreenText
 
 
@@ -131,8 +131,39 @@ class CrossAppActionExecutorTest(unittest.TestCase):
             outcome = executor(step, {"source_text": "需要搬运的文本"})
 
         self.assertFalse(outcome.ok)
-        self.assertTrue(outcome.retryable)
-        self.assertIn("回读校验失败", outcome.message)
+        self.assertFalse(outcome.retryable)
+        self.assertIn("请检查目标 App", outcome.message)
+
+    def test_plan_does_not_repeat_delivery_when_write_outcome_is_uncertain(self) -> None:
+        executor = CrossAppActionExecutor(
+            lambda system, user: self.fail("本测试不调用 LLM"),
+            selection_reader=lambda: "需要搬运的文本",
+            app_resolver=lambda app: AppResolution(
+                path=Path("/Applications/Notes.app"), match_count=1,
+            ),
+        )
+        plan = TaskPlan((
+            TaskStep(1, "cross_app.read_source", {}, "读取选中文本", "R0"),
+            TaskStep(2, "cross_app.deliver", {"destination": "备忘录"}, "写入备忘录", "R2"),
+        ))
+
+        for failure in ("mismatch", "read_error", "write_error"):
+            with self.subTest(failure=failure):
+                with (
+                    patch("cross_app.activate_running_app", return_value={"pid": 321}),
+                    patch("cross_app.write_selected_text", side_effect=(
+                        RuntimeError("写后回执中断") if failure == "write_error" else None
+                    )) as write,
+                    patch("cross_app.read_focused_value", return_value="未读到结果", side_effect=(
+                        OSError("回读失败") if failure == "read_error" else None
+                    )),
+                ):
+                    report = execute_plan(plan, executor)
+
+                self.assertFalse(report.success)
+                write.assert_called_once_with("需要搬运的文本", pid=321)
+                self.assertEqual(len(report.completed), 1)
+                self.assertIn("请检查目标 App", report.message)
 
     def test_safe_permission_failure_is_not_retried(self) -> None:
         def selection_reader() -> str:
