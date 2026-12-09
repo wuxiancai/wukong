@@ -730,16 +730,11 @@ def request_json(
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = Request(url, data=data, headers=headers, method=method)
 
+    timeout = effective_command_timeout(llm_request_timeout_seconds())
+    # 脱敏和编码期间可能撤回同意；复核后不再先写本地统计。
+    ensure_cloud_consent()
     try:
-        if usage_category is not None:
-            try:
-                privacy_usage.record_cloud_request(usage_category)
-            except (OSError, ValueError):
-                pass
-        with urlopen(
-            request,
-            timeout=effective_command_timeout(llm_request_timeout_seconds()),
-        ) as response:
+        with urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace").strip()
@@ -748,6 +743,12 @@ def request_json(
         raise RuntimeError(f"无法连接 LLM API：{exc.reason}") from exc
     except json.JSONDecodeError as exc:
         raise RuntimeError("LLM API 返回了无法解析的 JSON") from exc
+    finally:
+        if usage_category is not None:
+            try:
+                privacy_usage.record_cloud_request(usage_category)
+            except (OSError, ValueError):
+                pass
 
     if not isinstance(result, dict):
         raise RuntimeError("LLM API 返回格式不是 JSON 对象")

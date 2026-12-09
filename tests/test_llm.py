@@ -289,6 +289,28 @@ class LLMTest(unittest.TestCase):
 
         urlopen.assert_not_called()
 
+    def test_consent_revoked_during_request_preparation_blocks_dispatch_and_usage(self) -> None:
+        make_request = main.Request
+
+        def revoke_while_preparing(*args, **kwargs):
+            result = make_request(*args, **kwargs)
+            main.set_cloud_consent(False)
+            return result
+
+        with (
+            patch.object(main, "_cloud_consent_override", True),
+            patch.object(main, "Request", side_effect=revoke_while_preparing),
+            patch.object(main, "urlopen", return_value=FakeResponse({})) as network,
+            patch.object(main.privacy_usage, "record_cloud_request") as record,
+        ):
+            with self.assertRaises(main.CloudConsentRequired):
+                main.request_json(
+                    "POST", "https://example.invalid/v1", api_key="fixture",
+                    payload={"input": "本机准备的文字"}, usage_category="screen_context",
+                )
+        network.assert_not_called()
+        record.assert_not_called()
+
     def test_cloud_consent_denial_does_not_trip_provider_circuit(self) -> None:
         config = main.LLMConfig(
             provider="qwen", base_url="https://example.invalid/v1",
