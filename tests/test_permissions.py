@@ -99,7 +99,7 @@ class FakeRunner:
                     "window_id": 456,
                 },
             }
-        if list(arguments)[:1] == ["screen-capture-window"]:
+        if list(arguments)[:1] == ["screen-capture-expected-window"]:
             output_index = list(arguments).index("--output") + 1
             output_path = Path(list(arguments)[output_index])
             output_path.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
@@ -108,9 +108,9 @@ class FakeRunner:
                 "ok": True, "bytes": output_path.stat().st_size,
                 "window": {"pid": 123, "window_id": 456},
             }
-        if list(arguments)[:1] in (["screen-capture-ocr"], ["ocr-image"]):
+        if list(arguments)[:1] in (["screen-capture-expected-ocr"], ["ocr-image"]):
             input_or_output = (
-                "--output" if "screen-capture-ocr" in arguments else "--input"
+                "--output" if "screen-capture-expected-ocr" in arguments else "--input"
             )
             path_index = list(arguments).index(input_or_output) + 1
             image_path = Path(list(arguments)[path_index])
@@ -945,6 +945,30 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner.calls,
         )
 
+    def test_window_capture_and_ocr_send_announced_identity_to_native_helper(self) -> None:
+        for intent, command, route in (
+            (match("sys.screenshot", scope="window"), "screen-capture-expected-window", handle_screen_capture_command),
+            (match("screen.extract", scope="window", type="text"), "screen-capture-expected-ocr", handle_vision_command),
+        ):
+            with self.subTest(command=command):
+                class SwitchedWindowRunner(FakeRunner):
+                    def run(self, args, **kwargs):
+                        if args[0] == command and args[-5:] == [
+                            "--pid", "123", "--expected-window-id", "456", "--prompt",
+                        ]:
+                            raise PermissionUnavailable(
+                                "screen_capture", "SCREEN_CAPTURE_WINDOW_CHANGED", "窗口已切换",
+                            )
+                        return super().run(args, **kwargs)
+
+                runner = SwitchedWindowRunner()
+                with redirect_stdout(io.StringIO()):
+                    result = route(intent, runner=runner)
+
+                self.assertFalse(result.succeeded)
+                self.assertIn("窗口已变化或无法核对", result.message or "")
+                self.assertEqual(runner.output_paths, [])
+
     def test_stale_window_hint_never_publishes_a_different_window(self) -> None:
         hint = {"title": "原窗口", "pid": 123, "window_id": 456}
 
@@ -1009,7 +1033,7 @@ class AccessibilityPermissionTest(unittest.TestCase):
         runner.run.side_effect = [
             {
                 "ok": True,
-                "window": {"title": "测试窗口", "app": "Fixture"},
+                "window": {"title": "测试窗口", "app": "Fixture", "pid": 123, "window_id": 456},
             },
             PermissionUnavailable(
                 "screen_capture",
@@ -1134,7 +1158,8 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertEqual(len(runner.output_paths), 1)
         self.assertFalse(runner.output_paths[0].exists())
         self.assertIn(
-            ["screen-capture-ocr", "--output", str(runner.output_paths[0]), "--prompt"],
+            ["screen-capture-expected-ocr", "--output", str(runner.output_paths[0]), "--pid", "123",
+             "--expected-window-id", "456", "--prompt"],
             runner.calls,
         )
 
@@ -1160,7 +1185,7 @@ class AccessibilityPermissionTest(unittest.TestCase):
         runner.run.side_effect = [
             {
                 "ok": True,
-                "window": {"title": "测试窗口", "app": "Fixture"},
+                "window": {"title": "测试窗口", "app": "Fixture", "pid": 123, "window_id": 456},
             },
             PermissionUnavailable(
                 "vision",

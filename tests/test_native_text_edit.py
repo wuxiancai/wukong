@@ -191,6 +191,41 @@ class NativeTextEditIntegrationTest(FixtureProcessMixin, unittest.TestCase):
                 second.terminate()
                 second.wait(timeout=3)
 
+    def test_mismatched_announced_window_is_rejected_before_creating_image(self) -> None:
+        helper_path = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper_path:
+            self.skipTest("需要隔离编译的 helper")
+        runner = NativePermissionRunner(helper=Path(helper_path))
+        if runner.run(["status"]).get("screen_capture") is not True:
+            self.skipTest("隔离 helper 无既有屏幕录制授权")
+        hint = runner.run(["screen-capture-info", "--pid", str(self.pid)])["window"]
+        self.assertEqual(hint["pid"], self.pid)
+        wrong_id = 1 if hint["window_id"] != 1 else 2
+        deadline = time.monotonic() + 3
+        while runner.run(["automation-frontmost"]).get("pid") != self.pid:
+            if time.monotonic() >= deadline:
+                self.fail("测试窗口未到前台")
+            time.sleep(0.05)
+
+        for cmd in ("screen-capture-expected-window", "screen-capture-expected-ocr"):
+            with self.subTest(cmd=cmd):
+                path = self.temp / (cmd + ".png")
+                with self.assertRaises(PermissionUnavailable) as error:
+                    runner.run([
+                        cmd, "--output", str(path), "--pid", str(self.pid),
+                        "--expected-window-id", str(wrong_id),
+                    ])
+                self.assertEqual(error.exception.code, "SCREEN_CAPTURE_WINDOW_CHANGED")
+                self.assertFalse(path.exists())
+
+        valid_path = self.temp / "matching-window.png"
+        captured = runner.run([
+            "screen-capture-expected-window", "--output", str(valid_path),
+            "--pid", str(self.pid), "--expected-window-id", str(hint["window_id"]),
+        ])
+        self.assertEqual(captured["window"]["window_id"], hint["window_id"])
+        self.assertTrue(valid_path.is_file())
+
     def test_text_history_rejects_non_text_focus(self) -> None:
         invoke_menu("dasheng-ax-fixture/Focus Button", pid=self.pid)
 

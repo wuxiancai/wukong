@@ -1503,7 +1503,7 @@ class PipelineTest(unittest.TestCase):
                     patch.object(main, "handle_screen_capture_command", new=handle_screen_capture_command),
                     patch.object(main, "ExistingActionExecutor", new=ExistingActionExecutor),
                     patch("permissions.capture_display_image", side_effect=capture),
-                    patch("permissions.capture_window_info", return_value={"title": "测试窗口"}),
+                    patch("permissions.capture_window_info", return_value={"title": "测试窗口", "pid": 123, "window_id": 456}),
                     patch("permissions.capture_window_image", side_effect=capture),
                     patch("permissions.copy_image_to_clipboard") as copy,
                     patch.dict("permissions.SCREENSHOT_DIRECTORIES", {"Desktop": Path(temp)}),

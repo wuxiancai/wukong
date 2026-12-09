@@ -606,12 +606,26 @@ func commandCaptureInfo(_ arguments: [String]) async throws -> [String: Any] {
     ]
 }
 
-func commandCaptureWindow(_ arguments: [String]) async throws -> [String: Any] {
+func commandCaptureWindow(_ arguments: [String], requiresExpectedWindow: Bool = false) async throws -> [String: Any] {
     await MainActor.run {
         _ = NSApplication.shared
     }
     try requireScreenCapture(prompt: arguments.contains("--prompt"))
     let pid = targetPID(arguments)
+    let expectedWindowID: CGWindowID?
+    if requiresExpectedWindow || arguments.contains("--expected-window-id") {
+        guard let rawPID = argumentValue("--pid", in: arguments), let expectedPID = Int32(rawPID),
+              expectedPID > 0, expectedPID == pid,
+              let rawID = argumentValue("--expected-window-id", in: arguments),
+              let windowID = CGWindowID(rawID), windowID > 0,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        else {
+            throw JSONError(code: "SCREEN_CAPTURE_WINDOW_CHANGED", message: "窗口已变化或无法核对")
+        }
+        expectedWindowID = windowID
+    } else {
+        expectedWindowID = nil
+    }
     let outputPath = requiredArgument("--output", in: arguments)
     let outputURL = URL(fileURLWithPath: outputPath)
     guard outputURL.pathExtension.lowercased() == "png" else {
@@ -626,6 +640,12 @@ func commandCaptureWindow(_ arguments: [String]) async throws -> [String: Any] {
     configuration.width = max(1, Int((window.frame.width * scale).rounded()))
     configuration.height = max(1, Int((window.frame.height * scale).rounded()))
     configuration.showsCursor = false
+
+    // 枚举期间也可能切换窗口；必须用刚才提示的窗口，而不是另选一个。
+    if let expectedWindowID,
+       window.windowID != expectedWindowID || NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+        throw JSONError(code: "SCREEN_CAPTURE_WINDOW_CHANGED", message: "窗口已变化或无法核对")
+    }
 
     let image: CGImage
     do {
@@ -745,8 +765,8 @@ func commandOCRImage(_ arguments: [String]) throws -> [String: Any] {
     ]
 }
 
-func commandCaptureOCR(_ arguments: [String]) async throws -> [String: Any] {
-    let captured = try await commandCaptureWindow(arguments)
+func commandCaptureOCR(_ arguments: [String], requiresExpectedWindow: Bool = false) async throws -> [String: Any] {
+    let captured = try await commandCaptureWindow(arguments, requiresExpectedWindow: requiresExpectedWindow)
     let outputPath = requiredArgument("--output", in: arguments)
     var ocrArguments = ["--input", outputPath]
     if arguments.contains("--fast") {
@@ -2151,6 +2171,8 @@ struct PermissionHelper {
                 response = try await commandCaptureInfo(arguments)
             case "screen-capture-window":
                 response = try await commandCaptureWindow(arguments)
+            case "screen-capture-expected-window":
+                response = try await commandCaptureWindow(arguments, requiresExpectedWindow: true)
             case "screen-copy-image":
                 response = try commandCopyImageToClipboard(arguments)
             case "screen-release-pasteboard":
@@ -2159,6 +2181,8 @@ struct PermissionHelper {
                 response = try commandOCRImage(arguments)
             case "screen-capture-ocr":
                 response = try await commandCaptureOCR(arguments)
+            case "screen-capture-expected-ocr":
+                response = try await commandCaptureOCR(arguments, requiresExpectedWindow: true)
             case "automation-status":
                 response = try commandAutomationStatus(arguments)
             case "automation-activate":

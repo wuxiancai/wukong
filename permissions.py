@@ -756,21 +756,23 @@ def capture_window_info(
     return window
 
 
-def _require_announced_capture_window(
-    announced: dict[str, object], capture: dict[str, object],
-) -> None:
-    actual = capture.get("window")
-    if isinstance(actual, dict) and all(
-        type(announced.get(key)) is int
-        and announced[key] > 0
-        and type(actual.get(key)) is int
-        and actual[key] == announced[key]
-        for key in ("pid", "window_id")
-    ):
-        return
+def _capture_window_identity(window: object) -> tuple[int, int]:
+    if isinstance(window, dict):
+        pid, window_id = window.get("pid"), window.get("window_id")
+        if type(pid) is int and pid > 0 and type(window_id) is int and window_id > 0:
+            return pid, window_id
     raise PermissionUnavailable(
         "screen_capture", "SCREEN_CAPTURE_WINDOW_CHANGED", "窗口已变化或无法核对",
     )
+
+
+def _require_announced_capture_window(
+    announced: tuple[int, int], capture: dict[str, object],
+) -> None:
+    if _capture_window_identity(capture.get("window")) != announced:
+        raise PermissionUnavailable(
+            "screen_capture", "SCREEN_CAPTURE_WINDOW_CHANGED", "窗口已变化或无法核对",
+        )
 
 
 def capture_window_image(
@@ -778,12 +780,16 @@ def capture_window_image(
     *,
     runner: CommandRunner | None = None,
     pid: int | None = None,
+    expected_window_id: int | None = None,
     prompt: bool = True,
 ) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
-    arguments = ["screen-capture-window", "--output", str(output_path)]
+    kind = "screen-capture-expected-window" if expected_window_id is not None else "screen-capture-window"
+    arguments = [kind, "--output", str(output_path)]
     if pid is not None:
         arguments.extend(["--pid", str(pid)])
+    if expected_window_id is not None:
+        arguments.extend(["--expected-window-id", str(expected_window_id)])
     if prompt:
         arguments.append("--prompt")
     return runner.run(arguments)
@@ -812,12 +818,16 @@ def capture_window_ocr(
     *,
     runner: CommandRunner | None = None,
     pid: int | None = None,
+    expected_window_id: int | None = None,
     prompt: bool = True,
 ) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
-    arguments = ["screen-capture-ocr", "--output", str(output_path)]
+    kind = "screen-capture-expected-ocr" if expected_window_id is not None else "screen-capture-ocr"
+    arguments = [kind, "--output", str(output_path)]
     if pid is not None:
         arguments.extend(["--pid", str(pid)])
+    if expected_window_id is not None:
+        arguments.extend(["--expected-window-id", str(expected_window_id)])
     if prompt:
         arguments.append("--prompt")
     return runner.run(arguments)
@@ -1317,7 +1327,10 @@ def handle_screen_capture_command(
                 window = capture_window_info(runner=runner)
                 label = str(window.get("title") or window.get("app") or scope_label)
                 print(f"正在读取 {label}")
-                capture = capture_window_image(output_path, runner=runner)
+                announced = _capture_window_identity(window)
+                capture = capture_window_image(
+                    output_path, runner=runner, pid=announced[0], expected_window_id=announced[1],
+                )
             else:
                 print(f"正在读取 {scope_label}")
                 capture_display_image(
@@ -1335,7 +1348,7 @@ def handle_screen_capture_command(
                 )
 
             if scope == "window":
-                _require_announced_capture_window(window, capture)
+                _require_announced_capture_window(announced, capture)
             if destination == "clipboard":
                 copy_image_to_clipboard(output_path, runner=runner)
                 message = f"已截取{scope_label}并复制到剪贴板"
@@ -1399,8 +1412,11 @@ def read_current_window_text(
         window = capture_window_info(runner=runner)
         label = str(window.get("title") or window.get("app") or "当前窗口")
         print(f"正在读取 {label}")
-        result = capture_window_ocr(output_path, runner=runner)
-        _require_announced_capture_window(window, result)
+        announced = _capture_window_identity(window)
+        result = capture_window_ocr(
+            output_path, runner=runner, pid=announced[0], expected_window_id=announced[1],
+        )
+        _require_announced_capture_window(announced, result)
         raw_text = result.get("text")
         if not isinstance(raw_text, str):
             raise RuntimeError("OCR 返回格式错误")
