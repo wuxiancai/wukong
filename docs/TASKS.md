@@ -152,9 +152,24 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t174"></a>
+
+### T174 关闭其他标签页 R2 现场验收 · 修改时间 2026-12-09 18:26:47（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-04、FR-RISK-01。
+- 直接前置：T173。
+- 范围：由产品负责人在真实 Safari、Chrome 或 Terminal 多标签环境中验证确认前不关闭、确认后只关闭其他标签、取消/超时保持原状。
+- 明确不做：不由开发者代点真实 R2 卡片、不保存网页正文、不为非标准菜单引入坐标或快捷键兜底。
+- 产品裁决：沿用唯一菜单项和 R2 确认；真实控件行为由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T174-close-other-tabs.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：确认前标签数量不变；确认后只关闭其他标签；取消/超时和缺失/歧义菜单不执行。
+- 本批预检：只读列举真实菜单，Safari 和 Chrome 各找到 1 个精确匹配，当前 Terminal 未找到匹配项；未触发菜单。标签、设备枚举、Top 20 探针、快捷指令及四宫格等相关自动回归共 63 项、32 个子用例通过。[临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)。
+- Tag：现场通过后创建 `task-t174-close-other-tabs-field-acceptance`；未完成前不创建。
+
 <a id="t165"></a>
 
-### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 18:24:35（Asia/Shanghai）
+### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 18:26:47（Asia/Shanghai）
 
 - 状态：WAITING_USER
 - PRD 需求：FR-APP-04。
@@ -169,6 +184,7 @@ T153 专注模式 Shortcut 适配器
 - 2026-12-09 18:22:07–18:23:01（Asia/Shanghai），产品负责人在 T225 版复测并确认正常。本机动作审计记录 5 次 `tab.navigate` 均为 `succeeded / ok`，与 App 历史对应：已选 Apple 保持第 2 个标签（无切换）、3 次按序号跳转、1 次按唯一标题切换。此处只记证据摘要，不复制日志或无关标签标题。
 - 仍待：重复标题歧义、无标签组以及其余未核实的跨 App 场景。
 - 上次由验收工具封存的现场记录：结果=fail；结束时间=2026-12-09T17:33:52+08:00；证据：[record.json](../evidence/T165/20261209-172135/record.json)。
+- 本批预检：已准备纯本地的两个同名、一个唯一标题页面。[临时标签窗口验收步骤](acceptance-prompts/T165-T174-disposable-tabs.md)；仍须本人验证，不将自动结果标为现场通过。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t225"></a>
@@ -1053,20 +1069,6 @@ T153 专注模式 Shortcut 适配器
 - 当前产物：大小 `464,094,862` 字节，ZIP SHA-256 `341ec6b952c2e8e883c78712262d16ea9a973445f8d657083b4c42d369f6d002`；App Bundle SHA-256 `7fb92a03e5a8bdb6af45ce877a12be892e64418e1f4ea788ffc5da4732425895`；执行文件 SHA-256 `5de36830ec0f228296dd4155f5fa3f598bc2cd68162f89247299cb4f621a62cb`。
 - Tag：`task-t175-refresh-t173-package`。
 - 完成时间：2026-12-09 02:08:23（Asia/Shanghai）。
-
-<a id="t174"></a>
-
-### T174 关闭其他标签页 R2 现场验收 · 修改时间 2026-12-09 02:05:49（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-04、FR-RISK-01。
-- 直接前置：T173。
-- 范围：由产品负责人在真实 Safari、Chrome 或 Terminal 多标签环境中验证确认前不关闭、确认后只关闭其他标签、取消/超时保持原状。
-- 明确不做：不由开发者代点真实 R2 卡片、不保存网页正文、不为非标准菜单引入坐标或快捷键兜底。
-- 产品裁决：沿用唯一菜单项和 R2 确认；真实控件行为由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T174-close-other-tabs.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：确认前标签数量不变；确认后只关闭其他标签；取消/超时和缺失/歧义菜单不执行。
-- Tag：现场通过后创建 `task-t174-close-other-tabs-field-acceptance`；未完成前不创建。
 
 <a id="t173"></a>
 
