@@ -72,6 +72,8 @@ T152 刷新 T151 后的本机自用 ZIP
 T212 会话控制 no-op 复核收口
 T213 AX 主窗口选择修复与 T135 现场复核（T135 + T212）
 T214 ASR 误识别短语归一化与四宫格口令回归
+T215 四宫格口令英文/中文误识别别名补充
+T216 麦克风自占用误报导致 App 录音被拦
 T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
@@ -136,6 +138,34 @@ T153 专注模式 Shortcut 适配器
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
 <a id="t214"></a>
+
+<a id="t216"></a>
+
+### T216 麦克风自占用误报导致 App 录音被拦 · 修改时间 2026-12-09 10:51:16（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-VOICE-04 之外无直接对应（麦克风占用让出护栏的自占用误报）。
+- 直接前置：无。
+- 范围：App 空闲时引擎仍持有输入设备，`kAudioDevicePropertyDeviceIsRunningSomewhere` 把自身算作占用，录音护栏误报“麦克风被其他 App 使用”并暂停；需让护栏忽略本进程自身的占用或确保空闲时释放输入设备。
+- 明确不做：不放宽对其他 App 占用的让出语义，不绕过麦克风隐私提示。
+- 现象证据：2026-12-09 10:43 App 运行但空闲时 probe `microphone.busy=true`；完全退出 DaSheng 后 `busy=false`。
+- 验证入口：待实现后以“App 空闲 probe 应为 busy=false 或护栏忽略自身”建立回归。
+
+<a id="t215"></a>
+
+### T215 四宫格口令英文/中文误识别别名补充 · 修改时间 2026-12-09 10:51:15（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-04（领域词/应用名识别率）。
+- 直接前置：T214。
+- 范围：第二轮 T160 现场证据中同一口令被听成“打开终端、safely、放你的和备忘录，四宫格平铺”；在 `INTENT_APP_ALIASES` 补充 `safely`→Safari、`放你的`→Finder，使五步计划恢复可执行。
+- 明确不做：不更换 ASR 模型、不放宽应用解析、不处理与口令无关的幻听。
+- 产品裁决：产品负责人于 2026-12-09 选择方案 3（先修 ASR 鲁棒性再验收），本任务为 T214 的同类延续。
+- 写入路径：`intent_matcher.py`、`tests/test_intent_matcher.py`、`docs/TASKS.md`、`docs/LESSONS.md`。
+- 验证入口：`./.venv/bin/python -m pytest tests/test_intent_matcher.py -k multi_action -q`。
+- 验证结果：真实失败转写“打开终端、safely、放你的和备忘录，四宫格平铺”恢复出五步计划与四个正确应用名；定向 `5 passed`；完整 `make test` 通过 Python 615 项、1033 子用例，Swift 45 项。
+- Tag：`task-t215-grid-app-name-variants`。
+- 完成时间：2026-12-09 10:51:15（Asia/Shanghai）。
 
 ### T214 ASR 误识别短语归一化与四宫格口令回归 · 修改时间 2026-12-09 10:34:44（Asia/Shanghai）
 

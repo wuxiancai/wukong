@@ -548,6 +548,21 @@ class IntentMatcherTest(unittest.TestCase):
             },
         )
 
+        # 第二轮 T160 现场证据：同一口令被听成 safely/放你的，标记已正确。
+        retry = intent_matcher.match_intent(
+            "打开终端、safely、放你的和备忘录，四宫格平铺"
+        )
+        self.assertIsNotNone(retry)
+        assert retry is not None
+        self.assertEqual(retry.intent, "agent.multi_action")
+        self.assertEqual(
+            retry.slots["steps"][4]["slots"],
+            {
+                "layout": "grid_2x2",
+                "apps": ["Terminal", "Safari", "Finder", "Notes"],
+            },
+        )
+
     def test_alias_creation_wins_over_multi_action_separator(self) -> None:
         phrase = "以后我说收工就打开终端、打开Safari、打开Finder"
 

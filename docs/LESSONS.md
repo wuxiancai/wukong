@@ -12,7 +12,7 @@ T160 现场验收中，产品负责人说“打开终端、Safari、Finder和备
 
 **修复**
 
-在 `normalize_asr_text` 中用带失败证据的短语表把误识标记归一为“四宫格平铺”，并把标记前的顿号归一为逗号以保持 App 分段数量；在 `INTENT_APP_ALIASES` 补充 `safety`/`safri`→Safari、`fine`/`findder`→Finder。
+在 `normalize_asr_text` 中用带失败证据的短语表把误识标记归一为“四宫格平铺”，并把标记前的顿号归一为逗号以保持 App 分段数量；在 `INTENT_APP_ALIASES` 补充 `safety`/`safri`→Safari、`fine`/`findder`→Finder。第二轮同一口令又被听成 `safely`/`放你的`，按同样原则补充这两个别名（T215），不引入模糊猜测。
 
 **防复发**
 
