@@ -4,9 +4,9 @@
 
 ## 下一项：从计算器按标题切到默认 Chrome
 
-1. 在 Chrome 按 `⌘N` 新建临时窗口。在地址栏打开 `file:///Users/wuxiancai/Documents/ChatGPT/wukong/docs/acceptance-fixtures/tabs/unique.html`，看到标签标题「独立验收」后按 `⌘T`，停在新开的空白标签页。保留日常窗口不动。
-2. 用聚焦搜索打开「计算器」，让它留在前台。DaSheng 空闲时按 `Option + 空格`，说「切换到独立验收标签页」，再按同一快捷键结束录音。
-3. 预期 Chrome 回到前台，临时窗口选中「独立验收」；原来的空白标签仍在。不改变默认浏览器，不关闭任何标签。不是预期结果则记录界面提示，不重复尝试。
+1. 在 Chrome 按 `⌘N` 新建临时窗口。在地址栏打开 `file:///Users/wuxiancai/Documents/ChatGPT/wukong/docs/acceptance-fixtures/tabs/apple.html`，看到标签标题「Apple」后按 `⌘T`，停在新开的空白标签页。保留日常窗口不动。
+2. 用聚焦搜索打开「计算器」，让它留在前台。DaSheng 空闲时按 `Option + 空格`，说「切换到Apple标签页」，再按同一快捷键结束录音。
+3. 预期 Chrome 回到前台，临时窗口选中「Apple」；原来的空白标签仍在。不改变默认浏览器，不关闭任何标签。不是预期结果则记录界面提示，不重复尝试。
 
 ## 完整覆盖范围（历史验收说明）
 
