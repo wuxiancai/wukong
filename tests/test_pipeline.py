@@ -1968,6 +1968,42 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成", second_output.getvalue())
         chat.assert_not_called()
 
+    def test_cross_app_does_not_fall_back_to_ocr_if_reading_selection_becomes_unsafe(self) -> None:
+        for unsafe in (
+            RuntimeSafetyState(True, False),
+            RuntimeSafetyState(None, False),
+            RuntimeSafetyState(False, True),
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                state = main.SessionState()
+
+                def read_selection():
+                    self.runtime_safety.return_value = unsafe
+                    return ""
+
+                window = Mock(return_value=ScreenText("测试窗口", "不应读取"))
+                make_executor = partial(
+                    CrossAppActionExecutor,
+                    selection_reader=read_selection,
+                    window_reader=window,
+                )
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="把选中的内容总结一下放到备忘录新建一条"),
+                    patch.object(main, "CrossAppActionExecutor", new=make_executor),
+                    patch.object(main, "chat_from_system_prompt") as cloud,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(state)
+
+                window.assert_not_called()
+                cloud.assert_not_called()
+                speak.assert_not_called()
+                self.assertIsNone(state.pending_orchestration)
+                self.assertIn("尚未读取窗口", output.getvalue())
+
     def test_cross_app_delivery_stops_if_activation_changes_session_safety(self) -> None:
         for unsafe in (
             RuntimeSafetyState(True, False),

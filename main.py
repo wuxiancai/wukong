@@ -1260,7 +1260,7 @@ def orchestration_executor(session: OrchestrationSession) -> object:
                 user_text,
                 usage_category="cross_app",
             ),
-            before_delivery=runtime_safety_block_reason,
+            check_safety=runtime_safety_block_reason,
         )
     return ExistingActionExecutor()
 
