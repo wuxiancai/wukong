@@ -32,34 +32,36 @@ class UndoTest(unittest.TestCase):
         restore.assert_called_once_with(40, False)
         self.assertEqual(result.restored, ("音量",))
 
+    def test_window_undo_without_identity_does_not_move_another_window(self) -> None:
+        snapshot = {
+            "kind": "window", "pid": 123, "x": 10, "y": 20, "width": 800, "height": 600,
+        }
+        with patch("undo.set_window_frame") as restore:
+            result = undo_last(UndoRecord("测试", (snapshot,)))
+        restore.assert_not_called()
+        self.assertFalse(result.success)
+        self.assertIn("无法确认原窗口", result.message)
+
     def test_restores_window_frame_and_verifies(self) -> None:
         snapshot = {
             "kind": "window",
             "pid": 123,
+            "window_id": 225,
             "x": 10,
             "y": 20,
             "width": 800,
             "height": 600,
         }
 
-        with (
-            patch("undo.set_window_frame") as restore,
-            patch(
-                "undo.frontmost_window_info",
-                return_value={
-                    "ok": True,
-                    "pid": 123,
-                    "windows": [
-                        {"x": 10, "y": 20, "width": 800, "height": 600}
-                    ],
-                },
-            ),
-        ):
+        with patch("undo.set_window_frame", return_value={
+            "pid": 123, "window": {"x": 10, "y": 20, "width": 800, "height": 600},
+        }) as restore:
             result = undo_last(UndoRecord("测试", (snapshot,)))
 
         self.assertTrue(result.success)
         restore.assert_called_once_with(
             pid=123,
+            window_id=225,
             x=10,
             y=20,
             width=800,
@@ -72,13 +74,14 @@ class UndoTest(unittest.TestCase):
         def restore_volume(volume: int, muted: bool) -> None:
             calls.append(f"volume:{volume}")
 
-        def restore_window(**kwargs: int) -> None:
+        def restore_window(**kwargs: int) -> dict[str, object]:
             calls.append(f"window:{kwargs['x']}")
+            return {"pid": kwargs["pid"], "window": dict(kwargs)}
 
         record = UndoRecord(
             "测试",
             (
-                {"kind": "window", "pid": 1, "x": 1, "y": 2, "width": 300, "height": 300},
+                {"kind": "window", "pid": 1, "window_id": 9, "x": 1, "y": 2, "width": 300, "height": 300},
                 {"kind": "volume", "volume": 30, "muted": False},
             ),
         )
@@ -86,13 +89,6 @@ class UndoTest(unittest.TestCase):
             patch("undo.restore_output_audio_state", side_effect=restore_volume),
             patch("undo.read_output_audio_state", return_value=(30, False)),
             patch("undo.set_window_frame", side_effect=restore_window),
-            patch(
-                "undo.frontmost_window_info",
-                return_value={
-                    "pid": 1,
-                    "windows": [{"x": 1, "y": 2, "width": 300, "height": 300}],
-                },
-            ),
         ):
             result = undo_last(record)
 

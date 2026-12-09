@@ -599,12 +599,15 @@ def arrange_front_window(
     *,
     runner: CommandRunner | None = None,
     pid: int | None = None,
-) -> None:
+    record_undo: bool = False,
+) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
     arguments = ["ax-arrange-window", "--position", position]
     if pid is not None:
         arguments.extend(["--pid", str(pid)])
-    runner.run(arguments)
+    if record_undo:
+        arguments.append("--undo-snapshot")
+    return runner.run(arguments)
 
 
 def set_window_frame(
@@ -615,32 +618,28 @@ def set_window_frame(
     width: int,
     height: int,
     runner: CommandRunner | None = None,
-) -> None:
+    window_id: int | None = None,
+) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
-    runner.run(
-        [
-            "ax-set-frame",
-            "--pid",
-            str(pid),
-            "--x",
-            str(x),
-            "--y",
-            str(y),
-            "--width",
-            str(width),
-            "--height",
-            str(height),
-        ]
-    )
+    command = "ax-restore-window" if window_id is not None else "ax-set-frame"
+    args = [command, "--pid", str(pid), "--x", str(x), "--y", str(y),
+            "--width", str(width), "--height", str(height)]
+    if window_id is not None:
+        args.extend(["--window-id", str(window_id)])
+    return runner.run(args)
 
 
 def resize_front_window(
     action: str,
     *,
     runner: CommandRunner | None = None,
-) -> None:
+    record_undo: bool = False,
+) -> dict[str, object]:
     runner = runner or NativePermissionRunner()
-    runner.run(["ax-resize-window", "--action", action])
+    arguments = ["ax-resize-window", "--action", action]
+    if record_undo:
+        arguments.append("--undo-snapshot")
+    return runner.run(arguments)
 
 
 def tab_close_target(
@@ -879,6 +878,7 @@ class PermissionCommandResult:
     succeeded: bool = True
     insertion: TextInsertion | None = None
     safety_block_reason: str | None = None
+    window_undo_snapshot: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -963,6 +963,7 @@ def handle_accessibility_command(
     runner: CommandRunner | None = None,
     allow_delete_all: bool = False,
     context_token: str | None = None,
+    record_window_undo: bool = False,
 ) -> PermissionCommandResult:
     intent = _intent_value(intent_match, "intent")
     runner = runner or NativePermissionRunner()
@@ -1190,22 +1191,26 @@ def handle_accessibility_command(
 
         if intent == "window.tile":
             position = str(_slot(intent_match, "position") or "center")
-            arrange_front_window(position, runner=runner)
+            payload = arrange_front_window(position, runner=runner, record_undo=record_window_undo)
+            snapshot = payload.get("undo_window")
             return PermissionCommandResult(
                 handled=True,
                 message="已调整当前窗口位置",
                 speech_text="已调整当前窗口位置",
                 kind="accessibility",
+                window_undo_snapshot=snapshot if isinstance(snapshot, dict) else None,
             )
 
         if intent == "window.size":
             action = str(_slot(intent_match, "action") or "restore")
-            resize_front_window(action, runner=runner)
+            payload = resize_front_window(action, runner=runner, record_undo=record_window_undo)
+            snapshot = payload.get("undo_window")
             return PermissionCommandResult(
                 handled=True,
                 message="已调整当前窗口大小",
                 speech_text="已调整当前窗口大小",
                 kind="accessibility",
+                window_undo_snapshot=snapshot if isinstance(snapshot, dict) else None,
             )
 
         if intent == "app.menu_invoke":

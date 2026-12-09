@@ -271,6 +271,45 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
             self.assertEqual(frames[left]["y"], frames[right]["y"])
             self.assertEqual(frames[left]["x"] + frames[left]["width"], frames[right]["x"])
 
+    def test_window_undo_uses_identity_and_geometry_of_the_native_target(self) -> None:
+        helper = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper:
+            self.skipTest("需要隔离编译的新版 helper")
+        runner = NativePermissionRunner(helper=Path(helper))
+        status = runner.run(["status"])
+        if status.get("accessibility") is not True or status.get("screen_capture") is not True:
+            self.skipTest("隔离 helper 无测试夹具使用的既有授权")
+        deadline = time.monotonic() + 4
+        while runner.run(["automation-frontmost"]).get("pid") != self.pid:
+            if time.monotonic() >= deadline:
+                self.fail("测试应用没有切到前台")
+            time.sleep(0.05)
+        # AX 窗口会先于 Window Server 的屏幕窗口列表可见。
+        runner.run(["screen-capture-info", "--pid", str(self.pid)])
+        original = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        arranged = runner.run([
+            "ax-arrange-window", "--position", "left", "--pid", str(self.pid), "--undo-snapshot",
+        ])
+        snapshot = arranged["undo_window"]
+        self.assertEqual(snapshot["title"], "DaSheng AX Fixture")
+        self.assertEqual(original[0]["title"], "DaSheng AX Auxiliary")
+        keys = ("x", "y", "width", "height")
+        frame = {key: snapshot[key] for key in keys}
+        self.assertEqual(frame, {key: original[1][key] for key in keys})
+        with self.assertRaises(PermissionUnavailable) as denied:
+            set_window_frame(
+                pid=self.pid, window_id=snapshot["window_id"] + 100000, **frame, runner=runner,
+            )
+        self.assertEqual(denied.exception.code, "AX_WINDOW_ID_CHANGED")
+        current = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        main = next(item for item in current if item["title"] == "DaSheng AX Fixture")
+        self.assertEqual({key: main[key] for key in keys}, {key: arranged["window"][key] for key in keys})
+        restored = set_window_frame(pid=self.pid, window_id=snapshot["window_id"], **frame, runner=runner)
+        self.assertEqual({key: restored["window"][key] for key in keys}, frame)
+        after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
+        auxiliary = next(item for item in after if item["title"] == "DaSheng AX Auxiliary")
+        self.assertEqual({key: auxiliary[key] for key in keys}, {key: original[0][key] for key in keys})
+
     def test_window_commands_select_main_window_not_first_auxiliary_window(self) -> None:
         runner = NativePermissionRunner()
         windows = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]

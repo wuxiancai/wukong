@@ -1123,6 +1123,23 @@ class ExecutePlanTest(unittest.TestCase):
 
 
 class ExistingActionExecutorTest(unittest.TestCase):
+    def test_window_step_uses_only_verified_native_undo_snapshot(self) -> None:
+        target = {"pid": 123, "window_id": 225, "x": 1, "y": 2, "width": 800, "height": 600}
+        step = TaskStep(1, "window.tile", {"position": "left"}, "分屏", "R1")
+        for snapshot in (None, target):
+            with self.subTest(snapshot=snapshot):
+                with patch("orchestration_actions.handle_accessibility_command", return_value=PermissionCommandResult(
+                    handled=True, message="已分屏", window_undo_snapshot=snapshot,
+                )) as native:
+                    outcome = ExistingActionExecutor()(step, {})
+                self.assertTrue(outcome.ok)
+                self.assertIs(native.call_args.kwargs["record_window_undo"], True)
+                if snapshot is None:
+                    self.assertNotIn("undo_snapshot", outcome.data)
+                    self.assertIn("不可安全撤销", outcome.message)
+                else:
+                    self.assertEqual(outcome.data["undo_snapshot"], {"kind": "window", **target})
+
     def test_window_layout_step_reuses_safe_two_app_layout(self) -> None:
         item = TaskStep(
             index=3,

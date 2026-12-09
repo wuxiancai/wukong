@@ -24,7 +24,6 @@ from permissions import (
     handle_automation_command,
     handle_screen_capture_command,
     handle_vision_command,
-    frontmost_window_info,
 )
 from tab_control import handle_tab_command
 from window_layout import layout_running_apps
@@ -278,30 +277,12 @@ class ExistingActionExecutor:
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
-        undo_snapshot: dict[str, object] | None = None
-        if step.intent in {"window.tile", "window.size"}:
-            try:
-                info = frontmost_window_info()
-                windows = info.get("windows")
-                if isinstance(windows, list) and windows and isinstance(windows[0], dict):
-                    window = windows[0]
-                    undo_snapshot = {
-                        "kind": "window",
-                        "pid": int(info["pid"]),
-                        "x": int(window["x"]),
-                        "y": int(window["y"]),
-                        "width": int(window["width"]),
-                        "height": int(window["height"]),
-                    }
-            except (KeyError, TypeError, ValueError, RuntimeError):
-                undo_snapshot = None
-            if undo_snapshot is None:
-                return StepOutcome.failure("无法记录窗口撤销状态")
-
+        track_window = step.intent in {"window.tile", "window.size"}
         result = handle_accessibility_command(
             "",
             _intent_match(step),
             allow_delete_all=True,
+            record_window_undo=track_window,
             context_token=(
                 step.slots.get("_context_token")
                 if isinstance(step.slots.get("_context_token"), str)
@@ -309,12 +290,19 @@ class ExistingActionExecutor:
             ),
         )
         data: dict[str, object] = {}
-        if undo_snapshot is not None:
-            data["undo_snapshot"] = undo_snapshot
+        snapshot = getattr(result, "window_undo_snapshot", None)
+        keys = ("pid", "window_id", "x", "y", "width", "height")
+        if track_window and isinstance(snapshot, dict) and all(
+            type(snapshot.get(key)) is int for key in keys
+        ) and snapshot["pid"] > 0 and snapshot["window_id"] > 0:
+            data["undo_snapshot"] = {"kind": "window", **{key: snapshot[key] for key in keys}}
         speech_text = getattr(result, "speech_text", None)
         if step.intent == "text.read_aloud" and isinstance(speech_text, str):
             data["source_text"] = speech_text
-        return _permission_outcome(result, success_data=data)
+        outcome = _permission_outcome(result, success_data=data)
+        if track_window and outcome.ok and "undo_snapshot" not in data:
+            return StepOutcome.success(f"{outcome.message}（该步骤不可安全撤销）", data=data)
+        return outcome
 
     def _window_layout(
         self,

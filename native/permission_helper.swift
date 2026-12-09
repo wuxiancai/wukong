@@ -1568,11 +1568,59 @@ func arrangeVerifiedGridWindow(_ window: AXUIElement, from original: CGRect, to 
     throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "窗口实际位置不在指定格内" + restore())
 }
 
+func confirmedVisibleWindowID(_ window: AXUIElement, pid: pid_t) -> CGWindowID? {
+    func bounds(_ element: AXUIElement) -> CGRect? {
+        guard
+            attributeString(element, kAXRoleAttribute as String) == "AXWindow",
+            attributeBool(element, kAXMinimizedAttribute as String) != true,
+            let point = pointValue(element, kAXPositionAttribute as String),
+            let size = sizeValue(element, kAXSizeAttribute as String),
+            size.width > 0, size.height > 0
+        else { return nil }
+        return CGRect(origin: point, size: size)
+    }
+    guard let frame = bounds(window) else { return nil }
+    // AX 已确定当前窗口；仅在 AX 和 Window Server 两侧都能精确、唯一对应时取编号。
+    // 不用位置选择目标，也不查询名称、URL、窗口像素或启用屏幕录制权限。
+    let sameFrameAX = windows(pid: pid).filter { bounds($0) == frame }
+    guard sameFrameAX.count == 1, CFEqual(sameFrameAX[0], window) else { return nil }
+    let onscreen = CGWindowListCopyWindowInfo(
+        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+    ) as? [[String: Any]] ?? []
+    let matches = onscreen.filter { row in
+        guard
+            (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+            (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+            let value = row[kCGWindowBounds as String] as? NSDictionary,
+            let rect = CGRect(dictionaryRepresentation: value as CFDictionary)
+        else { return false }
+        return rect == frame
+    }
+    guard
+        matches.count == 1,
+        let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+        number != kCGNullWindowID
+    else { return nil }
+    return number
+}
+
+func windowUndoSnapshot(
+    _ window: AXUIElement, pid: pid_t, arguments: [String]
+) -> [String: Any]? {
+    guard arguments.contains("--undo-snapshot"),
+          let id = confirmedVisibleWindowID(window, pid: pid) else { return nil }
+    var snapshot = windowDescription(window, index: 0)
+    snapshot["pid"] = Int(pid)
+    snapshot["window_id"] = Int(id)
+    return snapshot
+}
+
 func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
     let position = argumentValue("--position", in: arguments) ?? "center"
     let window = try layoutWindow(pid: pid)
+    let snapshot = windowUndoSnapshot(window, pid: pid, arguments: arguments)
     let currentPoint = pointValue(window, kAXPositionAttribute as String) ?? .zero
     let currentSize = sizeValue(window, kAXSizeAttribute as String) ?? .zero
     let area = visibleFrame(
@@ -1592,7 +1640,7 @@ func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
         try setPoint(window, kAXPositionAttribute as String, rect.origin)
         try setSize(window, kAXSizeAttribute as String, rect.size)
     }
-    return [
+    var result: [String: Any] = [
         "ok": true,
         "pid": Int(pid),
         "target": [
@@ -1603,9 +1651,11 @@ func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
         ],
         "window": windowDescription(window, index: 0)
     ]
+    result["undo_window"] = snapshot
+    return result
 }
 
-func commandSetWindowFrame(_ arguments: [String]) throws -> [String: Any] {
+func commandSetWindowFrame(_ arguments: [String], requiresIdentity: Bool = false) throws -> [String: Any] {
     requireAccessibility(prompt: true)
     let pid = targetPID(arguments)
     let x = Double(requiredArgument("--x", in: arguments)) ?? 0
@@ -1616,6 +1666,15 @@ func commandSetWindowFrame(_ arguments: [String]) throws -> [String: Any] {
         throw JSONError(code: "AX_INVALID_FRAME", message: "窗口尺寸无效")
     }
     let window = try layoutWindow(pid: pid)
+    if requiresIdentity {
+        try requireSafeEventInput()
+        guard let rawID = argumentValue("--window-id", in: arguments),
+              let expectedID = CGWindowID(rawID), expectedID > 0,
+              confirmedVisibleWindowID(window, pid: pid) == expectedID
+        else {
+            throw JSONError(code: "AX_WINDOW_ID_CHANGED", message: "无法确认原窗口，未恢复窗口位置")
+        }
+    }
     try setPoint(
         window,
         kAXPositionAttribute as String,
@@ -1689,6 +1748,7 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
     guard action == "maximize" else {
         throw JSONError(code: "UNSUPPORTED_WINDOW_ACTION", message: "暂不支持该窗口大小操作")
     }
+    let snapshot = windowUndoSnapshot(window, pid: pid, arguments: arguments)
     let currentPoint = pointValue(window, kAXPositionAttribute as String) ?? .zero
     let currentSize = sizeValue(window, kAXSizeAttribute as String) ?? .zero
     let area = visibleFrame(
@@ -1699,7 +1759,9 @@ func commandResizeWindow(_ arguments: [String]) throws -> [String: Any] {
     )
     try setPoint(window, kAXPositionAttribute as String, area.origin)
     try setSize(window, kAXSizeAttribute as String, area.size)
-    return ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+    var result: [String: Any] = ["ok": true, "pid": Int(pid), "window": windowDescription(window, index: 0)]
+    result["undo_window"] = snapshot
+    return result
 }
 
 func normalizedMenuTitle(_ value: String) -> String {
@@ -2008,39 +2070,8 @@ func tabCloseTarget() throws -> TabCloseTarget {
         CFGetTypeID(focused) == AXUIElementGetTypeID(), CFEqual(focused, main)
     else { throw unavailable }
     let window = unsafeBitCast(focused, to: AXUIElement.self)
-    func bounds(_ element: AXUIElement) -> CGRect? {
-        guard
-            attributeString(element, kAXRoleAttribute as String) == "AXWindow",
-            attributeBool(element, kAXMinimizedAttribute as String) != true,
-            let point = pointValue(element, kAXPositionAttribute as String),
-            let size = sizeValue(element, kAXSizeAttribute as String),
-            size.width > 0, size.height > 0
-        else { return nil }
-        return CGRect(origin: point, size: size)
-    }
-    guard let frame = bounds(window) else { throw unavailable }
-    // AX 已确定当前窗口；仅在 AX 和 Window Server 两侧都能精确、唯一对应时取编号。
-    // 不用位置选择目标，也不查询名称、URL、窗口像素或启用屏幕录制权限。
-    let sameFrameAX = windows(pid: pid).filter { bounds($0) == frame }
-    guard sameFrameAX.count == 1, CFEqual(sameFrameAX[0], window) else { throw unavailable }
-    let onscreen = CGWindowListCopyWindowInfo(
-        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
-    ) as? [[String: Any]] ?? []
-    let matches = onscreen.filter { row in
-        guard
-            (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
-            (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-            let value = row[kCGWindowBounds as String] as? NSDictionary,
-            let rect = CGRect(dictionaryRepresentation: value as CFDictionary)
-        else { return false }
-        return rect == frame
-    }
-    guard
-        matches.count == 1,
-        let number = (matches[0][kCGWindowNumber as String] as? NSNumber)?.uint32Value,
-        number != kCGNullWindowID,
-        NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
-    else { throw unavailable }
+    guard let number = confirmedVisibleWindowID(window, pid: pid),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw unavailable }
     return TabCloseTarget(pid: pid, windowID: number, app: label)
 }
 
@@ -2215,6 +2246,8 @@ struct PermissionHelper {
                 response = try commandArrangeWindow(arguments)
             case "ax-set-frame":
                 response = try commandSetWindowFrame(arguments)
+            case "ax-restore-window":
+                response = try commandSetWindowFrame(arguments, requiresIdentity: true)
             case "ax-resize-window":
                 response = try commandResizeWindow(arguments)
             case "ax-menu-titles":

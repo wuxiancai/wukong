@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Callable, Mapping
 
 from fastpath import apply_appearance_mode, read_output_audio_state, restore_output_audio_state
-from permissions import frontmost_window_info, set_window_frame
+from permissions import set_window_frame
 
 
 @dataclass(frozen=True)
@@ -35,34 +35,19 @@ def _restore_volume(snapshot: Mapping[str, object]) -> None:
 
 
 def _restore_window(snapshot: Mapping[str, object]) -> None:
-    values = {
-        name: snapshot.get(name)
-        for name in ("pid", "x", "y", "width", "height")
-    }
-    if not all(isinstance(value, int) for value in values.values()):
+    pid, window_id = snapshot.get("pid"), snapshot.get("window_id")
+    if type(pid) is not int or pid <= 0 or type(window_id) is not int or window_id <= 0:
+        raise RuntimeError("无法确认原窗口，未恢复窗口位置")
+    frame = {key: snapshot.get(key) for key in ("x", "y", "width", "height")}
+    if not all(type(value) is int for value in frame.values()):
         raise RuntimeError("窗口撤销快照无效")
-    set_window_frame(
-        pid=int(values["pid"]),
-        x=int(values["x"]),
-        y=int(values["y"]),
-        width=int(values["width"]),
-        height=int(values["height"]),
-    )
-    info = frontmost_window_info(pid=int(values["pid"]))
-    windows = info.get("windows")
-    if not isinstance(windows, list) or not windows or not isinstance(windows[0], dict):
+    restored = set_window_frame(pid=pid, window_id=window_id, **frame)
+    actual = restored.get("window")
+    if restored.get("pid") != pid or not isinstance(actual, dict) or any(
+        actual.get(key) != value for key, value in frame.items()
+    ):
         raise RuntimeError("窗口恢复校验失败")
-    actual = windows[0]
-    try:
-        actual_values = {
-            name: int(actual.get(name))
-            for name in ("x", "y", "width", "height")
-        }
-    except (TypeError, ValueError) as exc:
-        raise RuntimeError("窗口恢复校验失败") from exc
-    for name in ("x", "y", "width", "height"):
-        if actual_values[name] != values[name]:
-            raise RuntimeError("窗口恢复校验失败")
+
 
 
 def _restore_snapshot(snapshot: Mapping[str, object]) -> None:
