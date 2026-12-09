@@ -153,6 +153,25 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t144"></a>
+
+### T144 精确选择输入设备并安全回退到默认设备 · 修改时间 2026-12-09 19:42:04（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AUD-04
+- 直接前置：T115。
+- 范围：增加输入设备解析，支持 `DASHENG_INPUT_DEVICE` 精确名称选择；未配置时使用系统默认输入；名称不存在或匹配多个时明确失败，不猜测设备。终端和 App 录音路径复用同一选择函数。
+- 明确不做：不热切换正在使用的录音流、不读取设备私有信息、不枚举或终止占用进程、不改变麦克风忙碌检查和安全输入暂停。
+- 产品裁决：不适用；设备名配置是安全的机制子集，真实设备矩阵留在 `WAITING_USER`。
+- 写入路径：`audio_input.py`、`main.py`、`app_engine.py`、`tests/test_audio_input.py`、`tests/test_long_dictation.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
+- 验证入口：精确名称、默认设备、无匹配/多匹配拒绝、终端与 App InputStream 参数回归、完整 `make test`。
+- 验证结果：未配置时走系统默认输入；`DASHENG_INPUT_DEVICE` 精确名称唯一匹配后把设备索引传给终端和 App 的 `InputStream`；无匹配或多匹配明确失败，不自动猜测。
+- 自动回归：定向 `6 passed, 2 subtests passed`；完整 `make test` 通过 Python 539 项、973 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T144/acceptance-summary.md)。
+- 现场子项：2026-12-09 19:41（Asia/Shanghai）本轮产品负责人按精确名称选中 MacBook Air 内置麦克风并在终端版完成「现在几点」语音试录，反馈正常。此结果是本人终端现场反馈，不以 App 日志替代，也不等同于外接设备或热拔插通过。
+- 剩余现场：外接/蓝牙麦克风的精确选择与录音、切换及录音中断开设备的失败边界；仍留在 `WAITING_USER`。
+- Tag：`task-t144-input-device-selection`。
+- 完成时间：2026-12-09 00:43:00（Asia/Shanghai）。
+
 <a id="t165"></a>
 
 ### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 19:39:48（Asia/Shanghai）
@@ -1606,24 +1625,6 @@ T153 专注模式 Shortcut 适配器
 - 当前产物：大小 `464,080,555` 字节，ZIP SHA-256 `7d88d4abc0d044f5ad9515072ce6c4168debe19d472676283d2c4296e4c5aacc`；App Bundle SHA-256 `c26b3559f8bd078f89bf664f1ac84f1e5a9a40656539a7b471f1ae194b40ba73`；执行文件 SHA-256 `1707a00f5cc634f74373a64e4673a64cf4d980f6a15cd65a83635b34da3e2d61`。
 - Tag：`task-t145-refresh-t144-package`。
 - 完成时间：2026-12-09 00:46:55（Asia/Shanghai）。
-
-<a id="t144"></a>
-
-### T144 精确选择输入设备并安全回退到默认设备 · 修改时间 2026-12-09 00:43:00（Asia/Shanghai）
-
-- 状态：PASSED
-- PRD 需求：FR-AUD-04
-- 直接前置：T115。
-- 范围：增加输入设备解析，支持 `DASHENG_INPUT_DEVICE` 精确名称选择；未配置时使用系统默认输入；名称不存在或匹配多个时明确失败，不猜测设备。终端和 App 录音路径复用同一选择函数。
-- 明确不做：不热切换正在使用的录音流、不读取设备私有信息、不枚举或终止占用进程、不改变麦克风忙碌检查和安全输入暂停。
-- 产品裁决：不适用；设备名配置是安全的机制子集，真实设备矩阵留在 `WAITING_USER`。
-- 写入路径：`audio_input.py`、`main.py`、`app_engine.py`、`tests/test_audio_input.py`、`tests/test_long_dictation.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`docs/WAITING_USER.md`。
-- 验证入口：精确名称、默认设备、无匹配/多匹配拒绝、终端与 App InputStream 参数回归、完整 `make test`。
-- 验证结果：未配置时走系统默认输入；`DASHENG_INPUT_DEVICE` 精确名称唯一匹配后把设备索引传给终端和 App 的 `InputStream`；无匹配或多匹配明确失败，不自动猜测。
-- 自动回归：定向 `6 passed, 2 subtests passed`；完整 `make test` 通过 Python 539 项、973 个子用例，Swift 37 项。证据：[验收摘要](../evidence/T144/acceptance-summary.md)。
-- 未冒充实测：未切换真实 USB/蓝牙设备，也未模拟录音中拔插；现场设备矩阵继续留在 `WAITING_USER`。
-- Tag：`task-t144-input-device-selection`。
-- 完成时间：2026-12-09 00:43:00（Asia/Shanghai）。
 
 <a id="t143"></a>
 
