@@ -56,6 +56,8 @@ except ModuleNotFoundError as exc:
     ) from None
 
 from fastpath import (
+    VolumeCommand,
+    execute_volume_command,
     handle_app_open,
     handle_appearance_command,
     handle_brightness_shortcut,
@@ -2280,11 +2282,23 @@ def run_voice_turn(state: SessionState) -> bool:
         and intent_match.intent.startswith("sys.volume.")
         else "R1"
     )
-    volume_reply = _audit_fastpath_action(
-        volume_intent,
-        volume_risk,
-        lambda: handle_volume_command(working_transcript),
-    )
+    if intent_match is not None and intent_match.intent == "sys.volume.relative" and intent_match.rid == "R007":
+        if not any(marker in working_transcript for marker in ("音量", "声音")):
+            respond("请说清要调整什么，例如「音量调小 5%」。", state, speaking_label="正在朗读提示...")
+            return True
+        # 复用分类器已解析的明确方向和步长，避免退回只支持默认步长的文本匹配。
+        relative = VolumeCommand(
+            action="relative",
+            direction=intent_match.slots.get("direction"),
+            step=intent_match.slots.get("step"),
+        )
+        volume_reply = _audit_fastpath_action(
+            volume_intent, volume_risk, lambda: execute_volume_command(relative),
+        )
+    else:
+        volume_reply = _audit_fastpath_action(
+            volume_intent, volume_risk, lambda: handle_volume_command(working_transcript),
+        )
     if volume_reply is not None:
         print("命中音量快路径")
         respond(volume_reply, state, speaking_label="正在朗读确认...")

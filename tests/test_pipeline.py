@@ -1582,6 +1582,39 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成：2/2 步全部通过校验", rendered)
         speak.assert_called_once_with("任务全部完成")
 
+    def test_explicit_relative_volume_executes_local_requested_delta(self) -> None:
+        for phrase, initial, target in (
+            ("音量调小5%", 45, 40),
+            ("音量调大12%", 96, 100),
+        ):
+            with (
+                self.subTest(phrase=phrase),
+                patch.object(main, "record_audio", return_value=Path("unused.wav")),
+                patch.object(main, "transcribe_audio", return_value=phrase),
+                patch.object(main, "speak_text"),
+                patch("fastpath.read_current_volume", return_value=initial),
+                patch("fastpath.run_osascript") as system,
+                patch.object(main, "chat_completion") as cloud,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                main.run_voice_turn(main.SessionState())
+                system.assert_called_once_with(f"set volume output volume {target}")
+                cloud.assert_not_called()
+                self.assertIn(f"音量 {target}%", output.getvalue())
+
+    def test_ambiguous_numeric_adjustment_does_not_change_volume(self) -> None:
+        with (
+            patch.object(main, "record_audio", return_value=Path("unused.wav")),
+            patch.object(main, "transcribe_audio", return_value="调大5%"),
+            patch.object(main, "speak_text"),
+            patch("fastpath.read_current_volume", return_value=40),
+            patch("fastpath.run_osascript") as system,
+            patch.object(main, "chat_completion"),
+            redirect_stdout(io.StringIO()),
+        ):
+            main.run_voice_turn(main.SessionState())
+        system.assert_not_called()
+
     def test_s1_stops_at_unverified_system_step_without_running_later_actions(self) -> None:
         from orchestration_actions import ExistingActionExecutor
 

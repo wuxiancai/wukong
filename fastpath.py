@@ -134,6 +134,7 @@ class VolumeCommand:
     direction: str | None = None
     muted: bool | None = None
     requested_value: int | None = None
+    step: int = 10
 
 
 @dataclass(frozen=True)
@@ -1501,8 +1502,10 @@ def execute_volume_command(command: VolumeCommand) -> str:
         return f"音量 {command.value}%"
 
     if command.action == "relative":
+        if command.direction not in ("up", "down") or type(command.step) is not int or not 1 <= command.step <= 50:
+            raise RuntimeError("音量操作失败：相对音量参数无效")
         current = read_current_volume()
-        step = 10 if command.direction == "up" else -10
+        step = command.step if command.direction == "up" else -command.step
         target = max(0, min(100, current + step))
         if target == current:
             return f"音量已经是 {current}%"
