@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 import wave
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -75,6 +75,8 @@ from intent_matcher import IntentMatch, match_intent, recognized_intent_notice
 from orchestration import (
     OrchestrationProgress,
     OrchestrationSession,
+    StepExecutor,
+    StepOutcome,
     TaskPlan,
     TaskStep,
     build_cross_app_plan,
@@ -1125,6 +1127,25 @@ def respond(
     speak_text(text)
 
 
+def runtime_guarded_executor(executor: StepExecutor) -> StepExecutor:
+    def execute(step: TaskStep, shared: Mapping[str, object]) -> StepOutcome:
+        # 每次执行（含重试）都用最新读回，不沿用录音结束时的旧状态。
+        try:
+            safety = runtime_safety_state()
+        except Exception:
+            reason = "state_check_failed"
+        else:
+            if safety.safe:
+                return executor(step, shared)
+            reason = safety.pause_reason or "state_check_failed"
+        return StepOutcome.failure(
+            "锁屏或安全输入状态不允许继续执行",
+            data={"safety_block_reason": reason},
+        )
+
+    return execute
+
+
 def present_orchestration(
     progress: OrchestrationProgress,
     state: SessionState,
@@ -1143,6 +1164,9 @@ def present_orchestration(
         )
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
+        return
+    if progress.safety_block_reason is not None:
+        print("[安全暂停] 跳过语音反馈")
         return
     if _lock_was_attempted(progress):
         print("[锁屏后] 跳过语音反馈")
@@ -1325,7 +1349,7 @@ def run_voice_turn(state: SessionState) -> bool:
         progress = continue_plan_session(
             state.pending_orchestration,
             working_transcript,
-            orchestration_executor(state.pending_orchestration),
+            runtime_guarded_executor(orchestration_executor(state.pending_orchestration)),
             confirmation_source=confirmation_source,
             confirmation_token=confirmation_token,
             confirmation_step_index=confirmation_step_index,
@@ -1522,7 +1546,7 @@ def run_voice_turn(state: SessionState) -> bool:
                     ),
                 )
             )
-            progress = start_plan_session(plan, ExistingActionExecutor())
+            progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
             present_orchestration(
                 progress,
                 state,
@@ -1574,7 +1598,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 ),
             )
         )
-        progress = start_plan_session(plan, ExistingActionExecutor())
+        progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
         present_orchestration(progress, state, label="命中安全废纸篓")
         return True
 
@@ -1686,7 +1710,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 ),
             )
         )
-        progress = start_plan_session(plan, ExistingActionExecutor())
+        progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
         present_orchestration(progress, state, label="命中安全文本编辑")
         return True
 
@@ -2023,7 +2047,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 speaking_label="正在朗读任务计划错误...",
             )
             return True
-        progress = start_plan_session(plan, ExistingActionExecutor())
+        progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
         present_orchestration(progress, state, label="命中多步编排")
         return not _lock_was_attempted(progress)
 
@@ -2040,7 +2064,7 @@ def run_voice_turn(state: SessionState) -> bool:
         session = OrchestrationSession(plan=plan)
         progress = start_plan_session(
             plan,
-            orchestration_executor(session),
+            runtime_guarded_executor(orchestration_executor(session)),
         )
         present_orchestration(progress, state, label="命中跨 App 搬运")
         return True
@@ -2068,7 +2092,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 ),
             )
         )
-        progress = start_plan_session(plan, ExistingActionExecutor())
+        progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
         present_orchestration(progress, state, label="命中快捷指令运行")
         return True
 
@@ -2117,7 +2141,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 ),
             )
         )
-        progress = start_plan_session(plan, ExistingActionExecutor())
+        progress = start_plan_session(plan, runtime_guarded_executor(ExistingActionExecutor()))
         present_orchestration(progress, state, label="命中语音别名创建")
         return True
 

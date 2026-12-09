@@ -1582,6 +1582,32 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成：2/2 步全部通过校验", rendered)
         speak.assert_called_once_with("任务全部完成")
 
+    def test_plan_stops_without_speech_if_lock_state_changes_between_steps(self) -> None:
+        for locked in (True, None):
+            with self.subTest(locked=locked):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                calls = []
+
+                def execute(step, shared):
+                    calls.append(step.index)
+                    self.runtime_safety.return_value = RuntimeSafetyState(locked, False)
+                    return StepOutcome.success("测试步骤完成")
+
+                state = main.SessionState()
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="音量调到30%，静音"),
+                    patch.object(main, "ExistingActionExecutor", return_value=execute),
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(state)
+
+                self.assertEqual(calls, [1])
+                speak.assert_not_called()
+                self.assertIsNone(state.pending_orchestration)
+                self.assertNotIn("全部通过校验", output.getvalue())
+
     def test_r3_lock_voice_confirmation_executes_pending_step(self) -> None:
         executor = Mock(
             side_effect=lambda step, shared: StepOutcome.success(

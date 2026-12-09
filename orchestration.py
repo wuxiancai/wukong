@@ -169,6 +169,7 @@ class OrchestrationProgress:
     undo_snapshots: tuple[Mapping[str, object], ...] = ()
     completed: tuple[StepResult, ...] = ()
     lock_attempted: bool = False
+    safety_block_reason: str | None = None
 
 
 class StepExecutor(Protocol):
@@ -563,6 +564,7 @@ def _execute_step_with_retry(
             outcome = StepOutcome.failure(
                 f"任务超时：步骤{timeout_label}，已停止后续步骤",
                 retryable=False,
+                data=outcome.data,
             )
         if outcome.ok and not outcome.validated:
             outcome = StepOutcome.failure(
@@ -680,6 +682,8 @@ def _advance_session(
             session.pending_kind = None
             session.pending_step_index = None
             session.pending_options = ()
+            blocked = result.outcome.data.get("safety_block_reason")
+            safety_reason = blocked if isinstance(blocked, str) else None
             return OrchestrationProgress(
                 message=_render_failure(
                     session.plan,
@@ -689,8 +693,9 @@ def _advance_session(
                 ),
                 speech_text="任务失败，已停止",
                 session=None,
-                undo_snapshots=tuple(session.undo_snapshots),
-                lock_attempted=is_r3_lock(step),
+                undo_snapshots=tuple(session.undo_snapshots) if safety_reason is None else (),
+                lock_attempted=is_r3_lock(step) and safety_reason is None,
+                safety_block_reason=safety_reason,
             )
         undo_snapshot = result.outcome.data.get("undo_snapshot")
         if isinstance(undo_snapshot, Mapping):

@@ -765,6 +765,26 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testExternalLockOrUnknownClearsConfirmationAndUndo() throws {
+        for reason in ["screen_locked", "screen_lock_unknown", "state_check_failed"] {
+            let client = EngineClient()
+            let decoder = JSONDecoder()
+            func event(_ json: String) throws -> EngineEvent {
+                try decoder.decode(EngineEvent.self, from: Data(json.utf8))
+            }
+            client.handle(try event(#"{"type":"confirmation_required","index":1,"risk":"R3","token":"old","message":"确认执行"}"#))
+            client.handle(try event(#"{"type":"undo_available"}"#))
+            XCTAssertNotNil(client.confirmation)
+            XCTAssertTrue(client.undoAvailable)
+            client.handle(try event("{\"type\":\"safety_blocked\",\"reason\":\"\(reason)\"}"))
+
+            XCTAssertNil(client.confirmation)
+            XCTAssertFalse(client.undoAvailable)
+            XCTAssertEqual(client.status, .paused)
+        }
+    }
+
+    @MainActor
     func testEngineClientStopsAfterOwnLockWithoutOfferingUndo() throws {
         let client = EngineClient()
         let decoder = JSONDecoder()

@@ -960,6 +960,8 @@ class HeadlessEngine:
     ) -> None:
         self._current_reply = progress.message
         emit_event("assistant_reply", text=progress.message)
+        if progress.safety_block_reason is not None:
+            self._pause_for_safety(progress.safety_block_reason)
         session = progress.session
         if session is not None and session.pending_kind == "confirm":
             # 先安装新的会话与停播信号，再让 HUD 展示可点击的卡片。

@@ -1124,3 +1124,25 @@ def test_lock_or_unknown_blocks_setting_writes_and_drops_queued_commands(monkeyp
     assert engine._pending_text is None
     assert engine.commands.empty()
     assert engine._safety_pause_reason == ("screen_locked" if locked else "screen_lock_unknown")
+
+
+def test_plan_safety_block_propagates_to_app_and_discards_queued_request(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda event, **kw: events.append((event, kw)))
+    monkeypatch.setattr(app_engine.main, "speak_text", lambda _: pytest.fail("unsafe reply must not be spoken"))
+    monkeypatch.setattr(
+        app_engine.main, "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(None, False),
+    )
+    step = TaskStep(1, "sys.volume", {"value": 40}, "调整音量", "R1")
+    executor = app_engine.main.runtime_guarded_executor(
+        lambda *_: pytest.fail("unsafe step must not be called")
+    )
+    progress = start_plan_session(TaskPlan((step,)), executor)
+    engine.commands.put(app_engine.EngineCommand("submit_text", None, {"text": "旧指令"}))
+    engine._present_orchestration(progress, engine._session_state, label="锁屏门禁回归")
+
+    assert any(event == "safety_blocked" and kw["reason"] == "screen_lock_unknown" for event, kw in events)
+    assert engine.commands.empty()
+    assert engine._session_state.pending_orchestration is None

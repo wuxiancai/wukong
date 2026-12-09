@@ -323,6 +323,13 @@ final class EngineClient: ObservableObject {
         activeConfirmationIndex = nil
     }
 
+    private func clearPendingControls() {
+        clearConfirmationTimeout()
+        confirmation = nil
+        undoHideTask?.cancel()
+        undoAvailable = false
+    }
+
     func cancelExecution() {
         guard let current = confirmation else { return }
         send(type: "cancel_confirmation", index: current.index, token: current.token)
@@ -543,6 +550,10 @@ final class EngineClient: ObservableObject {
             }
             errorMessage = event.message ?? "播报已打断，待确认任务已取消"
         case "safety_blocked", "safety_paused":
+            if let reason = event.reason,
+               ["screen_locked", "screen_lock_unknown", "state_check_failed"].contains(reason) {
+                clearPendingControls()
+            }
             status = .paused
             microphoneActive = false
             audioLevel = 0
@@ -610,10 +621,7 @@ final class EngineClient: ObservableObject {
         case "engine_stopped":
             engineReady = false
             if event.reason == "lock_requested" {
-                clearConfirmationTimeout()
-                confirmation = nil
-                undoHideTask?.cancel()
-                undoAvailable = false
+                clearPendingControls()
                 microphoneActive = false
                 isTranscribing = false
                 audioLevel = 0
