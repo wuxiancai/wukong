@@ -156,6 +156,23 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t157"></a>
+
+### T157 输入法、夜览与键盘背光现场验收 · 修改时间 2026-12-09 20:41:25（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-SYS-09。
+- 直接前置：T156。
+- 范围：由产品负责人提供并现场验证输入法、夜览开启/关闭和键盘背光 Shortcut，核对临时输入、系统菜单栏状态和目标设备视觉变化。
+- 明确不做：不自动创建或修改 Shortcut，不调用私有 API，不把适配器自动回归冒充真实现场状态。
+- 产品裁决：沿用显式 Shortcut 适配器；真实设备与视觉状态由产品负责人验收。
+- 写入路径：`docs/acceptance-prompts/T157-system-shortcuts.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：逐项运行真实 Shortcut，确认输入法切换、夜览状态和键盘背光变化；失败项回写本任务。
+- 夜览现场子项：T229 后，负责人按终端版语音步骤复测「打开屏幕护眼／关闭屏幕护眼」，反馈正常。此处记录真人现场反馈；不把菜单栏常驻配置记为已验。
+- 输入法现场子项：负责人确认菜单栏 App 按语音切换正常。2026-12-09 20:39–20:40（Asia/Shanghai）本机历史有两次切到英文、两次切到中文，均明确来自系统原生路径，和四条本地动作记录对应；未记录文稿内容。不把拼音、五笔、无目标循环或常驻配置记作真人实测。
+- 剩余：键盘背光未找到相应内置快捷指令动作，等待可用适配器及现场验证。
+- Tag：整项现场通过后创建 `task-t157-extended-system-field-acceptance`；未完成前不创建。
+
 <a id="t230"></a>
 
 ### T230 接入可选的公开原生输入法 · 修改时间 2026-12-09 20:37:21（Asia/Shanghai）
@@ -169,22 +186,6 @@ T153 专注模式 Shortcut 适配器
 - 如何验证：`.venv/bin/python -m pytest -q tests/test_system_shortcuts.py tests/test_permissions.py` 应无失败；真人按 [输入法现场步骤](acceptance-prompts/T157-system-shortcuts.md)。
 - Tag：`task-t230-native-input-source`。
 - 完成时间：2026-12-09 20:37:21（Asia/Shanghai）。
-
-<a id="t157"></a>
-
-### T157 输入法、夜览与键盘背光现场验收 · 修改时间 2026-12-09 20:29:22（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-SYS-09。
-- 直接前置：T156。
-- 范围：由产品负责人提供并现场验证输入法、夜览开启/关闭和键盘背光 Shortcut，核对临时输入、系统菜单栏状态和目标设备视觉变化。
-- 明确不做：不自动创建或修改 Shortcut，不调用私有 API，不把适配器自动回归冒充真实现场状态。
-- 产品裁决：沿用显式 Shortcut 适配器；真实设备与视觉状态由产品负责人验收。
-- 写入路径：`docs/acceptance-prompts/T157-system-shortcuts.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：逐项运行真实 Shortcut，确认输入法切换、夜览状态和键盘背光变化；失败项回写本任务。
-- 夜览现场子项：T229 后，负责人按终端版语音步骤复测「打开屏幕护眼／关闭屏幕护眼」，反馈正常。此处记录真人现场反馈；不把菜单栏常驻配置记为已验。
-- 剩余：输入法切换、键盘背光。当前系统快捷指令库搜索未找到相应内置动作，等待可用适配器及现场验证。
-- Tag：整项现场通过后创建 `task-t157-extended-system-field-acceptance`；未完成前不创建。
 
 <a id="t229"></a>
 
