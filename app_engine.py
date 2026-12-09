@@ -230,6 +230,7 @@ class HeadlessEngine:
         self.running = True
         self._dispatch_lock = threading.RLock()
         self._lock_requested = False
+        self._system_suspended = False
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
         self._paused_until = 0.0
@@ -290,6 +291,7 @@ class HeadlessEngine:
         return 0
 
     def _install_adapters(self) -> None:
+        main.runtime_safety_state = self._probe_runtime_safety
         main.record_audio = self._record_audio
         main.transcribe_audio = self._transcribe_audio
         main.respond = self._respond
@@ -336,6 +338,12 @@ class HeadlessEngine:
 
     def _dispatch_active(self, command: EngineCommand) -> bool:
         command_type = command.command_type
+        if command_type == "system_suspend":
+            self._system_suspended = True
+            self._pause_for_safety("system_session_suspended")
+            return True
+        if self._system_suspended and command_type not in {"resume_microphone", "shutdown"}:
+            return True
         if command_type in {"set_volume", "clear_privacy_usage"}:
             safety = self._read_runtime_safety()
             if safety is None or not safety.safe:
@@ -532,7 +540,10 @@ class HeadlessEngine:
             return True
 
         if command_type == "resume_microphone":
-            safety = self._read_runtime_safety()
+            safety = (
+                self._read_runtime_safety(for_resume=True)
+                if self._system_suspended else self._read_runtime_safety()
+            )
             if safety is None or not safety.safe:
                 reason = (
                     safety.pause_reason
@@ -541,10 +552,12 @@ class HeadlessEngine:
                 )
                 self._pause_for_safety(reason)
                 return True
+            self._system_suspended = False
             self._paused_until = 0.0
             self._safety_pause_reason = None
             self._safety_resume.set()
             emit_event("microphone_paused", until=0.0)
+            emit_event("safety_resumed")
             emit_event("state", value="idle")
             return True
 
@@ -663,11 +676,18 @@ class HeadlessEngine:
             return
         emit_event("permission_status", ok=True, permissions=status)
 
+    def _probe_runtime_safety(self) -> permissions.RuntimeSafetyState:
+        if self._system_suspended:
+            return permissions.RuntimeSafetyState(None, False)
+        return permissions.runtime_safety_state()
+
     def _read_runtime_safety(
-        self,
+        self, *, for_resume: bool = False,
     ) -> permissions.RuntimeSafetyState | None:
         try:
-            return permissions.runtime_safety_state()
+            if for_resume:
+                return permissions.runtime_safety_state()
+            return self._probe_runtime_safety()
         except Exception as exc:
             emit_event(
                 "error",
@@ -677,7 +697,11 @@ class HeadlessEngine:
             return None
 
     def _pause_for_safety(self, reason: str) -> None:
-        if reason == "screen_locked":
+        if self._system_suspended:
+            reason = "system_session_suspended"
+        if reason == "system_session_suspended":
+            message = "系统睡眠或会话切出，已暂停。返回后请主动恢复。"
+        elif reason == "screen_locked":
             message = "屏幕已锁定，已拒绝新的语音指令"
         elif reason == "secure_input":
             message = "检测到安全输入，已暂停麦克风与听写"
@@ -685,7 +709,7 @@ class HeadlessEngine:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
         with self._dispatch_lock:
             changed = self._safety_pause_reason != reason
-            if reason in {"screen_locked", "screen_lock_unknown", "state_check_failed"}:
+            if reason in {"screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended"}:
                 self._discard_pending_commands()
             if changed:
                 self._safety_resume.clear()
@@ -1038,8 +1062,11 @@ class HeadlessEngine:
     def _speak_text(self, text: str, **kwargs: Any) -> None:
         if self._quiet_gui_cancel:
             return
-        stop = self._confirmation_speech_stop or threading.Event()
-        self._playback_stop = stop
+        with self._dispatch_lock:
+            if self._system_suspended:
+                return
+            stop = self._confirmation_speech_stop or threading.Event()
+            self._playback_stop = stop
         kwargs["stop_requested"] = stop.is_set
         emit_event("state", value="speaking")
         interrupted = False

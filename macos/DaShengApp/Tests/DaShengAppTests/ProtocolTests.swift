@@ -765,8 +765,19 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlyPublicSuspendNotificationsAreObserved() {
+        XCTAssertEqual(Set(EngineClient.systemPauseNotifications), [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.sessionDidResignActiveNotification,
+        ])
+        XCTAssertFalse(EngineClient.systemPauseNotifications.contains(NSWorkspace.didWakeNotification))
+        XCTAssertFalse(EngineClient.systemPauseNotifications.contains(NSWorkspace.sessionDidBecomeActiveNotification))
+    }
+
+    @MainActor
     func testExternalLockOrUnknownClearsConfirmationAndUndo() throws {
-        for reason in ["screen_locked", "screen_lock_unknown", "state_check_failed"] {
+        for reason in ["screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended"] {
             let client = EngineClient()
             let decoder = JSONDecoder()
             func event(_ json: String) throws -> EngineEvent {

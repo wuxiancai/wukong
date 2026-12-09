@@ -1146,3 +1146,42 @@ def test_plan_safety_block_propagates_to_app_and_discards_queued_request(monkeyp
     assert any(event == "safety_blocked" and kw["reason"] == "screen_lock_unknown" for event, kw in events)
     assert engine.commands.empty()
     assert engine._session_state.pending_orchestration is None
+
+
+def test_system_suspend_is_one_way_until_explicit_safe_resume(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda event, **kw: events.append((event, kw)))
+    safe = app_engine.permissions.RuntimeSafetyState(False, False)
+    unsafe = app_engine.permissions.RuntimeSafetyState(None, False)
+    state = [safe]
+    monkeypatch.setattr(app_engine.permissions, "runtime_safety_state", lambda: state[0])
+    writes = []
+    monkeypatch.setattr(app_engine.fastpath, "read_output_audio_state", lambda: (30, False))
+    monkeypatch.setattr(
+        app_engine.fastpath, "restore_output_audio_state",
+        lambda volume, _: writes.append(volume),
+    )
+    engine._pending_text = "旧请求"
+    engine.commands.put(app_engine.EngineCommand("submit_text", None, {"text": "旧请求"}))
+
+    engine._dispatch(app_engine.EngineCommand("system_suspend", None, {}))
+    assert engine._pending_text is None
+    assert engine.commands.empty()
+    assert engine._read_runtime_safety().safe is False
+    engine._dispatch(app_engine.EngineCommand("set_volume", None, {"volume": 68}))
+    engine._dispatch(app_engine.EngineCommand("submit_text", None, {"text": "不能重新排队"}))
+    assert not writes and engine.commands.empty()
+
+    # 唤醒或一次可读状态不能自动解除暂停；正常状态的显式恢复才允许。
+    state[0] = unsafe
+    engine._dispatch(app_engine.EngineCommand("resume_microphone", None, {}))
+    assert engine._read_runtime_safety().safe is False
+    state[0] = safe
+    assert engine._read_runtime_safety().safe is False
+    engine._dispatch(app_engine.EngineCommand("resume_microphone", None, {}))
+    assert engine._read_runtime_safety().safe is True
+    engine._dispatch(app_engine.EngineCommand("set_volume", None, {"volume": 69}))
+    assert writes == [69]
+    assert any(event == "safety_blocked" and kw["reason"] == "system_session_suspended"
+               for event, kw in events)

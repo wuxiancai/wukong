@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -45,6 +46,12 @@ final class EngineClient: ObservableObject {
     private var outputBuffer = Data()
     private var errorBuffer = Data()
     private var shouldStop = false
+    private var systemPauseObservers: [NSObjectProtocol] = []
+    static let systemPauseNotifications: [Notification.Name] = [
+        NSWorkspace.willSleepNotification,
+        NSWorkspace.screensDidSleepNotification,
+        NSWorkspace.sessionDidResignActiveNotification,
+    ]
     private var confirmationTimeoutTask: Task<Void, Never>?
     private var activeConfirmationToken: String?
     private var activeConfirmationIndex: Int?
@@ -139,10 +146,30 @@ final class EngineClient: ObservableObject {
         shouldStop = false
         status = .thinking
         errorMessage = nil
+        installSystemPauseObservers(for: process)
+    }
+
+    private func installSystemPauseObservers(for monitoredProcess: Process) {
+        let center = NSWorkspace.shared.notificationCenter
+        systemPauseObservers = Self.systemPauseNotifications.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self, weak monitoredProcess] _ in
+                Task { @MainActor in
+                    guard let self, let monitoredProcess, self.process === monitoredProcess else { return }
+                    self.send(type: "system_suspend")
+                }
+            }
+        }
+    }
+
+    private func removeSystemPauseObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        systemPauseObservers.forEach { center.removeObserver($0) }
+        systemPauseObservers.removeAll()
     }
 
     func stop() {
         shouldStop = true
+        removeSystemPauseObservers()
         send(type: "shutdown")
         outputPipe?.fileHandleForReading.readabilityHandler = nil
         errorPipe?.fileHandleForReading.readabilityHandler = nil
@@ -224,7 +251,6 @@ final class EngineClient: ObservableObject {
 
     func resumeMicrophone() {
         send(type: "resume_microphone")
-        errorMessage = nil
     }
 
     func requestPermissionStatus() {
@@ -551,7 +577,7 @@ final class EngineClient: ObservableObject {
             errorMessage = event.message ?? "播报已打断，待确认任务已取消"
         case "safety_blocked", "safety_paused":
             if let reason = event.reason,
-               ["screen_locked", "screen_lock_unknown", "state_check_failed"].contains(reason) {
+               ["screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended"].contains(reason) {
                 clearPendingControls()
             }
             status = .paused
@@ -697,6 +723,7 @@ final class EngineClient: ObservableObject {
         guard process === terminated else {
             return
         }
+        removeSystemPauseObservers()
         process = nil
         engineReady = false
         microphoneActive = false

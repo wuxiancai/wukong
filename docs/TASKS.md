@@ -169,7 +169,7 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t92"></a>
 
-### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 23:04:29（Asia/Shanghai）
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 23:10:15（Asia/Shanghai）
 
 - 状态：BLOCKED
 - PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
@@ -193,6 +193,7 @@ T153 专注模式 Shortcut 适配器
 - 本人真实快捷键锁屏取样：22:53:59 → 22:54:11 → 22:54:15，私有提示 unknown → locked → unknown；主屏 awake、控制台 yes、公开锁态 unknown 始终不变。确认私有字段在这次锁定中可给出线索，但解锁不产生明确 unlocked，不作为放行或自动恢复；没有可计算的实际检测延迟。未接入生产，不复测同一轮，不计 T92 通过。
 - 原生边界收严：未公开键仅在 true 时作为锁定拒执线索；false、会话不可读或缺字段都输出 null，后续接口保留 false 给将来的可信未锁来源。本机正常桌面旧 helper 输出 false，隔离编译的新 helper 输出 null；回归先红后绿。定向 111 项通过；全量 Python 670 项（1067 子用例）、Swift 46 项通过，使用隔离编译的严格 helper 运行该原生回归。未替换现有 App、共用 helper 或自用 ZIP；严口径下本机正常桌面也将暂停，不能视为终版可用或 T92 整体验收。
 - 执行中复核：CLI 与 App 多步计划在每一步及重试前重新读安全状态；即使录音结束时是安全的，一旦已锁、未知、安全输入或探针错误，后续步骤不发送、不重试、不播报失败反馈。App 清队列、旧确认/撤销入口。回归以第一步执行后状态转为锁定或未知复现旧流程误跑第二步，修复后通过。未声称能撤销已派发效果或原子覆盖探针与系统动作之间的间隙；也未新增生产锁态来源。
+- 公开暂停事件：App 监听 NSWorkspace 的系统即将睡眠、显示器休眠、用户会话切出三种已文档化信号，通知引擎丢弃排队命令、旧确认/撤销并停止播报；不订阅唤醒作放行。App 恢复需要新显式命令及可信安全状态，unknown 不允许恢复。该通道仅适用于菜单栏 App；不是所有来源的锁屏通知，不能将显示器休眠当锁屏或唤醒当解锁。Python/Swift 回归先红后绿；未操作真实休眠/切换会话、未覆盖已发到系统的动作或云请求中途撤回。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 
