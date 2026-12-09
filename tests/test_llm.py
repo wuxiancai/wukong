@@ -289,6 +289,35 @@ class LLMTest(unittest.TestCase):
 
         urlopen.assert_not_called()
 
+    def test_cloud_consent_denial_does_not_trip_provider_circuit(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen", base_url="https://example.invalid/v1",
+            model="fixture", api_key="fixture",
+        )
+        calls = {
+            "conversation": lambda: main.chat_completion("测试问答", config),
+            "screen_context": lambda: main.chat_from_system_prompt(
+                "测试系统提示", "测试屏幕内容", config, usage_category="screen_context",
+            ),
+        }
+        for label, chat in calls.items():
+            with self.subTest(label=label):
+                with (
+                    patch.object(main, "_llm_circuit_open_until", 0.0),
+                    patch.object(main, "_cloud_consent_override", False),
+                    patch("main.time.monotonic", return_value=100.0),
+                    patch("main.urlopen", return_value=FakeResponse(
+                        {"choices": [{"message": {"content": "已恢复"}}]},
+                    )) as network,
+                ):
+                    with self.assertRaises(main.CloudConsentRequired):
+                        chat()
+                    network.assert_not_called()
+
+                    main.set_cloud_consent(True)
+                    self.assertEqual(chat(), "已恢复")
+                    network.assert_called_once()
+
     def test_failed_chat_opens_circuit_before_second_request(self) -> None:
         config = main.LLMConfig(
             provider="qwen",

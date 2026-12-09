@@ -819,6 +819,9 @@ def chat_completion(
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
+    except CloudConsentRequired:
+        # 请求在本机被拦截，不能把用户的同意设置算成服务故障。
+        raise
     except RuntimeError:
         _mark_llm_request_failed()
         raise
@@ -863,6 +866,9 @@ def chat_from_system_prompt(
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
+    except CloudConsentRequired:
+        # 请求在本机被拦截，不能把用户的同意设置算成服务故障。
+        raise
     except RuntimeError:
         _mark_llm_request_failed()
         raise
