@@ -10,7 +10,8 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-from typing import Protocol, Sequence
+from threading import Lock
+from typing import Callable, Protocol, Sequence
 
 from operation_timeout import effective_command_timeout
 from text_editing import (
@@ -91,6 +92,50 @@ class RuntimeSafetyState:
         if self.screen_locked is None:
             return "screen_lock_unknown"
         return None
+
+
+class SystemStateManager:
+    """归拢宿主暂停、主动锁屏与原生探针；暂停不等于已观测到锁屏。"""
+
+    def __init__(self, probe: Callable[[], RuntimeSafetyState]) -> None:
+        self._probe = probe
+        self._guard = Lock()
+        self._stop_reason: str | None = None
+        self._generation = 0
+
+    @property
+    def stop_reason(self) -> str | None:
+        with self._guard:
+            return self._stop_reason
+
+    def suspend(self) -> None:
+        self._stop("system_session_suspended")
+
+    def request_lock(self) -> None:
+        self._stop("lock_requested")
+
+    def _stop(self, reason: str) -> None:
+        with self._guard:
+            if self._stop_reason != "lock_requested":
+                self._stop_reason = reason
+                self._generation += 1
+
+    def read(self, *, resume: bool = False) -> RuntimeSafetyState:
+        with self._guard:
+            reason = self._stop_reason
+            if reason == "lock_requested" or (reason is not None and not resume):
+                return RuntimeSafetyState(None, False)
+            generation = self._generation
+
+        # 不持锁等 helper；期间若有暂停事件，旧读数一律失效。
+        state = self._probe()
+        with self._guard:
+            if generation != self._generation:
+                return RuntimeSafetyState(None, False)
+            if resume and reason is not None and state.safe:
+                self._stop_reason = None
+                self._generation += 1
+            return state
 
 
 @dataclass(frozen=True)

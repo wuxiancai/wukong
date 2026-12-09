@@ -229,8 +229,9 @@ class HeadlessEngine:
         self.speech_enabled = speech_enabled
         self.running = True
         self._dispatch_lock = threading.RLock()
-        self._lock_requested = False
-        self._system_suspended = False
+        self._system_state = permissions.SystemStateManager(
+            lambda: permissions.runtime_safety_state(),
+        )
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
         self._paused_until = 0.0
@@ -332,17 +333,17 @@ class HeadlessEngine:
 
     def _dispatch(self, command: EngineCommand) -> bool:
         with self._dispatch_lock:
-            if self._lock_requested and command.command_type != "shutdown":
+            if self._system_state.stop_reason == "lock_requested" and command.command_type != "shutdown":
                 return True
             return self._dispatch_active(command)
 
     def _dispatch_active(self, command: EngineCommand) -> bool:
         command_type = command.command_type
         if command_type == "system_suspend":
-            self._system_suspended = True
+            self._system_state.suspend()
             self._pause_for_safety("system_session_suspended")
             return True
-        if self._system_suspended and command_type not in {"resume_microphone", "shutdown"}:
+        if self._system_state.stop_reason is not None and command_type not in {"resume_microphone", "shutdown"}:
             return True
         if command_type in {"set_volume", "clear_privacy_usage"}:
             safety = self._read_runtime_safety()
@@ -542,7 +543,7 @@ class HeadlessEngine:
         if command_type == "resume_microphone":
             safety = (
                 self._read_runtime_safety(for_resume=True)
-                if self._system_suspended else self._read_runtime_safety()
+                if self._system_state.stop_reason is not None else self._read_runtime_safety()
             )
             if safety is None or not safety.safe:
                 reason = (
@@ -552,7 +553,6 @@ class HeadlessEngine:
                 )
                 self._pause_for_safety(reason)
                 return True
-            self._system_suspended = False
             self._paused_until = 0.0
             self._safety_pause_reason = None
             self._safety_resume.set()
@@ -677,16 +677,14 @@ class HeadlessEngine:
         emit_event("permission_status", ok=True, permissions=status)
 
     def _probe_runtime_safety(self) -> permissions.RuntimeSafetyState:
-        if self._system_suspended:
-            return permissions.RuntimeSafetyState(None, False)
-        return permissions.runtime_safety_state()
+        return self._system_state.read()
 
     def _read_runtime_safety(
         self, *, for_resume: bool = False,
     ) -> permissions.RuntimeSafetyState | None:
         try:
             if for_resume:
-                return permissions.runtime_safety_state()
+                return self._system_state.read(resume=True)
             return self._probe_runtime_safety()
         except Exception as exc:
             emit_event(
@@ -697,7 +695,7 @@ class HeadlessEngine:
             return None
 
     def _pause_for_safety(self, reason: str) -> None:
-        if self._system_suspended:
+        if self._system_state.stop_reason == "system_session_suspended":
             reason = "system_session_suspended"
         if reason == "system_session_suspended":
             message = "系统睡眠或会话切出，已暂停。返回后请主动恢复。"
@@ -719,7 +717,7 @@ class HeadlessEngine:
 
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
-            while self.running and not self._lock_requested:
+            while self.running and self._system_state.stop_reason != "lock_requested":
                 if self._safety_pause_reason is None:
                     emit_event("state", value="idle")
                 try:
@@ -744,7 +742,7 @@ class HeadlessEngine:
                     keep_running = True
                 if not keep_running:
                     break
-        if self._lock_requested:
+        if self._system_state.stop_reason == "lock_requested":
             emit_event("engine_stopped", reason="lock_requested")
         else:
             emit_event("engine_stopped")
@@ -1063,7 +1061,7 @@ class HeadlessEngine:
         if self._quiet_gui_cancel:
             return
         with self._dispatch_lock:
-            if self._system_suspended:
+            if self._system_state.stop_reason is not None:
                 return
             stop = self._confirmation_speech_stop or threading.Event()
             self._playback_stop = stop
@@ -1123,7 +1121,7 @@ class HeadlessEngine:
             return
         # 先与设置/指令通道串行收口，再发出锁屏。失败也不能用系统状态猜测后自动恢复。
         with self._dispatch_lock:
-            self._lock_requested = True
+            self._system_state.request_lock()
             self._discard_pending_commands()
 
     def _discard_pending_commands(self) -> None:

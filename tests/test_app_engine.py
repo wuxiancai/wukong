@@ -1185,3 +1185,32 @@ def test_system_suspend_is_one_way_until_explicit_safe_resume(monkeypatch) -> No
     assert writes == [69]
     assert any(event == "safety_blocked" and kw["reason"] == "system_session_suspended"
                for event, kw in events)
+
+
+def test_suspension_invalidates_safety_sample_already_in_flight(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_args, **_kwargs: None)
+
+    def sample():
+        engine._dispatch(app_engine.EngineCommand("system_suspend", None, {}))
+        return app_engine.permissions.RuntimeSafetyState(False, False)
+
+    monkeypatch.setattr(app_engine.permissions, "runtime_safety_state", sample)
+    assert not engine._probe_runtime_safety().safe
+
+
+def test_own_lock_revokes_shared_safety_before_os_call(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        app_engine.permissions, "runtime_safety_state",
+        lambda: app_engine.permissions.RuntimeSafetyState(False, False),
+    )
+    monkeypatch.setattr(
+        app_engine, "_original_speak_text",
+        lambda *_args, **_kwargs: pytest.fail("锁屏请求后不能开始播报"),
+    )
+    engine._quiesce_before_lock(TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"))
+
+    assert not engine._probe_runtime_safety().safe
+    engine._speak_text("不应再播报")
