@@ -1943,7 +1943,7 @@ class PipelineTest(unittest.TestCase):
 
                 def activate(path):
                     self.runtime_safety.return_value = unsafe
-                    return {"pid": 321}
+                    return {"pid": 321, "active": True}
 
                 make_executor = partial(
                     CrossAppActionExecutor,

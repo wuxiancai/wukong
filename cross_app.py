@@ -180,6 +180,9 @@ class CrossAppActionExecutor:
                 data={"safety_block_reason": reason},
             )
 
+        if activated.get("active") is not True:
+            return StepOutcome.failure("未确认目标 App 已在前台；没有写入")
+
         uncertain = "无法确认写入结果，已停止重试；请检查目标 App"
         try:
             result = write_selected_text(content, pid=pid, insertion_only=True)

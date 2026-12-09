@@ -88,7 +88,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         with (
             patch(
                 "cross_app.activate_running_app",
-                return_value={"ok": True, "pid": 321},
+                return_value={"ok": True, "pid": 321, "active": True},
             ) as activate,
             patch("cross_app.write_selected_text", return_value={"verified": True}) as write,
         ):
@@ -98,6 +98,24 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         self.assertIn("未发送", outcome.message)
         activate.assert_called_once()
         write.assert_called_once_with("需要搬运的文本", pid=321, insertion_only=True)
+
+    def test_delivery_refuses_unconfirmed_frontmost_status(self) -> None:
+        executor = CrossAppActionExecutor(
+            lambda system, user: self.fail("本测试不调用 LLM"),
+            app_resolver=lambda app: AppResolution(Path("/Applications/Notes.app"), 1),
+        )
+        step = TaskStep(1, "cross_app.deliver", {"destination": "备忘录"}, "写入备忘录", "R2")
+        for activation in ({"pid": 321, "active": False}, {"pid": 321}, {"pid": 321, "active": 1}):
+            with self.subTest(activation=activation):
+                with (
+                    patch("cross_app.activate_running_app", return_value=activation),
+                    patch("cross_app.write_selected_text", return_value={"verified": True}) as write,
+                ):
+                    outcome = executor(step, {"source_text": "待写入文本"})
+                write.assert_not_called()
+                self.assertFalse(outcome.ok)
+                self.assertFalse(outcome.retryable)
+                self.assertIn("未确认目标 App 已在前台", outcome.message)
 
     def test_existing_identical_text_does_not_count_as_a_new_write(self) -> None:
         executor = CrossAppActionExecutor(
@@ -118,7 +136,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         with (
             patch(
                 "cross_app.activate_running_app",
-                return_value={"ok": True, "pid": 321},
+                return_value={"ok": True, "pid": 321, "active": True},
             ),
             patch("cross_app.write_selected_text", return_value={"verified": False}),
         ):
@@ -144,7 +162,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         for failure in ("mismatch", "missing_verification", "write_error"):
             with self.subTest(failure=failure):
                 with (
-                    patch("cross_app.activate_running_app", return_value={"pid": 321}),
+                    patch("cross_app.activate_running_app", return_value={"pid": 321, "active": True}),
                     patch(
                         "cross_app.write_selected_text",
                         return_value={} if failure == "missing_verification" else {"verified": False},
