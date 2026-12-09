@@ -77,4 +77,33 @@ final class EngineSafetyNoticeTests: XCTestCase {
         XCTAssertEqual(client.actions.first?.message, "已验证")
         XCTAssertEqual(client.actions.last?.message, "已取消，未执行")
     }
+
+    @MainActor
+    func testRepeatedFinalTranscriptStartsNewHUDPlan() throws {
+        let client = EngineClient()
+        let transcript = try event(#"{"type":"transcript","text":"静音，取消静音","final":true}"#)
+        let plan = try event(#"{"type":"plan","steps":[{"index":1,"description":"静音","risk":"R1"}]}"#)
+        client.handle(transcript)
+        client.handle(plan)
+        client.handle(try event(#"{"type":"action_finished","index":1,"status":"success","message":"第一轮完成"}"#))
+
+        client.handle(transcript)
+        client.handle(plan)
+        XCTAssertEqual(client.actions.first?.status, "pending")
+        XCTAssertNil(client.actions.first?.message)
+    }
+
+    @MainActor
+    func testPartialOrConfirmationTranscriptPreservesCurrentPlan() throws {
+        let client = EngineClient()
+        let plan = try event(#"{"type":"plan","steps":[{"index":1,"description":"旧步骤","risk":"R1"}]}"#)
+        client.handle(try event(#"{"type":"transcript","text":"完整命令","final":true}"#))
+        client.handle(plan)
+        client.handle(try event(#"{"type":"action_finished","index":1,"status":"success"}"#))
+        client.handle(try event(#"{"type":"transcript","text":"确","final":false}"#))
+        XCTAssertEqual(client.actions.first?.status, "success")
+        client.handle(try event(#"{"type":"transcript","text":"确认执行","final":true}"#))
+        client.handle(plan)
+        XCTAssertEqual(client.actions.first?.status, "success")
+    }
 }

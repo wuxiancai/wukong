@@ -505,13 +505,16 @@ final class EngineClient: ObservableObject {
             )
         case "transcript":
             let nextTranscript = event.text ?? ""
-            if nextTranscript != currentTranscript,
-               !isContinuationTranscript(nextTranscript) {
-                actions = []
-                confirmation = nil
-            }
             transcript = nextTranscript
-            currentTranscript = transcript
+            if event.final != false {
+                // 文字相同也可能是新的命令；partial 或显式确认不开始新计划。
+                if !nextTranscript.isEmpty, !isContinuationTranscript(nextTranscript) {
+                    actions = []
+                    confirmation = nil
+                    clearConfirmationTimeout()
+                }
+                currentTranscript = nextTranscript
+            }
         case "assistant_reply":
             reply = event.text ?? ""
         case "intent":
