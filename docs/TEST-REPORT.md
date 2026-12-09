@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 12:40:25（Asia/Shanghai）
+最后更新：2026-12-09 13:15:20（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 12:40:25（Asia/Shanghai）。
-- 结果：Python 626 项测试通过，1033 个子用例通过；Swift Package 45 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 13:15:20（Asia/Shanghai）。
+- 结果：Python 628 项测试通过，1033 个子用例通过；Swift Package 45 项测试通过。
 - 原生权限 helper：`make build-permissions` 通过，包含 T221 默认浏览器激活命令；App 包内 helper 尚待批次收口重建。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从 T213 当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。App 主程序 SHA-256 `32bc8735297a1f9724c771b65aa93191b444ce1dabda7fa3db77a3bc50403acb`；helper SHA-256 `b9e31e21f784f5b6c792141072e196f31cc31edcf79e0d8ddf958becf7f7c914`。
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，大小 `464,136,596` 字节，SHA-256 `35e7226be175f2b11f2335a188f722a5cd62b7d0bd3e003408889bc07a64a643`；它未包含 T213 helper 修复，不能作为当前代码交付证据，待批次收口重建。
@@ -35,7 +35,7 @@ make test
 预期：
 
 ```text
-626 passed, 1033 subtests passed
+628 passed, 1033 subtests passed
 ```
 
 Swift 完整回归应同时显示 `45 tests`、`0 failures`。

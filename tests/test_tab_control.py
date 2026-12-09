@@ -167,6 +167,75 @@ class TabControlTest(unittest.TestCase):
         tab_reader.assert_not_called()
         tab_selector.assert_not_called()
 
+    def test_index_selection_retries_activation_once_when_browser_stays_background(self) -> None:
+        events: list[tuple[object, ...]] = []
+        foreground = iter(
+            (
+                {"app": "计算器", "pid": 99},
+                {"app": "Google Chrome", "pid": 7},
+            )
+        )
+        activation_results = iter(({"active": False}, {"active": True}))
+
+        def read_frontmost() -> dict[str, object]:
+            result = next(foreground)
+            events.append(("frontmost", result["app"]))
+            return result
+
+        def activate_default_browser() -> dict[str, object]:
+            events.append(("activate",))
+            return next(activation_results)
+
+        def read_tabs(*, pid: int) -> tuple[dict[str, object], ...]:
+            events.append(("read", pid))
+            return ({"index": 3, "title": "Example Domain", "selected": False},)
+
+        def select_tab(index: int, *, pid: int) -> None:
+            events.append(("select", index, pid))
+
+        outcome = handle_tab_command(
+            match("tab.navigate", index=3),
+            frontmost=read_frontmost,
+            default_browser_activator=activate_default_browser,
+            tab_reader=read_tabs,
+            tab_selector=select_tab,
+        )
+
+        self.assertEqual(
+            outcome,
+            TabOutcome(True, "已切换到第 3 个标签页：Example Domain"),
+        )
+        self.assertEqual(
+            events,
+            [
+                ("frontmost", "计算器"),
+                ("activate",),
+                ("activate",),
+                ("frontmost", "Google Chrome"),
+                ("read", 7),
+                ("select", 3, 7),
+            ],
+        )
+
+    def test_index_selection_stops_after_two_unsuccessful_activation_attempts(self) -> None:
+        activator = Mock(return_value={"active": False})
+        tab_reader = Mock()
+        tab_selector = Mock()
+
+        outcome = handle_tab_command(
+            match("tab.navigate", index=3),
+            frontmost=lambda: {"app": "计算器", "pid": 99},
+            default_browser_activator=activator,
+            tab_reader=tab_reader,
+            tab_selector=tab_selector,
+        )
+
+        self.assertFalse(outcome.success)
+        self.assertIn("未切换到前台", outcome.message)
+        self.assertEqual(activator.call_count, 2)
+        tab_reader.assert_not_called()
+        tab_selector.assert_not_called()
+
     def test_index_selection_requires_default_browser_to_be_frontmost(self) -> None:
         foreground = iter(
             (

@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T222 标签激活未立即前台时重试一次
 T221 标签序号/标题切换前激活默认浏览器
 T220 Safari 实际标签栏 AX 选择修复
 T219 标签页安全子集兼容 macOS 本地化 App 名
@@ -147,6 +148,21 @@ T153 专注模式 Shortcut 适配器
 <a id="t216"></a>
 
 <a id="t217"></a>
+
+<a id="t222"></a>
+
+### T222 默认浏览器激活未立即前台时重试一次 · 修改时间 2026-12-09 13:15:20（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04。
+- 直接前置：T221。
+- 范围：系统默认浏览器已运行且首个激活事件返回 `active=false` 时，仅重试一次激活；随后仍须重新确认默认浏览器处于前台，才能读取或选择标签。第二次未激活则停止，不读取、不选择标签。
+- 发现依据：T165 真人语音正确命中标签页安全子集，但默认 Chrome 的一次激活返回未前台，实际第4标签保持选中；证据：[T165 现场记录](../evidence/T165/20261209-125047/record.json)。
+- 验证入口：`.venv/bin/python -m pytest tests/test_tab_control.py -k "default_browser or index_selection" -q`、`make test`、`python3 /Users/wuxiancai/.agents/skills/uss/scripts/check-state.py docs`、`git diff --check`。
+- 状态边界：不更换 AppleEvents/AppKit 激活方案，不启动未运行浏览器，不绕过 Automation 权限，不以标签切换代替前台确认。
+- 验证结果：新增回归修复前复现失败；修复后定向 `5 passed, 10 deselected`。完整 `make test` 通过：Python 628 项、1033 个子用例，Swift 45 项；文档一致性和差异检查通过。T165 真人现场失败记录仍保留为 WAITING_USER，未据此宣称现场验收通过。
+- Tag：`task-t222-default-browser-activation-retry`。
+- 完成时间：2026-12-09 13:15:20（Asia/Shanghai）。
 
 <a id="t221"></a>
 
@@ -1135,8 +1151,8 @@ T153 专注模式 Shortcut 适配器
 - 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复。现场切换仍待重新验收。
-- 最新现场记录：结果=blocked、现场步骤未完成；开始时间=2026-12-09T11:44:10+08:00；证据：[record.json](../evidence/T165/20261209-114410/record.json)。
+- 现场缺陷与修复：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复；2026-12-09 计算器前台真人语音命令命中意图，但默认 Chrome 首次激活未到前台、第4标签保持选中，T222 已增加一次有界重试。仍需现场复验。
+- 最新现场记录：结果=fail；结束时间=2026-12-09T13:05:38+08:00；证据：[record.json](../evidence/T165/20261209-125047/record.json)。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t164"></a>

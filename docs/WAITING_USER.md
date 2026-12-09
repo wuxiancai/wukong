@@ -85,7 +85,7 @@ T164 已通过自动回归和 native helper 构建证明标准 AX 标签集合�
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T165 FR-APP-04 | 准备正在运行且至少有三个标签的系统默认 Safari/Chrome，把另一个 App 留在前台，验证语音先激活浏览器再选第 3 个标签，并继续验证唯一标题/歧义拒绝。T218/T219/T220/T221 已补真实口语、本地化名称、Safari 标签栏读取和浏览器前台激活；自动验证通过，真实链路仍待复验。最新现场记录：blocked，开始时间 2026-12-09T11:44:10+08:00，验收步骤未完成：[record.json](../evidence/T165/20261209-114410/record.json) | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `native/permission_helper.swift`、`permissions.py`、`tab_control.py` 和 `tests/test_tab_control.py` |
+| T165 FR-APP-04 | 准备正在运行且至少有三个标签的系统默认 Safari/Chrome，把另一个 App 留在前台，验证语音先激活浏览器再选第 3 个标签，并继续验证唯一标题/歧义拒绝。T218/T219/T220/T221 已补真实口语、本地化名称、Safari 标签栏读取和浏览器前台激活；T222 已针对首次激活未到前台增加一次有界重试并通过自动回归，仍需真人复验。最新现场记录：fail（2026-12-09T13:05:38+08:00）[record.json](../evidence/T165/20261209-125047/record.json) | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `native/permission_helper.swift`、`permissions.py`、`tab_control.py` 和 `tests/test_tab_control.py` |
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 

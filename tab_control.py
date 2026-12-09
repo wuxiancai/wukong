@@ -130,12 +130,16 @@ def handle_tab_command(
     if action == "select" and (
         not isinstance(app, str) or app not in SUPPORTED_BROWSER_TAB_APPS
     ):
-        try:
-            activation = default_browser_activator()
-        except PermissionUnavailable as exc:
-            return TabOutcome(False, exc.message)
-        except (OSError, RuntimeError):
-            return TabOutcome(False, "切换到默认浏览器失败")
+        activation: dict[str, object] = {"active": False}
+        for _ in range(2):
+            try:
+                activation = default_browser_activator()
+            except PermissionUnavailable as exc:
+                return TabOutcome(False, exc.message)
+            except (OSError, RuntimeError):
+                return TabOutcome(False, "切换到默认浏览器失败")
+            if activation.get("active") is True:
+                break
         if activation.get("active") is not True:
             return TabOutcome(False, "默认浏览器未切换到前台，未选择标签页")
         try:
