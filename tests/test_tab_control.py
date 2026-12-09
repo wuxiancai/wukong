@@ -164,6 +164,33 @@ class TabControlTest(unittest.TestCase):
                 self.assertFalse(outcome.success)
                 invoker.assert_not_called()
 
+    def test_localized_supported_app_names_are_accepted(self) -> None:
+        tabs = (
+            {"index": 1, "title": "Docs", "selected": False},
+            {"index": 2, "title": "Mail", "selected": True},
+        )
+        selected = Mock()
+        safari_outcome = handle_tab_command(
+            match("tab.navigate", index=1),
+            frontmost=lambda: {"app": "Safari浏览器", "pid": 7},
+            tab_reader=lambda *, pid: tabs,
+            tab_selector=selected,
+        )
+
+        self.assertEqual(safari_outcome, TabOutcome(True, "已切换到第 1 个标签页：Docs"))
+        selected.assert_called_once_with(1, pid=7)
+
+        invoked = Mock()
+        terminal_outcome = handle_tab_command(
+            match("tab.manage", action="new"),
+            frontmost=lambda: {"app": "终端", "pid": 9},
+            menu_reader=lambda *, pid: ("Shell/New Tab",),
+            invoker=invoked,
+        )
+
+        self.assertEqual(terminal_outcome, TabOutcome(True, "已新建标签页"))
+        invoked.assert_called_once_with("Shell/New Tab", pid=9)
+
     def test_missing_or_ambiguous_menu_item_never_invokes(self) -> None:
         for titles, message in (
             (("File/New Window",), "没有找到"),

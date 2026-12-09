@@ -18,7 +18,9 @@ from permissions import (
 )
 
 
-SUPPORTED_TAB_APPS = frozenset({"Safari", "Google Chrome", "Terminal"})
+SUPPORTED_TAB_APPS = frozenset(
+    {"Safari", "Safari浏览器", "Google Chrome", "Terminal", "终端"}
+)
 FrontmostReader = Callable[[], dict[str, object]]
 MenuReader = Callable[..., tuple[str, ...]]
 MenuInvoker = Callable[..., object]

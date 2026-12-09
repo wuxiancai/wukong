@@ -85,7 +85,7 @@ T164 已通过自动回归和 native helper 构建证明标准 `AXTabGroup` 枚�
 
 | 任务 | 需要你选择 | 弹窗/后续 |
 |---|---|---|
-| T165 FR-APP-04 | 准备多标签 App 并现场验证序号/标题切换，或接受当前仅自动回归 | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `native/permission_helper.swift`、`tab_control.py` 和 `tests/test_tab_control.py` |
+| T165 FR-APP-04 | 准备多标签 App 并现场验证序号/标题切换，或接受当前仅自动回归<br>T218/T219 已修复真实口语变体和本地化 App 名，待重新现场验收<br>最新现场记录：blocked（2026-12-09T11:32:04+08:00）[record.json](../evidence/T165/20261209-111929/record.json) | [T165-tab-index-title.md](acceptance-prompts/T165-tab-index-title.md)；实现见 `native/permission_helper.swift`、`tab_control.py` 和 `tests/test_tab_control.py` |
 
 ## T174 / FR-APP-04 关闭其他标签页 R2 现场验收
 

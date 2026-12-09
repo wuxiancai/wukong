@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T219 标签页安全子集兼容 macOS 本地化 App 名
 T218 标签页切换意图覆盖真实口语变体
 T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
@@ -144,6 +145,23 @@ T153 专注模式 Shortcut 适配器
 <a id="t216"></a>
 
 <a id="t217"></a>
+
+<a id="t219"></a>
+
+### T219 标签页安全子集兼容 macOS 本地化 App 名 · 修改时间 2026-12-09 11:32:59（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04。
+- 直接前置：T165（真实前台证据）。
+- 范围：macOS 前台 App 返回本地化名称 `Safari浏览器`、`终端` 时仍进入既有标签页安全子集；保留英文名称兼容，不改变菜单唯一匹配、标题唯一匹配、已选中判断和风险边界。
+- 明确不做：不按模糊 App 名匹配，不通过进程名猜测目标，不放宽不支持 App，不改变 T165 现场验收判定。
+- 产品裁决：现场发现本地化名称缺陷，按“先建真实失败回归再修”处理。
+- 写入路径：`tab_control.py`、`tests/test_tab_control.py`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 失败证据：真实前台探针返回 `{"app":"Safari浏览器","bundle_id":"com.apple.Safari"}`；修复前回归与现场均报“当前 App 暂不支持标签页操作”。
+- 验证入口：`./.venv/bin/python -m pytest tests/test_tab_control.py -k localized_supported_app_names -q`；相关标签回归；完整 `make test`。
+- 验证结果：真实失败回归修复后 `1 passed`；标签/菜单相关回归 `11 passed, 13 subtests passed`；完整 `make test` 通过 Python 617 项、1033 子用例，Swift 45 项。
+- Tag：`task-t219-localized-tab-app-names`。
+- 完成时间：2026-12-09 11:32:59（Asia/Shanghai）。
 
 <a id="t218"></a>
 
@@ -1083,8 +1101,8 @@ T153 专注模式 Shortcut 适配器
 - 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，两句均进入 LLM，标签未切换；已由 T218 建立回归和修复，待重新现场验收。
-- 最新现场记录：结果=blocked；结束时间=2026-12-09T11:18:35+08:00；证据：[record.json](../evidence/T165/20261209-110851/record.json)。
+- 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复。现场切换仍待重新验收。
+- 最新现场记录：结果=blocked；结束时间=2026-12-09T11:32:04+08:00；证据：[record.json](../evidence/T165/20261209-111929/record.json)。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t164"></a>
