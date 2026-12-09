@@ -75,17 +75,22 @@ class CrossAppActionExecutor:
         try:
             if "选中" in source or "这段" in source:
                 selected = self._selection_reader().strip()
+                if self._check_safety is not None and (reason := self._check_safety()) is not None:
+                    message = "会话安全状态变化，已丢弃跨 App 来源"
+                    if not selected:
+                        message += "；尚未读取窗口"
+                    return StepOutcome.failure(message, data={"safety_block_reason": reason})
                 if selected:
                     return StepOutcome.success(
                         f"已读取选中文本，共 {len(selected)} 个字符",
                         data={"source_text": selected, "source_label": "选中文本"},
                     )
-                if self._check_safety is not None and (reason := self._check_safety()) is not None:
-                    return StepOutcome.failure(
-                        "会话安全状态变化，尚未读取窗口",
-                        data={"safety_block_reason": reason},
-                    )
             screen = self._window_reader()
+            if self._check_safety is not None and (reason := self._check_safety()) is not None:
+                return StepOutcome.failure(
+                    "会话安全状态变化，已丢弃跨 App 来源",
+                    data={"safety_block_reason": reason},
+                )
         except PermissionUnavailable as exc:
             message = (
                 accessibility_message(exc)

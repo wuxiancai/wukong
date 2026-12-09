@@ -2037,6 +2037,41 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成", second_output.getvalue())
         chat.assert_not_called()
 
+    def test_cross_app_discards_source_when_reading_finishes_unsafe(self) -> None:
+        for source in ("selection", "window"):
+            with self.subTest(source=source):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+
+                def read_selection():
+                    if source == "selection":
+                        self.runtime_safety.return_value = RuntimeSafetyState(None, False)
+                        return "已选私密正文"
+                    return ""
+
+                def read_window():
+                    self.runtime_safety.return_value = RuntimeSafetyState(False, True)
+                    return ScreenText("私密窗口标题", "窗口私密正文")
+
+                make_executor = partial(
+                    CrossAppActionExecutor, selection_reader=read_selection, window_reader=read_window,
+                )
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="把选中的内容总结一下放到备忘录新建一条"),
+                    patch.object(main, "CrossAppActionExecutor", new=make_executor),
+                    patch.object(main, "chat_from_system_prompt") as cloud,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(main.SessionState())
+
+                cloud.assert_not_called()
+                speak.assert_not_called()
+                rendered = output.getvalue()
+                self.assertNotIn("已读取选中文本", rendered)
+                self.assertNotIn("私密", rendered)
+                self.assertIn("已丢弃跨 App 来源", rendered)
+
     def test_cross_app_does_not_fall_back_to_ocr_if_reading_selection_becomes_unsafe(self) -> None:
         for unsafe in (
             RuntimeSafetyState(True, False),
