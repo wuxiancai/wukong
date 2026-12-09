@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 21:41:04（Asia/Shanghai）
+最后更新：2026-12-09 21:46:14（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -38,9 +38,3 @@
 - F-24 草案/UX 参考现为 30 秒临时值；负责人于 2026-12-07 23:38:33 明确选择 B。该意见只作为当前交互决定，不是冻结版来源或六方签字。F-24 权威冻结来源与签字仍待补齐，不能将临时值复制到冻结列。
 - 每个实测参数需真实数据文件、样本数和 Asia/Shanghai 采集时间；不适用必须写理由。六个角色签字不得由产品负责人代签。
 - 红绿与依赖清单见 [RELEASE-GATE.md](RELEASE-GATE.md)；只读自检 `python3 scripts/check_frozen_prd.py` 当前应显示未通过，任何红项都不得改判定逻辑凑绿。
-
-## T160 / FR-APP-03 打开四个 App 后四宫格平铺
-
-| 任务 | 需要你操作 | 弹窗/后续 |
-|---|---|---|
-| T160 FR-APP-03 | 只剩独立的「打开四个 App 后四宫格平铺」语音编排。核对五步结果和实际窗位；无需重做点名四角。 | [五步真人验证](acceptance-prompts/T160-four-app-grid.md) |
