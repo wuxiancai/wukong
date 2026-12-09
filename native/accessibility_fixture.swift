@@ -1,31 +1,110 @@
 import AppKit
 import Foundation
 
+final class FixtureTabButtonView: NSView {
+    let titleText: String
+    private var selectedState: Bool
+    weak var container: FixtureTabListView?
+
+    init(title: String, selected: Bool, frame: NSRect) {
+        self.titleText = title
+        self.selectedState = selected
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .radioButton }
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        NSAccessibility.Subrole(rawValue: "AXTabButton")
+    }
+    override func accessibilityLabel() -> String? { titleText }
+    override func accessibilityTitle() -> String? { titleText }
+    override func accessibilityValue() -> Any? { selectedState ? 1 : 0 }
+    override func accessibilityPerformPress() -> Bool {
+        container?.select(self)
+        return true
+    }
+
+    func setSelected(_ value: Bool) {
+        selectedState = value
+    }
+}
+
+final class FixtureTabListView: NSView {
+    var buttons: [FixtureTabButtonView] = []
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        NSAccessibility.Role(rawValue: "AXOpaqueProviderList")
+    }
+    override func accessibilityChildren() -> [Any]? { buttons }
+
+    func select(_ button: FixtureTabButtonView) {
+        for candidate in buttons {
+            candidate.setSelected(candidate === button)
+        }
+    }
+}
+
+final class FixtureTabBarView: NSView {
+    let list = FixtureTabListView()
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        NSAccessibility.Role(rawValue: "AXOpaqueProviderGroup")
+    }
+    override func accessibilityChildren() -> [Any]? { [list] }
+    override func accessibilityLabel() -> String? { "标签页栏，3个标签页" }
+}
+
+final class FixtureDecoyGroupChildView: NSView {
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    override func accessibilityChildren() -> [Any]? { [] }
+}
+
+// 网页里常见的 AXTabGroup：只有普通 AXGroup 子项，没有真正的标签按钮。
+final class FixtureDecoyTabGroupView: NSView {
+    private let child = FixtureDecoyGroupChildView()
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .tabGroup }
+    override func accessibilityChildren() -> [Any]? { [child] }
+}
+
 final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
     private let pidFile: String
     private let eventFile: String
     private let holdSeconds: Double
     private let textEditMode: Bool
     private let auxiliaryWindowMode: Bool
+    private let tabMode: Bool
     private var window: NSWindow?
     private var auxiliaryWindow: NSWindow?
     private var firstTextView: NSTextView?
     private var secondTextView: NSTextView?
     private var secureTextField: NSSecureTextField?
     private var button: NSButton?
+    private var tabBar: FixtureTabBarView?
 
     init(
         pidFile: String,
         eventFile: String,
         holdSeconds: Double,
         textEditMode: Bool,
-        auxiliaryWindowMode: Bool
+        auxiliaryWindowMode: Bool,
+        tabMode: Bool
     ) {
         self.pidFile = pidFile
         self.eventFile = eventFile
         self.holdSeconds = holdSeconds
         self.textEditMode = textEditMode
         self.auxiliaryWindowMode = auxiliaryWindowMode
+        self.tabMode = tabMode
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -39,6 +118,8 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
 
         if textEditMode {
             installTextEditFixture(in: window)
+        } else if tabMode {
+            installTabFixture(in: window)
         } else {
             let textView = NSTextView(frame: window.contentView?.bounds ?? .zero)
             let fixtureText = """
@@ -170,6 +251,33 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
         self.button = button
     }
 
+    private func installTabFixture(in window: NSWindow) {
+        let content = NSView(frame: window.contentView?.bounds ?? .zero)
+        let decoy = FixtureDecoyTabGroupView(
+            frame: NSRect(x: 20, y: 170, width: 460, height: 30)
+        )
+        content.addSubview(decoy)
+
+        let bar = FixtureTabBarView(frame: NSRect(x: 20, y: 110, width: 460, height: 40))
+        let list = bar.list
+        list.frame = bar.bounds
+        bar.addSubview(list)
+        let titles = ["起始页", "百度一下，你就知道", "Example Domain"]
+        for (index, title) in titles.enumerated() {
+            let tab = FixtureTabButtonView(
+                title: title,
+                selected: index == 0,
+                frame: NSRect(x: CGFloat(index) * 150, y: 0, width: 150, height: 40)
+            )
+            tab.container = list
+            list.addSubview(tab)
+            list.buttons.append(tab)
+        }
+        content.addSubview(bar)
+        tabBar = bar
+        window.contentView = content
+    }
+
     @objc private func focusFirst(_ sender: Any?) {
         if let firstTextView {
             window?.makeFirstResponder(firstTextView)
@@ -216,13 +324,15 @@ else {
 let holdSeconds = Double(argumentValue("--hold-seconds", in: arguments) ?? "60") ?? 60
 let textEditMode = arguments.contains("--text-edit-mode")
 let auxiliaryWindowMode = arguments.contains("--auxiliary-window")
+let tabMode = arguments.contains("--tab-mode")
 let application = NSApplication.shared
 let delegate = FixtureAppDelegate(
     pidFile: pidFile,
     eventFile: eventFile,
     holdSeconds: holdSeconds,
     textEditMode: textEditMode,
-    auxiliaryWindowMode: auxiliaryWindowMode
+    auxiliaryWindowMode: auxiliaryWindowMode,
+    tabMode: tabMode
 )
 application.delegate = delegate
 application.setActivationPolicy(.regular)

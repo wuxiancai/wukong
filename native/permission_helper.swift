@@ -1597,23 +1597,118 @@ func tabTitle(_ element: AXUIElement) -> String {
         ?? ""
 }
 
-func tabElements(pid: pid_t) throws -> [AXUIElement] {
-    for window in windows(pid: pid) {
-        guard
-            let group = firstElement(window, role: "AXTabGroup")
-        else {
-            continue
+func tabSelected(_ element: AXUIElement) -> Bool {
+    // AppKit 的 AXRadioButton 标签项用 AXValue=0/1 表示选中，
+    // 部分实现则直接提供 AXSelected 布尔值，两者都要兼容。
+    if let selected = attributeBool(element, kAXSelectedAttribute as String) {
+        return selected
+    }
+    if let value = attribute(element, kAXValueAttribute as String) {
+        if CFGetTypeID(value) == CFBooleanGetTypeID() {
+            return (value as? NSNumber)?.boolValue ?? false
         }
-        let tabs = attributeElements(group, "AXTabs")
-        if !tabs.isEmpty {
-            return tabs
-        }
-        let children = attributeElements(group, kAXChildrenAttribute as String)
-        if !children.isEmpty {
-            return children
+        if CFGetTypeID(value) == CFNumberGetTypeID() {
+            return (value as? NSNumber)?.intValue != 0
         }
     }
-    throw JSONError(code: "TAB_GROUP_NOT_FOUND", message: "当前 App 没有标准标签页组")
+    return false
+}
+
+func collectTabGroups(
+    _ element: AXUIElement,
+    depth: Int = 0,
+    into groups: inout [AXUIElement]
+) {
+    guard depth <= 20 else {
+        return
+    }
+    let role = attributeString(element, kAXRoleAttribute as String) ?? ""
+    // Safari 与部分 AppKit 壳使用 AXOpaqueProviderGroup 承载标签栏，
+    // 网页内容里也可能出现标准的 AXTabGroup，必须靠子元素判定真假。
+    if role == "AXTabGroup" || role == "AXOpaqueProviderGroup" {
+        groups.append(element)
+    }
+    for child in attributeElements(element, kAXChildrenAttribute as String) {
+        collectTabGroups(child, depth: depth + 1, into: &groups)
+    }
+}
+
+func collectTabButtons(
+    _ element: AXUIElement,
+    depth: Int = 0,
+    into tabs: inout [AXUIElement]
+) {
+    guard depth <= 3 else {
+        return
+    }
+    for child in attributeElements(element, kAXChildrenAttribute as String) {
+        if attributeString(child, kAXSubroleAttribute as String) == "AXTabButton" {
+            tabs.append(child)
+        } else {
+            collectTabButtons(child, depth: depth + 1, into: &tabs)
+        }
+    }
+}
+
+func tabElements(in group: AXUIElement) -> [AXUIElement] {
+    let declared = attributeElements(group, "AXTabs")
+    if !declared.isEmpty {
+        return declared
+    }
+    var tabs: [AXUIElement] = []
+    collectTabButtons(group, into: &tabs)
+    return tabs
+}
+
+func sameTabElements(_ lhs: [AXUIElement], _ rhs: [AXUIElement]) -> Bool {
+    lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { CFEqual($0, $1) }
+}
+
+func tabElements(pid: pid_t) throws -> [AXUIElement] {
+    // 只读主窗口，避免多窗口时把后台标签页集合混在一起。
+    let application = applicationElement(pid: pid)
+    var targetWindows: [AXUIElement] = []
+    if
+        let mainValue = attribute(application, kAXMainWindowAttribute as String),
+        CFGetTypeID(mainValue) == AXUIElementGetTypeID()
+    {
+        let mainWindow = unsafeBitCast(mainValue, to: AXUIElement.self)
+        if windows(pid: pid).contains(where: { CFEqual($0, mainWindow) }) {
+            targetWindows = [mainWindow]
+        }
+    }
+    if targetWindows.isEmpty {
+        targetWindows = windows(pid: pid)
+    }
+
+    var collections: [[AXUIElement]] = []
+    for window in targetWindows {
+        var groups: [AXUIElement] = []
+        collectTabGroups(window, into: &groups)
+        for group in groups {
+            let tabs = tabElements(in: group)
+            guard !tabs.isEmpty else {
+                continue
+            }
+            if !collections.contains(where: { sameTabElements($0, tabs) }) {
+                collections.append(tabs)
+            }
+        }
+        if collections.count > 1 {
+            break
+        }
+    }
+
+    guard let tabs = collections.first else {
+        throw JSONError(code: "TAB_GROUP_NOT_FOUND", message: "当前 App 没有可识别的标签页组")
+    }
+    guard collections.count == 1 else {
+        throw JSONError(
+            code: "TAB_GROUP_AMBIGUOUS",
+            message: "当前 App 有多个标签页集合，无法安全确定目标"
+        )
+    }
+    return tabs
 }
 
 func commandTabs(_ arguments: [String]) throws -> [String: Any] {
@@ -1624,7 +1719,7 @@ func commandTabs(_ arguments: [String]) throws -> [String: Any] {
         [
             "index": offset + 1,
             "title": tabTitle(element),
-            "selected": attributeBool(element, kAXSelectedAttribute as String) ?? false
+            "selected": tabSelected(element)
         ] as [String: Any]
     }
     return ["ok": true, "pid": Int(pid), "tabs": tabs]
@@ -1644,7 +1739,7 @@ func commandSelectTab(_ arguments: [String]) throws -> [String: Any] {
         throw JSONError(code: "TAB_INDEX_OUT_OF_RANGE", message: "标签页序号超出范围")
     }
     let tab = elements[index - 1]
-    if attributeBool(tab, kAXSelectedAttribute as String) == true {
+    if tabSelected(tab) {
         return ["ok": true, "pid": Int(pid), "index": index, "already_selected": true]
     }
     if attributeBool(tab, kAXEnabledAttribute as String) == false {

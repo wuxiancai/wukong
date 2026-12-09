@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T220 Safari 实际标签栏 AX 选择修复
 T219 标签页安全子集兼容 macOS 本地化 App 名
 T218 标签页切换意图覆盖真实口语变体
 T211 刷新 T210 后的本机自用 ZIP
@@ -145,6 +146,21 @@ T153 专注模式 Shortcut 适配器
 <a id="t216"></a>
 
 <a id="t217"></a>
+
+<a id="t220"></a>
+
+### T220 Safari 实际标签栏 AX 选择修复 · 修改时间 2026-12-09 11:42:43（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-04。
+- 直接前置：T165（真实 AX 结构失败证据）。
+- 范围：`tabElements()` 不再只取窗口内第一个 `AXTabGroup`；遍历 `AXTabGroup` 与 Safari 实际使用的 `AXOpaqueProviderGroup`，只接受含 `AXTabButton` 的真实标签集合；限定读取主窗口，多个互不相同的集合安全拒绝；标签选中态同时兼容 `AXSelected` 与 `AXValue=0/1`；`permissions.py` 为 `TAB_GROUP_AMBIGUOUS`、`TAB_PRESS_FAILED` 补充明确降级文案。
+- 明确不做：不按屏幕位置或标题猜标签栏，不放宽 App 白名单，不读取网页正文，不改变 T165 现场通过判定。
+- 失败证据：T165 现场 helper `ax-tabs --pid 28389` 只返回 1 个空标题标签；只读诊断显示网页内 `AXTabGroup` 只有普通 `AXGroup` 子项，Safari 真实标签栏为 `AXOpaqueProviderGroup`/`AXOpaqueProviderList` 下 4 个 `AXRadioButton`（子角色 `AXTabButton`），标题正确，选中态在 `AXValue`。
+- 验证入口：`./.venv/bin/python -m pytest -q tests/test_native_tabs.py tests/test_tab_control.py`；`make build-permissions` 后对真实 Safari 运行 `ax-tabs`、`ax-select-tab`。
+- 验证结果：新增 fixture 同时构造网页式 `AXTabGroup` 干扰项与 `AXOpaqueProviderGroup/List` 标签栏，4 项集成回归通过；真实 Safari `ax-tabs` 返回 4 个非空标题且第 4 项 `selected=true`，`--index 4` 返回 `already_selected=true`，`--index 3` 切换后选中态正确，`--index 9` 返回 `TAB_INDEX_OUT_OF_RANGE`；完整 `make test` 通过 Python 622 项、1033 子用例，Swift 45 项。
+- Tag：`task-t220-safari-opaque-tab-bar`。
+- 完成时间：2026-12-09 11:42:43（Asia/Shanghai）。
 
 <a id="t219"></a>
 
@@ -1101,8 +1117,8 @@ T153 专注模式 Shortcut 适配器
 - 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
-- 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复。现场切换仍待重新验收。
-- 最新现场记录：结果=blocked；结束时间=2026-12-09T11:32:04+08:00；证据：[record.json](../evidence/T165/20261209-111929/record.json)。
+- 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，已由 T218 修复；后续短录音已正确命中意图，但 macOS 返回 `Safari浏览器` 被安全子集误拒绝，已由 T219 修复；之后 helper 误选网页内 `AXTabGroup`、只读到 1 个空标题标签，已由 T220 修复。现场切换仍待重新验收。
+- 最新现场记录：结果=blocked；结束时间=2026-12-09T11:37:12+08:00；证据：[record.json](../evidence/T165/20261209-113341/record.json)。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t164"></a>

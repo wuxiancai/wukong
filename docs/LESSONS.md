@@ -1,5 +1,23 @@
 # 开发经验
 
+## 2026-12-09 11:42:43（Asia/Shanghai）：Safari 标签栏不是标准 AXTabGroup
+
+**真实失败**
+
+T165 现场 helper `ax-tabs` 只返回 1 个空标题标签，而真实 Safari 有 4 个标签。
+
+**根因**
+
+`tabElements()` 只取窗口里第一个 `AXTabGroup`。Safari 网页内容本身可以暴露一个只有普通 `AXGroup` 子项的 `AXTabGroup`，先被命中；浏览器真正的标签栏是 `AXOpaqueProviderGroup` → `AXOpaqueProviderList` → 4 个 `AXRadioButton`（子角色 `AXTabButton`），选中态在 `AXValue` 的 0/1 上，而不是 `AXSelected`。
+
+**修复**
+
+遍历 `AXTabGroup` 和 `AXOpaqueProviderGroup`，只接受含 `AXTabButton` 的真实标签集合；限定主窗口读取；多个互不相同的集合安全拒绝；选中态同时兼容 `AXSelected` 与 `AXValue`。
+
+**防复发**
+
+fixture 同时构造网页式干扰 `AXTabGroup` 与 Safari 式 `AXOpaqueProviderGroup/List`，用公开 NSAccessibility 覆写复现 AX 结构；平台结构变化仍要用真实 Safari 探针复核。
+
 ## 2026-12-09 11:32:59（Asia/Shanghai）：前台 App 白名单不能只认英文显示名
 
 **真实失败**

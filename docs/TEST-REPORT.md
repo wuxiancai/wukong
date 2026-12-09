@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-09 11:32:59（Asia/Shanghai）
+最后更新：2026-12-09 11:42:43（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-09 11:32:35（Asia/Shanghai）。
-- 结果：Python 617 项测试通过，1033 个子用例通过；Swift Package 45 项测试通过。
+- 最近完整回归：`make test`，2026-12-09 11:41:19（Asia/Shanghai）。
+- 结果：Python 622 项测试通过，1033 个子用例通过；Swift Package 45 项测试通过。
 - 本机构建：`.build/macos-app/DaSheng.app` 已从 T213 当前工作树重建，`scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、Homebrew 路径隔离和 Whisper 转写核验。App 主程序 SHA-256 `32bc8735297a1f9724c771b65aa93191b444ce1dabda7fa3db77a3bc50403acb`；helper SHA-256 `b9e31e21f784f5b6c792141072e196f31cc31edcf79e0d8ddf958becf7f7c914`。
 - 当前 ZIP：`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，大小 `464,136,596` 字节，SHA-256 `35e7226be175f2b11f2335a188f722a5cd62b7d0bd3e003408889bc07a64a643`；它未包含 T213 helper 修复，不能作为当前代码交付证据，待批次收口重建。
 - 文档检查：USS `check-state.py docs`、等待清单双向集合回归、PRD 编号覆盖均通过；`prd_v1.0.md` 只保留残余缺口。
@@ -34,7 +34,7 @@ make test
 预期：
 
 ```text
-617 passed, 1033 subtests passed
+622 passed, 1033 subtests passed
 ```
 
 Swift 完整回归应同时显示 `45 tests`、`0 failures`。
@@ -57,6 +57,15 @@ cd /Users/wuxiancai/Documents/ChatGPT/wukong
 ```
 
 预期：`6 passed`，覆盖辅助窗口前置时三栏、尺寸写回和能力探测仍选择主窗口。
+
+Safari 标签栏 AX 定向回归：
+
+```bash
+cd /Users/wuxiancai/Documents/ChatGPT/wukong
+.venv/bin/python -m pytest -q tests/test_native_tabs.py tests/test_tab_control.py
+```
+
+预期：`14 passed, 13 subtests passed`，覆盖网页式 `AXTabGroup` 干扰项被忽略、`AXOpaqueProviderGroup` 标签栏枚举、`AXValue` 选中态、已选中不重复点击、越界和歧义拒绝。真实 Safari 探针可用 `.build/dasheng-permissions ax-tabs --pid <Safari PID>` 核对 4 个非空标签。
 
 PRD 编号覆盖：
 

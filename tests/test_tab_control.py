@@ -224,3 +224,22 @@ class TabControlTest(unittest.TestCase):
 
         self.assertFalse(outcome.success)
         self.assertIn("辅助功能", outcome.message)
+
+    def test_ambiguous_tab_group_is_rejected_without_pressing(self) -> None:
+        selector = Mock()
+        outcome = handle_tab_command(
+            match("tab.navigate", index=2),
+            frontmost=lambda: {"app": "Safari浏览器", "pid": 11},
+            tab_reader=lambda *, pid: (_ for _ in ()).throw(
+                PermissionUnavailable(
+                    "accessibility",
+                    "TAB_GROUP_AMBIGUOUS",
+                    "当前 App 有多个标签页集合，无法安全确定目标",
+                )
+            ),
+            tab_selector=selector,
+        )
+
+        self.assertFalse(outcome.success)
+        self.assertIn("标签页结构不明确", outcome.message)
+        selector.assert_not_called()

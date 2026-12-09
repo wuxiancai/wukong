@@ -29,9 +29,9 @@
 
 ## 03 当前状态
 
-- 当前任务：T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化的 `Safari浏览器`/`终端` 前台名称。T160 真人验收因本地 whisper small 识别率不足被裁决保持 WAITING_USER，待云端高精度 ASR（T217）后再验；T165/T174 待 T219 后重试。T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。
+- 当前任务：T214/T215 已修复 ASR 误识别导致的多步四宫格口令漏命中；T218 已覆盖标签页切换的真实口语变体；T219 已兼容 macOS 本地化的 `Safari浏览器`/`终端` 前台名称；T220 已修复 helper 误选网页内 `AXTabGroup`，改为识别 Safari 实际 `AXOpaqueProviderGroup` 标签栏并正确读取选中态。T160 真人验收因本地 whisper small 识别率不足被裁决保持 WAITING_USER，待云端高精度 ASR（T217）后再验；T165/T174 待 T220 后重试。T216 麦克风自占用误报、T217 云端 ASR 为 PENDING。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
-- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 617 项、1033 个子用例，Swift 45 项。`.build/macos-app/DaSheng.app` 仍是 T213 产物，未含 T214/T218/T219 修复，语音复验收前需重建；本机 ZIP 仍是 T211 产物，待批次收口从最新代码重建。
+- 最近完整回归基线以 [TEST-REPORT.md](TEST-REPORT.md) 为准；当前代码 `make test` 已通过：Python 622 项、1033 个子用例，Swift 45 项。`.build/macos-app/DaSheng.app` 仍是 T213 产物，未含 T214/T218/T219/T220 修复，语音复验收前需重建；本机 ZIP 仍是 T211 产物，待批次收口从最新代码重建。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - 前置：当前完整回归和构建核验见 [TEST-REPORT.md](TEST-REPORT.md)；产品负责人待处理节点只查 [WAITING_USER.md](WAITING_USER.md)。
 - T126 的文本改写已通过自动回归、真实云端 smoke test、App 重建和签名核验；当前真实语音现场未取得有效证据，不把它记成现场通过，证据只查 [TASKS.md](TASKS.md)。

@@ -248,6 +248,10 @@ def accessibility_message(error: PermissionUnavailable) -> str:
         return "文本写回失败，原文未改变"
     if error.code in {"MENU_ITEM_NOT_FOUND", "MENU_ITEM_DISABLED"}:
         return "当前 App 的编辑菜单不可用，未执行撤销或重做"
+    if error.code in {"TAB_GROUP_NOT_FOUND", "TAB_GROUP_AMBIGUOUS"}:
+        return "当前 App 的标签页结构不明确，未执行切换"
+    if error.code == "TAB_PRESS_FAILED":
+        return "标签页切换失败，请重试"
     if error.code == "WINDOW_NOT_FOUND":
         return "当前 App 没有可操作窗口"
     if error.code == "UNSAFE_MENU":
