@@ -2371,7 +2371,7 @@ class PipelineTest(unittest.TestCase):
         attempts = []
         def restore(snapshot):
             attempts.append(snapshot["kind"])
-            if snapshot["kind"] == "window" and attempts.count("window") <= 2:
+            if snapshot["kind"] == "window" and attempts.count("window") == 1:
                 raise RuntimeError("窗口暂不可用")
 
         with (
@@ -2382,11 +2382,11 @@ class PipelineTest(unittest.TestCase):
             redirect_stdout(io.StringIO()),
         ):
             main.run_voice_turn(state)
-            self.assertEqual(attempts, ["volume", "window", "window"])
+            self.assertEqual(attempts, ["volume", "window"])
             self.assertEqual(state.last_undo.snapshots, original[:2])
             main.run_voice_turn(state)
 
-        self.assertEqual(attempts, ["volume", "window", "window", "window", "appearance"])
+        self.assertEqual(attempts, ["volume", "window", "window", "appearance"])
         self.assertIsNone(state.last_undo)
 
     def test_undo_last_restores_and_clears_session_record(self) -> None:

@@ -49,7 +49,6 @@ def _restore_window(snapshot: Mapping[str, object]) -> None:
         raise RuntimeError("窗口恢复校验失败")
 
 
-
 def _restore_snapshot(snapshot: Mapping[str, object]) -> None:
     kind = snapshot.get("kind")
     if kind == "volume":
@@ -78,8 +77,10 @@ def undo_last(
     restored: list[str] = []
     snapshots = list(reversed(record.snapshots))
     for position, snapshot in enumerate(snapshots, start=1):
+        kind = snapshot.get("kind")
         last_error: RuntimeError | None = None
-        for _ in range(2):
+        # 窗口恢复可能已执行但回执未收到；不在未知的桌面状态下自动再移动。
+        for _ in range(1 if kind == "window" else 2):
             if before_restore is not None and (reason := before_restore()) is not None:
                 completed_text = "、".join(restored) or "无"
                 return UndoResult(
@@ -94,7 +95,6 @@ def undo_last(
                 break
             except (RuntimeError, OSError) as exc:
                 last_error = exc if isinstance(exc, RuntimeError) else RuntimeError("撤销失败")
-        kind = snapshot.get("kind")
         label = "外观" if kind == "appearance" else ("音量" if kind == "volume" else "窗口")
         if last_error is not None:
             completed_text = "、".join(restored) or "无"
@@ -104,6 +104,7 @@ def undo_last(
                     f"撤销已停止：恢复第 {position} 个{label}状态失败。"
                     f"已完成：{completed_text}。"
                     f"原因：{last_error}"
+                    + ("。请检查目标窗口后再决定是否重试" if kind == "window" else "")
                 ),
                 tuple(restored),
             )

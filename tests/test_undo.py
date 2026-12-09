@@ -95,6 +95,28 @@ class UndoTest(unittest.TestCase):
         self.assertTrue(result.success)
         self.assertEqual(calls, ["volume:30", "window:1"])
 
+    def test_unconfirmed_window_undo_is_not_repeated(self) -> None:
+        record = UndoRecord("测试", (
+            {"kind": "volume", "volume": 40, "muted": False},
+            {"kind": "window", "pid": 123, "window_id": 225, "x": 10, "y": 20, "width": 800, "height": 600},
+            {"kind": "volume", "volume": 30, "muted": False},
+        ))
+        for failure in ("interrupted_receipt", "frame_mismatch"):
+            with (
+                self.subTest(failure=failure),
+                patch("undo.restore_output_audio_state") as volume,
+                patch("undo.read_output_audio_state", return_value=(30, False)),
+                patch("undo.set_window_frame", return_value={
+                    "pid": 123, "window": {"x": 999, "y": 20, "width": 800, "height": 600},
+                }, side_effect=RuntimeError("窗口恢复回执中断") if failure == "interrupted_receipt" else None) as window,
+            ):
+                result = undo_last(record)
+                self.assertFalse(result.success)
+                self.assertEqual(result.restored, ("音量",))
+                volume.assert_called_once_with(30, False)
+                window.assert_called_once()
+                self.assertIn("请检查目标窗口", result.message)
+
     def test_restores_appearance_with_other_actions_in_reverse_order(self) -> None:
         calls = []
         record = UndoRecord("测试", (
