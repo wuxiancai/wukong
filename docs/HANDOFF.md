@@ -4,7 +4,7 @@
 
 ## 当前检查点
 
-- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单。当前授权内没有下一项可自动开发任务；T183 设置页视觉与真实清理交互等待产品负责人，T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
+- 当前分支：`codex/orb-preset-2-hud`。T213 已修复 AX 主窗口选择并完成 T135 现场复核；T203/T205/T208/T210/T212 已完成动作审计语义与会话 no-op 修正/复核，T207 已固化覆盖清单；T183 隐私仪表盘现场验收已通过。当前授权内没有下一项可自动开发任务；T174 等现场验收继续等待。保留未纳入本任务的 PRD 与 `reports/provider-privacy.md` 既有改动。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归：T213 最终 `make test` 通过，Python 614 项、1033 个子用例，Swift 45 项；环境和固定命令见 [TEST-REPORT.md](TEST-REPORT.md)。
 - `.build/macos-app/DaSheng.app` 已由 T213 当前工作树重建并通过严格签名、plist、执行文件、资源和引擎启动核验。`.build/local-dist/DaSheng-local.zip` 仍是 T211 产物，未包含 T213 helper 修复，待批次收口重建。
@@ -60,8 +60,8 @@
 - T179 检查点：[分发报告](../reports/distribution.md)。T178 代码 ZIP SHA-256 `54bc007a223f171a0fab02df21804828d959a38a1b097f39b5f237c4e208c046`，包内签名和哈希已核验。
 - T180 检查点：[验收摘要](../evidence/T180/acceptance-summary.md)。历史保留已支持 `1–365` 天、默认 7 天、范围限制、持久化、旧值迁移和不保存语义；`F-25` 仍未冻结。
 - T181 检查点：[分发报告](../reports/distribution.md)。T180 代码 ZIP SHA-256 `01da1dac00d1ddb60e124cc7a54af3e6a168b57d82a96c59648a2d972436db70`，包内签名、内容清单和哈希已核验。
-- T182 检查点：[验收摘要](../evidence/T182/acceptance-summary.md)。本地统计只保存滚动 7 天时间戳与四类固定类别，设置页显示上云计数、数据类型和历史/统计占用；Computer Use 超时，视觉和真实清理仍待 T183。
-- T183 等待项：[现场验收提示](acceptance-prompts/T183-privacy-dashboard.md)。需本人在 App 设置中核对隐私区、统计刷新和“取消/确认”清理结果。
+- T182 检查点：[验收摘要](../evidence/T182/acceptance-summary.md)。本地统计只保存滚动 7 天时间戳与四类固定类别，设置页显示上云计数、数据类型和历史/统计占用。
+- T183 检查点：[现场记录](../evidence/T183/20261209-094046/record.json)。隐私区显示、刷新、取消保留和确认清零均已现场通过，动作/风险审计保留。
 - T184 检查点：[分发报告](../reports/distribution.md)。T182 代码 ZIP SHA-256 `799a05876743af9bf07f186611e1855cc39f9b0e805d9bfb91d42696e6618486`，包内签名、内容清单和哈希已核验。
 - T185 检查点：[验收摘要](../evidence/T185/acceptance-summary.md)。Esc 待确认中止会取消原计时器、清除确认卡片、标记步骤未执行并写审计；执行器调用次数为 0。
 - T186 检查点：[分发报告](../reports/distribution.md)。T185 代码 ZIP SHA-256 `c470af6845fc12048e833883c72ae6eb684603e0bbfeb938a008859be7dd05f0`，包内签名、内容清单和哈希已核验。

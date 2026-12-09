@@ -134,6 +134,23 @@ T153 专注模式 Shortcut 适配器
 
 `T94`、`T95`–`T101` 不依赖 T90 的实现前置；涉及真实系统授权或人工操作的验收分别登记为 `WAITING_USER`。
 
+<a id="t183"></a>
+
+### T183 本地隐私仪表盘现场验收 · 修改时间 2026-12-09 10:05:13（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-07。
+- 直接前置：T182。
+- 范围：由产品负责人在 App 设置页确认隐私区文字完整、近 7 天上云计数和数据类型显示正确、本地历史与审计占用可见，以及清理确认只删除历史转写与上云统计并保留动作/风险审计。
+- 明确不做：不要求查看或提供任何问答正文；不把 Computer Use 超时、自动测试或构建成功当作现场通过；不改动其他设置或风险审计。
+- 产品裁决：按默认规则采用推荐验收步骤；只有本人可见的 App 视觉和真实清理结果需要确认。负责人于 2026-12-09 10:00:15 在弹窗中授权由 Computer Use 代其操作并要求失败重试，本轮据此执行。
+- 写入路径：`docs/acceptance-prompts/T183-privacy-dashboard.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
+- 验证入口：打开设置，观察隐私区；点“刷新统计”；点“清空本机隐私数据”，先在确认框取消一次，再确认一次并观察历史与上云统计归零，动作/风险审计文件仍存在。
+- 验证结果：现场五项全部通过。隐私区三项（0 次 / 近 7 天无上传 / 46 KB）完整可读无截断；刷新后数值不变；确认框取消后数据保留；确认后显示 0 次 / 近 7 天无上传 / 27 KB，磁盘历史与 `privacy/usage.json` 已删除，`audit/action-events.jsonl`、`audit/risk-events.jsonl` 保留；未向外部发送统计。
+- 最新现场记录：结果=pass；结束时间=2026-12-09T10:04:29+08:00；证据：[record.json](../evidence/T183/20261209-094046/record.json)。
+- Tag：`task-t183-privacy-dashboard-field-acceptance`。
+- 完成时间：2026-12-09 10:04:29（Asia/Shanghai）。
+
 <a id="t213"></a>
 
 ### T213 AX 主窗口选择修复与 T135 现场复核 · 修改时间 2026-12-09 09:24:47（Asia/Shanghai）
@@ -672,20 +689,6 @@ T153 专注模式 Shortcut 适配器
 - Tag：`task-t184-refresh-t182-package`。
 - 完成时间：2026-12-09 02:41:11（Asia/Shanghai）。
 
-<a id="t183"></a>
-
-### T183 本地隐私仪表盘现场验收 · 修改时间 2026-12-09 02:39:56（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-PRIV-07。
-- 直接前置：T182。
-- 范围：由产品负责人在 App 设置页确认隐私区文字完整、近 7 天上云计数和数据类型显示正确、本地历史与审计占用可见，以及清理确认只删除历史转写与上云统计并保留动作/风险审计。
-- 明确不做：不要求查看或提供任何问答正文；不把 Computer Use 超时、自动测试或构建成功当作现场通过；不改动其他设置或风险审计。
-- 产品裁决：按默认规则采用推荐验收步骤；只有本人可见的 App 视觉和真实清理结果需要确认。
-- 写入路径：`docs/acceptance-prompts/T183-privacy-dashboard.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`、`audit/STATE.md`。
-- 验证入口：打开设置，观察隐私区；点“刷新统计”；点“清空本机隐私数据”，先在确认框取消一次，再确认一次并观察历史与上云统计归零，动作/风险审计文件仍存在。
-- Tag：现场通过后创建 `task-t183-privacy-dashboard-field-acceptance`；未完成前不创建。
-
 <a id="t182"></a>
 
 ### T182 本地隐私仪表盘与一键清理 · 修改时间 2026-12-09 02:39:09（Asia/Shanghai）
@@ -701,7 +704,7 @@ T153 专注模式 Shortcut 适配器
 - 验证结果：统计文件权限 `0600`，每条只有 `timestamp` 与固定 `category`；超过 7 天事件在记录和汇总时裁剪。普通问答、屏幕上下文、选中文本改写和跨 App 内容分别传入四类固定类别；engine 提供统计与清理命令，Swift 解码、历史文件占用和清理路径通过回归。
 - 自动回归：Python 定向 `7 passed`，Swift 定向 `2 passed`；完整 `make test` 通过 Python 596 项、1033 个子用例，Swift 44 项。证据：[验收摘要](../evidence/T182/acceptance-summary.md)。
 - 构建核验：`scripts/build_macos_app.sh` 与 `scripts/verify_macos_app.sh` 通过，`.build/macos-app/DaSheng.app` 已按 T182 最终代码重建。
-- 未冒充实测：Computer Use 连续两次在桌面初始化阶段超时，设置页视觉和真实清理按钮未由真人观察；T183 保持 `WAITING_USER`。
+- 未冒充实测：Computer Use 连续两次在桌面初始化阶段超时，当时设置页视觉和真实清理按钮未由真人观察；现场验收由 T183 单独追踪。
 - Tag：完成后创建 `task-t182-local-privacy-dashboard`。
 - 完成时间：2026-12-09 02:39:09（Asia/Shanghai）。
 
