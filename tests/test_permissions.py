@@ -96,6 +96,7 @@ class FakeRunner:
                     "title": "测试窗口",
                     "app": "Fixture",
                     "pid": 123,
+                    "window_id": 456,
                 },
             }
         if list(arguments)[:1] == ["screen-capture-window"]:
@@ -103,7 +104,10 @@ class FakeRunner:
             output_path = Path(list(arguments)[output_index])
             output_path.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
             self.output_paths.append(output_path)
-            return {"ok": True, "bytes": output_path.stat().st_size}
+            return {
+                "ok": True, "bytes": output_path.stat().st_size,
+                "window": {"pid": 123, "window_id": 456},
+            }
         if list(arguments)[:1] in (["screen-capture-ocr"], ["ocr-image"]):
             input_or_output = (
                 "--output" if "screen-capture-ocr" in arguments else "--input"
@@ -115,6 +119,7 @@ class FakeRunner:
                 self.output_paths.append(image_path)
             return {
                 "ok": True,
+                "window": {"pid": 123, "window_id": 456},
                 "text": "屏幕文字识别测试\n密码: fake-secret-value",
                 "line_count": 2,
                 "blocks": [],
@@ -940,6 +945,47 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner.calls,
         )
 
+    def test_stale_window_hint_never_publishes_a_different_window(self) -> None:
+        hint = {"title": "原窗口", "pid": 123, "window_id": 456}
+
+        for operation in ("screenshot", "ocr"):
+            for identity in (
+                {"pid": 124, "window_id": 456},
+                {"pid": 123, "window_id": 457},
+                {"pid": 123},
+            ):
+                with self.subTest(operation=operation, identity=identity):
+                    runner = FakeRunner()
+                    captured_paths = []
+
+                    def capture(path, **kwargs):
+                        path.write_bytes(b"temporary screenshot")
+                        captured_paths.append(path)
+                        return {"window": identity, "text": "未告知窗口的原文"}
+
+                    with (
+                        patch("permissions.capture_window_info", return_value=hint),
+                        patch("permissions.capture_window_image", side_effect=capture),
+                        patch("permissions.capture_window_ocr", side_effect=capture),
+                        patch("permissions.copy_image_to_clipboard") as copy,
+                        redirect_stdout(io.StringIO()),
+                    ):
+                        if operation == "screenshot":
+                            result = handle_screen_capture_command(
+                                match("sys.screenshot", scope="window"), runner=runner,
+                            )
+                        else:
+                            result = handle_vision_command(
+                                match("screen.extract", scope="window", type="text"), runner=runner,
+                            )
+
+                    self.assertFalse(result.succeeded)
+                    self.assertIn("窗口已变化或无法核对", result.message or "")
+                    self.assertNotIn("未告知窗口的原文", result.message or "")
+                    copy.assert_not_called()
+                    self.assertEqual(len(captured_paths), 1)
+                    self.assertFalse(captured_paths[0].exists())
+
     def test_current_window_capture_permission_missing_degrades(self) -> None:
         runner = FakeRunner(
             error={
@@ -1142,12 +1188,10 @@ class AccessibilityPermissionTest(unittest.TestCase):
 
     def test_ocr_no_text_returns_explicit_message(self) -> None:
         runner = Mock()
+        window = {"title": "测试窗口", "app": "Fixture", "pid": 123, "window_id": 456}
         runner.run.side_effect = [
-            {
-                "ok": True,
-                "window": {"title": "测试窗口", "app": "Fixture"},
-            },
-            {"ok": True, "text": "", "line_count": 0, "blocks": []},
+            {"ok": True, "window": window},
+            {"ok": True, "window": window, "text": "", "line_count": 0, "blocks": []},
         ]
 
         result = handle_vision_command(

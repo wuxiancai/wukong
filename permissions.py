@@ -333,6 +333,8 @@ def screen_capture_message(error: PermissionUnavailable) -> str:
         )
     if error.code == "SCREEN_CAPTURE_WINDOW_NOT_FOUND":
         return "当前 App 没有可读取窗口"
+    if error.code == "SCREEN_CAPTURE_WINDOW_CHANGED":
+        return "窗口已变化或无法核对，未保留结果；请回到目标窗口后重试"
     if error.code == "SCREEN_CAPTURE_ENUMERATION_FAILED":
         return "无法枚举当前窗口，请稍后重试"
     if error.code == "SCREEN_CAPTURE_WRITE_FAILED":
@@ -752,6 +754,23 @@ def capture_window_info(
     if not isinstance(window, dict):
         raise RuntimeError("读取窗口信息失败")
     return window
+
+
+def _require_announced_capture_window(
+    announced: dict[str, object], capture: dict[str, object],
+) -> None:
+    actual = capture.get("window")
+    if isinstance(actual, dict) and all(
+        type(announced.get(key)) is int
+        and announced[key] > 0
+        and type(actual.get(key)) is int
+        and actual[key] == announced[key]
+        for key in ("pid", "window_id")
+    ):
+        return
+    raise PermissionUnavailable(
+        "screen_capture", "SCREEN_CAPTURE_WINDOW_CHANGED", "窗口已变化或无法核对",
+    )
 
 
 def capture_window_image(
@@ -1298,7 +1317,7 @@ def handle_screen_capture_command(
                 window = capture_window_info(runner=runner)
                 label = str(window.get("title") or window.get("app") or scope_label)
                 print(f"正在读取 {label}")
-                capture_window_image(output_path, runner=runner)
+                capture = capture_window_image(output_path, runner=runner)
             else:
                 print(f"正在读取 {scope_label}")
                 capture_display_image(
@@ -1315,6 +1334,8 @@ def handle_screen_capture_command(
                     safety_block_reason=reason,
                 )
 
+            if scope == "window":
+                _require_announced_capture_window(window, capture)
             if destination == "clipboard":
                 copy_image_to_clipboard(output_path, runner=runner)
                 message = f"已截取{scope_label}并复制到剪贴板"
@@ -1379,6 +1400,7 @@ def read_current_window_text(
         label = str(window.get("title") or window.get("app") or "当前窗口")
         print(f"正在读取 {label}")
         result = capture_window_ocr(output_path, runner=runner)
+        _require_announced_capture_window(window, result)
         raw_text = result.get("text")
         if not isinstance(raw_text, str):
             raise RuntimeError("OCR 返回格式错误")
