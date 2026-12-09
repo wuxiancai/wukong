@@ -153,6 +153,21 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t227"></a>
+
+### T227 HUD 确认按钮及确认、取消即时停播 · 修改时间 2026-12-09 19:25:18（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-01、FR-APP-04。
+- 直接前置：T174 真人报告。
+- 发现：HUD 确认控件在非激活窗口难以点击；确认和取消曾排在同步播报之后。旧取消按钮经过普通文本通道，审计来源不能区分实际按钮。
+- 修复：改为明显、带独立无障碍标识的原生点击控件，不依赖窗口默认快捷动作。两个出口均携带本张卡片的令牌和步骤，过期、错误或已消费的卡片不接受。有效点击通知当前 `say` 停止，取消不再念新的结果；确认后的新结果播报保持原有政策。不改变 R2/R3 审批或已绑定的窗口身份。
+- 验证：修复前新增 3 例失败；定向 52 项通过。完整 `make test` 通过 Python 637 项、1042 个子用例，Swift 45 项。真实隔离子进程模拟在约 34 毫秒内终止旧播放进程（不播放声音、不用麦克风）；新版 App 重建、严格验签及合成转写通过，Computer Use 重开后空闲。独立 HUD 夹具构建成功，但 Computer Use 启动夹具超时，没有把实际点击标为通过。
+- 如何验证：`.venv/bin/python -m pytest -q tests/test_app_engine.py tests/test_barge_in.py tests/test_speech.py` 应显示 `52 passed`；`./scripts/verify_macos_app.sh` 应显示 `Verified`。真实按钮与停播按[取消停播复测步骤](acceptance-prompts/T174-T227-HUD-controls.md)，不关闭任何日常标签。
+- 现场补证：19:11:02 的真实确认按钮已执行，负责人确认旧提示随即停止；19:12:01 审计证实 GUI 取消且未执行任何关闭。负责人随后明确反馈已测试取消停播且正常；即时听感来自本人验证，审计不独立测量停播时延。确认后按热键的自占用误报由 T216 处理，不重复验已通过的按钮确认。
+- Tag：`task-t227-hud-confirmation-stop-speech`。
+- 完成时间：2026-12-09 19:25:18（Asia/Shanghai）。
+
 <a id="t165"></a>
 
 ### T165 真实 App 标签页序号/标题验收 · 修改时间 2026-12-09 19:23:44（Asia/Shanghai）
@@ -189,20 +204,6 @@ T153 专注模式 Shortcut 适配器
 - 真人验收：负责人在新版热键交接验证后明确反馈“正常了”。本机历史可独立核对新版后续会话，当前只读占用为 busy=false；历史没有完整的热键时序，不以它单独证明播报中交接，也不声称额外做过外部 App 的真人占用测试。
 - Tag：`task-t216-release-own-microphone-before-recording`。
 - 完成时间：2026-12-09 19:21:39（Asia/Shanghai）。
-
-<a id="t227"></a>
-
-### T227 HUD 确认按钮及确认、取消即时停播 · 修改时间 2026-12-09 19:16:56（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-RISK-01、FR-APP-04。
-- 直接前置：T174 真人报告。
-- 发现：HUD 确认控件在非激活窗口难以点击；确认和取消曾排在同步播报之后。旧取消按钮经过普通文本通道，审计来源不能区分实际按钮。
-- 修复：改为明显、带独立无障碍标识的原生点击控件，不依赖窗口默认快捷动作。两个出口均携带本张卡片的令牌和步骤，过期、错误或已消费的卡片不接受。有效点击通知当前 `say` 停止，取消不再念新的结果；确认后的新结果播报保持原有政策。不改变 R2/R3 审批或已绑定的窗口身份。
-- 验证：修复前新增 3 例失败；定向 52 项通过。完整 `make test` 通过 Python 637 项、1042 个子用例，Swift 45 项。真实隔离子进程模拟在约 34 毫秒内终止旧播放进程（不播放声音、不用麦克风）；新版 App 重建、严格验签及合成转写通过，Computer Use 重开后空闲。独立 HUD 夹具构建成功，但 Computer Use 启动夹具超时，没有把实际点击标为通过。
-- 如何验证：`.venv/bin/python -m pytest -q tests/test_app_engine.py tests/test_barge_in.py tests/test_speech.py` 应显示 `52 passed`；`./scripts/verify_macos_app.sh` 应显示 `Verified`。真实按钮与停播按[两轮操作步骤](acceptance-prompts/T174-T227-HUD-controls.md)，不关闭任何日常标签。
-- 现场补证：19:11:02 的真实确认按钮已执行，负责人确认旧提示随即停止；19:12:01 的取消按钮也已走 GUI 且不执行，仍待本人核对取消时的听感。确认后按热键的自占用误报由 T216 处理，不重复验已通过的按钮确认。
-- Tag：真实按钮与停播补验通过后创建 `task-t227-hud-confirmation-stop-speech`。
 
 <a id="t174"></a>
 
