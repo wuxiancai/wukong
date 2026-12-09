@@ -152,6 +152,19 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
     def setUp(self) -> None:
         self.launch_fixture("--auxiliary-window")
 
+    def test_ax_uses_screen_top_as_smaller_y(self) -> None:
+        runner = NativePermissionRunner()
+        frames = {
+            pos: runner.run(["ax-arrange-window", "--position", pos, "--pid", str(self.pid)])["target"]
+            for pos in ("top", "bottom", "tl", "tr", "bl", "br")
+        }
+        for top, bottom in (("top", "bottom"), ("tl", "bl"), ("tr", "br")):
+            self.assertLess(frames[top]["y"], frames[bottom]["y"], (top, bottom))
+            self.assertEqual(frames[top]["y"] + frames[top]["height"], frames[bottom]["y"])
+        for left, right in (("tl", "tr"), ("bl", "br")):
+            self.assertEqual(frames[left]["y"], frames[right]["y"])
+            self.assertEqual(frames[left]["x"] + frames[left]["width"], frames[right]["x"])
+
     def test_window_commands_select_main_window_not_first_auxiliary_window(self) -> None:
         runner = NativePermissionRunner()
         windows = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"]
@@ -191,6 +204,22 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
 
         capabilities = runner.run(["ax-capabilities", "--pid", str(self.pid)])
         self.assertTrue(capabilities["c2_frame_writable"])
+
+
+@unittest.skipUnless(sys.platform == "darwin", "macOS AX integration")
+class NativeGridMinimumSizeIntegrationTest(FixtureProcessMixin, unittest.TestCase):
+    def test_window_too_wide_for_grid_is_not_reported_as_arranged(self) -> None:
+        runner = NativePermissionRunner()
+        if not FIXTURE.is_file() or runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("AX fixture 或已有辅助权限不可用")
+        self.launch_fixture("--oversized-grid-window")
+        before = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        with self.assertRaises(PermissionUnavailable) as caught:
+            runner.run(["ax-arrange-window", "--position", "tr", "--pid", str(self.pid)])
+        self.assertEqual(caught.exception.code, "AX_WINDOW_TOO_LARGE")
+        after = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
+        for key in ("x", "y", "width", "height"):
+            self.assertEqual(after[key], before[key])
 
 
 if __name__ == "__main__":

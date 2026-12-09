@@ -124,6 +124,11 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
             defer: false
         )
         window.title = "DaSheng AX Fixture"
+        if CommandLine.arguments.contains("--oversized-grid-window"), let screen = NSScreen.main {
+            let width = screen.visibleFrame.width * 0.60
+            window.minSize = NSSize(width: width, height: 140)
+            window.setContentSize(NSSize(width: width, height: 240))
+        }
 
         if textEditMode {
             installTextEditFixture(in: window)

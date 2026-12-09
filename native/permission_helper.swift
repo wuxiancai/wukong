@@ -1386,15 +1386,16 @@ func targetRect(position: String, in frame: CGRect) -> CGRect {
             width: frame.width - halfWidth,
             height: frame.height
         )
+    // AX 是左上角原点，y 增大表示向下。
     case "top":
+        return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: halfHeight)
+    case "bottom":
         return CGRect(
             x: frame.minX,
             y: frame.minY + halfHeight,
             width: frame.width,
             height: frame.height - halfHeight
         )
-    case "bottom":
-        return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: halfHeight)
     case "left_third":
         return CGRect(
             x: frame.minX,
@@ -1417,27 +1418,21 @@ func targetRect(position: String, in frame: CGRect) -> CGRect {
             height: frame.height
         )
     case "tl":
-        return CGRect(
-            x: frame.minX,
-            y: frame.minY + halfHeight,
-            width: halfWidth,
-            height: frame.height - halfHeight
-        )
+        return CGRect(x: frame.minX, y: frame.minY, width: halfWidth, height: halfHeight)
     case "tr":
         return CGRect(
-            x: frame.minX + halfWidth,
-            y: frame.minY + halfHeight,
-            width: frame.width - halfWidth,
-            height: frame.height - halfHeight
+            x: frame.minX + halfWidth, y: frame.minY,
+            width: frame.width - halfWidth, height: halfHeight
         )
     case "bl":
-        return CGRect(x: frame.minX, y: frame.minY, width: halfWidth, height: halfHeight)
+        return CGRect(
+            x: frame.minX, y: frame.minY + halfHeight,
+            width: halfWidth, height: frame.height - halfHeight
+        )
     case "br":
         return CGRect(
-            x: frame.minX + halfWidth,
-            y: frame.minY,
-            width: frame.width - halfWidth,
-            height: halfHeight
+            x: frame.minX + halfWidth, y: frame.minY + halfHeight,
+            width: frame.width - halfWidth, height: frame.height - halfHeight
         )
     case "center":
         let width = min(frame.width * 0.7, 960)
@@ -1450,6 +1445,52 @@ func targetRect(position: String, in frame: CGRect) -> CGRect {
         )
     default:
         return frame
+    }
+}
+
+func arrangeVerifiedGridWindow(_ window: AXUIElement, from original: CGRect, to target: CGRect) throws {
+    let positionKey = kAXPositionAttribute as String
+    let sizeKey = kAXSizeAttribute as String
+    let tolerance: CGFloat = 2
+    func readFrame() -> CGRect? {
+        guard let origin = pointValue(window, positionKey), let size = sizeValue(window, sizeKey)
+        else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+    func restore() -> String {
+        try? setSize(window, sizeKey, original.size)
+        try? setPoint(window, positionKey, original.origin)
+        guard let frame = readFrame(), abs(frame.minX - original.minX) <= tolerance,
+              abs(frame.minY - original.minY) <= tolerance,
+              abs(frame.width - original.width) <= tolerance,
+              abs(frame.height - original.height) <= tolerance
+        else { return "，未能确认恢复原位" }
+        return "，已恢复原位"
+    }
+    // AX 写入成功不代表 App 采用了尺寸；先缩放再移位，超出单格就恢复，不挤占其他格。
+    do {
+        try setSize(window, sizeKey, target.size)
+    } catch {
+        throw JSONError(code: "AX_WRITE_FAILED", message: "无法调整窗口尺寸" + restore())
+    }
+    guard let sized = readFrame() else {
+        throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "无法复核调整后的窗口尺寸" + restore())
+    }
+    guard sized.width <= target.width + tolerance, sized.height <= target.height + tolerance else {
+        throw JSONError(code: "AX_WINDOW_TOO_LARGE", message: "窗口最小尺寸超过单格，无法放入" + restore())
+    }
+    do {
+        try setPoint(window, positionKey, target.origin)
+    } catch {
+        throw JSONError(code: "AX_WRITE_FAILED", message: "无法移动窗口" + restore())
+    }
+    // 终端按字符网格取整，允许格内留下少量空隙，但不允许偏离起点或越过右、下边界。
+    guard let placed = readFrame(), abs(placed.minX - target.minX) <= tolerance,
+          abs(placed.minY - target.minY) <= tolerance,
+          placed.width > 0, placed.height > 0,
+          placed.maxX <= target.maxX + tolerance, placed.maxY <= target.maxY + tolerance
+    else {
+        throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "窗口实际位置不在指定格内" + restore())
     }
 }
 
@@ -1467,8 +1508,16 @@ func commandArrangeWindow(_ arguments: [String]) throws -> [String: Any] {
         )
     )
     let rect = targetRect(position: position, in: area)
-    try setPoint(window, kAXPositionAttribute as String, rect.origin)
-    try setSize(window, kAXSizeAttribute as String, rect.size)
+    if ["tl", "tr", "bl", "br"].contains(position) {
+        guard currentSize.width > 0, currentSize.height > 0, !rect.isEmpty,
+              pointValue(window, kAXPositionAttribute as String) != nil else {
+            throw JSONError(code: "AX_WINDOW_FRAME_UNVERIFIED", message: "未能读取当前窗口尺寸，未调整")
+        }
+        try arrangeVerifiedGridWindow(window, from: CGRect(origin: currentPoint, size: currentSize), to: rect)
+    } else {
+        try setPoint(window, kAXPositionAttribute as String, rect.origin)
+        try setSize(window, kAXSizeAttribute as String, rect.size)
+    }
     return [
         "ok": true,
         "pid": Int(pid),

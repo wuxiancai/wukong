@@ -308,6 +308,14 @@ class IntentMatcherTest(unittest.TestCase):
         )
         self.assertIsNone(duplicate)
 
+    def test_four_app_layout_resolves_localized_textedit_name(self) -> None:
+        matched = intent_matcher.match_intent(
+            "左上放命令行、右上放文本编辑、左下放访达、右下放备忘录"
+        )
+        self.assertIsNotNone(matched)
+        assert matched is not None
+        self.assertEqual(matched.slots["apps"], ["Terminal", "TextEdit", "Finder", "Notes"])
+
     def test_four_app_layout_accepts_local_asr_enumeration_separators(self) -> None:
         raw = "左上放命令行、右上放音乐、左下放访达、右下放备忘录"
         matched = intent_matcher.match_intent(raw)

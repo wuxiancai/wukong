@@ -129,6 +129,7 @@ T230 接入可选的公开原生输入法
 T231 刷新 T230 后的本机自用包
 T232 修复四宫格口令的顿号停顿
 T233 四宫格自动打开口令中未运行的 App
+T234 修复布局上下颠倒及窗口超格误报
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -159,6 +160,38 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t217"></a>
 
+<a id="t234"></a>
+
+### T234 修复布局上下颠倒及窗口超格误报 · 修改时间 2026-12-09 21:13:06（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-APP-02。
+- 直接前置：T233、T160 真实布局反馈。
+- 根因：AX 坐标原点在左上，但上下分屏和四宫格把较大的 y 当成上方；App 也可能接受尺寸写入却限制窗口最小尺寸，旧实现未检查读回就报已摆放。
+- 修复：统一向下递增的 y；四宫格先缩放并复核单格容量，随后移动并检查实际 frame，允许终端格内小幅取整但不允许明显越界。尺寸不符或位置未确认时尝试恢复该窗口并回读，不报成功、不继续盲移；补明确的「文本编辑」本地名称。
+- 验证：原生夹具修复前复现上下对调、宽窗假成功；修复后四格坐标与轴向断言通过，最小窗口超格拒绝并恢复。120 项定向、814 子用例通过；完整 `make test` 通过 Python 656 项、1057 个子用例、Swift 45 项。App 重建、严格验签通过。只读现场确认后未由开发者移动用户真实窗口；T160 需用可容纳的窗口重试。
+- 如何验证：`.venv/bin/python -m pytest -q tests/test_native_text_edit.py tests/test_window_layout.py` 应通过；真人见 [四宫格验收](acceptance-prompts/T160-four-app-grid.md)。
+- Tag：`task-t234-grid-geometry-readback`。
+- 完成时间：2026-12-09 21:13:06（Asia/Shanghai）。
+
+<a id="t160"></a>
+
+### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 21:13:06（Asia/Shanghai）
+
+- 状态：WAITING_USER
+- PRD 需求：FR-APP-03、FR-AGENT-01。
+- 直接前置：T159。
+- 范围：现场验证四个明确、唯一 App 的直接四宫格（含未运行时自动打开）和多步“打开四个 App 后四宫格平铺”。
+- 明确不做：不新增坐标点击、快捷键注入、未命名窗口支持或超过五步计划；不把自动 frame 顺序冒充真实桌面视觉通过。
+- 产品裁决：沿用明确 App + 安全 AX frame 方案；现场视觉与 Automation 授权由产品负责人验收。负责人于 2026-12-09 追加裁决：本地 whisper small 对带口音英文识别率不足，真人验收在当前 ASR 下无法稳定通过，保持 WAITING_USER，待云端高精度 ASR（T217）后再真人验证。
+- 本轮裁决：负责人要求现在开始验收，先以禁用云端问答的终端版和四个中文 App 名做直接语音布局。不改变 T217 授权，也不把历史阻塞记录或合成语音预检当真人通过。
+- 写入路径：`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
+- 验证入口：四个 App 窗口分别落在左上、右上、左下、右下；失败停止、无密码提示和 Automation 授权结果写回本任务。
+- 本轮现场：用户报告「Terminal 已放到左上格；Music 当前未运行，请先打开」。已命中本地直接布局；这是部分完成，不算四窗通过。按其要求由 T233 加上自动打开，待真人重验。
+- 本轮真实桌面：T233 后口令命中，应用自动打开与回复已到执行层，但四格未对齐。只读测得主屏可用 1625×1020 点，终端和音乐 y=540（错在下排），备忘录 y=30（错在上排）；音乐 980×600 点、备忘录 868×510 点均超过当时单格宽度。Finder 只读时的窗口也非左下目标。T234 修正 AX 坐标及虚假成功，整组不得记通过。
+- 最新封存记录（历史）：结果=blocked；结束时间=2026-12-09T10:56:41+08:00；证据：[record.json](../evidence/T160/20261209-103958/record.json)。
+- Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
+
 <a id="t233"></a>
 
 ### T233 四宫格自动打开口令中未运行的 App · 修改时间 2026-12-09 21:04:50（Asia/Shanghai）
@@ -171,23 +204,6 @@ T153 专注模式 Shortcut 适配器
 - 如何验证：`.venv/bin/python -m pytest -q tests/test_window_layout.py` 应无失败；[本机语音复测步骤](acceptance-prompts/T160-four-app-grid.md)。
 - Tag：`task-t233-grid-launch-closed-apps`。
 - 完成时间：2026-12-09 21:04:50（Asia/Shanghai）。
-
-<a id="t160"></a>
-
-### T160 四个 App 的 2×2 现场布局验收 · 修改时间 2026-12-09 21:04:50（Asia/Shanghai）
-
-- 状态：WAITING_USER
-- PRD 需求：FR-APP-03、FR-AGENT-01。
-- 直接前置：T159。
-- 范围：现场验证四个明确、唯一 App 的直接四宫格（含未运行时自动打开）和多步“打开四个 App 后四宫格平铺”。
-- 明确不做：不新增坐标点击、快捷键注入、未命名窗口支持或超过五步计划；不把自动 frame 顺序冒充真实桌面视觉通过。
-- 产品裁决：沿用明确 App + 安全 AX frame 方案；现场视觉与 Automation 授权由产品负责人验收。负责人于 2026-12-09 追加裁决：本地 whisper small 对带口音英文识别率不足，真人验收在当前 ASR 下无法稳定通过，保持 WAITING_USER，待云端高精度 ASR（T217）后再真人验证。
-- 本轮裁决：负责人要求现在开始验收，先以禁用云端问答的终端版和四个中文 App 名做直接语音布局。不改变 T217 授权，也不把历史阻塞记录或合成语音预检当真人通过。
-- 写入路径：`docs/acceptance-prompts/T160-four-app-grid.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
-- 验证入口：四个 App 窗口分别落在左上、右上、左下、右下；失败停止、无密码提示和 Automation 授权结果写回本任务。
-- 本轮现场：用户报告「Terminal 已放到左上格；Music 当前未运行，请先打开」。已命中本地直接布局；这是部分完成，不算四窗通过。按其要求由 T233 加上自动打开，待真人重验。
-- 最新封存记录（历史）：结果=blocked；结束时间=2026-12-09T10:56:41+08:00；证据：[record.json](../evidence/T160/20261209-103958/record.json)。
-- Tag：现场通过后创建 `task-t160-four-app-grid-field-acceptance`；未完成前不创建。
 
 <a id="t232"></a>
 

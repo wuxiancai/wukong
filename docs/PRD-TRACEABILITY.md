@@ -163,7 +163,7 @@ T156 增加 `sys.inputmethod.switch`、`sys.nightshift.set`、`sys.keyboard_brig
 
 ## 28. FR-APP-03 四 App 2×2 布局
 
-T159 为四个明确、唯一且运行中的 App 增加 `grid_2x2`：按 `tl/tr/bl/br` 顺序复用原生 AX frame 回写；多步请求生成四个 `app.open` 加一个 `window.layout_multi`，总步数为五。T233 明确四宫格先校验四个不同的 App，再为未运行或无窗口的目标尝试打开一次并等待就绪；权限失败、目标无法解析或等待超时不继续，保留已完成进度。真人桌面证据见 T160。
+T159 为四个明确、唯一且运行中的 App 增加 `grid_2x2`：按 `tl/tr/bl/br` 顺序复用原生 AX frame 回写；多步请求生成四个 `app.open` 加一个 `window.layout_multi`，总步数为五。T233 明确四宫格先校验四个不同的 App，再为未运行或无窗口的目标尝试打开一次并等待就绪；权限失败、目标无法解析或等待超时不继续，保留已完成进度。四宫格读回实际窗口，尺寸超格或未确认位置则明确失败；不以 AX 写入返回值冒充成功。真人桌面证据见 T160。
 
 ## 29. FR-EXT-03 多说法别名绑定
 

@@ -590,6 +590,7 @@ INTENT_APP_ALIASES = {
     "命令行": "Terminal",
     "terminal": "Terminal",
     "浏览器": "default_browser",
+    "文本编辑": "TextEdit",
     "编辑器": "Visual Studio Code",
     "代码": "Visual Studio Code",
     "代码编辑器": "Visual Studio Code",
