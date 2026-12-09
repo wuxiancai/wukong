@@ -82,6 +82,7 @@ from orchestration import (
     build_cross_app_plan,
     build_multi_action_plan,
     continue_plan_session,
+    describe_plan_preview,
     start_plan_session,
 )
 from orchestration_actions import ExistingActionExecutor
@@ -893,6 +894,28 @@ def classify_text(text: str) -> dict[str, object]:
         "path": match.path,
         "confidence": match.confidence,
     }
+
+
+def preview_plan_text(text: str) -> dict[str, object]:
+    """仅用现有识别规则与计划生成器查看结构化候选。"""
+    empty: dict[str, object] = {"executed": False, "steps": []}
+    correction = correct_command_text(text)
+    if correction.requires_confirmation:
+        return {**empty, "status": "needs_correction_confirmation"}
+    match = match_intent(correction.canonical_text)
+    if match is not None and match.path == "blocked":
+        return {**empty, "status": "rejected"}
+    builders = {
+        "agent.multi_action": build_multi_action_plan,
+        "agent.cross_app_transfer": build_cross_app_plan,
+    }
+    builder = builders.get(match.intent) if match is not None else None
+    if builder is None:
+        return {**empty, "status": "not_a_plan"}
+    try:
+        return describe_plan_preview(builder(match))
+    except ValueError as exc:
+        return {**empty, "status": "invalid_plan", "reason": str(exc)}
 
 
 def list_llm_models(config: LLMConfig | None = None) -> list[str]:
@@ -2364,6 +2387,14 @@ def run_conversation() -> None:
 
 def main() -> None:
     """打印版本，并处理命令行模式或连续语音会话。"""
+    args = sys.argv[1:]
+    if any(arg == "--preview-plan" or arg.startswith("--preview-plan=") for arg in args):
+        # 独立只读模式，不能组合问答、朗读或写入类命令。
+        if len(args) != 2 or args[0] != "--preview-plan" or args[1].startswith("--"):
+            raise SystemExit('请独立使用：python main.py --preview-plan "多步指令"')
+        print(json.dumps(preview_plan_text(args[1]), ensure_ascii=False))
+        return
+
     print(f"DaSheng 语音智能体 {VERSION}")
     if "--version" in sys.argv[1:]:
         return

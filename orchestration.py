@@ -714,6 +714,28 @@ def _advance_session(
     )
 
 
+def describe_plan_preview(plan: TaskPlan) -> dict[str, object]:
+    """静态描述已有计划；不创建会话、令牌或执行器。"""
+    plan = _normalize_plan_risk(plan)
+    if any(is_r3_lock(step) for step in plan.steps[:-1]):
+        raise ValueError("锁屏必须是计划最后一步")
+    return {
+        "status": "preview",
+        "executed": False,
+        "steps": [
+            {
+                "index": step.index,
+                "intent": step.intent,
+                "description": step.description,
+                "risk": step.risk,
+                "parameters": render_confirmation_summary(step),
+                "requires_confirmation": _requires_confirmation(step),
+            }
+            for step in plan.steps
+        ],
+    }
+
+
 def start_plan_session(
     plan: TaskPlan,
     executor: StepExecutor,

@@ -1,0 +1,68 @@
+import json
+import sys
+
+import pytest
+
+import main
+
+
+@pytest.fixture(autouse=True)
+def block_side_effects(monkeypatch):
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("预览不得探测系统、启动会话、播报、录音或上云")
+
+    for name in ("runtime_safety_state", "start_plan_session", "speak_text",
+                 "chat_completion", "ensure_transcription_ready", "run_conversation"):
+        monkeypatch.setattr(main, name, unexpected)
+
+
+def preview(monkeypatch, capsys, *args):
+    monkeypatch.setattr(sys, "argv", ["main.py", "--preview-plan", *args])
+    main.main()
+    return json.loads(capsys.readouterr().out)
+
+
+def test_preview_marks_r3_without_granting_confirmation(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "音量调到30%，锁屏")
+    assert result["status"] == "preview"
+    assert result["executed"] is False
+    assert [(s["intent"], s["risk"], s["requires_confirmation"]) for s in result["steps"]] == [
+        ("sys.volume.set", "R1", False), ("sys.power", "R3", True),
+    ]
+    assert "30" in result["steps"][0]["parameters"]
+    assert "token" not in str(result)
+
+
+def test_preview_rejects_nonterminal_lock(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "锁屏，音量调到30%")
+    assert result["status"] == "invalid_plan"
+    assert "最后一步" in result["reason"]
+    assert result["executed"] is False
+
+
+def test_preview_does_not_fall_back_to_chat_or_execution(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "给我讲个故事")
+    assert result["status"] == "not_a_plan"
+    assert result["steps"] == []
+
+
+def test_mixed_cli_modes_rejected_before_doing_work(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["main.py", "--ask-text", "不上云", "--preview-plan", "静音，取消静音"])
+    with pytest.raises(SystemExit, match="独立使用"):
+        main.main()
+    assert not capsys.readouterr().out
+
+
+def test_preview_cross_app_never_reads_or_writes_user_content(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "把选中的内容总结一下放到备忘录新建一条")
+    assert result["status"] == "preview"
+    assert [step["intent"] for step in result["steps"]] == [
+        "cross_app.read_source", "cross_app.transform", "cross_app.deliver",
+    ]
+    assert result["steps"][2]["requires_confirmation"] is True
+
+
+def test_bad_preview_flag_never_falls_through_to_recording(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["main.py", "--preview-plan=现在几点"])
+    with pytest.raises(SystemExit, match="独立使用"):
+        main.main()
