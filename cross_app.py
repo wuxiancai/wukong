@@ -191,6 +191,8 @@ class CrossAppActionExecutor:
         except PermissionUnavailable as exc:
             if exc.code == "AX_TEXT_INSERTION_REQUIRED":
                 return StepOutcome.failure("未写入：请把光标放到目标 App 的插入位置，不要选中文字")
+            if exc.code == "AX_TEXT_FOCUS_CHANGED":
+                return StepOutcome.failure("目标 App 或光标已变化，未写入")
             return StepOutcome.failure(uncertain)
         except Exception:
             # 一旦尝试写入，即使回执异常也可能已修改内容，不能再写一遍。

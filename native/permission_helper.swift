@@ -1169,6 +1169,15 @@ func commandWriteSelected(_ arguments: [String], insertionOnly: Bool = false) th
             in: NSRange(location: selectedRange.location, length: 0),
             with: text
         )
+        // 激活时的前台状态可能过期；以实际写入前的 App、控件和光标为准。
+        try requireSafeEventInput()
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              (try? focusedElement(pid: pid)).map({ CFEqual($0, element) }) == true,
+              let currentRange = rangeValue(element, kAXSelectedTextRangeAttribute as String),
+              currentRange.location == selectedRange.location, currentRange.length == 0
+        else {
+            throw JSONError(code: "AX_TEXT_FOCUS_CHANGED", message: "目标 App 或光标已变化，未写入")
+        }
     }
 
     let result = AXUIElementSetAttributeValue(

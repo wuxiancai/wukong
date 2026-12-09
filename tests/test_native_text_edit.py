@@ -158,6 +158,39 @@ class NativeTextEditIntegrationTest(FixtureProcessMixin, unittest.TestCase):
         self.assertIs(again["verified"], True)
         self.assertEqual(read_text_context(pid=self.pid, runner=runner).text, original.text + " append append")
 
+    def test_insert_only_refuses_destination_after_it_leaves_foreground(self) -> None:
+        helper_path = os.environ.get("DASHENG_T92_TEST_HELPER")
+        if not helper_path:
+            self.skipTest("需要用隔离编译的新版 helper")
+        runner = NativePermissionRunner(helper=Path(helper_path))
+        if runner.run(["status"]).get("accessibility") is not True:
+            self.skipTest("隔离 helper 无既有辅助功能授权")
+        before = read_text_context(pid=self.pid, runner=runner)
+        with tempfile.TemporaryDirectory(prefix="dasheng-second-fixture-") as temp:
+            second = subprocess.Popen(
+                [
+                    str(FIXTURE), "--text-edit-mode",
+                    "--pid-file", str(Path(temp) / "pid"),
+                    "--event-file", str(Path(temp) / "event"),
+                    "--hold-seconds", "10",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                deadline = time.monotonic() + 4
+                while runner.run(["automation-frontmost"]).get("pid") != second.pid:
+                    if time.monotonic() >= deadline:
+                        self.fail("第二个测试窗口没有切到前台")
+                    time.sleep(0.05)
+                with self.assertRaises(PermissionUnavailable) as error:
+                    write_selected_text("not in background", pid=self.pid, insertion_only=True, runner=runner)
+                self.assertEqual(error.exception.code, "AX_TEXT_FOCUS_CHANGED")
+                self.assertEqual(read_text_context(pid=self.pid, runner=runner).text, before.text)
+            finally:
+                second.terminate()
+                second.wait(timeout=3)
+
     def test_text_history_rejects_non_text_focus(self) -> None:
         invoke_menu("dasheng-ax-fixture/Focus Button", pid=self.pid)
 
