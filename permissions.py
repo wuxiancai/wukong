@@ -1361,10 +1361,14 @@ def handle_screen_capture_command(
                 )
                 target_path = destination_dir / f"{base_name}.png"
                 suffix = 2
-                while target_path.exists():
-                    target_path = destination_dir / f"{base_name}-{suffix}.png"
-                    suffix += 1
-                os.replace(output_path, target_path)
+                while True:
+                    try:
+                        # 原子创建链接；同名目标（含符号链接）不会被替换。
+                        os.link(output_path, target_path)
+                        break
+                    except FileExistsError:
+                        target_path = destination_dir / f"{base_name}-{suffix}.png"
+                        suffix += 1
                 message = f"已截取{scope_label}并保存到 {target_path}"
         except ScreenshotCancelled:
             message = "已取消截图"

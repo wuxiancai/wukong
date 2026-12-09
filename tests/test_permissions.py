@@ -1114,6 +1114,37 @@ class AccessibilityPermissionTest(unittest.TestCase):
             self.assertEqual(saved[0].read_bytes(), b"png")
             self.assertIn(str(saved[0]), result.message or "")
 
+    def test_screenshot_does_not_overwrite_file_created_at_publication(self) -> None:
+        native_replace = permissions.os.replace
+        native_link = permissions.os.link
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp)
+            competing_files = []
+
+            def collide_once(publish, source, target):
+                if not competing_files and target.parent == destination:
+                    target.write_bytes(b"user file")
+                    competing_files.append(target)
+                return publish(source, target)
+
+            with (
+                patch.dict("permissions.SCREENSHOT_DIRECTORIES", {"Desktop": destination}),
+                patch("permissions.capture_display_image", side_effect=lambda path, **kwargs: path.write_bytes(b"png")),
+                patch("permissions.os.replace", side_effect=lambda source, target: collide_once(native_replace, source, target)),
+                patch("permissions.os.link", side_effect=lambda source, target: collide_once(native_link, source, target)),
+                redirect_stdout(io.StringIO()),
+            ):
+                result = handle_screen_capture_command(
+                    match("sys.screenshot", scope="full", destination="Desktop"), runner=FakeRunner(),
+                )
+
+            self.assertTrue(result.succeeded)
+            self.assertEqual(len(competing_files), 1)
+            self.assertEqual(competing_files[0].read_bytes(), b"user file")
+            saved = next(path for path in destination.glob("*.png") if path != competing_files[0])
+            self.assertTrue(saved.name.endswith("-2.png"))
+            self.assertEqual(saved.read_bytes(), b"png")
+
     def test_capture_display_image_uses_fixed_args_for_selection(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "selection.png"
