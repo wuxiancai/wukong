@@ -147,11 +147,11 @@ T146 增加 `--list-input-devices`，只枚举可输入设备的索引和名称�
 
 ## 23. FR-SYS-02 屏幕亮度公开 API 限制
 
-T148 验证 macOS 26.5.1 的公开 IOKit 路径：`CGDisplayIOServicePort` 已被标记为 unavailable，系统没有 `brightness` CLI。项目不启用私有 API，也不用 System Events 快捷键伪造精确 0–100 设置；等待用户提供明确命名的 Shortcut 适配器或接受仅识别。
+T148 验证 macOS 26.5.1 的公开 IOKit 路径：`CGDisplayIOServicePort` 已被标记为 unavailable，系统没有 `brightness` CLI。项目不启用私有 API，也不用 System Events 快捷键伪造精确 0–100 设置；亮度写入只通过显式配置的 Shortcut 适配器。
 
 ## 25. FR-SYS-02 Shortcut 亮度适配器
 
-T151 增加显式 `DASHENG_BRIGHTNESS_SHORTCUT`：只有 Shortcut 名称存在时才运行，0–100 作为临时文本输入传入；未配置、名称不存在、输入无效或运行失败均不执行亮度动作并返回明确中文提示。真实 Shortcut 和显示器视觉变化仍未现场验证。
+T151 增加显式 `DASHENG_BRIGHTNESS_SHORTCUT`：只有 Shortcut 名称存在时才运行，0–100 作为临时文本输入传入；未配置、名称不存在、输入无效或运行失败均不执行亮度动作并返回明确中文提示。本机内建屏证据与范围见 [T148](TASKS.md#t148)。
 
 ## 26. FR-SYS-05 Shortcut 专注模式适配器
 

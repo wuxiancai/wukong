@@ -155,17 +155,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t148"></a>
 
-### T148 屏幕亮度公开 API 可行性核对 · 修改时间 2026-12-09 19:56:25（Asia/Shanghai）
+### T148 屏幕亮度公开 API 可行性核对 · 修改时间 2026-12-09 20:00:46（Asia/Shanghai）
 
-- 状态：WAITING_USER
+- 状态：PASSED
 - PRD 需求：FR-SYS-02
 - 直接前置：无。
 - 范围：核对 macOS 26.5.1 上是否有不引入私有 API 的公开亮度读写入口，并保存编译失败和工具可用性证据。
-- 明确不做：不启用 DisplayServices/其他私有 API，不用 System Events 快捷键模拟冒充精确 0–100 设置，不改当前仅识别行为。
+- 明确不做：不启用 DisplayServices/其他私有 API，不用 System Events 快捷键模拟冒充精确 0–100 设置，不增加未配置时的自动回退，也不把通过范围扩展到外接显示器。
 - 验证结果：`CGDisplayIOServicePort` 在当前 macOS SDK 被标记为不可用；系统没有 `brightness` CLI；只有 `/usr/bin/shortcuts` 和 `/usr/bin/osascript` 可用。
-- 当前结论：公开 IOKit 路径不可行；通过 Computer Use 配置 macOS 快捷指令「设置屏幕亮度」。T151 的实际适配器传入文本 `60` 成功，系统设置内建屏亮度滑块有变化，随后恢复原值；自动亮度未改。滑块位置不用于证明百分比校准。尚待本人完成语音入口验证，不把其他显示器记为已验。
+- 当前结论：公开 IOKit 路径不可行；通过 Computer Use 配置 macOS 快捷指令「设置屏幕亮度」。T151 的实际适配器传入文本 `60` 成功，系统设置内建屏亮度滑块有变化，随后恢复原值；自动亮度未改。滑块位置不用于证明百分比校准。产品负责人随后按终端版步骤，以语音完成内建屏亮度调节并反馈正常。真人结果来自本人反馈；不把其他显示器、菜单栏 App 的持久配置或百分比校准记为已验。
 - 证据：[公开 API 可行性记录](../evidence/T148/public-brightness-api.md)。
-- Tag：不创建，保持 `WAITING_USER`。
+- 验证入口：[本机语音验证步骤](acceptance-prompts/T148-brightness-shortcut.md)；6 项定向检查、文档一致性与 Git 差异检查通过。
+- Tag：`task-t148-brightness-shortcut-field-acceptance`。
+- 完成时间：2026-12-09 20:00:46（Asia/Shanghai）。
 
 <a id="t144"></a>
 

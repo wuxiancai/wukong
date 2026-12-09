@@ -1,6 +1,6 @@
 # 等待产品负责人处理
 
-最后更新：2026-12-09 19:45:44（Asia/Shanghai）
+最后更新：2026-12-09 20:00:46（Asia/Shanghai）
 
 本文只列仍需产品负责人裁决、真实设备验收或外部条件的条目。任务完成状态和验证事实唯一以 [TASKS.md](TASKS.md) 为准；识别成功不等于执行授权。每个需本人处理的节点都有单独弹窗正文，见 [acceptance-prompts/](acceptance-prompts/)；指导器使用方式见 [ACCEPTANCE-RUNBOOK.md](ACCEPTANCE-RUNBOOK.md)。
 
@@ -42,14 +42,6 @@
 ## Top 20 App 真实验证
 
 T139 已完成只读支持矩阵，T140/T142 已提供运行中 App 的 C1/C5/C6 以及 C2/C3/C4 settable 脱敏探针，但真实 20×6 AX 矩阵尚未完成：当前 20 个候选中 8 个未安装，C2/C3/C4 实际写回、C5 的 `AXPress` 和逐 App 核对需要现场操作。需要产品负责人在有空时提供可用的 Top 20 App 环境，配合逐项验证；未完成前只保留 [APP-ADAPTER-MATRIX.md](APP-ADAPTER-MATRIX.md) 中的 `机制`/`未测` 状态，不标记 SP-08 通过。
-
-## T148 / FR-SYS-02 屏幕亮度适配器
-
-公开 IOKit 亮度入口在当前 macOS 26.5.1 SDK 中不可用，系统没有 `brightness` CLI。T151 已提供 `DASHENG_BRIGHTNESS_SHORTCUT` 适配器；已配置「设置屏幕亮度」，实际文本输入已证明能改变内建屏亮度；下一步只需本人走一次语音入口。未完成前 FR-SYS-02 保持 `WAITING_USER`。
-
-| 任务 | 需要你选择 | 弹窗/后续 |
-|---|---|---|
-| T148 FR-SYS-02 | 用已配置的「设置屏幕亮度」做一次真人语音验证 | [T148-brightness-shortcut.md](acceptance-prompts/T148-brightness-shortcut.md)；内建屏与语音验证步骤 |
 
 ## T154 / FR-SYS-05 专注模式 Shortcut 现场验收
 
