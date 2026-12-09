@@ -438,6 +438,17 @@ python main.py --classify-text "打开深色模式"
 
 该命令只显示识别结果，不执行外观、系统或文件操作。
 
+离线评测已标注的录音，不打开麦克风，只使用本地 Whisper：
+
+1. 准备 16 kHz、单声道 Int16 WAV 和同目录的 `cases.json`。每条需填相对于清单的 WAV 路径（也支持绝对路径）、人工标准文本和场景，如下：
+
+   ```json
+   [{"wav":"fixture.wav","reference":"现在几点","cohort":"quiet"}]
+   ```
+
+2. 从项目目录运行 `./.venv/bin/python -m tools.evaluate_local_asr /路径/cases.json`。结果按 `quiet`（安静）、`office55`（约 55 dB）、`cafe65`（约 65 dB）、`mixed`（中英混说）分组，只显示样本、失败、字词和错误数。工具不测量背景噪声，场景归类由实验记录提供。
+3. `error_rate` 是总编辑次数除以总参考字词数（中文按字、英文按词，忽略标点、空白和大小写）。若某组有转写失败，组内错误率为 `null`，命令返回非零，不用剩余样本替它报分。输出不含原文、转写、文件名；合成录音可以验证工具，却不能验收真人识别率。
+
 ASR 观测日志：
 
 - 正常语音会话只把已确认命令意图或受控命令族的原始转写、纠正结果、候选词、意图和路由写入本机 `reports/asr_observations.jsonl`。

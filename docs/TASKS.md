@@ -167,9 +167,23 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t240"></a>
+
+### T240 加入本地 ASR 标注音频评测 · 修改时间 2026-12-10 00:01:40（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：NFR-03、NFR-04、NFR-05、NFR-06（冻结版评测工具，不代替现场验收）
+- 完成时间：2026-12-10 00:01:40（Asia/Shanghai）
+- 直接前置：T55；属于 T61 的离线质量测量子项，不依赖 T92。
+- 范围：读取显式标注的 16 kHz 单声道 Int16 WAV，用现有 Whisper small 转写；按环境输出加权字词错误率，不输出音频、原文、转写或文件名。失败组不报分。
+- 明确不做：不启用麦克风、不新增语音后端、不上云、不回填 F-20。真实安静、55 dB、65 dB、中英混说的冻结指标仍待验证。
+- 验证：`tests/test_local_asr_evaluation.py` 4 项通过；实际本地 Whisper 合成 WAV 冒烟 1 条、4 字、0 错、0 失败（仅工具证据）；隔离 helper 的完整回归 Python 680 项／1069 子用例、Swift 48 项。
+- 用法：`./.venv/bin/python -m tools.evaluate_local_asr /路径/cases.json`；清单格式见 README。
+- Tag：`task-t240-local-asr-evaluation`
+
 <a id="t92"></a>
 
-### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-09 23:54:01（Asia/Shanghai）
+### T92 实现安全输入自动暂停与锁屏拒执 · 修改时间 2026-12-10 00:01:40（Asia/Shanghai）
 
 - 状态：BLOCKED
 - PRD 需求：FR-RISK-05、FR-RISK-06、FR-TXT-06
@@ -196,6 +210,7 @@ T153 专注模式 Shortcut 适配器
 - 公开暂停事件：App 监听 NSWorkspace 的系统即将睡眠、显示器休眠、用户会话切出三种已文档化信号，通知引擎丢弃排队命令、旧确认/撤销并停止播报；不订阅唤醒作放行。App 恢复需要新显式命令及可信安全状态，unknown 不允许恢复。该通道仅适用于菜单栏 App；不是所有来源的锁屏通知，不能将显示器休眠当锁屏或唤醒当解锁。Python/Swift 回归先红后绿；未操作真实休眠/切换会话、未覆盖已发到系统的动作或云请求中途撤回。
 - 统一系统状态：菜单栏引擎使用一个 `SystemStateManager` 汇合系统暂停、主动锁屏请求与原生探针；暂停发生在探针返回前时丢弃旧读数。主动锁屏在调用系统前即阻断共用探针的放行和新的播报，不能在原引擎中恢复。两项回归先红后绿；定向 222 项（19 子用例）通过，隔离 helper 的完整回归 Python 675 项（1069 子用例）、Swift 48 项通过。本机未锁时隔离 helper 仍报 null；不表示外部锁屏及解锁已可验收。
 - 源码与本机再核对：核对同版本 Apple XNU、Electron 与 Codex CLI。IORegistry 在本机正常桌面确有显式 `IOConsoleLocked=false`，但它是全局的控制台/电源派生值，不能证明当前图形会话未锁；Electron 分布式广播也不能授权解锁。扩展只读观察入口用于比对这些状态，不接入生产；新回归先红后绿，隔离 helper 定向 8 项通过，仍给出 `screen_locked=null`。证据见 [公开源码复核](../reports/t92-lock-boundary-review.md#公开源码复核ioregistryelectron-和-codex)。无新的生产来源，不重复要求本人做旧取样。
+- 负责人决定：暂停推进 T92，继续不依赖 T92 的终版开发；不取消正式发布门槛，不更改锁屏和未知状态拒执。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 
