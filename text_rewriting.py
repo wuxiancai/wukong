@@ -171,7 +171,7 @@ def rewrite_text(
     transform: RewriteTransform,
     context_reader: ContextReader = read_text_context,
     replace: TextReplacer = replace_text_value,
-    after_transform: Callable[[], str | None] | None = None,
+    check_safety: Callable[[], str | None] | None = None,
 ) -> TextRewriteOutcome:
     try:
         instruction = build_rewrite_instruction(match)
@@ -179,6 +179,11 @@ def rewrite_text(
         return TextRewriteOutcome(False, str(exc))
 
     context = context_reader()
+    # 读取选区可能跨越锁屏或安全输入，检查后才准备云端上下文。
+    if check_safety is not None and (reason := check_safety()) is not None:
+        return TextRewriteOutcome(
+            False, "已停止文本改写，未发送选区", safety_block_reason=reason,
+        )
     target = resolve_rewrite_target(instruction, context, last_insertion)
     if target is None:
         return TextRewriteOutcome(
@@ -189,7 +194,7 @@ def rewrite_text(
     system, user = build_rewrite_prompts(instruction, target.text)
     transformed = transform(system, user)
     # 云端等待期间会话可能变化，不再读取或写入原控件。
-    if after_transform is not None and (reason := after_transform()) is not None:
+    if check_safety is not None and (reason := check_safety()) is not None:
         return TextRewriteOutcome(
             False, "已停止文本改写，未写入原文", safety_block_reason=reason,
         )

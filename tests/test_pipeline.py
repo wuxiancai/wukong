@@ -894,6 +894,43 @@ class PipelineTest(unittest.TestCase):
             "云端问答未开启；请先在设置中允许云端问答，本地命令仍可使用"
         )
 
+    def test_text_rewrite_does_not_send_selection_after_session_becomes_unsafe(self) -> None:
+        for unsafe in (
+            RuntimeSafetyState(True, False),
+            RuntimeSafetyState(None, False),
+            RuntimeSafetyState(False, True),
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                state = main.SessionState()
+                write = Mock()
+
+                def read_selection():
+                    self.runtime_safety.return_value = unsafe
+                    return TextSelectionContext(
+                        role="AXTextArea", text="测试原文", selection_start=0,
+                        selection_length=4, context_token="fixture",
+                    )
+
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="把选中的改正式些"),
+                    patch.object(main, "read_text_context", side_effect=read_selection) as read,
+                    patch.object(main, "rewrite_text", new=partial(rewrite_text, replace=write)),
+                    patch.object(main, "chat_from_system_prompt", return_value="不应发送") as cloud,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(state)
+
+                cloud.assert_not_called()
+                write.assert_not_called()
+                read.assert_called_once()
+                speak.assert_not_called()
+                self.assertIsNone(state.last_rewrite)
+                self.assertIn("已停止文本改写，未发送选区", output.getvalue())
+                self.assertNotIn("测试原文", output.getvalue())
+
     def test_text_rewrite_does_not_reread_or_write_after_session_becomes_unsafe(self) -> None:
         for unsafe in (
             RuntimeSafetyState(True, False),

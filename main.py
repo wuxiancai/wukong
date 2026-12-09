@@ -1885,7 +1885,7 @@ def run_voice_turn(state: SessionState) -> bool:
                     usage_category="selected_text",
                 ),
                 context_reader=read_text_context,
-                after_transform=runtime_safety_block_reason,
+                check_safety=runtime_safety_block_reason,
             )
         except CloudConsentRequired as exc:
             respond(
