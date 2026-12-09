@@ -2071,6 +2071,7 @@ def run_voice_turn(state: SessionState) -> bool:
             user_text,
             usage_category="screen_context",
         ),
+        before_answer=runtime_safety_block_reason,
     )
     if screen_context_result.handled:
         audit_warning = _audit_structured_action(
@@ -2078,7 +2079,7 @@ def run_voice_turn(state: SessionState) -> bool:
             intent_match.risk if intent_match is not None else "R1",
             screen_context_result.succeeded,
         )
-        if audit_warning is not None:
+        if audit_warning is not None and screen_context_result.speech_text is not None:
             screen_context_result = replace(
                 screen_context_result,
                 message=audit_warning,

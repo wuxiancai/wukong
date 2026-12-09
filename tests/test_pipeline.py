@@ -12,11 +12,12 @@ from unittest.mock import Mock, call, patch
 
 import main
 from orchestration import StepOutcome
-from screen_context import ScreenContextResult
+from screen_context import ScreenContextResult, handle_screen_context_command
 from undo import UndoRecord, UndoResult
 from permissions import (
     PermissionUnavailable,
     RuntimeSafetyState,
+    ScreenText,
     TextSelectionContext,
 )
 from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot
@@ -1795,6 +1796,64 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("2026年12月20日")
         self.assertIn("命中屏幕理解", output.getvalue())
+
+    def test_screen_qa_drops_ocr_text_if_session_becomes_unsafe(self) -> None:
+        for unsafe in (
+            RuntimeSafetyState(True, False),
+            RuntimeSafetyState(None, False),
+            RuntimeSafetyState(False, True),
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+
+                def read_screen():
+                    self.runtime_safety.return_value = unsafe
+                    return ScreenText("测试窗口", "OCR fixture text")
+
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="这页里提到的截止时间是哪天"),
+                    patch.object(main, "handle_screen_context_command", new=handle_screen_context_command),
+                    patch("screen_context.read_current_window_text", side_effect=read_screen) as read,
+                    patch.object(main, "chat_from_system_prompt", return_value="不应提交") as cloud,
+                    patch.object(main, "speak_text") as speak,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(main.SessionState())
+
+                read.assert_called_once()
+                cloud.assert_not_called()
+                speak.assert_not_called()
+                self.assertIn("已停止屏幕理解，未发送屏幕内容", output.getvalue())
+                self.assertNotIn("OCR fixture text", output.getvalue())
+
+    def test_screen_qa_honors_consent_revoked_during_ocr(self) -> None:
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="这页里提到的截止时间是哪天"),
+            patch.object(main, "handle_screen_context_command", new=handle_screen_context_command),
+            patch("screen_context.read_current_window_text") as read,
+            patch.object(main, "get_llm_config", return_value=main.LLMConfig(
+                provider="fixture", base_url="https://example.invalid", api_key="fixture", model="fixture",
+            )),
+            patch.object(main, "_ensure_llm_circuit_closed"),
+            patch.object(main, "_mark_llm_request_failed"),
+            patch.object(main, "_cloud_consent_override", True),
+            patch.object(main, "urlopen") as network,
+            patch.object(main, "speak_text"),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            def read_screen():
+                self.assertTrue(main.cloud_consent_enabled())
+                main.set_cloud_consent(False)
+                return ScreenText("测试窗口", "OCR fixture text")
+
+            read.side_effect = read_screen
+            main.run_voice_turn(main.SessionState())
+
+        read.assert_called_once()
+        network.assert_not_called()
+        self.assertIn("屏幕内容理解失败", output.getvalue())
 
     def test_cross_app_transfer_plan_requires_delivery_confirmation(self) -> None:
         state = main.SessionState()

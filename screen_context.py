@@ -75,6 +75,7 @@ def handle_screen_context_command(
     llm_answer: LLMAnswerer,
     *,
     screen_reader: ScreenReader | None = None,
+    before_answer: Callable[[], str | None] | None = None,
 ) -> ScreenContextResult:
     intent = _intent_value(intent_match, "intent")
     if intent not in {"screen.summarize", "screen.explain", "screen.qa"}:
@@ -114,6 +115,15 @@ def handle_screen_context_command(
             handled=True,
             message=message,
             speech_text=message,
+            succeeded=False,
+            kind="screen_context",
+        )
+
+    # OCR 期间锁屏或进入安全输入时，丢弃本轮文字，不构造云端上下文。
+    if before_answer is not None and before_answer() is not None:
+        return ScreenContextResult(
+            handled=True,
+            message="已停止屏幕理解，未发送屏幕内容",
             succeeded=False,
             kind="screen_context",
         )
