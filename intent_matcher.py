@@ -1848,8 +1848,8 @@ RULES: list[RuleSpec] = [
         "R055",
         "tab.navigate",
         269,
-        r"^(?:切到|切换到|跳到|打开)?第(?P<index>\d{1,2})(?:个)?标签页?$"
-        r"|^跳到(?P<title>.+)那个标签页?$",
+        r"^(?:切到|切换到|跳到|跳转到|转到|打开)?第(?P<index>\d{1,2})(?:个)?标签页?$"
+        r"|^跳到(?P<title>.+?)(?:那个)?标签页?$",
         slots=(
             _slot("index", "index", lambda value: _clamp_int(value, 1, 99)),
             _slot("title", "title", str),

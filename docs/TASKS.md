@@ -75,6 +75,7 @@ T214 ASR 误识别短语归一化与四宫格口令回归
 T215 四宫格口令英文/中文误识别别名补充
 T216 麦克风自占用误报导致 App 录音被拦
 T217 云端高精度 ASR 评估与接入
+T218 标签页切换意图覆盖真实口语变体
 T211 刷新 T210 后的本机自用 ZIP
 T210 会话重复 no-op 审计语义
 T209 刷新 T208 后的本机自用 ZIP
@@ -143,6 +144,22 @@ T153 专注模式 Shortcut 适配器
 <a id="t216"></a>
 
 <a id="t217"></a>
+
+<a id="t218"></a>
+
+### T218 标签页切换意图覆盖真实口语变体 · 修改时间 2026-12-09 11:18:48（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-04（领域词/命令识别率）、FR-APP-04。
+- 直接前置：T165（现场失败证据）。
+- 范围：把 T165 现场真实转写“跳转到第三个标签页”“跳到Apple标签页”纳入 `tab.navigate` 规则：允许“跳转到”等前缀、中文数字经既有归一化转阿拉伯数字、标题匹配的“那个”改为可选。
+- 明确不做：不放宽标签标题的模糊匹配、不改变关闭/管理标签规则、不读取网页正文。
+- 产品裁决：验收中发现意图缺口，按“先建真实失败回归再修”处理。
+- 写入路径：`intent_matcher.py`、`tests/test_intent_matcher.py`、`docs/TASKS.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/TEST-REPORT.md`、`docs/LESSONS.md`。
+- 验证入口：`./.venv/bin/python -m pytest tests/test_intent_matcher.py -k "tab_navigate or multi_action" -q`。
+- 验证结果：真实转写“跳转到第三个标签页”→ `tab.navigate index=3`；“跳到Apple标签页”→ `tab.navigate title=apple`；定向 `6 passed`；完整 `make test` 通过 Python 616 项、1033 子用例，Swift 45 项。
+- Tag：`task-t218-tab-nav-spoken-variants`。
+- 完成时间：2026-12-09 11:18:48（Asia/Shanghai）。
 
 ### T217 云端高精度 ASR 评估与接入 · 修改时间 2026-12-09 10:57:07（Asia/Shanghai）
 
@@ -1066,6 +1083,8 @@ T153 专注模式 Shortcut 适配器
 - 产品裁决：沿用标准 `AXTabGroup` + 唯一匹配方案；真实 App 行为由产品负责人验收。
 - 写入路径：`docs/acceptance-prompts/T165-tab-index-title.md`、`docs/TASKS.md`、`docs/WAITING_USER.md`、`docs/GOAL.md`、`docs/HANDOFF.md`、`docs/prd_v1.0.md`、`docs/PRD-TRACEABILITY.md`。
 - 验证入口：逐 App 读取标签数量/选中态，按序号和唯一标题切换；失败项写回本任务。
+- 现场阻塞原因：首轮真实转写正确但 `tab.navigate` 未命中，两句均进入 LLM，标签未切换；已由 T218 建立回归和修复，待重新现场验收。
+- 最新现场记录：结果=blocked；结束时间=2026-12-09T11:18:35+08:00；证据：[record.json](../evidence/T165/20261209-110851/record.json)。
 - Tag：现场通过后创建 `task-t165-tab-index-title-field-acceptance`；未完成前不创建。
 
 <a id="t164"></a>

@@ -563,6 +563,20 @@ class IntentMatcherTest(unittest.TestCase):
             },
         )
 
+    def test_tab_navigate_covers_real_spoken_variants(self) -> None:
+        # T165 现场证据：负责人说“跳转到第三个标签页”“跳到Apple标签页”，修复前均漏到 LLM。
+        by_index = intent_matcher.match_intent("跳转到第三个标签页")
+        self.assertIsNotNone(by_index)
+        assert by_index is not None
+        self.assertEqual(by_index.intent, "tab.navigate")
+        self.assertEqual(by_index.slots["index"], 3)
+
+        by_title = intent_matcher.match_intent("跳到Apple标签页")
+        self.assertIsNotNone(by_title)
+        assert by_title is not None
+        self.assertEqual(by_title.intent, "tab.navigate")
+        self.assertEqual(by_title.slots["title"], "apple")
+
     def test_alias_creation_wins_over_multi_action_separator(self) -> None:
         phrase = "以后我说收工就打开终端、打开Safari、打开Finder"
 
