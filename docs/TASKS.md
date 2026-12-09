@@ -133,6 +133,7 @@ T234 修复布局上下颠倒及窗口超格误报
 T235 修复 App 名在四角口令中被多步编排丢弃
 T236 四角口令补真实 ASR 名称变体
 T237 四宫格兼容窗口顶部留白而不允许跨格
+T238 刷新四宫格验收后的本机自用 ZIP
 T173 关闭其他标签页的 R2 确认路径
 T172 刷新 T171 后的本机自用 ZIP
 T171 修正意图执行状态元数据与覆盖报告
@@ -162,6 +163,20 @@ T153 专注模式 Shortcut 适配器
 
 
 <a id="t217"></a>
+
+<a id="t238"></a>
+
+### T238 刷新四宫格验收后的本机自用 ZIP · 修改时间 2026-12-09 21:51:04（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（方案 B 自用分发收口）。
+- 直接前置：T237、T160；打包前 HEAD `3e3fc58`，产品代码基线 `b944004`。
+- 范围：从当前代码重建、验签并刷新本机 ZIP；不替换已安装的 App，不接入云端 ASR，不公证、不公开发布。旧包保留本机备份。
+- 验证：重跑完整 `make test`：Python 662 项、1065 个子用例、Swift 45 项。App 验证含 PortAudio 和本地合成语音；ZIP 完整性、SHA-256、解包 App 严格签名通过，解包内容、链接及执行位与已验签输入相同（160 个文件、4 个符号链接）。安装说明一致，ZIP 未包含本机环境配置、个人历史/审计或录音。
+- 产物：`.build/local-dist/DaSheng-local.zip`，大小 `464,171,574` 字节，SHA-256 `27d5b26f32194c7e2d1778869ac79bf9b8fc736b4a1bc0c4f82b39df74487767`；App 内容清单 SHA-256 `8f90a9e12e18b0d14d0f9a024d2f0529419f8df934a948c2f9ad97fba560da2b`。不代表干净 Mac 或正式版验证。
+- 如何验证：`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256` 应返回 OK；安装见 [分发报告](../reports/distribution.md)。
+- Tag：`task-t238-refresh-four-grid-local-package`。
+- 完成时间：2026-12-09 21:51:04（Asia/Shanghai）。
 
 <a id="t160"></a>
 
@@ -279,7 +294,7 @@ T153 专注模式 Shortcut 适配器
 - 范围：把已从最新产品代码构建和验签的 App 打包，核验 ZIP、解包 App 和安装说明；不重新安装、不发布、不公证、不启用云端 ASR。
 - 验证入口：`make test`、`make package-local`、`unzip -tq .build/local-dist/DaSheng-local.zip`、`shasum -a 256 -c .build/local-dist/DaSheng-local.zip.sha256`，以及对解包 App 运行 `scripts/verify_macos_app.sh`。
 - 验证结果：Python 647 项、1055 个子用例、Swift 45 项通过；ZIP 完整性、SHA 清单、解包 App 严格签名、资源、PortAudio 版本及合成语音转写通过。ZIP 内外 160 个文件、4 个符号链接的内容、链接目标和执行位一致；安装说明与仓库一致，未包含配置文件或录音。
-- 当前产物：`.build/local-dist/DaSheng-local.zip`，大小 `464,168,057` 字节，SHA-256 `f0e17c6fa5a06bab0d0e7fcfbd4bfd20227221e1ccc79ac3c681288574df266e`；内容清单 SHA-256 `9f6c6ac57cb65ea288745d90a7afa03b3efa60bbbe810acb23eb69478a77a5cd`。仅本机自用，不等同于正式发布或干净 Mac 验收。
+- 此轮历史产物：`.build/local-dist/DaSheng-local.zip`，大小 `464,168,057` 字节，SHA-256 `f0e17c6fa5a06bab0d0e7fcfbd4bfd20227221e1ccc79ac3c681288574df266e`；内容清单 SHA-256 `9f6c6ac57cb65ea288745d90a7afa03b3efa60bbbe810acb23eb69478a77a5cd`。仅本机自用，不等同于正式发布或干净 Mac 验收。
 - Tag：`task-t231-refresh-local-package`。
 - 完成时间：2026-12-09 20:53:52（Asia/Shanghai）。
 
