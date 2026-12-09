@@ -152,6 +152,15 @@ class ExistingActionExecutor:
         reply = handle_volume_command(text)
         if not isinstance(reply, str):
             return StepOutcome.failure("音量步骤没有返回结果", retryable=True)
+        if step.intent in {"sys.volume.set", "sys.volume.mute"}:
+            try:
+                actual_volume, actual_muted = read_output_audio_state()
+            except RuntimeError:
+                return StepOutcome.failure("已尝试设置，但无法读回音量状态")
+            if step.intent == "sys.volume.set" and actual_volume != step.slots.get("value"):
+                return StepOutcome.failure(f"读回音量为 {actual_volume}%，与目标不一致")
+            if step.intent == "sys.volume.mute" and actual_muted != (step.slots.get("state") == "on"):
+                return StepOutcome.failure("读回静音状态与目标不一致")
         return StepOutcome.success(
             reply,
             data={

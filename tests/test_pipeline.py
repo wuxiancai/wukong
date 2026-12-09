@@ -1582,6 +1582,29 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("任务完成：2/2 步全部通过校验", rendered)
         speak.assert_called_once_with("任务全部完成")
 
+    def test_s1_stops_at_unverified_system_step_without_running_later_actions(self) -> None:
+        from orchestration_actions import ExistingActionExecutor
+
+        with (
+            patch.object(main, "record_audio", return_value=Path("unused.wav")),
+            patch.object(main, "transcribe_audio", return_value="现在几点，音量调到30%，静音"),
+            patch.object(main, "ExistingActionExecutor", return_value=ExistingActionExecutor()),
+            patch("orchestration_actions.handle_status_query", return_value="现在是 10:00"),
+            patch("orchestration_actions.read_output_audio_state", return_value=(45, False)),
+            patch("orchestration_actions.handle_volume_command", return_value="音量 30%") as volume,
+            patch.object(main, "chat_completion") as cloud,
+            patch.object(main, "speak_text"),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            main.run_voice_turn(main.SessionState())
+
+        volume.assert_called_once_with("音量调到30%")
+        cloud.assert_not_called()
+        result = output.getvalue()
+        self.assertIn("已完成：1.", result)
+        self.assertIn("未执行：3.", result)
+        self.assertNotIn("全部通过校验", result)
+
     def test_plan_stops_without_speech_if_lock_state_changes_between_steps(self) -> None:
         for locked in (True, None):
             with self.subTest(locked=locked):

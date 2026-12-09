@@ -1265,7 +1265,7 @@ class ExistingActionExecutorTest(unittest.TestCase):
         with (
             patch(
                 "orchestration_actions.read_output_audio_state",
-                return_value=(50, False),
+                side_effect=[(50, False), (30, False)],
             ),
             patch(
                 "orchestration_actions.handle_volume_command",
