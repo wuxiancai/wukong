@@ -539,6 +539,13 @@ final class EngineClient: ObservableObject {
                     message: existing?.message
                 )
             }
+        case "plan_stopped":
+            if let token = event.token, let activeConfirmationToken, token != activeConfirmationToken {
+                break
+            }
+            clearConfirmationTimeout()
+            confirmation = nil
+            cancelUnstartedActions()
         case "action_started":
             if event.index == activeConfirmationIndex {
                 clearConfirmationTimeout()

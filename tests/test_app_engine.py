@@ -616,6 +616,10 @@ def test_expire_confirmation_command_clears_only_the_matching_expired_session(
     assert engine._session_state.pending_orchestration is None
     assert any(kind == "confirmation_expired" for kind, _ in events)
     assert any(
+        kind == "plan_stopped" and fields["token"] == session.confirmation_token
+        for kind, fields in events
+    )
+    assert any(
         kind == "action_finished" and fields["status"] == "cancelled"
         and fields["token"] == session.confirmation_token
         for kind, fields in events
@@ -1277,3 +1281,23 @@ def test_transcript_describes_actual_plan_continuation(tmp_path, monkeypatch):
         engine._transcribe_audio(tmp_path / "unused.wav")
         transcript = next(fields for kind, fields in reversed(events) if kind == "transcript")
         assert transcript["continues_plan"] is (pending is not None)
+
+
+def test_orchestration_end_emits_stop_only_for_unsuccessful_terminal_result(monkeypatch):
+    events = []
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine, "_original_present_orchestration", lambda *_a, **_kw: None)
+    ready = start_plan_session(
+        TaskPlan((TaskStep(1, "app.quit", {"app": "Notes"}, "退出备忘录", "R3"),)),
+        lambda *_: pytest.fail("不得执行"),
+    )
+    monkeypatch.setattr(engine, "_risk_context", lambda *_: {})
+    monkeypatch.setattr(engine, "_append_risk_audit", lambda *_a, **_kw: None)
+    engine._present_orchestration(ready, engine._session_state, label="测试")
+    for success in (True, False):
+        engine._present_orchestration(
+            app_engine.main.OrchestrationProgress("结果", "结果", None, success=success),
+            engine._session_state, label="测试",
+        )
+    assert [kind for kind, _ in events if kind == "plan_stopped"] == ["plan_stopped"]

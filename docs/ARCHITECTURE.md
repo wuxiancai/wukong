@@ -81,6 +81,7 @@ engine 事件：
 - engine 在开始录音、文本注入、GUI 确认和录音过程中检查屏幕锁定与 `IsSecureEventInputEnabled()`；任一状态不安全时停止采集并发送 `safety_blocked`。
 - 安全状态恢复后仍需显式 `resume_microphone`；状态仍不安全时恢复命令被拒绝。
 - 转写暂时只在完成后发送 `final:true`；协议保留 `final:false`，供后续流式后端使用，但当前不得伪造 partial 结果。
+- `plan_stopped` 表示引擎已结束该计划且不是成功完成；HUD 只关闭待确认卡片、取消尚未开始的步骤，保留已派发、已完成和撤销状态。
 - `recording` 开始和最终 `transcript` 可携带 `continues_plan`，由引擎依据当前等待中的计划设置；UI 据此保留同一计划已完成的步骤。没有该字段时沿用旧协议的显示处理；它不代表用户已确认。
 - `audio_level` 是录音回调计算的真实麦克风电平，限定在 0–1，约每 60ms 最多发送一次；停止录音时发送 0。
 - 上云统计文件位于 Application Support 下的 DaSheng 隐私目录，权限 `0600`；每条只保存时间戳和 `conversation`、`screen_context`、`selected_text`、`cross_app` 四类固定值，保留滚动 7 天。`privacy_stats` 只读取动作审计与风险审计的文件大小，不读取内容；`clear_privacy_usage` 只操作上云统计文件，不清理动作/风险审计。

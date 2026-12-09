@@ -51,7 +51,7 @@ final class EngineSafetyNoticeTests: XCTestCase {
         let client = EngineClient()
         client.handle(try event(#"{"type":"plan","steps":[{"index":1,"description":"新步骤","risk":"R3"}]}"#))
         client.handle(try event(#"{"type":"confirmation_required","index":1,"risk":"R3","token":"new"}"#))
-        for type in ["confirmation_expired", "confirmation_cancelled", "action_finished"] {
+        for type in ["confirmation_expired", "confirmation_cancelled", "action_finished", "plan_stopped"] {
             client.handle(try event("{\"type\":\"\(type)\",\"token\":\"old\",\"index\":1,\"status\":\"cancelled\"}"))
             XCTAssertEqual(client.confirmation?.token, "new")
             XCTAssertEqual(client.actions.first?.status, "waiting_confirmation")
@@ -121,5 +121,20 @@ final class EngineSafetyNoticeTests: XCTestCase {
 
         client.handle(try event(#"{"type":"transcript","text":"2","final":true,"continues_plan":false}"#))
         XCTAssertTrue(client.actions.isEmpty)
+    }
+
+    @MainActor
+    func testStoppedPlanClearsRemainingStepsButKeepsCompletedStepsUndo() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"plan","steps":[{"index":1,"description":"成功","risk":"R1"},{"index":2,"description":"失败","risk":"R1"},{"index":3,"description":"未开始","risk":"R2"}]}"#))
+        client.handle(try event(#"{"type":"action_finished","index":1,"status":"success"}"#))
+        client.handle(try event(#"{"type":"action_finished","index":2,"status":"failure"}"#))
+        client.handle(try event(#"{"type":"confirmation_required","index":3,"risk":"R2","token":"expired"}"#))
+        client.handle(try event(#"{"type":"undo_available"}"#))
+        client.handle(try event(#"{"type":"plan_stopped"}"#))
+
+        XCTAssertNil(client.confirmation)
+        XCTAssertTrue(client.undoAvailable)
+        XCTAssertEqual(client.actions.map(\.status), ["success", "failure", "cancelled"])
     }
 }

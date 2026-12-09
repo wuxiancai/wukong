@@ -408,6 +408,7 @@ class HeadlessEngine:
                 token=token,
                 message="确认超时，待执行步骤已自动取消",
             )
+            emit_event("plan_stopped", token=token)
             return True
 
         if command_type in {
@@ -1057,6 +1058,8 @@ class HeadlessEngine:
                     else 0.0,
                 )
                 self._emit_confirmation_required(session, remaining)
+        elif not progress.success:
+            emit_event("plan_stopped")
         if progress.undo_snapshots:
             emit_event(
                 "undo_available",
