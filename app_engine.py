@@ -32,7 +32,7 @@ import fastpath
 import permissions
 import privacy_usage
 from orchestration import (
-    PlanDispatchCancelled, StepOutcome, is_r3_lock, park_locked_plan, render_confirmation_summary,
+    PlanDispatchCancelled, StepOutcome, TaskPlan, is_r3_lock, park_locked_plan, render_confirmation_summary,
 )
 import risk_audit
 from screen_context import ScreenContextResult, uses_explicit_screen_selection
@@ -408,6 +408,7 @@ class HeadlessEngine:
         main.transcribe_audio = self._transcribe_audio
         main.respond = self._respond
         main.present_orchestration = self._present_orchestration
+        main.present_plan_started = self._present_plan_started
         main.present_screen_context_result = self._present_screen_context_result
         main.speak_text = self._speak_text
         main.match_intent = self._match_intent
@@ -1562,6 +1563,32 @@ class HeadlessEngine:
             remember=remember,
         )
 
+    @staticmethod
+    def _emit_plan(
+        plan: TaskPlan,
+        *,
+        label: str,
+        waiting: bool = False,
+        pending_kind: str | None = None,
+        pending_step_index: int | None = None,
+    ) -> None:
+        emit_event(
+            "plan",
+            label=label,
+            steps=[
+                {"index": step.index, "description": step.description, "risk": step.risk}
+                for step in plan.steps
+            ],
+            waiting=waiting,
+            pending_kind=pending_kind,
+            pending_step_index=pending_step_index,
+        )
+
+    def _present_plan_started(self, plan: TaskPlan) -> None:
+        with self._dispatch_lock:
+            if not self._turn_was_aborted():
+                self._emit_plan(plan, label="命中多步编排")
+
     def _present_orchestration(
         self,
         progress: main.OrchestrationProgress,
@@ -1589,18 +1616,9 @@ class HeadlessEngine:
             if session is not None and session.pending_kind == "confirm":
                 self._confirmation_speech_stop = threading.Event()
             if session is not None:
-                steps = [
-                    {
-                        "index": step.index,
-                        "description": step.description,
-                        "risk": step.risk,
-                    }
-                    for step in session.plan.steps
-                ]
-                emit_event(
-                    "plan",
+                self._emit_plan(
+                    session.plan,
                     label=label,
-                    steps=steps,
                     waiting=progress.waiting,
                     pending_kind=session.pending_kind,
                     pending_step_index=session.pending_step_index,

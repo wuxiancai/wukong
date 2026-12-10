@@ -1033,6 +1033,33 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testStoppedPlanPreservesDispatchedResultAndFreshPlanStartsPending() throws {
+        let client = EngineClient()
+        let decoder = JSONDecoder()
+        let plan = #"{"type":"plan","steps":[{"index":1,"description":"查询状态","risk":"R0"},{"index":2,"description":"设置音量","risk":"R1"},{"index":3,"description":"静音","risk":"R1"}],"waiting":false}"#
+        func send(_ message: String) throws {
+            client.handle(try decoder.decode(EngineEvent.self, from: Data(message.utf8)))
+        }
+
+        try send(plan)
+        XCTAssertEqual(client.actions.map(\.status), ["pending", "pending", "pending"])
+        try send(#"{"type":"action_started","index":1}"#)
+        XCTAssertEqual(client.actions.map(\.status), ["running", "pending", "pending"])
+        try send(#"{"type":"action_finished","index":1,"status":"success","message":"实际执行回执"}"#)
+        try send(#"{"type":"plan_stopped"}"#)
+        XCTAssertEqual(client.actions.map(\.status), ["success", "cancelled", "cancelled"])
+        XCTAssertEqual(client.actions.first?.message, "实际执行回执")
+        XCTAssertNil(client.confirmation)
+
+        try send(#"{"type":"transcript","text":"合成新计划","final":true,"continues_plan":false}"#)
+        try send(plan)
+        XCTAssertEqual(client.actions.map(\.id), [1, 2, 3])
+        XCTAssertEqual(client.actions.map(\.status), ["pending", "pending", "pending"])
+        XCTAssertTrue(client.actions.allSatisfy { $0.message == nil })
+        XCTAssertNil(client.confirmation)
+    }
+
+    @MainActor
     func testEngineClientTracksPlanAndConfirmation() throws {
         let client = EngineClient()
         let plan = try JSONDecoder().decode(

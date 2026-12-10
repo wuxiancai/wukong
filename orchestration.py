@@ -860,6 +860,7 @@ def start_plan_session(
     max_retries: int = 1,
     timeout_seconds: float | None = None,
     clock: Callable[[], float] = time.monotonic,
+    on_plan_started: Callable[[TaskPlan], None] | None = None,
 ) -> OrchestrationProgress:
     if timeout_seconds is None:
         timeout_seconds = task_timeout_seconds()
@@ -869,6 +870,8 @@ def start_plan_session(
     session = OrchestrationSession(plan=plan)
     if reason := _lock_order_error(plan):
         return _stop_session(session, reason)
+    if on_plan_started is not None:
+        on_plan_started(plan)
     document_step = next(
         (
             step

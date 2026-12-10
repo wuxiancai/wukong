@@ -1282,6 +1282,8 @@ def require_text_egress_safe() -> None:
 
 # 只有打包 App 引擎接管此入口；终端保持原安全行为。
 locked_plan_can_run_locally: Callable[[], bool] | None = None
+# 普通多步计划开始时由 App 先显示全列表；终端保持原反馈。
+present_plan_started: Callable[[TaskPlan], None] | None = None
 
 
 def runtime_guarded_executor(executor: StepExecutor) -> StepExecutor:
@@ -2354,7 +2356,9 @@ def run_voice_turn(state: SessionState) -> bool:
         if unsupported:
             respond(unsupported, state, speaking_label="正在朗读任务计划错误...")
             return True
-        progress = start_plan_session(plan, runtime_guarded_executor(executor))
+        progress = start_plan_session(
+            plan, runtime_guarded_executor(executor), on_plan_started=present_plan_started,
+        )
         present_orchestration(progress, state, label="命中多步编排")
         return True
 

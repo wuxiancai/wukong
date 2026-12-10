@@ -1655,8 +1655,8 @@ def test_voice_loop_keeps_engine_running_after_own_lock(monkeypatch, reporting_f
     assert engine.commands.get_nowait().payload == {"text": "新指令"}
 
 
-@pytest.mark.parametrize("result", ["success", "retryable", "before_r3", "before_dispatch", "fresh_turn"])
-def test_abort_during_plan_keeps_inflight_result_but_does_not_dispatch_again(monkeypatch, result):
+@pytest.mark.parametrize("result", ["success", "retryable", "before_r3", "before_dispatch", "fresh_turn", "wait_for_r3"])
+def test_app_plan_declares_all_steps_and_honors_stop_or_confirmation(monkeypatch, result):
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._session_state.silent_mode = True
     main = app_engine.main
@@ -1675,7 +1675,7 @@ def test_abort_during_plan_keeps_inflight_result_but_does_not_dispatch_again(mon
 
     def local_action(step, _shared):
         calls.append(step.index)
-        if len(calls) == 1:
+        if len(calls) == 1 and result != "wait_for_r3":
             engine._dispatch(app_engine.EngineCommand("abort", None, {}))
         if result == "retryable":
             return StepOutcome.failure("合成动作失败", retryable=True)
@@ -1689,11 +1689,15 @@ def test_abort_during_plan_keeps_inflight_result_but_does_not_dispatch_again(mon
     # 经过真实语音回合、真实 App 执行包装与停止协议，仅以替身代替系统动作。
     transcript = (
         "静音、锁屏"
-        if result == "before_r3" else "现在几点，音量调到30%，静音"
+        if result in {"before_r3", "wait_for_r3"} else "现在几点，音量调到30%，静音"
     )
+    def synthetic_input(path):
+        engine._pending_text = transcript
+        return path
+
     monkeypatch.setattr(main, "run_voice_turn", run_once)
-    monkeypatch.setattr(main, "record_audio", lambda path: path)
-    monkeypatch.setattr(main, "transcribe_audio", lambda _path: transcript)
+    monkeypatch.setattr(main, "record_audio", synthetic_input)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
     monkeypatch.setattr(main, "append_asr_observation", lambda *_a, **_k: None)
     monkeypatch.setattr(main, "resolve_alias", lambda *_a, **_k: None)
     monkeypatch.setattr(main, "runtime_safety_block_reason", lambda: None)
@@ -1703,12 +1707,40 @@ def test_abort_during_plan_keeps_inflight_result_but_does_not_dispatch_again(mon
     monkeypatch.setattr(main, "check_text_turn_current", engine._check_current_text_turn)
     monkeypatch.setattr(main, "ExistingActionExecutor", engine._existing_action_executor)
     monkeypatch.setattr(main, "present_orchestration", engine._present_orchestration)
+    monkeypatch.setattr(main, "present_plan_started", engine._present_plan_started)
     monkeypatch.setattr(app_engine, "_original_existing_action_executor", lambda **_: local_action)
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **kw: events.append((kind, kw)))
     monkeypatch.setattr(main.action_audit, "append_event", append_audit)
 
     engine._voice_loop()
 
+    cards = [(n, fields) for n, (kind, fields) in enumerate(events) if kind == "plan"]
+    assert len(cards) == (2 if result in {"fresh_turn", "wait_for_r3"} else 1)
+    first, card = cards[0]
+    assert [step["index"] for step in card["steps"]] == (
+        [1, 2] if result in {"before_r3", "wait_for_r3"} else [1, 2, 3]
+    )
+    assert not card["waiting"] and card["pending_step_index"] is None
+    assert any(
+        kind == "transcript" and not fields["continues_plan"]
+        for kind, fields in events[:first]
+    )
+    assert all(n > first for n, (kind, _) in enumerate(events) if kind.startswith("action_"))
+    if result == "fresh_turn":
+        assert [step["risk"] for step in cards[1][1]["steps"]] == ["R0", "R1", "R1"]
+        old_stop = next(n for n, (kind, _) in enumerate(events) if kind == "plan_stopped")
+        assert first < old_stop < cards[1][0]
+    if result == "wait_for_r3":
+        assert calls == [1]
+        _n, waiting_card = cards[1]
+        assert waiting_card["steps"] == card["steps"]
+        assert waiting_card["waiting"] and waiting_card["pending_step_index"] == 2
+        pending = engine._session_state.pending_orchestration
+        assert pending is not None and pending.pending_kind == "confirm"
+        required = [fields for kind, fields in events if kind == "confirmation_required"]
+        assert len(required) == 1 and required[0]["token"] == pending.confirmation_token
+        assert required[0]["risk"] == "R3"
+        return
     if result == "fresh_turn":
         assert calls == [1, 1, 2, 3]
         replies = [fields["text"] for kind, fields in events if kind == "assistant_reply"]
