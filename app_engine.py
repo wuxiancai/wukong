@@ -257,6 +257,7 @@ class HeadlessEngine:
         )
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
+        self._capture_pause_epoch = 0
         self._paused_until = 0.0
         self._worker: threading.Thread | None = None
         self._session_state = main.SessionState()
@@ -636,6 +637,7 @@ class HeadlessEngine:
                 )
                 return True
             self._asr_epoch += 1
+            self._capture_pause_epoch += 1
             self._paused_until = (
                 time.monotonic() + float(seconds)
                 if isinstance(seconds, (int, float)) and seconds > 0
@@ -843,7 +845,7 @@ class HeadlessEngine:
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
             while self.running:
-                if self._safety_pause_reason is None:
+                if self._safety_pause_reason is None and time.monotonic() >= self._paused_until:
                     emit_event("state", value="idle")
                 try:
                     keep_running = main.run_voice_turn(self._session_state)
@@ -853,7 +855,7 @@ class HeadlessEngine:
                     keep_running = True
                 except EngineAbort:
                     emit_event("aborted")
-                    emit_event("state", value="idle")
+                    emit_event("state", value="paused" if time.monotonic() < self._paused_until else "idle")
                     keep_running = True
                 except Exception as exc:
                     if not self.running:
@@ -899,6 +901,7 @@ class HeadlessEngine:
                 continue
             if self._safety_pause_reason is not None:
                 emit_event("state", value="paused")
+            capture_pause_epoch = self._capture_pause_epoch
             if time.monotonic() < self._paused_until:
                 time.sleep(0.1)
                 continue
@@ -988,6 +991,12 @@ class HeadlessEngine:
         if device.index is not None:
             stream_options["device"] = device.index
 
+        # 即使用户立即恢复，也必须丢弃暂停前的录音，不能转写旧音频。
+        def require_current_capture() -> None:
+            if capture_pause_epoch != self._capture_pause_epoch:
+                raise EngineAbort("麦克风已暂停，本段录音已丢弃")
+
+        require_current_capture()
         capture_started = False
         try:
             with main.sd.InputStream(**stream_options):
@@ -1001,6 +1010,7 @@ class HeadlessEngine:
                 emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
                 next_safety_check = time.monotonic() + 0.25
                 while self.running:
+                    require_current_capture()
                     if time.monotonic() >= next_safety_check:
                         safety = self._read_runtime_safety()
                         if safety is None or not safety.safe:
@@ -1015,6 +1025,7 @@ class HeadlessEngine:
                         command = self.commands.get(timeout=0.1)
                     except queue.Empty:
                         continue
+                    require_current_capture()
                     if command.command_type in {"confirm_execution", "cancel_confirmation"}:
                         if self._use_gui_confirmation(command):
                             return output_path
@@ -1042,11 +1053,13 @@ class HeadlessEngine:
 
         audio = np.concatenate(chunks, axis=0)
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        require_current_capture()
         with wave.open(str(output_path), "wb") as wav_file:
             wav_file.setnchannels(main.CHANNELS)
             wav_file.setsampwidth(2)
             wav_file.setframerate(main.SAMPLE_RATE)
             wav_file.writeframes(audio.tobytes())
+        require_current_capture()
         recording_seconds = len(audio) / main.SAMPLE_RATE
         self._recording_ms = round(recording_seconds * 1000, 3)
         emit_event("recording_complete", duration=recording_seconds)

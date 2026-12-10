@@ -231,7 +231,6 @@ final class EngineClient: ObservableObject {
         confirmation = nil
         cancelUnstartedActions()
         send(type: "abort")
-        microphoneActive = false
         audioLevel = 0
         audioBass = 0
         audioMid = 0
@@ -260,7 +259,6 @@ final class EngineClient: ObservableObject {
     func pauseMicrophone(seconds: Int?) {
         send(type: "pause_microphone", seconds: seconds)
         status = .paused
-        microphoneActive = false
     }
 
     func resumeMicrophone() {
@@ -703,12 +701,10 @@ final class EngineClient: ObservableObject {
                 clearPendingControls()
             }
             status = .paused
-            microphoneActive = false
             audioLevel = 0
             notice = EngineNotice.safety(reason: event.reason, fallback: event.message)
         case "microphone_busy":
             status = .paused
-            microphoneActive = false
             audioLevel = 0
             notice = EngineNotice(
                 primary: event.message ?? "麦克风正在被其他 App 使用，请稍后重试",
