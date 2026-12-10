@@ -2483,20 +2483,26 @@ def run_voice_turn(state: SessionState) -> bool:
         and intent_match.intent.startswith("sys.volume.")
         else "R1"
     )
+    volume_command: VolumeCommand | None = None
     if intent_match is not None and intent_match.intent == "sys.volume.relative" and intent_match.rid == "R007":
         if missing_relative_volume_target(intent_match, working_transcript):
             respond("请说清要调整什么，例如「音量调小 5%」。", state, speaking_label="正在朗读提示...")
             return True
         # 复用分类器已解析的明确方向和步长，避免退回只支持默认步长的文本匹配。
-        relative = VolumeCommand(
+        volume_command = VolumeCommand(
             action="relative",
             direction=intent_match.slots.get("direction"),
             step=intent_match.slots.get("step"),
         )
+    elif intent_match is not None and intent_match.intent == "sys.volume.set" and intent_match.rid == "R002A":
+        # 整数成数已经在本地规则转成百分比，不拿原话再走旧的文本解析。
+        volume_command = VolumeCommand(action="set", value=intent_match.slots.get("value"))
+
+    if volume_command is not None:
         # 写出失败也可能已改变音量，先丢弃旧编排的同资源撤销快照。
         state.discard_volume_undo()
         volume_reply = _audit_fastpath_action(
-            volume_intent, volume_risk, lambda: execute_volume_command(relative),
+            volume_intent, volume_risk, lambda: execute_volume_command(volume_command),
         )
     else:
         if state.last_undo is not None and match_volume_command(working_transcript) is not None:

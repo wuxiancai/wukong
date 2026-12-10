@@ -792,6 +792,80 @@ def test_revoked_native_catalog_stops_before_requesting_next_page():
     assert calls == ["GET"]
 
 
+@pytest.mark.parametrize("ingress", ["spoken", "text"])
+@pytest.mark.parametrize("backend_fails", [False, True])
+def test_explicit_spoken_ratio_uses_existing_volume_write_audit_and_undo(
+    voice_engine, monkeypatch, ingress, backend_fails,
+):
+    from unittest.mock import Mock
+    import app_engine
+    import fastpath
+    from undo import UndoRecord
+
+    engine = voice_engine
+    state = engine._session_state
+    state.silent_mode = True
+    state.last_undo = UndoRecord("既有多步", ({"kind": "volume"}, {"kind": "appearance"}))
+    utterance = "把声音设为三成"
+    # 文字入口保留现有的本机观测策略，只替换文件边界。
+    observation = Mock()
+    monkeypatch.setattr(app_engine, "_original_append_asr_observation", observation)
+    if ingress == "text":
+        engine._pending_text = utterance
+    else:
+        monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: utterance)
+    monkeypatch.setattr(engine, "_cloud_transcribe", Mock(side_effect=AssertionError("不用云端")))
+    write = Mock(side_effect=RuntimeError("合成音量失败") if backend_fails else None)
+    monkeypatch.setattr(fastpath, "run_osascript", write)
+    audit = Mock()
+    monkeypatch.setattr(app_engine.main.action_audit, "append_completed_action", audit)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+
+    if backend_fails:
+        with pytest.raises(RuntimeError, match="合成音量失败"):
+            app_engine.main.run_voice_turn(state)
+        audit.assert_not_called()
+        assert not any(kind == "assistant_reply" for kind, _ in events)
+    else:
+        assert app_engine.main.run_voice_turn(state)
+        assert [fields["text"] for kind, fields in events if kind == "assistant_reply"] == ["音量 30%"]
+        audit.assert_called_once_with(intent="sys.volume.set", risk="R1", source="fastpath")
+
+    write.assert_called_once_with("set volume output volume 30")
+    engine._cloud_transcribe.assert_not_called()
+    if ingress == "spoken":
+        observation.assert_not_called()
+    assert state.pending_orchestration is None
+    assert state.last_undo is not None
+    assert state.last_undo.snapshots == ({"kind": "appearance"},)
+
+
+@pytest.mark.parametrize("local_text", ["不要把声音设为三成", "我昨天把声音设为三成了"])
+def test_protected_spoken_ratio_keeps_existing_local_stop(voice_engine, monkeypatch, local_text):
+    from unittest.mock import Mock
+    import app_engine
+    import fastpath
+
+    engine = voice_engine
+    engine._session_state.silent_mode = True
+    write = Mock()
+    monkeypatch.setattr(fastpath, "run_osascript", write)
+    upload = Mock(return_value="音量调到30%")
+    monkeypatch.setattr(engine, "_cloud_transcribe", upload)
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: local_text)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    upload.assert_not_called()
+    write.assert_not_called()
+    assert engine._session_state.pending_orchestration is None
+    assert [fields["text"] for kind, fields in events if kind == "assistant_reply"] == [
+        app_engine.main.REPEAT_COMMAND_PROMPT,
+    ]
+
+
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize(("local_text", "repair_text", "attempts", "volume", "route"), [
     ("不要把音量调到30%", "音量调到30%", 0, False, "local"),

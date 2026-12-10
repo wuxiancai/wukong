@@ -332,6 +332,12 @@ def _volume_requested_slots(slots: dict[str, object], raw: str) -> dict[str, obj
     return slots
 
 
+def _tenths_volume_value(value: str) -> int:
+    tenths = chinese_number_to_int(value)
+    assert tenths is not None  # 规则已限制为 0–10 的整数。
+    return tenths * 10
+
+
 def _fraction_value(value: str) -> int:
     return {
         "一半": 50,
@@ -1086,7 +1092,7 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
             )
             risks.extend(("R2", "R2"))
             continue
-        match = match_intent(part)
+        match = match_intent(part, {"in_multi_action": True})
         if match is None or match.intent == "agent.multi_action":
             slots.setdefault("_unrecognized_plan_part", part_index)
             continue
@@ -1222,6 +1228,15 @@ RULES: list[RuleSpec] = [
         r"^(?:把|将)?(?:音量|声音)(?:调|设|改)?(?:到|成|为)?"
         r"(?P<fraction>一半|二分之一|三分之一|四分之一|三分之二|四分之三)$",
         slots=(_slot("fraction", "value", _fraction_value),),
+    ),
+    RuleSpec(
+        "R002A",
+        "sys.volume.set",
+        11,
+        r"^(?:把|将)?(?:系统|电脑)?(?:音量|声音)(?:设为|设成|调到|调成)"
+        r"(?P<tenths>10|[0-9零一二两三四五六七八九十])成$",
+        slots=(_slot("tenths", "value", _tenths_volume_value),),
+        requires=lambda context: not context.get("in_multi_action"),
     ),
     RuleSpec(
         "R003",

@@ -536,6 +536,33 @@ class IntentMatcherTest(unittest.TestCase):
                     assert decision.match is not None
                     self.assertEqual(decision.match.slots["content"], text)
 
+    def test_explicit_spoken_tenths_match_the_absolute_volume_intent(self) -> None:
+        for text, expected in (
+            ("把声音设为三成", 30), ("把音量调到两成", 20),
+            ("把电脑音量调成４成", 40), ("音量设为十成", 100),
+        ):
+            with self.subTest(text=text):
+                match = intent_matcher.match_intent(text)
+                assert match is not None
+                self.assertEqual((match.intent, match.slots.get("value")), ("sys.volume.set", expected))
+
+    def test_spoken_tenths_leave_aliases_questions_and_other_intents_unchanged(self) -> None:
+        for text in ("把「声音」设为三成", "以后我说三成就把音量调到30%", "把通勤设为现在几点"):
+            with self.subTest(text=text):
+                match = intent_matcher.match_intent(text)
+                assert match is not None
+                self.assertEqual((match.intent, match.risk), ("custom.alias.create", "R2"))
+        for text in ("把声音设为三成？", "比现在小三成", "音量调到三成半", "音量调到11成", "调到三成"):
+            with self.subTest(text=text):
+                self.assertIsNone(intent_matcher.match_intent(text))
+
+        match = intent_matcher.match_intent("现在几点，然后把声音设为三成")
+        assert match is not None
+        self.assertEqual(
+            [step["intent"] for step in match.slots["steps"]],
+            ["sys.status.query", "custom.alias.create"],
+        )
+
     def test_priority_resolves_documented_ambiguities(self) -> None:
         cases = {
             "关闭其他标签页": "tab.manage",
