@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import io
 import os
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import fastpath
 import main
+import permissions
+import pytest
 from fastpath import handle_focus_shortcut
 
 
@@ -145,3 +149,44 @@ class FocusShortcutTest(TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("已通过快捷指令开启专注模式（60 分钟）")
         self.assertIn("命中专注模式快捷指令", output.getvalue())
+
+
+@pytest.mark.parametrize(("scenario", "reply"), [
+    ("timeout", "关闭勿扰超时，未能确认状态，请在控制中心检查"),
+    ("nonzero", "运行专注模式快捷指令失败"),
+    ("missing", "没有找到快捷指令 关闭勿扰"),
+    ("ok", "已通过快捷指令关闭专注模式"),
+])
+def test_close_focus_reports_timeout_without_retry_or_fallback(monkeypatch, tmp_path, capsys, scenario, reply):
+    turns = []
+
+    def run(args, *, timeout, **_):
+        turns.append((args, timeout))
+        if args == ["/usr/bin/shortcuts", "list"]:
+            listed = "别的测试快捷指令" if scenario == "missing" else "关闭勿扰"
+            return subprocess.CompletedProcess(args, 0, listed, "")
+        assert args == ["/usr/bin/shortcuts", "run", "关闭勿扰"]
+        if scenario == "timeout":
+            raise subprocess.TimeoutExpired(args, timeout)
+        return subprocess.CompletedProcess(args, 1 if scenario == "nonzero" else 0, "", "")
+
+    monkeypatch.setenv("DASHENG_FOCUS_OFF_SHORTCUT", "关闭勿扰")
+    monkeypatch.setattr(fastpath.subprocess, "run", run)
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "fixture.env")
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "append_asr_observation", Mock())
+    monkeypatch.setattr(main, "record_audio", lambda _: Path("synthetic.wav"))
+    monkeypatch.setattr(main, "transcribe_audio", lambda _: "关闭专注模式")
+    cloud = Mock(side_effect=AssertionError("不应进入云端问答"))
+    browser = Mock(side_effect=AssertionError("不应打开网页"))
+    monkeypatch.setattr(main, "chat_completion", cloud)
+    monkeypatch.setattr(fastpath, "open_browser_url", browser)
+    assert main.run_voice_turn(main.SessionState(silent_mode=True))
+    assert f"助手回复：{reply}" in capsys.readouterr().out
+    assert turns == [(["/usr/bin/shortcuts", "list"], 5.0)] + (
+        [] if scenario == "missing" else [(["/usr/bin/shortcuts", "run", "关闭勿扰"], 60.0)]
+    )
+    cloud.assert_not_called()
+    browser.assert_not_called()

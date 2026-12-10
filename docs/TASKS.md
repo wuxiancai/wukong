@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t394"></a>
+
+### T394 A1 关闭勿扰超时明确提示未确认 · 修改时间 2026-12-10 21:03:50（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-05、FR-PRIV-04（本地失败提示自动分项；退出勿扰现场仍未通过）
+- 完成时间：2026-12-10 21:03:50（Asia/Shanghai）
+- 直接前置：[T154](#t154)、[T393](#t393)；独立提交 `797684c`。
+- 范围：候选 `3eddb6e` 真人语音已识别关闭指令，调用约 60 秒后返回失败；负责人同机在快捷指令 App 与终端直接执行均正常，但只证明这两个入口，不证明候选内执行或根因。现仅把关闭调用超时区别成未能确认系统状态、请在控制中心检查；现有预算内 60 秒上限、命名指令、配置、授权、其他失败与成功行为不变。
+- 验证入口：在无 .env 的隔离树系统禁网、系统 Shortcuts 等进程不可执行，先只叠测试：超时 1 红，其余 3 绿；再叠修复：`.venv/bin/python -m pytest -q tests/test_focus_shortcut.py tests/test_brightness_shortcut.py tests/test_system_shortcuts.py tests/test_offline_voice_routing.py -k "not main_routes and not voice_night_shift"`，28 项、10 子用例通过，4 项旧会话／入口用例排除。确认最多一次调用现有指令，无包内重试、网页或云降级。未重打包或代验，本地关闭执行、迟到回执与自动到期继续开放，不据此声明断网或零出站。
+- Tag：`task-t394-report-unconfirmed-focus-close`
+
 <a id="t393"></a>
 
 ### T393 A1 内屏亮度与定时勿扰开启现场分项 · 修改时间 2026-12-10 21:00:21（Asia/Shanghai）

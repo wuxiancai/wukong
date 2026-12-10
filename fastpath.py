@@ -1179,6 +1179,10 @@ def list_shortcut_names(
     return tuple(line.strip() for line in output.splitlines() if line.strip())
 
 
+class ShortcutRunTimeout(RuntimeError):
+    """Shortcuts CLI did not return within its existing deadline."""
+
+
 def run_shortcut(
     name: str,
     *,
@@ -1206,7 +1210,7 @@ def run_shortcut(
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("运行快捷指令超时") from exc
+        raise ShortcutRunTimeout("运行快捷指令超时") from exc
     except OSError as exc:
         raise RuntimeError("运行快捷指令失败") from exc
     finally:
@@ -1362,6 +1366,10 @@ def handle_focus_shortcut(
             shortcuts_command=shortcuts_command,
             input_text=input_text,
         )
+    except ShortcutRunTimeout:
+        if state == "off":
+            return "关闭勿扰超时，未能确认状态，请在控制中心检查"
+        return "运行专注模式快捷指令失败"
     except RuntimeError:
         return "运行专注模式快捷指令失败"
     if state == "off":
