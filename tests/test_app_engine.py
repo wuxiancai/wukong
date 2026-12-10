@@ -504,7 +504,7 @@ def test_dispatch_rejects_start_recording_when_microphone_is_busy(
     assert events == [
         (
             "microphone_busy",
-            {"message": "麦克风正在被其他 App 使用（测试麦克风），请稍后重试"},
+            {"message": "麦克风当前忙（测试麦克风），请稍后重试"},
         ),
         ("state", {"value": "paused"}),
     ]
@@ -543,7 +543,7 @@ def test_busy_microphone_rejects_queued_start_and_never_opens_input(
     assert events == [
         (
             "microphone_busy",
-            {"message": "麦克风正在被其他 App 使用（测试麦克风），请稍后重试"},
+            {"message": "麦克风当前忙（测试麦克风），请稍后重试"},
         ),
         ("state", {"value": "paused"}),
     ]

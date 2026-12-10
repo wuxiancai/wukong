@@ -70,7 +70,7 @@ class MicrophoneBusy(RuntimeError):
     def __init__(self, device_name: str) -> None:
         self.device_name = device_name
         super().__init__(
-            f"麦克风正在被其他 App 使用（{device_name}），请稍后重试"
+            f"麦克风当前忙（{device_name}），请稍后重试"
         )
 
 

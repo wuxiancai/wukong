@@ -499,6 +499,55 @@ func commandPublicRuntimeStatus() -> [String: Any] {
     ]
 }
 
+func classifyMicrophoneBusy(deviceBusy: Bool, inputStates: [Bool?]?) -> Bool {
+    guard deviceBusy else { return false }
+    // 不按进程名或猜测设备对应关系放行。所有已连接客户端均明确无输入才消除总忙误报。
+    guard let inputStates, !inputStates.isEmpty else { return true }
+    return !inputStates.allSatisfy { $0 == false }
+}
+
+@available(macOS 14.2, *)
+func currentAudioInputStates() -> [Bool?]? {
+    func processes() -> [AudioObjectID]? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyProcessObjectList,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        let width = MemoryLayout<AudioObjectID>.stride
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr,
+              size > 0, Int(size) % width == 0 else { return nil }
+        var ids = [AudioObjectID](repeating: kAudioObjectUnknown, count: Int(size) / width)
+        let expected = size
+        let status = ids.withUnsafeMutableBytes { bytes in
+            AudioObjectGetPropertyData(system, &address, 0, nil, &size, bytes.baseAddress!)
+        }
+        guard status == noErr, size == expected,
+              !ids.contains(kAudioObjectUnknown) else { return nil }
+        return ids.sorted()
+    }
+
+    guard let first = processes() else { return nil }
+    var address = AudioObjectPropertyAddress(
+        mSelector: kAudioProcessPropertyIsRunningInput,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+    let states: [Bool?] = first.map { process in
+        var active: UInt32 = 0
+        let expected = UInt32(MemoryLayout<UInt32>.size)
+        var size = expected
+        guard AudioObjectGetPropertyData(process, &address, 0, nil, &size, &active) == noErr,
+              size == expected, active <= 1 else { return nil }
+        return active == 1
+    }
+    // 查询中进程换批不能证明没有录音，维持原总忙判断。
+    guard processes() == first else { return nil }
+    return states
+}
+
 func commandMicrophoneOccupancy() throws -> [String: Any] {
     var deviceAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultInputDevice,
@@ -543,9 +592,14 @@ func commandMicrophoneOccupancy() throws -> [String: Any] {
             message: "无法读取默认麦克风占用状态"
         )
     }
+    var inputs: [Bool?]?
+    if busy != 0, #available(macOS 14.2, *) {
+        inputs = currentAudioInputStates()
+    }
+    let inputBusy = classifyMicrophoneBusy(deviceBusy: busy != 0, inputStates: inputs)
     return [
         "ok": true,
-        "busy": busy != 0,
+        "busy": inputBusy,
         "device_name": "默认输入设备"
     ]
 }
