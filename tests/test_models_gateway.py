@@ -138,7 +138,8 @@ def test_settings_only_apply_after_synthetic_probe(monkeypatch, tmp_path):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
-    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
     mode = gateway.Settings("local_first", gateway.MODELS[1])
     def denied(model, epoch):
@@ -156,7 +157,8 @@ def test_switching_offline_invalidates_inflight_configuration_probe(monkeypatch,
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
-    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
 
     def probe(model, epoch):
@@ -249,7 +251,8 @@ def test_discovery_produces_list_without_selecting_or_enabling(monkeypatch, tmp_
     events = []
     key = "mock-discovery-secret"
     endpoint = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
-    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
     monkeypatch.setattr(gateway, "discover_models", lambda e, k: ([gateway.MODELS[0]], "listed") if (e, k) == (endpoint, key) else ([], "models_empty"))
     engine._asr_catalog_id = "current-request"
@@ -274,7 +277,8 @@ def test_confirmed_connection_persists_id_but_never_key_or_url(monkeypatch, tmp_
     endpoint = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
     key = "mock-asr-key"
     settings = gateway.Settings("cloud_first", gateway.MODELS[0], "19a72269-0638-46bb-9663-fda83b808ba4")
-    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
     monkeypatch.setattr(engine, "_test_cloud_asr", lambda model, epoch, connection: connection == (endpoint, key))
     engine._finish_asr_probe(settings, 0, (endpoint, key))
@@ -350,7 +354,8 @@ def test_catalog_model_must_pass_probe_before_activation(monkeypatch, tmp_path):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
-    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     events = []
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
     calls = []
@@ -408,3 +413,46 @@ def test_catalog_supports_model_map_without_filtering_modalities():
     }}
     assert gateway.list_models("https://vendor.example/v1", "test-only-key",
                                request=lambda *_: result) == ["asr/custom", "chat/custom", "vision/custom"]
+
+
+@pytest.mark.parametrize(("locked", "secure", "pause", "catalog_code"), [
+    (False, True, None, "listed"),
+    (False, True, "secure_input", "listed"),
+    (False, False, "secure_input", "listed"),
+    (True, True, "secure_input", "screen_locked"),
+    (None, True, None, "screen_lock_unknown"),
+    (False, False, "system_session_suspended", "asr_session_paused"),
+])
+def test_manual_asr_catalog_is_not_audio_capture(monkeypatch, tmp_path, locked, secure, pause, catalog_code):
+    import app_engine
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._safety_pause_reason = pause
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(locked, secure))
+    events, calls = [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    def discover(*connection):
+        calls.append(connection)
+        return ["sample/text", "sample/asr"], "listed"
+    monkeypatch.setattr(gateway, "discover_models", discover)
+    class ImmediateThread:
+        def __init__(self, *, target, args, daemon):
+            self.run = lambda: target(*args)
+        def start(self):
+            self.run()
+    monkeypatch.setattr(app_engine.threading, "Thread", ImmediateThread)
+    endpoint, key = "https://vendor.example/v1", "fake-key"
+    engine._dispatch(app_engine.EngineCommand("discover_asr_models", "catalog-request",
+                                              {"endpoint": endpoint, "apiKey": key}))
+    assert events[-1][1]["code"] == catalog_code
+    assert calls == ([(endpoint, key)] if catalog_code == "listed" else [])
+    assert engine._asr_settings.mode == "offline"
+    assert key not in str(events) and not (tmp_path / "asr.json").exists()
+    assert not engine._cloud_asr_safe()
+    if catalog_code == "listed" and secure:
+        engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
+            "text": "cloud_first", "token": "sample/asr", "catalog": "catalog-request",
+            "profile": "19a72269-0638-46bb-9663-fda83b808ba4",
+        }))
+        assert events[-1][1]["code"] == "secure_input"

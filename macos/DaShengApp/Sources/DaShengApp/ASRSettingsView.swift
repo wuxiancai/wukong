@@ -9,6 +9,7 @@ struct ASRSettingsView: View {
     @State private var search = ""
     @State private var endpoint = ""
     @State private var apiKey = ""
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         Section(language.text("语音识别", "Speech Recognition")) {
@@ -22,8 +23,10 @@ struct ASRSettingsView: View {
                       prompt: Text("https://maas.qianwenaiapi.com/compatible-mode/v1"))
             SecureField(language.text("API Key", "API Key"), text: $apiKey,
                         prompt: Text(language.text("粘贴供应商 API Key", "Paste the provider API key")))
+                .focused($keyFocused)
             HStack {
                 Button(language.text("获取模型列表", "Fetch models")) {
+                    keyFocused = false
                     model = ""
                     engine.discoverASR(endpoint: endpoint, key: apiKey)
                 }
@@ -135,6 +138,10 @@ struct ASRSettingsView: View {
         )
         case "invalid_base_url": language.text("Base URL 格式无效，未发送请求。请使用供应商的 HTTPS 接入地址。", "Invalid Base URL. No request was sent. Enter the provider’s HTTPS endpoint.")
         case "invalid_api_key": language.text("API Key 为空或包含空格、换行等无效字符，未发送请求。请重新复制完整 Key。", "The API key is empty or contains invalid characters. No request was sent. Copy the complete key again.")
+        case "screen_locked": language.text("屏幕已锁定，解锁后再试。", "Unlock the screen and try again.")
+        case "screen_lock_unknown", "state_check_failed": language.text("大圣无法确认当前会话状态，未发送请求。", "DaSheng could not verify the session state. No request was sent.")
+        case "asr_session_paused": language.text("大圣因锁屏或睡眠暂停。返回桌面后，从菜单点「恢复麦克风」再试。", "DaSheng is paused. Return to the desktop and select Resume microphone from the menu.")
+        case "secure_input": language.text("系统仍在保护密码输入。退出密码输入框后再点「确定」。", "Secure input is still active. Leave the password field before confirming.")
         case "listing": language.text("正在获取模型列表。", "Fetching model list.")
         case "catalog_unsupported": language.text("供应商的这个地址不提供模型列表，请核对其官方目录入口。", "This endpoint does not expose a model catalog. Check the provider’s official catalog endpoint.")
         case "listed": language.text("请从列表选择一个模型。", "Choose a model from the list.")

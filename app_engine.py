@@ -987,8 +987,8 @@ class HeadlessEngine:
             error = models_gateway.connection_error(endpoint, key)
             if not command.request_id or error:
                 emit_event("asr_catalog", id=command.request_id, code=error or "configuration")
-            elif not self._cloud_asr_safe():
-                emit_event("asr_catalog", id=command.request_id, code="unavailable")
+            elif blocked := self._asr_settings_block(catalog=True):
+                emit_event("asr_catalog", id=command.request_id, code=blocked)
             else:
                 threading.Thread(target=self._finish_asr_discovery,
                     args=(command.request_id, (endpoint, key)), daemon=True).start()
@@ -1021,8 +1021,11 @@ class HeadlessEngine:
             else:
                 self._emit_asr_settings("applied")
             return True
-        if self._asr_probe_running or not self._cloud_asr_safe():
-            self._emit_asr_settings("unavailable")
+        if self._asr_probe_running:
+            self._emit_asr_settings("testing")
+            return True
+        if blocked := self._asr_settings_block():
+            self._emit_asr_settings(blocked)
             return True
         connection = None
         catalog = self._asr_catalog
@@ -1040,8 +1043,8 @@ class HeadlessEngine:
 
     def _finish_asr_discovery(self, request_id: str, connection: tuple[str, str]) -> None:
         try:
-            if not self._cloud_asr_safe():
-                raise models_gateway.CloudASRError("unavailable")
+            if blocked := self._asr_settings_block(catalog=True):
+                raise models_gateway.CloudASRError(blocked)
             models, code = models_gateway.discover_models(*connection)
         except models_gateway.CloudASRError as exc:
             models, code = [], str(exc)
@@ -1051,6 +1054,23 @@ class HeadlessEngine:
             if models:
                 self._asr_catalog = (connection, models)
             emit_event("asr_catalog", id=request_id, code=code, models=models)
+
+    def _asr_settings_block(self, *, catalog: bool = False) -> str | None:
+        # 手动 GET 仅查询目录，不读取按键或开启麦克风。密钥框本身会触发安全输入。
+        if not self.running:
+            return "unavailable"
+        state = self._read_runtime_safety()
+        if state is None:
+            return "state_check_failed"
+        if state.screen_locked is True:
+            return "screen_locked"
+        if self._system_state.stop_reason or self._safety_pause_reason not in {None, "secure_input"}:
+            return "asr_session_paused"
+        if state.screen_locked is None:
+            return "screen_lock_unknown"
+        if state.secure_input and not catalog:
+            return "secure_input"
+        return None
 
     def _cloud_asr_safe(self) -> bool:
         state = self._read_runtime_safety()
@@ -1080,8 +1100,10 @@ class HeadlessEngine:
                     subprocess.run(command, check=True, capture_output=True, timeout=8)
             except (OSError, subprocess.SubprocessError):
                 raise models_gateway.CloudASRError("sample") from None
-            if not self._cloud_asr_safe() or epoch != self._asr_epoch:
+            if epoch != self._asr_epoch:
                 return False
+            if blocked := self._asr_settings_block():
+                raise models_gateway.CloudASRError(blocked)
             if connection is not None:
                 return bool(models_gateway.transcribe_cloud(audio, model, *connection).strip())
             return bool(self._cloud_transcribe(audio, model).strip())
@@ -1100,8 +1122,8 @@ class HeadlessEngine:
                 self._emit_asr_settings()
                 return
             if code == "applied":
-                if not self._cloud_asr_safe():
-                    code = "unavailable"
+                if blocked := self._asr_settings_block():
+                    code = blocked
                 else:
                     try:
                         models_gateway.write_settings(self._asr_settings_path, settings)

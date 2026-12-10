@@ -15,7 +15,7 @@
 ## 配置及现场验证
 
 1. 在「设置 → 语音识别」填写供应商给出的 HTTPS Base URL 和 API Key。支持任何用户明确填入的供应商，不接受明文 HTTP、URL 中的凭据／查询参数或重定向。不会默认选模型，不会转给另一家。新连接无须编辑 `.env`。
-2. 点「获取模型列表」，只请求目录，不打开麦克风或上传录音。弹窗显示供应商返回的文本、视觉、语音等所有模型，支持搜索、单选和取消。不再提供手填模型 ID。在弹窗选语音转写模型并点「确定」后才发送本机合成样句，测试成功才启用。原设置为纯离线时，弹窗明确告知确认并通过测试后会启用本地优先。通用转写走 [OpenAI 音频转写协议](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create/)；千问的 Qwen-Audio-ASR 保持 [原生语音协议](https://platform.qianwenai.com/docs/api-reference/speech-recognition/qwen-audio-asr/http-api)。目录里出现不等于模型支持转写。
+2. 点「获取模型列表」，只请求目录，不打开麦克风或上传录音。密钥框的安全输入不阻断手动查目录，仍保护录音与合成样句上传；锁屏和显式会话暂停则阻断查询。弹窗显示供应商返回的文本、视觉、语音等所有模型，支持搜索、单选和取消。不再提供手填模型 ID。在弹窗选语音转写模型并点「确定」后才发送本机合成样句，测试成功才启用。原设置为纯离线时，弹窗明确告知确认并通过测试后会启用本地优先。通用转写走 [OpenAI 音频转写协议](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create/)；千问的 Qwen-Audio-ASR 保持 [原生语音协议](https://platform.qianwenai.com/docs/api-reference/speech-recognition/qwen-audio-asr/http-api)。目录里出现不等于模型支持转写。
 3. 验收用同一组主动录下的中文、带口音英文和中英混说短指令。比较命令一次成功率、误触发和从停录到转写完成的时间；按需要另测端到端出卡时间。锁屏继续按既有方式确认。
 4. 测完可点「切回纯离线」，无需退出 App。不要用真实欠费制造失败；额度／限流／超时由模拟回归覆盖。
 
