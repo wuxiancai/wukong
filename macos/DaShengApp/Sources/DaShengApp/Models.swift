@@ -268,6 +268,8 @@ struct PrivacyUsageStats: Equatable {
             "screen_context",
             "selected_text",
             "cross_app",
+            "asr_audio",
+            "asr_synthetic_sample",
         ]
         let values = ordered.compactMap { category -> String? in
             guard let count = categories[category], count > 0 else {
@@ -283,13 +285,17 @@ struct PrivacyUsageStats: Equatable {
                 name = isEnglish ? "Selected text rewrite" : "选中文本改写"
             case "cross_app":
                 name = isEnglish ? "Cross-app content" : "跨 App 内容"
+            case "asr_audio":
+                name = isEnglish ? "Voice recordings" : "主动录音"
+            case "asr_synthetic_sample":
+                name = isEnglish ? "Synthetic test clips" : "合成测试样句"
             default:
                 name = category
             }
             return "\(name) \(count)"
         }
         return values.isEmpty
-            ? (isEnglish ? "No uploads in the last 7 days" : "近 7 天无上传")
+            ? (isEnglish ? "No cloud requests in the last 7 days" : "近 7 天无上云请求")
             : values.joined(separator: " · ")
     }
 }

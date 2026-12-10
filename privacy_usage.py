@@ -6,6 +6,7 @@ import json
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Lock
 import uuid
 from zoneinfo import ZoneInfo
 
@@ -15,11 +16,14 @@ import risk_audit
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 WINDOW_DAYS = 7
+_WRITE_LOCK = Lock()
 CATEGORIES = (
     "conversation",
     "screen_context",
     "selected_text",
     "cross_app",
+    "asr_audio",
+    "asr_synthetic_sample",
 )
 
 
@@ -117,9 +121,16 @@ def record_cloud_request(
         raise ValueError("不支持的上云数据类型")
     destination = path or _usage_path()
     current = _current_time(now)
-    events = _recent_events(_load_events(destination), current)
-    events.append({"timestamp": current.timestamp(), "category": category})
-    _write_events(destination, events)
+    # ASR 测试和问答可并发；原子替换文件只保护读取方，不能防止两笔互相覆盖。
+    with _WRITE_LOCK:
+        events = _recent_events(_load_events(destination), current)
+        events.append({"timestamp": current.timestamp(), "category": category})
+        _write_events(destination, events)
+
+
+def record_asr_request(*, synthetic: bool) -> None:
+    """只在音频 POST 发起时调用。合成连通性样句不是用户录音。"""
+    record_cloud_request("asr_synthetic_sample" if synthetic else "asr_audio")
 
 
 def summary(
@@ -159,7 +170,8 @@ def summary(
 
 def clear(*, path: Path | None = None) -> None:
     destination = path or _usage_path()
-    try:
-        destination.unlink()
-    except FileNotFoundError:
-        pass
+    with _WRITE_LOCK:
+        try:
+            destination.unlink()
+        except FileNotFoundError:
+            pass

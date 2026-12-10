@@ -214,7 +214,7 @@ struct SettingsView: View {
                     )
                         .monospacedDigit()
                 }
-                LabeledContent(language.text("上传数据类型", "Uploaded data types")) {
+                LabeledContent(language.text("请求数据类型", "Requested data types")) {
                     Text(
                         engine.privacyUsage.categorySummary(
                             language: language.language
@@ -255,8 +255,8 @@ struct SettingsView: View {
                 }
                 Text(
                     language.text(
-                        "只保存近 7 天上云类别计数，不含问答、屏幕或选中文本正文，也不会发送统计。",
-                        "Only upload category counts from the last 7 days are stored locally. No question, screen, or selected text is included, and stats are never uploaded."
+                        "仅在本机记录近 7 天发起的请求（含失败）的类别和时间。不保存原音或正文，不上传统计。",
+                        "Only request categories and times for attempts in the last 7 days are recorded locally, including failed attempts. No audio or text is stored in these stats, and stats are never uploaded."
                     )
                 )
                     .font(.caption)

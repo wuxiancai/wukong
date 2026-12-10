@@ -15,6 +15,7 @@ import wave
 
 from asr_normalize import correct_command_text
 from intent_matcher import match_intent, missing_relative_volume_target
+import privacy_usage
 
 MODES = ("offline", "local_repair")
 MODELS = ("qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash")
@@ -281,13 +282,22 @@ def _read_clip(audio_path: Path) -> bytes:
         raise CloudASRError("audio_limit") from None
 
 
+def _submit_audio(req: Request, *, request: Callable, synthetic: bool) -> dict:
+    try:
+        privacy_usage.record_asr_request(synthetic=synthetic)
+    except OSError:
+        # 统计失败不改变已有转写行为。
+        pass
+    return request(req, TIMEOUT)
+
+
 def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
-                     *, request: Callable = _request) -> str:
+                     *, request: Callable = _request, synthetic: bool = False) -> str:
     base = provider_base_url(endpoint)
     if base is None or not valid_model_id(model) or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
     if model in MODELS and native_base_url(endpoint):
-        return transcribe_qwen(audio_path, model, endpoint, key, request=request)
+        return transcribe_qwen(audio_path, model, endpoint, key, request=request, synthetic=synthetic)
     key = normalized_key(key)
     boundary = "dasheng-" + uuid4().hex
     body = (
@@ -295,9 +305,10 @@ def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
         f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.wav"\r\n'
         f'Content-Type: audio/wav\r\n\r\n'
     ).encode() + _read_clip(audio_path) + f"\r\n--{boundary}--\r\n".encode()
-    data = request(Request(base + "/audio/transcriptions", data=body, method="POST",
+    data = _submit_audio(Request(base + "/audio/transcriptions", data=body, method="POST",
         headers={"Authorization": "Bearer " + key,
-                 "Content-Type": "multipart/form-data; boundary=" + boundary}), TIMEOUT)
+                 "Content-Type": "multipart/form-data; boundary=" + boundary}),
+        request=request, synthetic=synthetic)
     text = data.get("text") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip():
         raise CloudASRError("invalid_response")
@@ -305,7 +316,7 @@ def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
 
 
 def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
-                    *, request: Callable = _request) -> str:
+                    *, request: Callable = _request, synthetic: bool = False) -> str:
     if model not in MODELS or not native_base_url(endpoint) or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
     key = normalized_key(key)
@@ -317,9 +328,10 @@ def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
         ]}]},
         "parameters": {"format": "wav", "sample_rate": "16000"},
     }
-    data = request(Request(native_base_url(endpoint) + ASR_PATH,
+    data = _submit_audio(Request(native_base_url(endpoint) + ASR_PATH,
         data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + key,
-        "Content-Type": "application/json", "X-DashScope-SSE": "disable"}, method="POST"), TIMEOUT)
+        "Content-Type": "application/json", "X-DashScope-SSE": "disable"}, method="POST"),
+        request=request, synthetic=synthetic)
     if isinstance(data, dict) and data.get("code"):
         raise CloudASRError(_provider_status(0, str(data["code"])))
     try:

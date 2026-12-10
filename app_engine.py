@@ -1161,16 +1161,16 @@ class HeadlessEngine:
         state = self._read_runtime_safety()
         return self.running and state is not None and state.safe and self._safety_pause_reason is None
 
-    def _cloud_transcribe(self, path: Path, model: str) -> str:
+    def _cloud_transcribe(self, path: Path, model: str, *, synthetic: bool = False) -> str:
         if self._asr_settings.profile:
             if not self._asr_connection or self._asr_connection[0] != self._asr_settings.profile:
                 raise models_gateway.CloudASRError("keychain")
-            return models_gateway.transcribe_cloud(path, model, *self._asr_connection[1])
+            return models_gateway.transcribe_cloud(path, model, *self._asr_connection[1], synthetic=synthetic)
         try:
             values = models_gateway.credentials(main.ENV_PATH)
         except (OSError, UnicodeError):
             raise models_gateway.CloudASRError("configuration") from None
-        return models_gateway.transcribe_cloud(path, model, *values)
+        return models_gateway.transcribe_cloud(path, model, *values, synthetic=synthetic)
 
     def _test_cloud_asr(self, model: str, epoch: int, connection: tuple[str, str] | None = None) -> bool:
         # 不录麦克风；只上传固定的本机合成短句，且测试结果不进入指令系统。
@@ -1190,8 +1190,8 @@ class HeadlessEngine:
             if blocked := self._asr_settings_block():
                 raise models_gateway.CloudASRError(blocked)
             if connection is not None:
-                return bool(models_gateway.transcribe_cloud(audio, model, *connection).strip())
-            return bool(self._cloud_transcribe(audio, model).strip())
+                return bool(models_gateway.transcribe_cloud(audio, model, *connection, synthetic=True).strip())
+            return bool(self._cloud_transcribe(audio, model, synthetic=True).strip())
 
     def _finish_asr_probe(self, settings: models_gateway.Settings, epoch: int,
                           connection: tuple[str, str] | None = None) -> None:
