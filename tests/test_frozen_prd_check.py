@@ -98,6 +98,13 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
     assert len([line for line in exclusions.splitlines() if line.startswith("- ")]) == 7
     channels = frozen.split("### 3.4 ", 1)[1].split("## 4.", 1)[0]
     assert channels.count("⟨F-12⟩") == 4
+
+    assert "| OBJ-05 | 能力边界清晰 | 承诺支持 App = ⟨F-04⟩ 个 | SP-08 |" in frozen
+    assert "承诺范围实际通过后，每个唯一 App 计一次" in frozen
+    app_support = frozen.split("### 3.1 ", 1)[1].split("### 3.2 ", 1)[0]
+    assert "⟨F-09⟩" in app_support
+    assert "实际通过后的唯一 App 数" in workbook["F-04"]["未关闭项"]
+    assert "与 F-04 同源" in workbook["F-09"]["未关闭项"]
     assert "ADR-001–008" in rows[-1][5]
     assert "每路径 9（历史，不足 100）" == rows[19][6]
 
