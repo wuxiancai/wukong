@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t380"></a>
+
+### T380 在屏幕文本实际发出前复核安全会话 · 修改时间 2026-12-10 20:04:56（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-04、FR-PRIV-07（屏幕出站门禁自动分项，不关闭正式网络盘点或场景验收）。
+- 完成时间：2026-12-10 20:04:56（Asia/Shanghai）
+- 直接前置：[T377](#t377)、[T359](#t359)。
+- 范围：将现有会话保护复核接至传输的发送前回调。锁屏、安全输入或未知状态时阻止发送，不计上云次数或供应商失败，并在本地显示已停止；保留云授权二次确认，安全会话正常发送一次；已经发出的请求不追溯。
+- 验证入口：隔离目录运行 `.venv/bin/python -m pytest -q tests/test_pipeline.py tests/test_screen_context.py tests/test_llm.py tests/test_llm_transport.py`，3 个风险子例先红后绿，禁网定向 184 项、55 子用例；后台白名单 1004 项、1157 子用例，Swift 85 项。屏幕与传输只用替身，未接触前台/真实屏幕，没有 Swift 代码改动。
+- Tag：`task-t380-recheck-screen-safety-before-cloud-send`
+
 <a id="t379"></a>
 
 ### T379 准确说明本机历史和上云统计清理范围 · 修改时间 2026-12-10 20:01:33（Asia/Shanghai）

@@ -91,7 +91,7 @@ from orchestration import (
 )
 from orchestration_actions import ExistingActionExecutor
 from cross_app import CrossAppActionExecutor
-from screen_context import handle_screen_context_command
+from screen_context import ScreenContextSendBlocked, handle_screen_context_command
 from undo import UndoRecord, undo_last
 from permissions import (
     MicrophoneBusy,
@@ -743,6 +743,7 @@ def request_json(
     api_key: str,
     payload: dict[str, object] | None = None,
     usage_category: str | None = None,
+    before_send_check: Callable[[], None] | None = None,
 ) -> dict[str, object]:
     """调用 OpenAI 兼容 HTTP 接口并返回 JSON 对象。"""
     ensure_cloud_consent()
@@ -754,7 +755,9 @@ def request_json(
 
     def before_send() -> None:
         nonlocal dispatched
-        # 脱敏及传输准备期间可能撤回同意；确认后不先写本地统计。
+        # 脱敏及传输准备期间可能进入受保护会话或撤回同意，二者都须在发出前确认。
+        if before_send_check is not None:
+            before_send_check()
         ensure_cloud_consent()
         dispatched = True
 
@@ -854,6 +857,7 @@ def chat_from_system_prompt(
     config: LLMConfig | None = None,
     *,
     usage_category: str = "conversation",
+    before_send_check: Callable[[], None] | None = None,
 ) -> str:
     """使用固定低温配置回答已有本地上下文，不新增供应商。"""
     system_prompt = system_prompt.strip()
@@ -877,12 +881,13 @@ def chat_from_system_prompt(
                 "stream": False,
             },
             usage_category=usage_category,
+            before_send_check=before_send_check,
         )
         content = result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
-    except CloudConsentRequired:
+    except (CloudConsentRequired, ScreenContextSendBlocked):
         # 请求在本机被拦截，不能把用户的同意设置算成服务故障。
         raise
     except RuntimeError:
@@ -2138,12 +2143,17 @@ def run_voice_turn(state: SessionState) -> bool:
                 speak_text(vision_result.speech_text)
         return True
 
+    def guard_screen_context_send() -> None:
+        if runtime_safety_block_reason() is not None:
+            raise ScreenContextSendBlocked()
+
     screen_context_result = handle_screen_context_command(
         intent_match,
         lambda system_prompt, user_text: chat_from_system_prompt(
             system_prompt,
             user_text,
             usage_category="screen_context",
+            before_send_check=guard_screen_context_send,
         ),
         before_answer=runtime_safety_block_reason,
     )

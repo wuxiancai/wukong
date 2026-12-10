@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
-from unittest.mock import Mock, call, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 import main
 from cross_app import CrossAppActionExecutor
@@ -1972,6 +1972,55 @@ class PipelineTest(unittest.TestCase):
                 speak.assert_not_called()
                 self.assertIn("已停止屏幕理解，未发送屏幕内容", output.getvalue())
                 self.assertNotIn("OCR fixture text", output.getvalue())
+
+    def test_screen_qa_rechecks_safety_at_transport_without_counting_blocked_send(self) -> None:
+        safe = RuntimeSafetyState(False, False)
+        for next_state in (
+            RuntimeSafetyState(True, False),
+            RuntimeSafetyState(None, False),
+            RuntimeSafetyState(False, True),
+            safe,
+        ):
+            with self.subTest(next_state=next_state):
+                self.runtime_safety.return_value = safe
+                opener = MagicMock()
+                opener.open.return_value.__enter__.return_value.read.return_value = (
+                    b'{"choices":[{"message":{"content":"fixture answer"}}]}'
+                )
+
+                def prepare_transport(*_args):
+                    self.runtime_safety.return_value = next_state
+                    return opener
+
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value="这页里提到的截止时间是哪天"),
+                    patch.object(main, "handle_screen_context_command", new=handle_screen_context_command),
+                    patch("screen_context.read_current_window_text", return_value=ScreenText("fixture", "synthetic OCR")),
+                    patch.object(main, "get_llm_config", return_value=main.LLMConfig(
+                        provider="fixture", base_url="https://example.invalid", api_key="fixture", model="fixture",
+                    )),
+                    patch.object(main, "_ensure_llm_circuit_closed"),
+                    patch.object(main, "_mark_llm_request_succeeded"),
+                    patch.object(main, "_mark_llm_request_failed") as failed,
+                    patch.object(main, "_cloud_consent_override", True),
+                    patch("llm_transport.build_opener", side_effect=prepare_transport),
+                    patch.object(main.privacy_usage, "record_cloud_request") as usage,
+                    patch.object(main, "speak_text"),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.run_voice_turn(main.SessionState(silent_mode=True))
+
+                if next_state.safe:
+                    opener.open.assert_called_once()
+                    usage.assert_called_once_with("screen_context")
+                    self.assertIn("屏幕回答：fixture answer", output.getvalue())
+                else:
+                    opener.open.assert_not_called()
+                    usage.assert_not_called()
+                    self.assertIn("已停止屏幕理解，未发送屏幕内容", output.getvalue())
+                    self.assertNotIn("fixture answer", output.getvalue())
+                failed.assert_not_called()
 
     def test_screen_qa_honors_consent_revoked_during_ocr(self) -> None:
         with (

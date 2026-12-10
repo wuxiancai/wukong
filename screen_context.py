@@ -25,6 +25,10 @@ SYSTEM_PROMPT = (
 )
 
 
+class ScreenContextSendBlocked(RuntimeError):
+    """发送前会话进入保护或状态不可判定。"""
+
+
 @dataclass(frozen=True)
 class ScreenContextResult:
     handled: bool
@@ -143,6 +147,13 @@ def handle_screen_context_command(
             SYSTEM_PROMPT,
             _render_user_prompt(screen.text, question),
         ).strip()
+    except ScreenContextSendBlocked:
+        return ScreenContextResult(
+            handled=True,
+            message="已停止屏幕理解，未发送屏幕内容",
+            succeeded=False,
+            kind="screen_context",
+        )
     except RuntimeError:
         message = "屏幕内容理解失败，请稍后重试"
         return ScreenContextResult(
