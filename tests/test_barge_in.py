@@ -119,6 +119,41 @@ final class Fixture {
                                             capture_output=True, text=True, timeout=10)
                     self.assertEqual(json.loads(result.stdout), {"ok": True, "detected": expected})
 
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "needs macOS Swift")
+    def test_native_stop_matches_complete_candidate_not_words_inside_a_sentence(self) -> None:
+        source = (Path(__file__).resolve().parents[1] / "native" / "barge_in_helper.swift").read_text()
+        matching = "func normalizedStopText" + source.split("func normalizedStopText", 1)[1].split(
+            "func argumentValue", 1
+        )[0]
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "match.swift"
+            executable = Path(directory) / "stop-text-fixture"
+            fixture.write_text(
+                "import Foundation\n"
+                + matching
+                + "\nfor sample in CommandLine.arguments.dropFirst() { print(requestedStop(sample)) }\n",
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["swiftc", str(fixture), "-o", str(executable)],
+                check=True, capture_output=True, text=True, timeout=60,
+            )
+            samples = {
+                "停": "true",
+                "请停一下": "true",
+                "不要停": "false",
+                "不用停": "false",
+                "别停继续说": "false",
+                "停电了吗": "false",
+                "取消订单怎么操作": "false",
+                "刚才说停止了吗": "false",
+                "暂停": "false",
+            }
+            result = subprocess.run(
+                [str(executable), *samples], capture_output=True, text=True, check=True, timeout=10,
+            )
+            self.assertEqual(result.stdout.splitlines(), list(samples.values()))
+
     def test_permission_error_is_stable(self) -> None:
         with self.assertRaises(BargeInError) as raised:
             parse_message(

@@ -70,6 +70,10 @@
 
 仅在正式 F-16 长度口径确定后、且存在确需真人聆听的超限回执时，由负责人主动按同签名候选验证。先用已有文字与自动证据去重，不重测 T337 静音仍有文字、现有本机朗读或 T100 问答追问。时延与输出设备验证分别按原条。不采集录音或包含私人资料的操作回执。
 
+## FR-VOICE-04 短停词与延伸句（WAITING_USER）
+
+待负责人主动：正式候选和适用设备确定后，同一次现场结合 FR-STATE-03／S7，只补短促「停」确实停止以及含「停／取消」的自然延伸句不误停。复用 T84 当时的功能证据，不重复旧测试；只计实际发生的停止或未停止，不用识别或 HUD 充当止播。不开新权限、不保留语音。见[合成风险与现场口径](RELEASE-BACKFILL.md#fr-voice-04-本机打断词与延伸句)。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。
