@@ -423,6 +423,7 @@ class HeadlessEngine:
                 command = EngineCommand(command.command_type, command.request_id,
                                         {**command.payload, "_user_recording": user_recording})
             if self._system_state.stop_reason == "lock_requested" and command.command_type != "shutdown":
+                self._report_blocked_privacy_clear(command)
                 return True
             return self._dispatch_active(command)
 
@@ -441,6 +442,7 @@ class HeadlessEngine:
             and command.payload.get("_user_recording") is True
         )
         if stop_reason is not None and not resume_for_recording and command_type not in {"resume_microphone", "shutdown"}:
+            self._report_blocked_privacy_clear(command)
             return True
         if command_type == "start_recording" and time.monotonic() < self._paused_until:
             emit_event("microphone_paused", until=self._paused_until)
@@ -449,8 +451,10 @@ class HeadlessEngine:
             safety = self._read_runtime_safety()
             if safety is None or not safety.safe:
                 self._pause_for_safety(safety.pause_reason if safety is not None else "state_check_failed")
+                self._report_blocked_privacy_clear(command)
                 return True
             if self._safety_pause_reason is not None:
+                self._report_blocked_privacy_clear(command)
                 return True
         if command_type == "expire_confirmation":
             session = self._session_state.pending_orchestration
@@ -690,9 +694,14 @@ class HeadlessEngine:
             return True
 
         if command_type in {"get_privacy_stats", "clear_privacy_usage"}:
-            try:
-                if command_type == "clear_privacy_usage":
+            if command_type == "clear_privacy_usage":
+                try:
                     privacy_usage.clear()
+                except OSError:
+                    emit_event("privacy_clear_result", id=command.request_id, value="failed")
+                    return True
+                emit_event("privacy_clear_result", id=command.request_id, value="cleared")
+            try:
                 self._emit_privacy_stats()
             except OSError as exc:
                 emit_event(
@@ -763,6 +772,11 @@ class HeadlessEngine:
             message=f"未知命令：{command_type}",
         )
         return True
+
+    @staticmethod
+    def _report_blocked_privacy_clear(command: EngineCommand) -> None:
+        if command.command_type == "clear_privacy_usage":
+            emit_event("privacy_clear_result", id=command.request_id, value="blocked")
 
     def _emit_privacy_stats(self) -> None:
         stats = privacy_usage.summary()

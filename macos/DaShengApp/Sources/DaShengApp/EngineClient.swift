@@ -59,6 +59,9 @@ final class EngineClient: ObservableObject {
     @Published var historyRetention: HistoryRetention
     @Published var historyRetentionDays: Int
     @Published var privacyUsage = PrivacyUsageStats.empty
+    @Published private(set) var privacyHistoryClearResult: PrivacyClearOutcome?
+    @Published private(set) var privacyUsageClearResult: PrivacyClearOutcome?
+    private var privacyClearRequestID: String?
     @Published var cloudConsentEnabled: Bool
     @Published private(set) var asrMode = ASRMode.offline
     @Published private(set) var asrModel = ""
@@ -211,6 +214,7 @@ final class EngineClient: ObservableObject {
         process?.terminate()
         process = nil
         inputPipe = nil
+        privacyClearRequestID = nil
         outputPipe = nil
         errorPipe = nil
         engineReady = false
@@ -291,13 +295,18 @@ final class EngineClient: ObservableObject {
         send(type: "get_privacy_stats")
     }
 
-    func clearPrivacyUsage() {
-        send(type: "clear_privacy_usage")
-    }
-
-    func clearPrivacyData() {
+    func clearPrivacyData(sendUsageClear: ((EngineCommand) -> Bool)? = nil) {
         historyStore.clear()
-        clearPrivacyUsage()
+        privacyHistoryClearResult = historyStore.hasDeletionError ? .failed : .cleared
+
+        let command = EngineCommand(type: "clear_privacy_usage")
+        privacyClearRequestID = command.id
+        privacyUsageClearResult = .unconfirmed
+        let delivered = sendUsageClear?(command) ?? send(command, checkedWrite: true)
+        if !delivered {
+            privacyClearRequestID = nil
+            privacyUsageClearResult = .notSent
+        }
     }
 
     func setVolume(_ value: Double) {
@@ -526,14 +535,20 @@ final class EngineClient: ObservableObject {
         send(command)
     }
 
-    private func send(_ command: EngineCommand) {
-        guard let inputPipe else { return }
-        guard let data = try? JSONEncoder().encode(command) else {
-            return
-        }
-        var line = data
+    @discardableResult
+    private func send(_ command: EngineCommand, checkedWrite: Bool = false) -> Bool {
+        guard let inputPipe, var line = try? JSONEncoder().encode(command) else { return false }
         line.append(0x0A)
-        inputPipe.fileHandleForWriting.write(line)
+        if checkedWrite {
+            do {
+                try inputPipe.fileHandleForWriting.write(contentsOf: line)
+            } catch {
+                return false
+            }
+        } else {
+            inputPipe.fileHandleForWriting.write(line)
+        }
+        return true
     }
 
     private func consumeOutput(_ data: Data) {
@@ -619,6 +634,12 @@ final class EngineClient: ObservableObject {
             audioBass = min(1, max(0, event.bass ?? 0))
             audioMid = min(1, max(0, event.mid ?? 0))
             audioHigh = min(1, max(0, event.high ?? 0))
+        case "privacy_clear_result":
+            guard let id = event.id, id == privacyClearRequestID,
+                  let result = event.value.flatMap(PrivacyClearOutcome.init(rawValue:)),
+                  [.cleared, .failed, .blocked].contains(result) else { break }
+            privacyClearRequestID = nil
+            privacyUsageClearResult = result
         case "privacy_stats":
             privacyUsage = PrivacyUsageStats(
                 total: event.privacyTotal ?? 0,
@@ -844,6 +865,7 @@ final class EngineClient: ObservableObject {
             errorMessage = event.message ?? event.code ?? "语音引擎错误"
         case "engine_stopped":
             engineReady = false
+            privacyClearRequestID = nil
             microphoneActive = false
             if event.reason == "lock_requested" {
                 clearPendingControls()
@@ -927,6 +949,7 @@ final class EngineClient: ObservableObject {
         removeSystemPauseObservers()
         process = nil
         engineReady = false
+        privacyClearRequestID = nil
         microphoneActive = false
         asrTesting = false
         if !shouldStop {

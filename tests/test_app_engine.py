@@ -71,6 +71,9 @@ def test_offline_privacy_diagnostics_and_clear_stay_local(monkeypatch, tmp_path)
     action_path.write_text("action", encoding="utf-8")
     risk_path.write_text("risk-audit", encoding="utf-8")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(
+        engine, "_read_runtime_safety", lambda: app_engine.permissions.RuntimeSafetyState(False, False),
+    )
 
     assert engine._dispatch(app_engine.EngineCommand("get_asr_settings", None, {}))
     assert events[-1][0] == "asr_settings"
@@ -90,6 +93,41 @@ def test_offline_privacy_diagnostics_and_clear_stay_local(monkeypatch, tmp_path)
     )
     assert events[-1][0] == "privacy_stats"
     assert events[-1][1]["privacy_total"] == 0
+
+
+@pytest.mark.parametrize("mode", ["clear", "failed", "locked", "lock_requested", "secure", "unknown", "refresh"])
+def test_local_privacy_clear_acknowledges_only_that_request(monkeypatch, mode):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    events, clears = [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(
+        engine, "_read_runtime_safety",
+        lambda: app_engine.permissions.RuntimeSafetyState(
+            None if mode == "unknown" else mode == "locked", mode == "secure",
+        ),
+    )
+    monkeypatch.setattr(engine, "_emit_privacy_stats", lambda: events.append(("privacy_stats", {})))
+
+    def clear():
+        clears.append("clear")
+        if mode == "failed":
+            raise PermissionError("synthetic filesystem refusal")
+
+    monkeypatch.setattr(privacy_usage, "clear", clear)
+    if mode == "lock_requested":
+        engine._system_state.request_lock()
+    kind = "get_privacy_stats" if mode == "refresh" else "clear_privacy_usage"
+    assert engine._dispatch(app_engine.EngineCommand(kind, "request-fixture", {}))
+    acks = [fields for event, fields in events if event == "privacy_clear_result"]
+    if mode == "refresh":
+        assert acks == [] and clears == []
+    else:
+        expected = {"clear": "cleared", "failed": "failed",
+                    "locked": "blocked", "lock_requested": "blocked",
+                    "secure": "blocked", "unknown": "blocked"}[mode]
+        assert acks == [{"id": "request-fixture", "value": expected}]
+        assert clears == (["clear"] if mode in {"clear", "failed"} else [])
+    assert any(event == "privacy_stats" for event, _ in events) == (mode in {"clear", "refresh"})
 
 
 def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(

@@ -242,6 +242,16 @@ struct SettingsView: View {
                         .monospacedDigit()
                 }
                 HistoryDeletionNotice(store: engine.historyStore)
+                if let result = engine.privacyHistoryClearResult {
+                    LabeledContent(language.text("本机历史清除结果", "Local history clearing")) {
+                        Text(result.title(language: language.language))
+                    }
+                }
+                if let result = engine.privacyUsageClearResult {
+                    LabeledContent(language.text("本地上云统计清除结果", "Local cloud usage stats clearing")) {
+                        Text(result.title(language: language.language))
+                    }
+                }
                 HStack {
                     Button(language.text("刷新统计", "Refresh stats")) {
                         engine.requestPrivacyStats()

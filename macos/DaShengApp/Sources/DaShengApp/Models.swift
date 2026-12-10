@@ -251,6 +251,21 @@ struct ConfirmationState: Equatable {
     }
 }
 
+enum PrivacyClearOutcome: String {
+    case cleared, failed, blocked, notSent, unconfirmed
+
+    func title(language: AppLanguage) -> String {
+        let english = language == .english
+        switch self {
+        case .cleared: return english ? "Cleared" : "已清空"
+        case .failed: return english ? "Could not clear" : "未能清空"
+        case .blocked: return english ? "Not cleared due to system safety state" : "受当前系统安全状态限制，未清空"
+        case .notSent: return english ? "Not sent: the local engine is unavailable" : "本机引擎不可用，未发送"
+        case .unconfirmed: return english ? "Sent, not yet confirmed" : "已发送，尚未确认"
+        }
+    }
+}
+
 struct PrivacyUsageStats: Equatable {
     var total: Int = 0
     var days: Int = 7
