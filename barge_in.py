@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import fcntl
 import json
 import os
@@ -205,14 +206,16 @@ class BargeInMonitor:
         expected = (self.helper / "Contents/MacOS/dasheng-barge-in").resolve()
 
         def is_our_helper() -> bool:
+            # 使用本机进程映像路径；隔离环境不允许执行带提权位的 ps。
             try:
-                result = subprocess.run(
-                    ["/bin/ps", "-ww", "-p", str(pid), "-o", "comm="],
-                    capture_output=True, text=True, timeout=0.25, check=False,
-                )
-                actual = result.stdout.strip()
-                return result.returncode == 0 and actual.startswith("/") and Path(actual).resolve() == expected
-            except (OSError, subprocess.SubprocessError):
+                proc_pidpath = ctypes.CDLL("/usr/lib/libSystem.B.dylib").proc_pidpath
+                proc_pidpath.argtypes = (ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32)
+                proc_pidpath.restype = ctypes.c_int
+                buffer = ctypes.create_string_buffer(4096)
+                if proc_pidpath(pid, buffer, len(buffer)) <= 0:
+                    return False
+                return Path(os.fsdecode(buffer.value)).resolve() == expected
+            except (AttributeError, OSError):
                 return False
 
         for stop_signal, wait in ((signal.SIGTERM, 0.8), (signal.SIGKILL, 0.25)):
