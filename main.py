@@ -21,7 +21,7 @@ from alias_store import (
 )
 from audio_input import list_input_devices, resolve_input_device
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
-from llm_transport import request_llm_json
+from llm_transport import CloudConsentRequired, TextEgressBlocked, request_llm_json
 import action_audit
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -91,7 +91,7 @@ from orchestration import (
 )
 from orchestration_actions import ExistingActionExecutor
 from cross_app import CrossAppActionExecutor
-from screen_context import ScreenContextSendBlocked, handle_screen_context_command
+from screen_context import handle_screen_context_command
 from undo import UndoRecord, undo_last
 from permissions import (
     MicrophoneBusy,
@@ -113,6 +113,7 @@ from operation_timeout import effective_command_timeout
 import privacy_usage
 from text_editing import TextInsertion, insert_dictation_paragraphs
 from text_rewriting import (
+    TextRewriteOutcome,
     TextRewriteSnapshot,
     rewrite_text,
     undo_text_rewrite,
@@ -215,10 +216,6 @@ class LLMConfig:
     base_url: str
     model: str
     api_key: str
-
-
-class CloudConsentRequired(RuntimeError):
-    """用户尚未明确同意把问答内容发送到云端。"""
 
 
 def set_cloud_consent(value: bool | None) -> None:
@@ -887,7 +884,7 @@ def chat_from_system_prompt(
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
-    except (CloudConsentRequired, ScreenContextSendBlocked):
+    except (CloudConsentRequired, TextEgressBlocked):
         # 请求在本机被拦截，不能把用户的同意设置算成服务故障。
         raise
     except RuntimeError:
@@ -1217,6 +1214,11 @@ def runtime_safety_block_reason() -> str | None:
     return None if safety.safe else safety.pause_reason or "state_check_failed"
 
 
+def require_text_egress_safe() -> None:
+    if (reason := runtime_safety_block_reason()) is not None:
+        raise TextEgressBlocked(reason)
+
+
 # 只有打包 App 引擎接管此入口；终端保持原安全行为。
 locked_plan_can_run_locally: Callable[[], bool] | None = None
 
@@ -1300,6 +1302,7 @@ def orchestration_executor(session: OrchestrationSession) -> object:
                 system_prompt,
                 user_text,
                 usage_category="cross_app",
+                before_send_check=require_text_egress_safe,
             ),
             check_safety=runtime_safety_block_reason,
         )
@@ -1990,9 +1993,14 @@ def run_voice_turn(state: SessionState) -> bool:
                     system_prompt,
                     user_text,
                     usage_category="selected_text",
+                    before_send_check=require_text_egress_safe,
                 ),
                 context_reader=read_text_context,
                 check_safety=runtime_safety_block_reason,
+            )
+        except TextEgressBlocked as exc:
+            outcome = TextRewriteOutcome(
+                False, "已停止文本改写，未发送选区", safety_block_reason=exc.reason,
             )
         except CloudConsentRequired as exc:
             respond(
@@ -2187,17 +2195,13 @@ def run_voice_turn(state: SessionState) -> bool:
                 speak_text(vision_result.speech_text)
         return True
 
-    def guard_screen_context_send() -> None:
-        if runtime_safety_block_reason() is not None:
-            raise ScreenContextSendBlocked()
-
     screen_context_result = handle_screen_context_command(
         intent_match,
         lambda system_prompt, user_text: chat_from_system_prompt(
             system_prompt,
             user_text,
             usage_category="screen_context",
-            before_send_check=guard_screen_context_send,
+            before_send_check=require_text_egress_safe,
         ),
         before_answer=runtime_safety_block_reason,
     )

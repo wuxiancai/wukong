@@ -12,6 +12,18 @@ MAX_RESPONSE = 256 * 1024
 MAX_CATALOG_RESPONSE = 4 * 1024 * 1024
 
 
+class CloudConsentRequired(RuntimeError):
+    """用户尚未明确同意把问答内容发送到云端。"""
+
+
+class TextEgressBlocked(RuntimeError):
+    """发送前会话进入保护或状态不可判定。"""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__()
+        self.reason = reason
+
+
 class _NoRedirect(HTTPRedirectHandler):
     # 不解析 Location、不读错误正文，让默认错误处理器交回原 HTTP 状态。
     def http_error_302(self, req, fp, code, msg, headers):

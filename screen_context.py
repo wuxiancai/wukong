@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+from llm_transport import TextEgressBlocked
+
 from permissions import (
     PermissionUnavailable,
     ScreenText,
@@ -23,10 +25,6 @@ SYSTEM_PROMPT = (
     "禁止补充未出现的信息或猜测。找不到答案时必须只回答“没找到”。"
     "答案简洁、自然，适合直接朗读。"
 )
-
-
-class ScreenContextSendBlocked(RuntimeError):
-    """发送前会话进入保护或状态不可判定。"""
 
 
 @dataclass(frozen=True)
@@ -147,7 +145,7 @@ def handle_screen_context_command(
             SYSTEM_PROMPT,
             _render_user_prompt(screen.text, question),
         ).strip()
-    except ScreenContextSendBlocked:
+    except TextEgressBlocked:
         return ScreenContextResult(
             handled=True,
             message="已停止屏幕理解，未发送屏幕内容",

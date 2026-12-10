@@ -2071,6 +2071,92 @@ class PipelineTest(unittest.TestCase):
                 volume.assert_not_called()
                 generic_chat.assert_not_called()
 
+    def test_sensitive_text_rechecks_safety_and_consent_at_http_boundary(self) -> None:
+        safe = RuntimeSafetyState(False, False)
+        for phrase, category in (
+            ("把选中的改正式些", "selected_text"),
+            ("把选中的内容总结一下放到备忘录新建一条", "cross_app"),
+        ):
+            outcomes = {
+                "safe": safe,
+                "locked": RuntimeSafetyState(True, False),
+                "secure": RuntimeSafetyState(False, True),
+                "unknown": RuntimeSafetyState(None, False),
+                "revoked": safe,
+            }
+            for scenario, next_state in outcomes.items():
+                with self.subTest(category=category, scenario=scenario):
+                    self.runtime_safety.return_value = safe
+                    source = "synthetic selected text"
+                    self.text_context.return_value = TextSelectionContext(
+                        role="AXTextArea", text=source, selection_start=0,
+                        selection_length=len(source), context_token="fixture",
+                    )
+                    opener = MagicMock()
+                    opener.open.return_value.__enter__.return_value.read.return_value = (
+                        b'{"choices":[{"message":{"content":"fixture answer"}}]}'
+                    )
+
+                    def prepare(*_):
+                        self.runtime_safety.return_value = next_state
+                        if scenario == "revoked":
+                            main.set_cloud_consent(False)
+                        return opener
+
+                    replace = Mock()
+                    make_executor = partial(CrossAppActionExecutor, selection_reader=lambda: source)
+                    state = main.SessionState(silent_mode=True)
+                    with (
+                        patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                        patch.object(main, "transcribe_audio", return_value=phrase),
+                        patch.object(main, "rewrite_text", new=partial(rewrite_text, replace=replace)),
+                        patch.object(main, "CrossAppActionExecutor", new=make_executor),
+                        patch.object(CrossAppActionExecutor, "_deliver",
+                                     return_value=StepOutcome.success("fixture write")) as deliver,
+                        patch.object(main, "get_llm_config", return_value=main.LLMConfig(
+                            provider="fixture", base_url="https://example.invalid", api_key="fixture", model="fixture",
+                        )),
+                        patch.object(main, "_ensure_llm_circuit_closed"),
+                        patch.object(main, "_mark_llm_request_succeeded") as succeeded,
+                        patch.object(main, "_mark_llm_request_failed") as failed,
+                        patch.object(main, "_cloud_consent_override", True),
+                        patch("llm_transport.build_opener", side_effect=prepare) as prepared,
+                        patch.object(main.privacy_usage, "record_cloud_request") as usage,
+                        patch.object(main, "speak_text") as speak,
+                        redirect_stdout(io.StringIO()) as output,
+                    ):
+                        self.assertTrue(main.run_voice_turn(state))
+
+                    prepared.assert_called_once()
+                    failed.assert_not_called()
+                    speak.assert_not_called()
+                    self.assertNotIn(source, output.getvalue())
+                    if scenario == "safe":
+                        opener.open.assert_called_once()
+                        usage.assert_called_once_with(category)
+                        succeeded.assert_called_once()
+                        if category == "selected_text":
+                            replace.assert_called_once()
+                            deliver.assert_not_called()
+                            self.assertIsNotNone(state.last_rewrite)
+                        else:
+                            deliver.assert_not_called()
+                            replace.assert_not_called()
+                            self.assertEqual(state.pending_orchestration.pending_kind, "confirm")
+                            self.assertEqual(state.pending_orchestration.shared["transformed_text"], "fixture answer")
+                    else:
+                        opener.open.assert_not_called()
+                        usage.assert_not_called()
+                        succeeded.assert_not_called()
+                        deliver.assert_not_called()
+                        replace.assert_not_called()
+                        self.assertIsNone(state.last_rewrite)
+                        self.assertIsNone(state.pending_orchestration)
+                        if scenario == "revoked":
+                            self.assertIn("云端问答未开启", output.getvalue())
+                        else:
+                            self.assertIn("未发送", output.getvalue())
+
     def test_screen_qa_honors_consent_revoked_during_ocr(self) -> None:
         with (
             patch.object(main, "record_audio", return_value=Path("fixture.wav")),
