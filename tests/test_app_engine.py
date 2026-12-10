@@ -1325,7 +1325,7 @@ def test_turn_timing_measures_real_stage_boundaries_without_repeating_text(tmp_p
 
     def transcribe(*_args, **_kwargs):
         clock[0] += 0.25
-        return "private-utterance"
+        return "搜网页 private-utterance"
 
     monkeypatch.setattr(app_engine, "_original_transcribe_audio", transcribe)
     monkeypatch.setattr(app_engine, "_original_respond", lambda *_args, **_kwargs: None)

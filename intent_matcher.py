@@ -297,6 +297,8 @@ def normalize_intent_text(text: str) -> str:
 
     for old, new in SYNONYMS:
         normalized = normalized.replace(old, new)
+    # “百度一下”中的“一下”是显式搜索动词，不是一般命令的填充词。
+    normalized = re.sub(r"(必应|百度|谷歌|google)\s*一下", r"\1搜索", normalized)
     for filler in FILLERS:
         normalized = normalized.replace(filler, "")
 
@@ -1962,8 +1964,8 @@ RULES: list[RuleSpec] = [
         "browser.search",
         191,
         r"^(?!(?:.*(?:文件|文件夹|pdf|截图|图片|文档|表格|在桌面|在下载)))"
-        r"(?:在(?P<engine>必应|百度|谷歌|google))?"
-        r"(?:搜索|搜一下|搜|查询|查一下|查|google)(?P<query>.+)$",
+        r"(?:(?:在|用)?(?P<engine>必应|百度|谷歌|google)(?>搜索|搜|查询|查)"
+        r"|(?>搜索网页|搜网页|搜索|搜))(?P<query>.+)$",
         path="escalate",
         source="Top50补充",
         slots=(

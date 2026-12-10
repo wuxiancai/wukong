@@ -88,6 +88,6 @@ def test_prewarm_is_opt_in_and_does_not_run_in_cloud_modes(monkeypatch):
                         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("未授权预热")))
     engine._start_asr_prewarm()
     monkeypatch.setenv("DASHENG_ASR_PREWARM", "1")
-    engine._asr_settings = app_engine.models_gateway.Settings("cloud_first", "fixture")
+    engine._asr_settings = app_engine.models_gateway.Settings("local_repair", "fixture")
     engine._start_asr_prewarm()
     assert engine._asr_prewarm is None

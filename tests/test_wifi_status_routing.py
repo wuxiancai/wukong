@@ -22,15 +22,15 @@ def test_exact_wifi_status_goes_to_local_readonly_in_both_layers(monkeypatch, te
 
 @pytest.mark.parametrize(("text", "expected"), [
     ("在百度搜索 Wi-Fi 状态", "browser.search"),
-    ("查询 Wi-Fi 状态排查教程", "browser.search"),
+    ("查询 Wi-Fi 状态排查教程", None),
     ("搜索无限网络状态", "browser.search"),
-    ("查询无限网络状态排查教程", "browser.search"),
+    ("查询无限网络状态排查教程", None),
     ("关闭 Wi-Fi", "sys.network.wifi"),
     ("重启无线网络", "sys.network.wifi"),
 ])
 def test_wifi_web_search_and_unimplemented_controls_stay_separate(monkeypatch, text, expected):
     result = intent_matcher.match_intent(text)
-    assert result is not None and result.intent == expected
+    assert (result.intent if result else None) == expected
     monkeypatch.setattr(fastpath, "query_wifi_ssid", lambda: pytest.fail("不应读取本机 Wi-Fi"))
     assert fastpath.handle_status_query(text) is None
 

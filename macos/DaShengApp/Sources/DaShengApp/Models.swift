@@ -354,17 +354,7 @@ struct HistoryEntry: Identifiable, Codable, Equatable {
     }
 }
 
-enum ASRMode: String, CaseIterable {
+enum ASRMode: String {
     case offline
-    case localFirst = "local_first"
-    case cloudFirst = "cloud_first"
-
-    @MainActor
-    func title(_ language: AppLanguageStore) -> String {
-        switch self {
-        case .offline: language.text("纯离线", "Offline only")
-        case .localFirst: language.text("本地优先", "Local first")
-        case .cloudFirst: language.text("云端优先", "Cloud first")
-        }
-    }
+    case localRepair = "local_repair"
 }

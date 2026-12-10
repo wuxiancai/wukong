@@ -13,10 +13,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.parse import urlsplit
 import wave
 
-from asr_normalize import correct_command_text, normalize_asr_text, phonetic_key
-from intent_matcher import match_intent
+from asr_normalize import correct_command_text
+from intent_matcher import match_intent, missing_relative_volume_target
 
-MODES = ("offline", "local_first", "cloud_first")
+MODES = ("offline", "local_repair")
 MODELS = ("qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash")
 ASR_ENDPOINT = re.compile(
     r"https://[a-z0-9-]+\.(?:cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com/api/v1/?"
@@ -51,6 +51,10 @@ def read_settings(path: Path) -> Settings:
     try:
         data = json.loads(path.read_text())
         profile = data.get("profile", "") if isinstance(data, dict) else ""
+        # 旧策略可保留连接资料，但它的同意不涵盖任意未匹配的主动录音。
+        if isinstance(data, dict) and data.get("mode") in ("local_first", "cloud_first"):
+            if valid_settings("offline", data.get("model"), profile):
+                return Settings("offline", data["model"], profile)
         if valid_settings(data["mode"], data["model"], profile):
             return Settings(data["mode"], data["model"], profile)
     except (OSError, ValueError, TypeError, KeyError):
@@ -88,43 +92,37 @@ def write_settings(path: Path, settings: Settings) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def _recognized(text: str) -> bool:
-    correction = correct_command_text(text)
-    match = match_intent(correction.canonical_text)
-    return (not correction.requires_confirmation and match is not None
-            and not match.slots.get("_unrecognized_plan_part"))
-
-
-def _repair_candidate(text: str) -> bool:
+def recognized_command(text: str) -> bool:
     correction = correct_command_text(text)
     if correction.requires_confirmation:
-        return True
-    match = match_intent(correction.canonical_text)
-    if match is not None:
-        return match.intent == "agent.multi_action" and bool(match.slots.get("_unrecognized_plan_part"))
-    # 普通问答不应因未命中本地意图而把录音上传。
-    if text.rstrip().endswith(("?", "？")):
         return False
-    clean = re.sub(r"\s+", "", normalize_asr_text(text))
-    match = re.fullmatch(r"现在([\u4e00-\u9fff]{2})(?:.{1,4}锁屏)?", clean)
-    return match is not None and phonetic_key(match[1]) == "jidian"
+    # 与实际执行入口一致：没有确定纠正时用原文，保留问号、否定等护栏。
+    command = correction.canonical_text if correction.confidence in {"exact", "high"} else text
+    match = match_intent(command)
+    if match is None or missing_relative_volume_target(match, command):
+        return False
+    # 宽泛的 App 名槽不能把未识别的后半段多步命令吞成应用名称。
+    if match.intent in {"app.open", "app.quit"} and re.search(r"然后|并且|[,，、]", str(match.slots.get("app", ""))):
+        return False
+    if any(match.slots.get(flag) for flag in ("_unrecognized_plan_part", "_missing_volume_target", "requires_clarification")):
+        return False
+    return not any(step.get("slots", {}).get("requires_clarification")
+                   for step in match.slots.get("steps", []))
 
 
 def route(audio_path: Path, *, mode: str, local: Callable[[], str],
-          cloud: Callable[[Path], str], may_upload: Callable[[], bool]) -> Result:
-    if mode == "cloud_first" and may_upload():
-        try:
-            return Result(cloud(audio_path))
-        except CloudASRError as exc:
-            return Result(local(), str(exc))
+          cloud: Callable[[Path], str], may_upload: Callable[[], bool],
+          recognized: Callable[[str], bool] = recognized_command) -> Result:
     text = local()
-    if mode != "local_first" or not _repair_candidate(text) or not may_upload():
+    if recognized(text):
         return Result(text)
+    if mode != "local_repair" or not may_upload():
+        return Result("", "unrecognized")
     try:
         repaired = cloud(audio_path)
     except CloudASRError as exc:
         return Result("", str(exc))
-    return Result(repaired) if _recognized(repaired) else Result("", "unrecognized")
+    return Result(repaired) if recognized(repaired) else Result("", "unrecognized")
 
 
 class _NoRedirect(HTTPRedirectHandler):

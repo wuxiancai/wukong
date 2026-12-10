@@ -283,6 +283,7 @@ class HeadlessEngine:
         self._asr_catalog: tuple[tuple[str, str], list[str]] | None = None
         self._asr_connection: tuple[str, tuple[str, str]] | None = None
         self._cloud_recording = False
+        self._command_audio = False
         self._cloud_capture_generation = 0
         main.set_cloud_consent(False)
         self._confirmation_speech_stop: threading.Event | None = None
@@ -634,6 +635,7 @@ class HeadlessEngine:
                     message="pause_microphone 的 seconds 必须是非负数",
                 )
                 return True
+            self._asr_epoch += 1
             self._paused_until = (
                 time.monotonic() + float(seconds)
                 if isinstance(seconds, (int, float)) and seconds > 0
@@ -822,6 +824,8 @@ class HeadlessEngine:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
         with self._dispatch_lock:
             changed = self._safety_pause_reason != reason
+            if changed:
+                self._asr_epoch += 1
             if reason in {
                 "screen_locked", "screen_lock_unknown", "state_check_failed",
                 "system_session_suspended", "lock_resume_required",
@@ -872,6 +876,7 @@ class HeadlessEngine:
 
     def _record_audio(self, output_path: Path) -> Path:
         self._cloud_recording = False
+        self._command_audio = False
         self._turn_started = time.monotonic()
         self._recording_ms = None
         self._asr_ms = None
@@ -1216,27 +1221,48 @@ class HeadlessEngine:
                         self._asr_epoch += 1
             self._emit_asr_settings(code)
 
+    def _known_voice_command(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        # 这些现有本地入口不全在 Top 50 意图库中；判断阶段不能执行它们。
+        if text.strip("。！？，.!?, ") in {"继续任务", "取消暂停任务"}:
+            return True
+        try:
+            alias = main.resolve_alias(text)
+        except main.AliasError:
+            alias = None
+        if alias is not None:
+            text = alias
+        if models_gateway.recognized_command(text):
+            return True
+        read = main.read_aloud_action(text)
+        return (read in {"clipboard", "previous"}
+                or (read in {"all", "cancel"} and self._session_state.pending_read_text is not None))
+
     def _route_asr(self, path: Path, model_path: Path) -> str:
         def local() -> str:
-            return _original_transcribe_audio(path, model_path=model_path)
-
-        settings = self._asr_settings
-        if (settings.profile and self._asr_connection is None) or not self._cloud_recording or settings.mode == "offline" or (
-            self._session_state.dictation_mode or self._session_state.pending_orchestration is not None
-            or self._session_state.deferred_orchestration is not None
-        ):
             try:
-                text = local()
-            except Exception:
-                emit_event("asr_route", mode=settings.mode, route="failed")
-                raise
+                return _original_transcribe_audio(path, model_path=model_path)
+            except main.UnclearSpeech:
+                return ""
+
+        self._command_audio = True
+        settings = self._asr_settings
+        state = self._session_state
+        # 听写和计划的待答文本必须原样交回各自的本地处理器，不走命令复识。
+        if state.dictation_mode or state.pending_orchestration is not None:
+            text = local()
             emit_event("asr_route", mode=settings.mode, route="local" if text else "failed")
             return text
         epoch = self._cloud_capture_generation
         attempted = False
 
         def may_upload() -> bool:
-            return epoch == self._asr_epoch and self._cloud_asr_safe() and epoch == self._asr_epoch
+            return (self._cloud_recording and epoch == self._asr_epoch
+                    and (not settings.profile or self._asr_connection is not None)
+                    and not state.dictation_mode and state.pending_orchestration is None
+                    and state.deferred_orchestration is None and state.pending_read_text is None
+                    and self._cloud_asr_safe() and epoch == self._asr_epoch)
 
         def cloud(clip: Path) -> str:
             nonlocal attempted
@@ -1247,11 +1273,11 @@ class HeadlessEngine:
 
         try:
             result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
-                                          may_upload=may_upload)
+                                          may_upload=may_upload, recognized=self._known_voice_command)
         except Exception:
             emit_event("asr_route", mode=settings.mode, route="failed")
             raise
-        if attempted and not may_upload():
+        if epoch != self._asr_epoch or (attempted and not may_upload()):
             raise EngineAbort("语音转写已取消")
         route = (
             "failed" if not result.text else
@@ -1259,7 +1285,7 @@ class HeadlessEngine:
             "cloud" if attempted else "local"
         )
         emit_event("asr_route", mode=settings.mode, route=route)
-        if result.notice:
+        if result.notice and result.notice != "unrecognized":
             with self._dispatch_lock:
                 if result.notice == "quota" and epoch == self._asr_epoch:
                     self._dispatch_asr_settings(EngineCommand(
@@ -1268,7 +1294,7 @@ class HeadlessEngine:
                 self._emit_asr_settings(result.notice)
                 emit_event("asr_fallback", code=result.notice, active=bool(result.text))
         if not result.text:
-            raise RuntimeError("这句指令没听清，请再说一遍。未执行操作。")
+            raise main.UnclearSpeech(main.REPEAT_COMMAND_PROMPT)
         return result.text
 
     def _transcribe_audio(
@@ -1661,6 +1687,8 @@ class HeadlessEngine:
         *,
         path: Path | None = None,
     ) -> bool:
+        if self._command_audio:
+            return False  # 路由诊断已有枚举事件，另存转写正文会泄露用户语音内容。
         return _original_append_asr_observation(
             raw_transcript,
             correction,
@@ -1668,9 +1696,8 @@ class HeadlessEngine:
             path=path or main.ASR_OBSERVATION_PATH,
         )
 
-    @staticmethod
-    def _silent_print(*args: Any, **kwargs: Any) -> None:
-        if os.getenv("DASHENG_ENGINE_DEBUG", "").strip() == "1":
+    def _silent_print(self, *args: Any, **kwargs: Any) -> None:
+        if not self._command_audio and os.getenv("DASHENG_ENGINE_DEBUG", "").strip() == "1":
             _real_print(*args, file=ERROR_STREAM, **kwargs)
 
 

@@ -18,10 +18,10 @@ def clip(tmp_path):
 
 @pytest.mark.parametrize("mode,local,expected,remote", [
     ("offline", "现在几点", "现在几点", 0),
-    ("local_first", "现在几点", "现在几点", 0),
-    ("local_first", "给我讲个故事", "给我讲个故事", 0),
-    ("local_first", "现在几点，然厚锁屏", "现在几点，然后锁屏", 1),
-    ("cloud_first", "现在极点", "现在几点，然后锁屏", 1),
+    ("local_repair", "现在几点", "现在几点", 0),
+    ("local_repair", "给我讲个故事", "现在几点，然后锁屏", 1),
+    ("local_repair", "现在几点，然厚锁屏", "现在几点，然后锁屏", 1),
+    ("local_repair", "现在极点", "现在几点，然后锁屏", 1),
 ])
 def test_route(mode, local, expected, remote, clip):
     calls = []
@@ -36,20 +36,20 @@ def test_route(mode, local, expected, remote, clip):
 
 
 def test_local_repair_must_not_return_general_chat(clip):
-    result = gateway.route(clip, mode="local_first", local=lambda: "现在几点，然厚锁屏",
+    result = gateway.route(clip, mode="local_repair", local=lambda: "现在几点，然厚锁屏",
                            cloud=lambda _: "给我讲故事", may_upload=lambda: True)
     assert result.text == ""
     assert result.notice == "unrecognized"
 
 
 @pytest.mark.parametrize("status", ["quota", "timeout", "authentication"])
-def test_cloud_failure_falls_back_once(status, clip):
+def test_cloud_failure_never_dispatches_unknown(status, clip):
     calls = []
     def cloud(path):
         calls.append(path)
         raise gateway.CloudASRError(status)
-    result = gateway.route(clip, mode="cloud_first", local=lambda: "现在几点", cloud=cloud, may_upload=lambda: True)
-    assert (result.text, result.notice) == ("现在几点", status)
+    result = gateway.route(clip, mode="local_repair", local=lambda: "查不明确的东西", cloud=cloud, may_upload=lambda: True)
+    assert (result.text, result.notice) == ("", status)
     assert calls == [clip]
 
 
@@ -59,9 +59,9 @@ def test_upload_gate_is_checked_even_after_local_transcription(clip):
         nonlocal eligible
         eligible = False
         return "现在几点，然厚锁屏"
-    result = gateway.route(clip, mode="local_first", local=local,
+    result = gateway.route(clip, mode="local_repair", local=local,
                            cloud=lambda _: pytest.fail("must not upload"), may_upload=lambda: eligible)
-    assert result.text == "现在几点，然厚锁屏"
+    assert result.text == ""
 
 
 def test_provider_payload_and_reply(clip):
@@ -89,10 +89,10 @@ def test_provider_rejects_untrusted_hosts_before_sending(clip, url):
 def test_settings_default_offline_and_persist_without_secret(tmp_path):
     path = tmp_path / "asr.json"
     assert gateway.read_settings(path).mode == "offline"
-    expected = gateway.Settings("cloud_first", "qwen-audio-3.0-asr-flash")
+    expected = gateway.Settings("local_repair", "qwen-audio-3.0-asr-flash")
     gateway.write_settings(path, expected)
     assert gateway.read_settings(path) == expected
-    assert json.loads(path.read_text()) == {"mode": "cloud_first", "model": "qwen-audio-3.0-asr-flash"}
+    assert json.loads(path.read_text()) == {"mode": "local_repair", "model": "qwen-audio-3.0-asr-flash"}
     assert path.stat().st_mode & 0o777 == 0o600
     path.write_text('{"mode":"bad","model":"not-supported"}')
     assert gateway.read_settings(path).mode == "offline"
@@ -101,17 +101,18 @@ def test_settings_default_offline_and_persist_without_secret(tmp_path):
 def test_failed_route_in_engine_disables_cloud_for_quota(monkeypatch, tmp_path, clip):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
-    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first", gateway.MODELS[0]))
+    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("local_repair", gateway.MODELS[0]))
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._cloud_recording = True
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
-    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "现在几点")
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "查询些东西")
     def quota(*_a):
         raise gateway.CloudASRError("quota")
     monkeypatch.setattr(engine, "_cloud_transcribe", quota)
     events = []
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
-    assert engine._transcribe_audio(clip) == "现在几点"
+    with pytest.raises(app_engine.main.UnclearSpeech, match="我没听明白，请重说一遍"):
+        engine._transcribe_audio(clip)
     assert gateway.read_settings(tmp_path / "asr.json").mode == "offline"
     assert any(kind == "asr_settings" and fields.get("code") == "quota" for kind, fields in events)
 
@@ -121,7 +122,7 @@ def test_engine_never_uploads_protected_turns(monkeypatch, tmp_path, clip, block
     import app_engine
     from types import SimpleNamespace
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
-    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first", gateway.MODELS[0]))
+    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("local_repair", gateway.MODELS[0]))
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._cloud_recording = blocked != "not_user_recorded"
     engine._session_state.dictation_mode = blocked == "dictation"
@@ -141,7 +142,7 @@ def test_settings_only_apply_after_synthetic_probe(monkeypatch, tmp_path):
     monkeypatch.setattr(engine, "_read_runtime_safety",
                         lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
-    mode = gateway.Settings("local_first", gateway.MODELS[1])
+    mode = gateway.Settings("local_repair", gateway.MODELS[1])
     def denied(model, epoch):
         raise gateway.CloudASRError("authentication")
     monkeypatch.setattr(engine, "_test_cloud_asr", denied)
@@ -166,7 +167,7 @@ def test_switching_offline_invalidates_inflight_configuration_probe(monkeypatch,
         return True
 
     monkeypatch.setattr(engine, "_test_cloud_asr", probe)
-    engine._finish_asr_probe(gateway.Settings("cloud_first", gateway.MODELS[0]), 0)
+    engine._finish_asr_probe(gateway.Settings("local_repair", gateway.MODELS[0]), 0)
     assert engine._asr_settings.mode == "offline"
     assert gateway.read_settings(tmp_path / "asr.json").mode == "offline"
 
@@ -187,13 +188,14 @@ def test_voice_command_provenance_not_overridable_by_payload(monkeypatch, tmp_pa
 def test_cancelled_inflight_asr_does_not_dispatch_transcription(monkeypatch, tmp_path, clip):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
-    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first", gateway.MODELS[0]))
+    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("local_repair", gateway.MODELS[0]))
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._cloud_recording = True
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
     events = []
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append(kind))
 
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "查询些东西")
     def interrupted(*_):
         engine._dispatch(app_engine.EngineCommand("abort", None, {}))
         return "现在几点，然后锁屏"
@@ -263,7 +265,7 @@ def test_discovery_produces_list_without_selecting_or_enabling(monkeypatch, tmp_
     assert engine._asr_settings == gateway.Settings("offline", "")
     assert not (tmp_path / "asr.json").exists()
     engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
-        "text": "cloud_first", "token": gateway.MODELS[1], "catalog": "current-request",
+        "text": "local_repair", "token": gateway.MODELS[1], "catalog": "current-request",
         "profile": "19a72269-0638-46bb-9663-fda83b808ba4",
     }))
     assert events[-1][1]["code"] == "configuration"
@@ -276,7 +278,7 @@ def test_confirmed_connection_persists_id_but_never_key_or_url(monkeypatch, tmp_
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     endpoint = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
     key = "mock-asr-key"
-    settings = gateway.Settings("cloud_first", gateway.MODELS[0], "19a72269-0638-46bb-9663-fda83b808ba4")
+    settings = gateway.Settings("local_repair", gateway.MODELS[0], "19a72269-0638-46bb-9663-fda83b808ba4")
     monkeypatch.setattr(engine, "_read_runtime_safety",
                         lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
@@ -375,7 +377,7 @@ def test_catalog_model_must_pass_probe_before_activation(monkeypatch, tmp_path):
     endpoint, key = "https://vendor.example/v1", "mock-key"
     def configure(model):
         engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
-            "text": "cloud_first", "token": model,
+            "text": "local_repair", "token": model,
             "catalog": "response-id", "profile": profile,
         }))
     configure("custom/asr-2026")
@@ -452,7 +454,7 @@ def test_manual_asr_catalog_is_not_audio_capture(monkeypatch, tmp_path, locked, 
     assert not engine._cloud_asr_safe()
     if catalog_code == "listed" and secure:
         engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
-            "text": "cloud_first", "token": "sample/asr", "catalog": "catalog-request",
+            "text": "local_repair", "token": "sample/asr", "catalog": "catalog-request",
             "profile": "19a72269-0638-46bb-9663-fda83b808ba4",
         }))
         assert events[-1][1]["code"] == "secure_input"
@@ -460,10 +462,9 @@ def test_manual_asr_catalog_is_not_audio_capture(monkeypatch, tmp_path, locked, 
 
 @pytest.mark.parametrize(("mode", "offline", "failure", "expected"), [
     ("offline", False, False, "local"),
-    ("cloud_first", True, False, "local"),
-    ("cloud_first", False, False, "cloud"),
-    ("cloud_first", False, True, "local_fallback"),
-    ("local_first", False, True, "failed"),
+    ("local_repair", True, False, "local"),
+    ("local_repair", False, False, "cloud"),
+    ("local_repair", False, True, "failed"),
 ])
 def test_acceptance_log_proves_asr_route_without_content(
     monkeypatch, tmp_path, clip, mode, offline, failure, expected,
@@ -479,16 +480,16 @@ def test_acceptance_log_proves_asr_route_without_content(
     engine._cloud_recording = not offline
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
     monkeypatch.setattr(app_engine, "_original_transcribe_audio",
-                        lambda *_a, **_k: "现在几点，然厚锁屏" if mode == "local_first" else "本机识别正文")
+                        lambda *_a, **_k: "现在几点，然厚锁屏" if mode == "local_repair" and not offline else "现在几点")
 
     def cloud(*_):
         if failure:
             raise gateway.CloudASRError("timeout")
-        return "云端识别正文"
+        return "打开夜览"
 
     monkeypatch.setattr(engine, "_cloud_transcribe", cloud)
     if expected == "failed":
-        with pytest.raises(RuntimeError, match="没听清"):
+        with pytest.raises(app_engine.main.UnclearSpeech, match="我没听明白，请重说一遍"):
             engine._transcribe_audio(clip)
     else:
         engine._transcribe_audio(clip)
@@ -508,3 +509,179 @@ def test_asr_route_acceptance_log_drops_non_enum_values(monkeypatch, tmp_path):
     monkeypatch.setenv("DASHENG_ACCEPTANCE_LOG", str(log))
     app_engine._write_acceptance_event("asr_route", {"mode": "private", "route": "secret"})
     assert log.read_text() == ""
+
+@pytest.mark.parametrize("legacy", ["local_first", "cloud_first"])
+def test_old_upload_consent_never_covers_unmatched_recordings(tmp_path, legacy):
+    profile = "19a72269-0638-46bb-9663-fda83b808ba4"
+    path = tmp_path / "asr.json"
+    path.write_text(json.dumps({"mode": legacy, "model": "my-asr", "profile": profile}))
+    assert gateway.read_settings(path) == gateway.Settings("offline", "my-asr", profile)
+    assert not gateway.valid_settings(legacy, "my-asr", profile)
+
+
+@pytest.mark.parametrize(("spoken", "remote", "expected", "calls"), [
+    ("查询雪山高度", "查询其他东西", "", 1),
+    ("可能不是一句命令", "搜网页 雪山高度", "搜网页 雪山高度", 1),
+    ("百度一下 雪山高度", None, "百度一下 雪山高度", 0),
+    ("查询wifi状态", None, "查询wifi状态", 0),
+    ("调小五格", "调小五格", "", 1),
+    ("连我的耳机", "关闭其他标签页", "关闭其他标签页", 1),
+    ("现在几点", None, "现在几点", 0),
+    ("现在几点，然后锁屏", None, "现在几点，然后锁屏", 0),
+    ("", "现在几点", "现在几点", 1),
+])
+def test_explicit_repair_classifies_both_transcripts(clip, spoken, remote, expected, calls):
+    events = []
+    def local():
+        events.append("local")
+        return spoken
+    def cloud(path):
+        assert path == clip
+        events.append("remote")
+        return remote
+    result = gateway.route(clip, mode="local_repair", local=local, cloud=cloud, may_upload=lambda: True)
+    assert events == ["local"] + ["remote"] * calls
+    assert result.text == expected
+
+@pytest.fixture
+def voice_engine(monkeypatch, tmp_path, clip):
+    import app_engine
+
+    main = app_engine.main
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._asr_settings = gateway.Settings("local_repair", "mock-asr")
+    engine._cloud_recording = True
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "record_audio", lambda _: clip)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(engine, "_read_runtime_safety", main.runtime_safety_state)
+    monkeypatch.setattr(main, "chat_completion", lambda *_: pytest.fail("未知录音不应进入云端问答"))
+    monkeypatch.setattr(main, "append_asr_observation", engine._append_asr_observation)
+    monkeypatch.setattr(app_engine, "_original_append_asr_observation", lambda *a, **k: pytest.fail("不应记录转写正文"))
+    monkeypatch.setattr(main, "respond", engine._respond)
+    return engine
+
+
+@pytest.mark.parametrize(("mode", "failure", "silent", "retries"), [
+    ("offline", None, False, 0),
+    ("local_repair", None, False, 1),
+    ("local_repair", None, True, 1),
+    ("local_repair", "network", False, 1),
+    ("local_repair", "quota", False, 1),
+])
+def test_unclear_voice_turn_displays_and_speaks_only_if_enabled(voice_engine, monkeypatch, mode, failure, silent, retries):
+    import app_engine
+
+    engine = voice_engine
+    engine._asr_settings = gateway.Settings(mode, "mock-asr")
+    engine._session_state.silent_mode = silent
+    events, speech, calls = [], [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine.main, "speak_text", speech.append)
+    monkeypatch.setattr(app_engine.main, "handle_browser_search", lambda *_: pytest.fail("不应打开网页"))
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: "帮我查一下奇怪的东西")
+    def cloud(path, model):
+        calls.append(path)
+        if failure:
+            raise gateway.CloudASRError(failure)
+        return "查询还是不懂的东西"
+    monkeypatch.setattr(engine, "_cloud_transcribe", cloud)
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    assert len(calls) == retries
+    assert [fields["text"] for kind, fields in events if kind == "assistant_reply"] == ["我没听明白，请重说一遍"]
+    assert speech == ([] if silent else ["我没听明白，请重说一遍"])
+    assert not any(kind in {"action_started", "confirmation_required", "transcript"} for kind, _ in events)
+
+
+@pytest.mark.parametrize(("fixed", "risk"), [("关闭其他标签页", "R2"), ("现在几点，然后锁屏", "R3")])
+def test_repaired_commands_use_existing_confirmation_gates(voice_engine, monkeypatch, fixed, risk):
+    import app_engine
+    import orchestration_actions
+
+    engine = voice_engine
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: "这次本地没有识别出来")
+    calls = []
+    def remote(path, model):
+        calls.append(path)
+        return fixed
+    monkeypatch.setattr(engine, "_cloud_transcribe", remote)
+    monkeypatch.setattr(app_engine.main, "tab_close_target", lambda: {"app": "Safari", "pid": 10, "window_id": "fixture"})
+    monkeypatch.setattr(orchestration_actions, "lock_screen", lambda: pytest.fail("未确认不能锁屏"))
+    monkeypatch.setattr(app_engine.main, "speak_text", lambda *_: None)
+    monkeypatch.setattr(app_engine.main, "present_orchestration", lambda progress, state, **_:
+                        app_engine.main.store_orchestration_progress(progress, state))
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    pending = engine._session_state.pending_orchestration
+    assert len(calls) == 1 and pending.pending_kind == "confirm"
+    assert pending.plan.steps[pending.pending_step_index - 1].risk == risk
+
+
+@pytest.mark.parametrize("context", ["wake", "pending", "deferred", "dictation", "reading_confirmation",
+                                     "locked", "secure", "no_keychain"])
+def test_unmatched_recording_cannot_trigger_upload_in_protected_context(voice_engine, monkeypatch, clip, context):
+    import app_engine
+    state = voice_engine._session_state
+    if context == "wake":
+        voice_engine._cloud_recording = False
+    elif context == "pending":
+        state.pending_orchestration = object()
+    elif context == "deferred":
+        state.deferred_orchestration = object()
+    elif context == "dictation":
+        state.dictation_mode = True
+    elif context == "reading_confirmation":
+        state.pending_read_text = "fixture"
+    elif context == "no_keychain":
+        voice_engine._asr_settings = gateway.Settings("local_repair", "mock", "19a72269-0638-46bb-9663-fda83b808ba4")
+    else:
+        monkeypatch.setattr(voice_engine, "_read_runtime_safety",
+                            lambda: app_engine.permissions.RuntimeSafetyState(context == "locked", context == "secure"))
+    unknown = "查询未识别的内容"
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: unknown)
+    monkeypatch.setattr(voice_engine, "_cloud_transcribe", lambda *_: pytest.fail("不应上传"))
+    if context in {"pending", "dictation"}:
+        assert voice_engine._route_asr(clip, clip) == unknown
+    else:
+        with pytest.raises(app_engine.main.UnclearSpeech):
+            voice_engine._route_asr(clip, clip)
+
+
+def test_known_local_execution_failure_is_not_asr_failure(voice_engine, monkeypatch):
+    import app_engine
+    from tab_control import TabOutcome
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: "下一个标签页")
+    monkeypatch.setattr(voice_engine, "_cloud_transcribe", lambda *_: pytest.fail("不得上云"))
+    monkeypatch.setattr(app_engine.main, "handle_tab_command", lambda _: TabOutcome(False, "找不到可用的标签页"))
+    speech = []
+    monkeypatch.setattr(app_engine.main, "speak_text", speech.append)
+    assert app_engine.main.run_voice_turn(voice_engine._session_state)
+    assert speech == ["找不到可用的标签页"]
+
+@pytest.mark.parametrize("text", ["读刚才回复", "现在几点", "看看我的自动化"])
+def test_local_commands_outside_or_inside_top50_need_no_remote(voice_engine, monkeypatch, clip, text):
+    import app_engine
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: text)
+    monkeypatch.setattr(voice_engine, "_cloud_transcribe", lambda *_: pytest.fail("明确指令不复识"))
+    assert voice_engine._route_asr(clip, clip) == text
+
+
+@pytest.mark.parametrize("text", ["百度地图", "百度一下", "搜网页", "打开 Safari 然后听不清"])
+def test_broad_app_or_search_target_is_not_an_explicit_command(text):
+    assert not gateway.recognized_command(text)
+
+
+def test_old_protocol_cannot_start_test_even_with_a_valid_selection(voice_engine, monkeypatch):
+    import app_engine
+    engine = voice_engine
+    engine._asr_settings = gateway.Settings()
+    engine._asr_catalog_id = "fixture"
+    engine._asr_catalog = (("https://example.test/v1", "mock-key"), ["mock-asr"])
+    monkeypatch.setattr(app_engine.threading, "Thread", lambda **_: pytest.fail("旧启用操作不等于新版授权"))
+    for old in ("cloud_first", "local_first"):
+        engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
+            "text": old, "token": "mock-asr", "catalog": "fixture",
+            "profile": "19a72269-0638-46bb-9663-fda83b808ba4"}))
+    assert engine._asr_settings.mode == "offline"

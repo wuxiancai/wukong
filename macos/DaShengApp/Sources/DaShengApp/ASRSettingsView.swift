@@ -3,7 +3,6 @@ import SwiftUI
 struct ASRSettingsView: View {
     @ObservedObject var engine: EngineClient
     @EnvironmentObject private var language: AppLanguageStore
-    @State private var mode = ASRMode.offline
     @State private var model = ""
     @State private var showModelPicker = false
     @State private var search = ""
@@ -13,12 +12,9 @@ struct ASRSettingsView: View {
 
     var body: some View {
         Section(language.text("语音识别", "Speech Recognition")) {
-            LabeledContent(language.text("当前方式", "Active mode"), value: engine.asrMode.title(language))
-            Picker(language.text("识别方式", "Recognition mode"), selection: $mode) {
-                ForEach(ASRMode.allCases, id: \.self) { item in
-                    Text(item.title(language)).tag(item)
-                }
-            }
+            LabeledContent(language.text("识别方式", "Recognition mode"), value: language.text("本地优先", "Local first"))
+            LabeledContent(language.text("云端复识", "Cloud retry"), value: engine.asrMode == .localRepair
+                ? language.text("已启用", "On") : language.text("未启用", "Off"))
             TextField(language.text("Base URL", "Base URL"), text: $endpoint,
                       prompt: Text("https://maas.qianwenaiapi.com/compatible-mode/v1"))
             SecureField(language.text("API Key", "API Key"), text: $apiKey,
@@ -39,8 +35,8 @@ struct ASRSettingsView: View {
             )).font(.caption).foregroundStyle(.secondary)
             LabeledContent(language.text("云端模型", "Cloud model"),
                            value: engine.asrModel.isEmpty ? language.text("未选择", "Not selected") : engine.asrModel)
-            if engine.asrMode != .offline {
-                Button(language.text("切回纯离线", "Switch to offline")) {
+            if engine.asrMode != .offline || engine.asrTesting {
+                Button(language.text("关闭云端复识", "Turn off cloud retry")) {
                     engine.configureASR(mode: .offline, model: engine.asrModel)
                 }
             }
@@ -53,10 +49,8 @@ struct ASRSettingsView: View {
         }
         .onAppear {
             engine.restoreASRConnectionIfNeeded()
-            sync()
             if endpoint.isEmpty { endpoint = engine.asrSavedEndpoint }
         }
-        .onChange(of: engine.asrMode) { _, _ in sync() }
         .onChange(of: endpoint) { _, _ in clearSelection() }
         .onChange(of: apiKey) { _, _ in clearSelection() }
         .onChange(of: engine.asrStatus) { _, code in
@@ -67,18 +61,12 @@ struct ASRSettingsView: View {
                 showModelPicker = true
             }
         }
-        .onChange(of: mode) { _, next in
-            if next == .offline && engine.asrMode != .offline {
-                engine.configureASR(mode: .offline, model: engine.asrModel)
-            }
-        }
         .sheet(isPresented: $showModelPicker) {
             modelPicker
         }
     }
 
     private var modelPicker: some View {
-        let targetMode = mode == .offline ? ASRMode.localFirst : mode
         let entries = search.isEmpty ? engine.asrModels : engine.asrModels.filter {
             $0.localizedCaseInsensitiveContains(search)
         }
@@ -101,23 +89,19 @@ struct ASRSettingsView: View {
                 }
             }.frame(height: 240)
             Text(language.text(
-                "确定后用本机合成样句测试，不开启麦克风。通过后按「\(targetMode.title(language))」启用，并将符合策略的主动录音发给所选供应商。",
-                "OK sends a generated sample without opening your microphone. After a successful test, eligible manual recordings use the selected provider in \(targetMode.title(language)) mode."
+                "启用时只发送本机合成样句测试，不打开麦克风。测试通过后，如果本地没听懂或有歧义，会把这一次主动录音发给所选供应商转写一次。本地听懂的不发送；听写、待确认回复、唤醒和锁屏时不发送。",
+                "Enabling sends a generated test sample, without opening the microphone. Once tested, an unclear manual recording may be sent once to this provider for transcription. Clear local commands, dictation, confirmation replies, wake recordings and locked sessions are not sent."
             )).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(language.text("取消", "Cancel")) { showModelPicker = false }
                     .keyboardShortcut(.cancelAction)
-                Button(language.text("确定", "OK")) {
-                    engine.configureASR(mode: targetMode, model: model)
+                Button(language.text("同意并测试启用云端复识", "Agree, test and enable cloud retry")) {
+                    engine.configureASR(mode: .localRepair, model: model)
                     showModelPicker = false
                 }.keyboardShortcut(.defaultAction).disabled(model.isEmpty)
             }
         }.padding(20).frame(width: 530)
-    }
-
-    private func sync() {
-        mode = engine.asrMode
     }
 
     private func clearSelection() {

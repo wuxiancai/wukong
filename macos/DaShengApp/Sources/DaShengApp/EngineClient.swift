@@ -753,9 +753,7 @@ final class EngineClient: ObservableObject {
             if asrModels.isEmpty { asrDraftConnection = nil }
             asrStatus = event.code
         case "asr_settings":
-            if let mode = event.value.flatMap(ASRMode.init(rawValue:)) {
-                asrMode = mode
-            }
+            asrMode = event.value.flatMap(ASRMode.init(rawValue:)) ?? .offline
             if let model = event.text {
                 asrModel = model
             }
