@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t522"></a>
+
+### T522 核对 S1 真人证据并补混合风险编排的阶段验证 · 修改时间 2026-12-11 05:19:32（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-AGENT-01、FR-AGENT-02（AC-S1 证据分项，不冻结 F-08）
+- 完成时间：2026-12-11 05:19:32（Asia/Shanghai）
+- 直接前置：[T90](#t90)、[T253](#t253)、[T321](#t321)、[T361](#t361)、[T363](#t363)、[T520](#t520)、[T521](#t521)
+- 范围：音量／外观／报时真机三步和待确认取消真人已验范围复用；旧锁屏例外只证明该旧路线，不能当正式 GUI R3 或现候选整体通过。正式范围和缺证现场归 WAITING_USER；不改确认、锁屏、实际系统动作或生产源码。
+- 验证入口：用真实一句话路由生成 R0→R2→非锁屏 R3→R0，执行器全替身。R2 当前 GUI token 只放行自身，旧 token 与语音都不能放行后续 R3。正确新 token 仅用一次；确认后若执行失败、主动取消或过期，最后只读步都不分派。隔离禁网 `.venv/bin/python -m pytest -q tests/test_orchestration.py tests/test_app_engine.py -k "mixed_system_plan or app_plan_declares_all_steps or each_high_risk_step or r3_gui_confirmation_token or cancel_or_expire_shortcut or non_retryable_failure or stops_after_second_failure or TaskPlanTest"` 为 15 项、9 子例；未启动真实 App、麦克风、真实确认或权限，不把替身记成现场实测。
+- Tag：`task-t522-s1-mixed-risk-acceptance-evidence`
+
 <a id="t521"></a>
 
 ### T521 普通编排执行前公布全量步骤并保留取消状态 · 修改时间 2026-12-11 05:18:12（Asia/Shanghai）

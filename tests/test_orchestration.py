@@ -284,6 +284,67 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertTrue(done.success)
         self.assertEqual(calls, [1, 2])
 
+    def test_mixed_system_plan_requires_independent_r2_and_r3_authorization(self) -> None:
+        match = match_intent("现在几点，运行快捷指令合成检查，退出备忘录，今天几号")
+        plan = build_multi_action_plan(match)
+        self.assertEqual([step.risk for step in plan.steps], ["R0", "R2", "R3", "R0"])
+
+        for finish in ("confirmed", "cancelled", "expired", "failed"):
+            with self.subTest(finish=finish):
+                def pretend(step: TaskStep, _shared: dict[str, object]) -> StepOutcome:
+                    if finish == "failed" and step.index == 3:
+                        return StepOutcome.failure("合成执行失败", retryable=False)
+                    return StepOutcome.success("合成已校验")
+
+                executor = Mock(side_effect=pretend)
+                now = lambda: 100.0
+                def invoked() -> list[int]:
+                    return [item.args[0].index for item in executor.call_args_list]
+
+                r2 = start_plan_session(plan, executor, clock=now)
+                self.assertEqual(invoked(), [1])
+                self.assertEqual(r2.session.pending_step_index, 2)
+                first_token = r2.session.confirmation_token
+                self.assertTrue(first_token)
+
+                r3 = continue_plan_session(
+                    r2.session, "确认执行", executor, confirmation_source="gui",
+                    confirmation_token=first_token, confirmation_step_index=2, clock=now,
+                )
+                self.assertEqual(invoked(), [1, 2])
+                self.assertEqual(r3.session.pending_step_index, 3)
+                second_token = r3.session.confirmation_token
+                self.assertTrue(second_token)
+                self.assertNotEqual(second_token, first_token)
+                for source, token, index in (
+                    ("gui", first_token, 2),
+                    ("gui", first_token, 3),
+                    ("voice", None, 3),
+                ):
+                    refused = continue_plan_session(
+                        r3.session, "确认执行", executor, confirmation_source=source,
+                        confirmation_token=token, confirmation_step_index=index, clock=now,
+                    )
+                    self.assertTrue(refused.waiting)
+                    self.assertEqual(invoked(), [1, 2])
+
+                last = continue_plan_session(
+                    r3.session, "取消任务" if finish == "cancelled" else "确认执行",
+                    executor, confirmation_source="gui", confirmation_token=second_token,
+                    confirmation_step_index=3, clock=(
+                        (lambda deadline=r3.session.confirmation_deadline: deadline + 1)
+                        if finish == "expired" else now
+                    ),
+                )
+                self.assertIsNone(last.session)
+                self.assertEqual(last.success, finish == "confirmed")
+                self.assertEqual(invoked(), {
+                    "confirmed": [1, 2, 3, 4],
+                    "cancelled": [1, 2],
+                    "expired": [1, 2],
+                    "failed": [1, 2, 3],
+                }[finish])
+
     def test_r3_lock_voice_confirmation_executes_pending_step(self) -> None:
         calls: list[int] = []
 
