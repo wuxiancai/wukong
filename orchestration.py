@@ -494,6 +494,8 @@ def _render_waiting(
 ) -> OrchestrationProgress:
     options = _render_options(session.pending_options)
     message = f"{question}\n{options}"
+    if session.pending_kind == "clarify" and options:
+        message += "\n请说本次显示的选项编号或完整名称。"
     return OrchestrationProgress(
         message=message,
         speech_text=message,
@@ -906,17 +908,14 @@ def _match_option(
     text: str,
     options: Sequence[ClarificationOption],
 ) -> ClarificationOption | None:
-    normalized = text.strip().casefold()
+    normalized = text.strip().casefold().rstrip("。.!！").rstrip()
+    if not normalized:
+        return None
     if normalized in {str(index) for index in range(1, len(options) + 1)}:
         return options[int(normalized) - 1]
-    for option in options:
-        if normalized == option.label.casefold():
-            return option
-    for option in options:
-        label = option.label.casefold()
-        if label in normalized or normalized in label:
-            return option
-    return None
+    # 普通澄清也不从否定、并列选项或片段猜一个目标。
+    matches = [option for option in options if normalized == option.label.strip().casefold()]
+    return matches[0] if len(matches) == 1 else None
 
 
 def _stop_session(

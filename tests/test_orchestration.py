@@ -837,6 +837,50 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertEqual(calls, ["Safari", "Terminal"])
         self.assertTrue(waiting.session.clarification_used)
 
+    def test_clarification_requires_a_unique_and_complete_current_selection(self) -> None:
+        plan = TaskPlan(
+            (TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器", "R1"),)
+        )
+        for selection, expected in (
+            ("2", "Safari"),
+            (" 2。 ", "Safari"),
+            ("Safari！", "Safari"),
+            (" GOOGLE CHROME ", "Google Chrome"),
+            ("不要 Safari", None),
+            ("Safari 还是 Google Chrome", None),
+            ("Safari？", None),
+            ("a", None),
+            ("Chrome", None),
+            ("", None),
+            ("9", None),
+            ("取消任务", None),
+        ):
+            with self.subTest(selection=selection):
+                executor = Mock(return_value=StepOutcome.success("合成执行"))
+                waiting = start_plan_session(plan, executor)
+                self.assertIn("选项编号或完整名称", waiting.message)
+                self.assertIsNotNone(waiting.session)
+                done = continue_plan_session(waiting.session, selection, executor)
+                self.assertIsNone(done.session)
+                if expected is None:
+                    self.assertFalse(done.success)
+                    executor.assert_not_called()
+                else:
+                    self.assertTrue(done.success)
+                    self.assertEqual(executor.call_args.args[0].slots["app"], expected)
+
+    def test_clarification_with_no_choices_never_guesses(self) -> None:
+        executor = Mock(return_value=StepOutcome.success("合成执行"))
+        plan = TaskPlan(
+            (TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器", "R1"),)
+        )
+        waiting = start_plan_session(plan, executor)
+        waiting.session.pending_options = ()
+        outcome = continue_plan_session(waiting.session, "1", executor)
+        self.assertIn("没有获得有效选择", outcome.message)
+        self.assertIsNone(outcome.session)
+        executor.assert_not_called()
+
     def test_invalid_clarification_stops_without_second_question(self) -> None:
         plan = TaskPlan(
             (TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器"),)
