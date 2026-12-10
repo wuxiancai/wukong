@@ -63,3 +63,29 @@ def test_cli_uses_nonzero_for_failed_clip_and_does_not_echo_path(tmp_path):
     assert result.returncode == 1
     assert json.loads(result.stdout)["cohorts"]["quiet"]["failed"] == 1
     assert "private-do-not-print.wav" not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("office_failed", [False, True])
+def test_office55_keeps_weighted_counts_separate_from_other_conditions(tmp_path, office_failed):
+    manifest = write_manifest(tmp_path, [
+        {"wav": "office-a.wav", "reference": "音量", "cohort": "office55"},
+        {"wav": "quiet.wav", "reference": "时间", "cohort": "quiet"},
+        {"wav": "office-b.wav", "reference": "打开屏幕护眼", "cohort": "office55"},
+        {"wav": "cafe.wav", "reference": "静音", "cohort": "cafe65"},
+    ])
+
+    def transcribe(path):
+        if office_failed and path.name == "office-b.wav":
+            raise RuntimeError("fixture unreadable")
+        return {"office-a.wav": "电量", "office-b.wav": "打开屏幕护眼",
+                "quiet.wav": "时间", "cafe.wav": ""}[path.name]
+
+    cohorts = evaluate_manifest(manifest, transcribe)["cohorts"]
+    assert cohorts["office55"] == {
+        "samples": 2, "failed": int(office_failed), "tokens": 2 if office_failed else 8,
+        "errors": 1, "error_rate": None if office_failed else 1 / 8,
+    }
+    assert cohorts["quiet"] == {"samples": 1, "failed": 0, "tokens": 2, "errors": 0,
+                                 "error_rate": 0.0}
+    assert cohorts["cafe65"] == {"samples": 1, "failed": 0, "tokens": 2, "errors": 2,
+                                  "error_rate": 1.0}
