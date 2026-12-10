@@ -1714,23 +1714,27 @@ class HeadlessEngine:
                         and time.monotonic() >= self._paused_until):
                     emit_event("state", value="idle")
 
-        if not interrupted or stop.is_set():
-            return
-        session = self._session_state.pending_orchestration
-        if (
-            session is not None
-            and session.pending_kind == "confirm"
-            and session.pending_step_index is not None
-            and 1 <= session.pending_step_index <= len(session.plan.steps)
-        ):
-            step = session.plan.steps[session.pending_step_index - 1]
-            emit_event(
-                "confirmation_cancelled",
-                index=step.index,
-                token=session.confirmation_token,
-                message="播报已打断，待确认任务和原倒计时已取消",
-            )
-            self._session_state.pending_orchestration = None
+        with self._dispatch_lock:
+            if not interrupted or stop.is_set():
+                return
+            session = self._session_state.pending_orchestration
+            if (
+                session is not None
+                and session.pending_kind == "confirm"
+                and session.pending_step_index is not None
+                and 1 <= session.pending_step_index <= len(session.plan.steps)
+            ):
+                step = session.plan.steps[session.pending_step_index - 1]
+                token = session.confirmation_token
+                self._session_state.pending_orchestration = None
+                emit_event(
+                    "confirmation_cancelled",
+                    index=step.index,
+                    token=token,
+                    message="播报已打断，待确认任务和原倒计时已取消",
+                )
+                if token:
+                    emit_event("plan_stopped", token=token)
         # “停”只结束朗读；随后走本机麦克风交接，不把该词当成确认或授权。
         self._dispatch(EngineCommand("start_recording", None, {}), after_playback=True)
 

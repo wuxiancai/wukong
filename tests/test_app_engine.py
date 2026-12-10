@@ -1013,6 +1013,43 @@ def test_interrupted_pending_r3_prompt_cancels_action_and_starts_live_recording(
     assert cancelled[1]["message"] == "播报已打断，待确认任务和原倒计时已取消"
 
 
+def test_spoken_stop_cancels_unstarted_steps_after_pending_confirmation(monkeypatch):
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    events = []
+    executed = []
+
+    def dispatch(step, _):
+        executed.append(step.index)
+        return StepOutcome.success("合成已完成")
+
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine, "_original_present_orchestration", lambda *_a, **_k: None)
+    monkeypatch.setattr(app_engine, "_original_speak_text", lambda *_a, **_k: True)
+    monkeypatch.setattr(app_engine.main, "runtime_safety_block_reason", lambda: None)
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: None)
+    monkeypatch.setattr(
+        engine, "_read_runtime_safety",
+        lambda **_: app_engine.permissions.RuntimeSafetyState(False, False),
+    )
+    progress = start_plan_session(TaskPlan((
+        TaskStep(1, "sys.status.query", {"target": "time"}, "先读时间", "R0"),
+        TaskStep(2, "shortcut.run", {"name": "合成"}, "待确认动作", "R2"),
+        TaskStep(3, "sys.status.query", {"target": "date"}, "尚未开始", "R0"),
+    )), dispatch)
+    token = progress.session.confirmation_token
+    engine._present_orchestration(progress, engine._session_state, label="合成计划")
+    engine._speak_text("合成确认播报")
+
+    assert token and executed == [1]
+    assert engine._session_state.pending_orchestration is None
+    assert [fields["token"] for kind, fields in events if kind == "confirmation_cancelled"] == [token]
+    assert [fields["token"] for kind, fields in events if kind == "plan_stopped"] == [token]
+    command = engine.commands.get_nowait()
+    assert command.command_type == "start_recording"
+    assert command.payload["_after_playback"] is True
+    assert command.payload["_user_recording"] is False
+
+
 def test_interrupted_speech_starts_next_recording_without_active_confirmation(
     monkeypatch,
 ) -> None:
