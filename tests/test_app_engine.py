@@ -2593,3 +2593,74 @@ def test_screen_answer_reaches_app_display_independently_of_speech_and_history(
     completed = [fields for kind, fields in events if kind == "turn_completed"][-1]
     assert marker not in completed["reply"]
     assert marker not in (tmp_path / "audit.jsonl").read_text()
+
+
+@pytest.mark.parametrize("mode", ["settles", "persistent", "expired", "no_listener", "muted", "locked", "forged"])
+def test_hotkey_just_after_natural_playback_only_rechecks_recent_listener(monkeypatch, tmp_path, mode):
+    now = [10.0]
+    calls = []
+    events = []
+    safe = app_engine.permissions.RuntimeSafetyState(False, False)
+    monkeypatch.setattr(app_engine.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(app_engine.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    monkeypatch.setattr(app_engine.main, "runtime_safety_block_reason", lambda: None)
+
+    def speech(_text, **options):
+        if mode not in {"no_listener", "forged"}:
+            options.get("on_listener_started", lambda: None)()
+        return False
+
+    engine = app_engine.HeadlessEngine(speech_enabled=mode != "muted", speech_backend=speech)
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: safe)
+
+    def emit(kind, **fields):
+        events.append((kind, fields))
+        if kind == "microphone_busy":
+            engine.running = False
+
+    def occupancy():
+        calls.append("probe")
+        if mode != "settles" or calls.count("probe") == 1:
+            raise app_engine.permissions.MicrophoneBusy("默认输入设备报忙")
+
+    class InputReached(Exception):
+        pass
+
+    def open_input(**_options):
+        calls.append("open")
+        raise InputReached
+
+    monkeypatch.setattr(app_engine, "emit_event", emit)
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", occupancy)
+    monkeypatch.setattr(app_engine.main, "resolve_input_device", lambda **_kw: type("Device", (), {"index": None})())
+    monkeypatch.setattr(app_engine.main.sd, "InputStream", open_input)
+    engine._speak_text("合成报时")
+    assert events[-1] == ("state", {"value": "idle"})
+    assert engine._playback_stop is None
+    now[0] += 0.30 if mode == "expired" else 0.04
+    if mode == "locked":
+        monkeypatch.setattr(engine, "_read_runtime_safety",
+                            lambda: app_engine.permissions.RuntimeSafetyState(True, False))
+    payload = {"_playback_recheck_until": 99, "_after_playback": True} if mode == "forged" else {}
+    engine._dispatch(app_engine.EngineCommand("start_recording", None, payload), user_recording=True)
+
+    if mode == "locked":
+        assert calls == []
+        assert engine.commands.empty()
+        assert any(kind == "safety_blocked" for kind, _ in events)
+    elif mode in {"settles", "persistent"}:
+        assert calls == [], "交给已有 worker，别在空闲界面下提前报忙"
+        with pytest.raises(InputReached if mode == "settles" else RuntimeError):
+            engine._record_audio(tmp_path / "must-not-write.wav")
+        if mode == "settles":
+            assert calls == ["probe", "probe", "open"]
+            assert not any(kind == "microphone_busy" for kind, _ in events)
+        else:
+            assert "open" not in calls
+            assert 2 <= len(calls) <= 7
+            assert now[0] == pytest.approx(10.25)
+            assert any(kind == "microphone_busy" for kind, _ in events)
+    else:
+        assert calls == ["probe"]
+        assert engine.commands.empty()
+        assert any(kind == "microphone_busy" for kind, _ in events)

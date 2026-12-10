@@ -595,6 +595,7 @@ def speak_text(
     barge_in_helper: Path | None = BARGE_IN_HELPER,
     rate: float = 1.0,
     stop_requested: Callable[[], bool] | None = None,
+    on_listener_started: Callable[[], None] | None = None,
 ) -> bool:
     """使用 macOS say 朗读；返回是否由停用词提前中止。"""
     text = text.strip()
@@ -657,6 +658,8 @@ def speak_text(
             )
             try:
                 monitor.start()
+                if on_listener_started is not None:
+                    on_listener_started()
                 listening = True
             except BargeInError as exc:
                 print(f"实时打断不可用：{exc.message}")

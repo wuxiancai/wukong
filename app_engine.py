@@ -260,6 +260,9 @@ def configure_resource_paths() -> None:
     barge_in.BARGE_IN_HELPER = barge_in.BARGE_IN_APP
 
 
+MICROPHONE_HANDOFF_SECONDS = 0.25
+
+
 class HeadlessEngine:
     """把现有终端语音回合包装成可由 Swift 控制的协议进程。"""
 
@@ -314,6 +317,7 @@ class HeadlessEngine:
         main.set_cloud_consent(False)
         self._confirmation_speech_stop: threading.Event | None = None
         self._playback_stop: threading.Event | None = None
+        self._playback_recheck_until = 0.0
         self._quiet_gui_cancel = False
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token: str | None = None
@@ -458,7 +462,8 @@ class HeadlessEngine:
             if command.command_type == "start_recording":
                 command = EngineCommand(
                     command.command_type, command.request_id,
-                    {**command.payload, "_user_recording": user_recording, "_after_playback": after_playback},
+                    {**command.payload, "_user_recording": user_recording,
+                     "_after_playback": after_playback, "_playback_recheck_until": None},
                 )
             if self._system_state.stop_reason == "lock_requested" and command.command_type != "shutdown":
                 self._report_blocked_privacy_clear(command)
@@ -595,8 +600,16 @@ class HeadlessEngine:
             if command_type == "start_recording":
                 # 播报已被本机停词打断时也要给设备状态留原有的刷新窗口，不信任客户端标志。
                 stop_playback = self._playback_stop
-                handoff = stop_playback is not None or command.payload.get("_after_playback") is True
-                payload = dict(command.payload, _after_playback=handoff)
+                recent_release = None
+                if command.payload.get("_user_recording") is True and self._playback_recheck_until:
+                    if time.monotonic() < self._playback_recheck_until:
+                        recent_release = self._playback_recheck_until
+                    self._playback_recheck_until = 0.0
+                handoff = (stop_playback is not None
+                           or command.payload.get("_after_playback") is True
+                           or recent_release is not None)
+                payload = dict(command.payload, _after_playback=handoff,
+                               _playback_recheck_until=recent_release)
                 command = EngineCommand(command.command_type, command.request_id, payload)
                 if handoff:
                     self.commands.put(command)
@@ -614,6 +627,7 @@ class HeadlessEngine:
                     self._report_unavailable_microphone(exc)
                     return True
             if command_type == "abort":
+                self._playback_recheck_until = 0.0
                 self._asr_epoch += 1
                 self._text_abort_epoch += 1
                 session = self._session_state.pending_orchestration
@@ -692,6 +706,7 @@ class HeadlessEngine:
                 return True
             self._asr_epoch += 1
             self._capture_pause_epoch += 1
+            self._playback_recheck_until = 0.0
             self._paused_until = (
                 time.monotonic() + float(seconds)
                 if isinstance(seconds, (int, float)) and seconds > 0
@@ -915,6 +930,7 @@ class HeadlessEngine:
         else:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
         with self._dispatch_lock:
+            self._playback_recheck_until = 0.0
             changed = self._safety_pause_reason != reason
             if changed:
                 self._asr_epoch += 1
@@ -1046,19 +1062,23 @@ class HeadlessEngine:
             if command.command_type == "start_recording":
                 # 自有监听退出后，Core Audio 的设备状态可能稍晚刷新。
                 after_playback = command.payload.get("_after_playback") is True
-                deadline = time.monotonic() + (0.25 if after_playback else 0.0)
+                now = time.monotonic()
+                recent_release = command.payload.get("_playback_recheck_until")
+                deadline = (recent_release if recent_release is not None else
+                            now + (MICROPHONE_HANDOFF_SECONDS if after_playback else 0.0))
                 while True:
                     try:
                         main.ensure_microphone_available()
                         available = True
                         break
                     except permissions.MicrophoneBusy as exc:
-                        if not self.running or time.monotonic() >= deadline:
+                        remaining = deadline - time.monotonic()
+                        if not self.running or remaining <= 0:
                             emit_event("microphone_busy", message=str(exc))
                             emit_event("state", value="paused")
                             available = False
                             break
-                        time.sleep(0.05)
+                        time.sleep(min(0.05, remaining))
                     except RuntimeError as exc:
                         self._report_unavailable_microphone(exc)
                         available = False
@@ -1693,9 +1713,20 @@ class HeadlessEngine:
                 return
             stop = self._confirmation_speech_stop or threading.Event()
             self._playback_stop = stop
+            self._playback_recheck_until = 0.0
+            capture_epoch = self._capture_pause_epoch
+            confirmation_prompt = self._confirmation_speech_stop is not None
+        listener_started = False
+
+        def mark_listener_started() -> None:
+            nonlocal listener_started
+            listener_started = True
+
         kwargs["stop_requested"] = stop.is_set
+        kwargs["on_listener_started"] = mark_listener_started
         emit_event("state", value="speaking")
         interrupted = False
+        completed = False
         try:
             if self.speech_enabled:
                 speak = self._speech_backend if self._speech_backend is not None else _original_speak_text
@@ -1705,6 +1736,7 @@ class HeadlessEngine:
                     rate=self._speech_rate,
                     **kwargs,
                 ) is True
+                completed = True
         finally:
             with self._dispatch_lock:
                 self._playback_stop = None
@@ -1712,6 +1744,9 @@ class HeadlessEngine:
                 if (self._system_state.stop_reason is None
                         and self._safety_pause_reason is None
                         and time.monotonic() >= self._paused_until):
+                    if (listener_started and completed and not interrupted and not stop.is_set()
+                            and not confirmation_prompt and capture_epoch == self._capture_pause_epoch):
+                        self._playback_recheck_until = time.monotonic() + MICROPHONE_HANDOFF_SECONDS
                     emit_event("state", value="idle")
 
         with self._dispatch_lock:
@@ -1767,6 +1802,7 @@ class HeadlessEngine:
 
     def _discard_pending_commands(self) -> None:
         # 调用方持有 _dispatch_lock；不保留锁屏前的指令或确认。
+        self._playback_recheck_until = 0.0
         self._pending_text = None
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token = None
