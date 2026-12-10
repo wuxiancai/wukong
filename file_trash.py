@@ -88,6 +88,9 @@ def validate_trash_target(raw_target: str, *, home: Path | None = None) -> Path:
     target = Path(raw_target).expanduser()
     if not target.is_absolute():
         raise TrashTargetError("请使用当前用户主目录内的完整路径")
+    # resolve 会折叠链接，必须先按输入路径从外到内检查。
+    if any(parent.is_symlink() for parent in reversed(target.parents)):
+        raise TrashTargetError("目标路径包含符号链接")
     if target.is_symlink():
         raise TrashTargetError("不删除符号链接目标")
     if not target.exists():
@@ -99,11 +102,6 @@ def validate_trash_target(raw_target: str, *, home: Path | None = None) -> Path:
     if resolved in PROTECTED_DIRECTORIES or resolved in _home_roots(home_root):
         raise TrashTargetError("不能删除受保护的目录")
 
-    parent = resolved.parent
-    while parent != home_root and parent.is_relative_to(home_root):
-        if parent.is_symlink():
-            raise TrashTargetError("目标路径包含符号链接")
-        parent = parent.parent
     return resolved
 
 

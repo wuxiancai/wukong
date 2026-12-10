@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from file_trash import (
     TrashOutcome,
@@ -56,6 +56,44 @@ class FileTrashTest(unittest.TestCase):
                 with self.subTest(value=value):
                     with self.assertRaises(TrashTargetError):
                         validate_trash_target(value)
+
+    def test_link_components_are_rejected_before_resolving_target(self) -> None:
+        # 在普通临时目录里替换链接状态；不创建重定向，也不使用真实移动器。
+        with tempfile.TemporaryDirectory(prefix="trash-path-", dir=PROJECT_ROOT) as temp_dir:
+            folder = Path(temp_dir) / "folder" / "nested"
+            folder.mkdir(parents=True)
+            target = folder / "fixture.txt"
+            target.touch()
+            for linked in (target, folder, folder.parent):
+                with (
+                    self.subTest(component=linked.name),
+                    patch.object(
+                        Path, "is_symlink", autospec=True, side_effect=lambda path: path == linked
+                    ),
+                    patch.object(
+                        Path, "resolve", autospec=True, side_effect=Path.resolve
+                    ) as resolve,
+                ):
+                    mover = Mock()
+                    outcome = trash_target(str(target), mover=mover)
+
+                    self.assertFalse(outcome.success)
+                    mover.assert_not_called()
+                    self.assertNotIn(call(target, strict=True), resolve.call_args_list)
+
+    def test_existing_outside_file_and_protected_home_root_never_reach_mover(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="trash-limits-", dir=PROJECT_ROOT) as temp_dir:
+            home = Path(temp_dir) / "home"
+            protected = home / "Downloads"
+            protected.mkdir(parents=True)
+            outside = Path(temp_dir) / "outside.txt"
+            outside.touch()
+            with patch.object(Path, "home", return_value=home):
+                for target in (outside, protected, home):
+                    with self.subTest(target=target.name):
+                        mover = Mock()
+                        self.assertFalse(trash_target(str(target), mover=mover).success)
+                        mover.assert_not_called()
 
     def test_trash_target_validates_again_and_calls_native_move(self) -> None:
         with tempfile.TemporaryDirectory(prefix="t134-", dir=PROJECT_ROOT) as temp_dir:
