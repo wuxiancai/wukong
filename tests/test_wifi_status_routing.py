@@ -9,6 +9,7 @@ import main
 
 @pytest.mark.parametrize("text", [
     "查询wifi状态。", "查询 Wi-Fi 状态", "查询无线网络状态",
+    "查询无限网络状态",
     "查看 Wi-Fi 连接状态", "查型、Wi-Fi状态", "查查询wifi状态。",
 ])
 def test_exact_wifi_status_goes_to_local_readonly_in_both_layers(monkeypatch, text):
@@ -22,6 +23,8 @@ def test_exact_wifi_status_goes_to_local_readonly_in_both_layers(monkeypatch, te
 @pytest.mark.parametrize(("text", "expected"), [
     ("在百度搜索 Wi-Fi 状态", "browser.search"),
     ("查询 Wi-Fi 状态排查教程", "browser.search"),
+    ("搜索无限网络状态", "browser.search"),
+    ("查询无限网络状态排查教程", "browser.search"),
     ("关闭 Wi-Fi", "sys.network.wifi"),
     ("重启无线网络", "sys.network.wifi"),
 ])
@@ -32,7 +35,7 @@ def test_wifi_web_search_and_unimplemented_controls_stay_separate(monkeypatch, t
     assert fastpath.handle_status_query(text) is None
 
 
-@pytest.mark.parametrize("spoken", ["查询wifi状态。", "查型、Wi-Fi状态", "查查询wifi状态。"])
+@pytest.mark.parametrize("spoken", ["查询wifi状态。", "查型、Wi-Fi状态", "查查询wifi状态。", "查询无限网络状态"])
 def test_full_voice_pipeline_never_runs_browser_for_status_transcripts(monkeypatch, tmp_path, spoken):
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(main, "record_audio", lambda _: Path("fixture.wav"))

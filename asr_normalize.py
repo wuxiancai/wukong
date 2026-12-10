@@ -148,9 +148,11 @@ def normalize_asr_text(text: str) -> str:
     for misheard, canonical in ASR_PHRASE_CORRECTIONS.items():
         normalized = normalized.replace(misheard, canonical)
     normalized = re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized).strip()
-    # 这两个实测变体仅在整句确为 Wi-Fi 状态查询时归一，避免顿号触发多步编排。
+    # 只归一整句实测变体，不改写带「搜索」或教程后缀的网页请求。
     compact = re.sub(r"\s+", "", normalized.lower()).replace("wi-fi", "wifi")
-    if compact.startswith(("查型", "查查询")) and re.fullmatch(WIFI_STATUS_QUERY_PATTERN, compact):
+    if compact == "查询无限网络状态" or (
+        compact.startswith(("查型", "查查询")) and re.fullmatch(WIFI_STATUS_QUERY_PATTERN, compact)
+    ):
         return "查询 Wi-Fi 状态"
     return normalized
 

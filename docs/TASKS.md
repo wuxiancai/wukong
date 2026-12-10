@@ -165,6 +165,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t330"></a>
+
+### T330 修正「查询无线网络状态」的离线同音误路由 · 修改时间 2026-12-10 14:58:56（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-04（只读）、FR-NLU-03、NFR-03（分段诊断，不是发布门槛）。
+- 完成时间：2026-12-10 14:58:56（Asia/Shanghai）
+- 直接前置：[T327](#t327)、[T329](#t329)。
+- 范围：固定语音复测中，Whisper 将「查询无线网络状态」识为「查询无限网络状态」，原匹配会打开网页。仅匹配该完整同音句并转入本地只读查询，保留明确的网页/教程请求。不切换模型或影响离线预热默认值。
+- 验证：两项故障回归先失败后通过；定向 105 项及 887 子用例；完整 Python 882 项／1132 子用例，Swift 61 项。固定合成音样路由由 9/12 到 12/12，没有开麦或联网；不是新的真人验收。
+- 验证入口：`./.venv/bin/python -m pytest -q tests/test_wifi_status_routing.py`，预期 20 项通过；[实测与复现](../reports/offline-status-route-samples.md)。批次内不替换当前运行 App 或历史分发包。
+- Tag：`task-t330-fix-wireless-status-homophone`
+
 <a id="t329"></a>
 
 ### T329 试验纯离线空闲预热，不阻塞前台 · 修改时间 2026-12-10 14:54:48（Asia/Shanghai）
