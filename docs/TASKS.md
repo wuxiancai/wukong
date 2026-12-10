@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t386"></a>
+
+### T386 说明同地址可留空复用原 ASR 密钥 · 修改时间 2026-12-10 20:19:54（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-04（既有授权和复用策略的双语提示，不更改授权）。
+- 完成时间：2026-12-10 20:19:54（Asia/Shanghai）
+- 直接前置：[T366](#t366)、[T377](#t377)；独立提交 `17463e2`。
+- 范围：密钥占位和配置说明明确：已有密钥且地址未改可留空，新增连接或更换地址需对应密钥。仅中英文文案和测试，不改变复识、保存地址、模型目录、测试请求或上传授权。
+- 验证入口：隔离目录执行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter LegacyASRConnectionTests`，双语提示和既有合成复用回归通过；系统禁网 Swift 全量 91 项通过。没有读取真实 .env/钥匙串或访问供应商；剩余清单正式项不变。
+- Tag：`task-t386-explain-when-asr-key-is-reused`
+
 <a id="t385"></a>
 
 ### T385 明确本机文件查找不误走网页或云端 · 修改时间 2026-12-10 20:19:22（Asia/Shanghai）

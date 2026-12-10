@@ -3,6 +3,19 @@ import XCTest
 @testable import DaShengApp
 
 final class LegacyASRConnectionTests: XCTestCase {
+    func testSettingsCopySaysWhenToLeaveKeyBlankInBothLanguages() {
+        let zh = ASRConnectionCopy(language: .simplifiedChinese)
+        XCTAssertTrue(zh.keyPlaceholder.contains("地址未改"))
+        XCTAssertTrue(zh.keyPlaceholder.contains("可留空"))
+        XCTAssertTrue(zh.configuration.contains("已有密钥且地址不变时可留空"))
+        XCTAssertTrue(zh.configuration.contains("新增连接或更换地址时，填写对应的 API Key"))
+        let en = ASRConnectionCopy(language: .english)
+        XCTAssertTrue(en.keyPlaceholder.contains("Leave blank"))
+        XCTAssertTrue(en.keyPlaceholder.contains("same address"))
+        XCTAssertTrue(en.configuration.contains("If the address has not changed, leave the API Key field blank to reuse your saved key"))
+        XCTAssertTrue(en.configuration.contains("For a new connection or address, enter its API key"))
+    }
+
     func testUsesOnlyASRCredentialsFromTheSameFile() {
         let connection = LegacyASRConnection.parse("""
             DASHENG_CLOUD_CONSENT=1

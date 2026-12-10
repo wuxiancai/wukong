@@ -10,6 +10,8 @@ struct ASRSettingsView: View {
     @State private var apiKey = ""
     @FocusState private var keyFocused: Bool
 
+    private var connectionCopy: ASRConnectionCopy { ASRConnectionCopy(language: language.language) }
+
     var body: some View {
         Section(language.text("语音识别", "Speech Recognition")) {
             LabeledContent(language.text("识别方式", "Recognition mode"), value: language.text("本地优先", "Local first"))
@@ -18,7 +20,7 @@ struct ASRSettingsView: View {
             TextField(language.text("Base URL", "Base URL"), text: $endpoint,
                       prompt: Text("https://maas.qianwenaiapi.com/compatible-mode/v1"))
             SecureField(language.text("API Key", "API Key"), text: $apiKey,
-                        prompt: Text(language.text("粘贴供应商 API Key", "Paste the provider API key")))
+                        prompt: Text(connectionCopy.keyPlaceholder))
                 .focused($keyFocused)
             HStack {
                 Button(language.text("获取模型列表", "Fetch models")) {
@@ -119,10 +121,7 @@ struct ASRSettingsView: View {
         return switch code {
         case "applied": language.text("已应用设置。", "Settings applied.")
         case "testing": language.text("正在识别本机合成的示例。", "Transcribing a generated sample.")
-        case "configuration": language.text(
-            "填写供应商提供的 HTTPS Base URL（不带查询参数）和对应 API Key。",
-            "Enter the provider HTTPS Base URL without query parameters and its API key."
-        )
+        case "configuration": connectionCopy.configuration
         case "invalid_base_url": language.text("Base URL 格式无效，未发送请求。请使用供应商的 HTTPS 接入地址。", "Invalid Base URL. No request was sent. Enter the provider’s HTTPS endpoint.")
         case "invalid_api_key": language.text("API Key 为空或包含空格、换行等无效字符，未发送请求。请重新复制完整 Key。", "The API key is empty or contains invalid characters. No request was sent. Copy the complete key again.")
         case "screen_locked": language.text("屏幕已锁定，解锁后再试。", "Unlock the screen and try again.")
@@ -144,6 +143,22 @@ struct ASRSettingsView: View {
         case "sample": language.text("本机无法生成测试音频，请检查中文系统语音。", "Could not make a sample. Check your system Mandarin voice.")
         case "storage": language.text("设置未能保存，请检查本机配置目录。", "Settings could not be saved. Check the local settings folder.")
         default: language.text("这次未能启用或使用云端识别。", "Cloud speech recognition could not be enabled or used.")
+        }
+    }
+}
+
+struct ASRConnectionCopy {
+    let keyPlaceholder: String
+    let configuration: String
+
+    init(language: AppLanguage) {
+        switch language {
+        case .simplifiedChinese:
+            keyPlaceholder = "已有密钥且地址未改，可留空"
+            configuration = "填写供应商的 HTTPS Base URL（不带查询参数）。已有密钥且地址不变时可留空；新增连接或更换地址时，填写对应的 API Key。"
+        case .english:
+            keyPlaceholder = "Saved key, same address? Leave blank."
+            configuration = "Enter the provider’s HTTPS Base URL without query parameters. If the address has not changed, leave the API Key field blank to reuse your saved key. For a new connection or address, enter its API key."
         }
     }
 }
