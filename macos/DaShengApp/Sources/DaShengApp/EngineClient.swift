@@ -536,6 +536,8 @@ final class EngineClient: ObservableObject {
             engineReady = true
             status = .idle
             errorMessage = nil
+            // 引擎重连后重放 App 的朗读选项；系统输出静音是另一个状态。
+            send(type: "set_muted", value: isMuted)
             requestAudioState()
             requestPrivacyStats()
             send(type: "get_asr_settings")
@@ -789,9 +791,6 @@ final class EngineClient: ObservableObject {
         case "audio_state":
             if let eventVolume = event.volume {
                 volume = Double(eventVolume)
-            }
-            if let muted = event.muted {
-                isMuted = muted
             }
         case "speech_rate":
             if let rate = event.rate {

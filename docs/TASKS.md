@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t336"></a>
+
+### T336 分离系统静音与大圣朗读状态 · 修改时间 2026-12-10 17:16:50（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-08（源码修正与模拟回归，非 FR 整体验收）。
+- 完成时间：2026-12-10 17:16:50（Asia/Shanghai）
+- 现场：负责人在既有 Wi-Fi 验收包中观察到 HUD 显示时间、实际播报，菜单为「恢复朗读」。本机日志有本地转写和 speaking 状态，但不记录 mute 命令，不能证明现场唯一根因。
+- 范围：修正确认可复现的状态混用：系统输出静音事件不再覆盖 App 朗读选项；引擎就绪同步 App 选项。不重启或替换当前 App。
+- 验证：`swift test --package-path macos/DaShengApp --filter SpeechMuteTests` 原断言红；修改后完整 Swift 62 项通过。新候选包的真人复测未完成，FR-UI-08 不移出剩余清单。
+- Tag：`task-t336-separate-system-and-speech-mute`
+
 <a id="t335"></a>
 
 ### T335 明确前台协作与后台并行的派工边界 · 修改时间 2026-12-10 17:00:09（Asia/Shanghai）
