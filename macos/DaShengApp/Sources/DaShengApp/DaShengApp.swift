@@ -15,12 +15,11 @@ struct DaShengApp: App {
             .environmentObject(AppLanguageStore.shared)
             .environment(\.dynamicTypeSize, dynamicTypeSize)
         } label: {
-            Image(
-                systemName: appDelegate.engine.microphoneActive
-                    ? "mic.fill"
-                    : "waveform"
+            RecordingMenuBarLabel(
+                engine: appDelegate.engine,
+                idleLabel: preferences.text("DaSheng 语音智能体", "DaSheng voice assistant"),
+                recordingLabel: preferences.text("DaSheng 正在录音", "DaSheng is recording")
             )
-            .accessibilityLabel("DaSheng 语音智能体")
         }
         .menuBarExtraStyle(.menu)
 
@@ -53,6 +52,21 @@ struct DaShengApp: App {
         case .large:
             return .large
         }
+    }
+}
+
+// 菜单栏图标独立订阅引擎；AppDelegate 的引用本身不会发布录音变化。
+struct RecordingMenuBarLabel: View {
+    @ObservedObject var engine: EngineClient
+    let idleLabel: String
+    let recordingLabel: String
+
+    var iconName: String { engine.microphoneActive ? "mic.fill" : "waveform" }
+    var statusLabel: String { engine.microphoneActive ? recordingLabel : idleLabel }
+
+    var body: some View {
+        Image(systemName: iconName)
+            .accessibilityLabel(statusLabel)
     }
 }
 

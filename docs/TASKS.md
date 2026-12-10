@@ -165,6 +165,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t339"></a>
+
+### T339 让大圣菜单栏图标订阅实际录音状态 · 修改时间 2026-12-10 17:44:43（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-06、FR-PRIV-06（源码及自动回归分项，现场归 T338）。
+- 完成时间：2026-12-10 17:44:43（Asia/Shanghai）
+- 直接前置：[T338](#t338)。
+- 现场证据：全屏菜单栏截图，系统麦克风提示为活动而大圣仍是波形；本机状态日志同时确认实际在录音。撤回复合推断「全屏没有大圣图标」。
+- 范围：原菜单栏标签只从 AppDelegate 间接读取状态，没有独立订阅引擎。改为直接观察引擎的菜单栏标签；开始录音改麦克风及无障碍文字，停录恢复波形。不新增 HUD、权限或录音行为。
+- 验证入口：`swift test --package-path macos/DaShengApp --filter RecordingMenuBarLabelTests` 验证事件与符号/文字映射，完整 Swift 63 项通过；系统菜单栏真人刷新仍待复测，不标 FR 整体通过。
+- Tag：`task-t339-refresh-recording-menu-bar-label`
+
 <a id="t338"></a>
 
 ### T338 核对 HUD 隐藏时录音提示可见性 · 修改时间 2026-12-10 17:41:05（Asia/Shanghai）
