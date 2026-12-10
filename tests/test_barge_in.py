@@ -1,5 +1,7 @@
 import io
 import json
+import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -93,6 +95,58 @@ class BargeInProtocolTest(unittest.TestCase):
             raised.exception.code,
             "MICROPHONE_PERMISSION_MISSING",
         )
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "needs macOS Swift")
+    def test_native_capture_is_gated_to_on_device(self) -> None:
+        # Compile the production preflight verbatim, substituting only framework
+        # state and the first site that would access the input node.
+        source = (Path(__file__).resolve().parents[1] / "native" / "barge_in_helper.swift").read_text()
+        preflight = source.split("    func start() throws {", 1)[1].split(
+            "        let input = engine.inputNode", 1,
+        )[0]
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "preflight.swift"
+            executable = Path(directory) / "barge-preflight-fixture"
+            fixture.write_text(
+                """import Foundation
+func fail(_ code: String, _ message: String) -> Never {
+    print("rejected:" + code)
+    exit(2)
+}
+struct Recognizer {
+    let supportsOnDeviceRecognition: Bool
+    let isAvailable = true
+}
+struct Request {
+    enum Hint { case dictation }
+    var shouldReportPartialResults = false
+    var requiresOnDeviceRecognition = false
+    var addsPunctuation = true
+    var contextualStrings: [String] = []
+    var taskHint: Hint = .dictation
+}
+let recognizer = Recognizer(supportsOnDeviceRecognition: CommandLine.arguments[1] == "local")
+var request = Request()
+func start() throws {
+"""
+                + preflight
+                + """
+    print("capture;local=" + String(request.requiresOnDeviceRecognition))
+}
+try start()
+""",
+                encoding="utf-8",
+            )
+            subprocess.run(["swiftc", str(fixture), "-o", str(executable)],
+                           check=True, capture_output=True, text=True, timeout=30)
+            unsupported = subprocess.run([str(executable), "remote-only"], capture_output=True,
+                                         text=True, check=False, timeout=5)
+            supported = subprocess.run([str(executable), "local"], capture_output=True,
+                                       text=True, check=False, timeout=5)
+        self.assertEqual((unsupported.returncode, unsupported.stdout.strip()),
+                         (2, "rejected:SPEECH_ON_DEVICE_UNAVAILABLE"))
+        self.assertEqual((supported.returncode, supported.stdout.strip()),
+                         (0, "capture;local=true"))
 
     def test_close_waits_for_launched_app_even_before_ready(self) -> None:
         from unittest.mock import Mock
@@ -204,6 +258,33 @@ class InterruptibleSpeechTest(unittest.TestCase):
 
         run.assert_called_once()
         self.assertTrue(FailingMonitor.instances[0].closed)
+
+    def test_on_device_unavailable_preserves_gui_stop(self) -> None:
+        class LocalSpeechUnavailable(FakeMonitor):
+            def wait_ready(self, *, stop_requested=None) -> bool:
+                raise BargeInError("SPEECH_ON_DEVICE_UNAVAILABLE", "设备不支持本机停止词")
+
+        process = FakeProcess()
+        checks = iter((False, False, True))
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "pretend-say"
+            fixture.write_text("", encoding="utf-8")
+            fixture.chmod(0o700)
+            with (
+                patch("main.BargeInMonitor", LocalSpeechUnavailable),
+                patch("main.subprocess.Popen", return_value=process),
+                patch("builtins.print"),
+            ):
+                result = main.speak_text(
+                    "要停止的播报",
+                    say_command=fixture,
+                    barge_in_helper=fixture,
+                    stop_requested=lambda: next(checks, True),
+                )
+        self.assertFalse(result, "GUI 停止不应被报告成识别到停用词")
+        self.assertTrue(process.terminated)
+        self.assertEqual(process.written, "要停止的播报")
+        self.assertTrue(LocalSpeechUnavailable.instances[0].closed)
 
     def test_interruptible_say_includes_nondefault_rate(self) -> None:
         process = FakeProcess()

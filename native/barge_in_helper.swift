@@ -98,8 +98,12 @@ final class BargeInSession {
                 userInfo: [NSLocalizedDescriptionKey: "语音识别当前不可用"]
             )
         }
+        // 停止词只允许本机识别；系统不支持时，不能打开输入或提交本次识别。
+        guard recognizer.supportsOnDeviceRecognition else {
+            fail("SPEECH_ON_DEVICE_UNAVAILABLE", "当前设备无法在本机识别停止词，请用 Esc 或 HUD 停止朗读")
+        }
         request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.requiresOnDeviceRecognition = true
         request.addsPunctuation = false
         request.contextualStrings = ["停", "停下", "停止", "取消", "别说了", "不用做了"]
         request.taskHint = .dictation
