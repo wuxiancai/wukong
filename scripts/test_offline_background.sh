@@ -22,7 +22,7 @@ modules=(
   portaudio_dependency privacy_usage profile_local_asr release_backfill release_gap_references recording_indicator_lifecycle asr_privacy_usage llm_transport hud_offline_resources
   release_latency_samples risk_audit screen_context speech streaming_asr system_shortcuts
   t92_session_probe tab_control text_editing text_rewriting top20_probe transcription
-  turn_timing_summary undo waiting_user_inventory wifi_status_routing window_layout
+  turn_timing_summary undo unavailable_app_routing waiting_user_inventory wifi_status_routing window_layout
 )
 files=()
 for m in "${modules[@]}"; do files+=("tests/test_$m.py"); done

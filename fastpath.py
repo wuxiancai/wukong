@@ -375,7 +375,7 @@ def open_app_by_phonetic(
     mdfind_command: Path,
     open_command: Path,
 ) -> str:
-    """精确查询无结果时走共享拼音候选；只有唯一 high/exact 且路径唯一才打开。"""
+    """精确查询失败后，动态 App 同音只提示；保留固定别名纠错。"""
     try:
         apps = list_installed_apps(mdfind_command=mdfind_command)
     except RuntimeError:
@@ -383,7 +383,9 @@ def open_app_by_phonetic(
     candidates = sorted({app.name for app in apps} | set(APP_ALIASES))
     match = canonicalize_unique(app_name, candidates)
 
-    if match.confidence in ("exact", "high"):
+    if match.confidence == "exact" or (
+        match.confidence == "high" and match.candidate in APP_ALIASES
+    ):
         resolved_name = APP_ALIASES.get(match.candidate, match.candidate)
         try:
             resolution = resolve_app_path(
@@ -402,7 +404,7 @@ def open_app_by_phonetic(
             return f"找到多个 {resolved_name} 应用，暂未打开"
         return f"没有找到 {app_name}，可能未安装"
 
-    if match.confidence == "low":
+    if match.confidence in ("high", "low"):
         return f"你是要打开 {match.candidate} 吗？请再说一次完整应用名"
 
     same_pinyin_count = sum(
