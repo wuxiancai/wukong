@@ -1,4 +1,4 @@
-"""Only manage this runtime's leased, temporary WAV files."""
+"""Only manage this runtime's leased, temporary speech artifacts."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -16,6 +16,7 @@ ROOT_NAME = "dasheng-audio-v1"
 LEASE_MARKER = b"DaSheng recording workspace v1\n"
 _DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _RECORDING = "recording.wav"
+_ARTIFACTS = {_RECORDING, "transcript.txt"}
 _LEASE = ".lease"
 _active_recording: ContextVar[tuple[Path, int] | None] = ContextVar("active_recording", default=None)
 
@@ -71,17 +72,19 @@ def _reclaim_one(root: int, name: str) -> None:
                 if os.read(lease, len(LEASE_MARKER) + 1) != LEASE_MARKER:
                     return
                 members = set(os.listdir(directory))
-                if not {_LEASE} <= members <= {_LEASE, _RECORDING}:
+                if not {_LEASE} <= members <= (_ARTIFACTS | {_LEASE}):
                     return
                 if not os.path.samestat(directory_info, os.stat(name, dir_fd=root, follow_symlinks=False)):
                     return
                 if not os.path.samestat(lease_info, os.stat(_LEASE, dir_fd=directory, follow_symlinks=False)):
                     return
-                if _RECORDING in members:
-                    info = os.stat(_RECORDING, dir_fd=directory, follow_symlinks=False)
-                    if not _plain_owned_file(info):
+                artifacts = members & _ARTIFACTS
+                # 先检查所有文件；任意一项归属不明，整个回合都留原状。
+                for item in artifacts:
+                    if not _plain_owned_file(os.stat(item, dir_fd=directory, follow_symlinks=False)):
                         return
-                    os.unlink(_RECORDING, dir_fd=directory)
+                for item in artifacts:
+                    os.unlink(item, dir_fd=directory)
                 os.unlink(_LEASE, dir_fd=directory)
                 os.rmdir(name, dir_fd=root)
             finally:

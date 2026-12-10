@@ -206,12 +206,13 @@ if mode == "child":
     worker = '''
 import os,sys
 from pathlib import Path
-audio,ready,release,finished=sys.argv[1:]
+audio,transcript,ready,release,finished=sys.argv[1:]
 ready,release,finished=int(ready),int(release),int(finished)
 assert Path(audio).is_file()
+Path(transcript).write_text("现在几点")
 os.write(ready, os.fsencode(audio))
 assert os.read(release,1)==b'q'
-assert Path(audio).is_file()
+assert Path(audio).is_file() and Path(transcript).is_file()
 os.write(finished,b'done')
 '''
     run_child = subprocess.run
@@ -219,8 +220,9 @@ os.write(finished,b'done')
         kwargs["pass_fds"] = (*kwargs.get("pass_fds", ()), ready, release, finished)
         return run_child(*args, **kwargs)
     main.subprocess.run = run_with_fixture_fds
-    main.build_whisper_command = lambda audio, *_a: [
-        sys.executable,"-c",worker,str(audio),str(ready),str(release),str(finished),
+    main.build_whisper_command = lambda audio, _model, output: [
+        sys.executable, "-c", worker, str(audio), str(output.with_suffix(".txt")),
+        str(ready), str(release), str(finished),
     ]
     main.transcribe_audio = lambda audio: main._run_whisper_cli(audio, root)
 else:
@@ -334,6 +336,66 @@ def test_recovery_waits_for_live_whisper_lease_after_its_parent_is_killed(tmp_pa
         assert not target.parent.exists()
 
 
+def test_orphaned_whisper_transcript_is_reclaimed_only_after_worker_releases_lease(tmp_path):
+    import audio_temp
+
+    legacy = tmp_path / "dasheng-whisper-legacy-fixture"
+    legacy.mkdir()
+    unrelated = legacy / "transcript.txt"
+    unrelated.write_text("not owned")
+    with _owned_capture_fixture(tmp_path, mode="child") as (owner, wav, release):
+        expected = wav.with_name("transcript.txt")
+        # The old helper wrote outside the leased recording directory.
+        generated = [path for path in [expected, *tmp_path.glob("dasheng-whisper-*/transcript.txt")]
+                     if path.is_file() and path != unrelated]
+        assert len(generated) == 1
+        owned = generated[0]
+        owner.kill()
+        assert owner.wait(timeout=5) == -9
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert owned.is_file() and wav.is_file()
+        release()
+        with audio_temp.recording_workspace(tmp_path):
+            assert not owned.exists()
+            assert owned == expected
+            assert not wav.parent.exists()
+            assert unrelated.read_text() == "not owned"
+
+
+def test_owned_whisper_transcript_is_removed_after_normal_voice_turn(tmp_path):
+    with _owned_capture_fixture(tmp_path, mode="child") as (owner, wav, release):
+        transcript = wav.with_name("transcript.txt")
+        assert transcript.is_file()
+        release()
+        assert owner.wait(timeout=5) == 0
+        assert not wav.parent.exists()
+
+
+def test_standalone_whisper_still_uses_its_own_temp_without_claiming_input(monkeypatch, tmp_path):
+    main = app_engine.main
+    source = tmp_path / "external-fixture.wav"
+    source.write_bytes(b"synthetic external input")
+    recorded = []
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+
+    def build(audio, model, output):
+        assert audio == source
+        recorded.append(output)
+        return ["mock-whisper", str(output)]
+
+    def run(command, **options):
+        assert "pass_fds" not in options
+        recorded[-1].with_suffix(".txt").write_text("合成结果")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(main, "build_whisper_command", build)
+    monkeypatch.setattr(main.subprocess, "run", run)
+    assert main._run_whisper_cli(source, tmp_path) == "合成结果"
+    assert len(recorded) == 1 and recorded[-1].parent.name.startswith("dasheng-whisper-")
+    assert not recorded[-1].parent.exists()
+    assert source.read_bytes() == b"synthetic external input"
+
+
 def test_recovery_does_not_follow_symlinks_or_touch_unknown_entries(tmp_path):
     import os
 
@@ -354,6 +416,16 @@ def test_recovery_does_not_follow_symlinks_or_touch_unknown_entries(tmp_path):
         audio_temp.recover_abandoned_recordings(tmp_path)
         assert target.exists() and unknown.read_bytes() == b"not app audio"
         unknown.unlink()
+
+        text_artifact = target.with_name("transcript.txt")
+        text_artifact.symlink_to(sentinel)
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.is_file() and text_artifact.is_symlink() and sentinel.read_bytes() == b"not owned"
+        text_artifact.unlink()
+        os.link(sentinel, text_artifact)
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.is_file() and text_artifact.is_file() and sentinel.read_bytes() == b"not owned"
+        text_artifact.unlink()
 
         target.unlink()
         target.symlink_to(sentinel)

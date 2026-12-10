@@ -8,6 +8,7 @@ import sys
 import time
 import wave
 from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -521,7 +522,12 @@ def build_whisper_command(audio_path: Path, model_path: Path, output_base: Path)
 
 def _run_whisper_cli(audio_path: Path, model_path: Path) -> str:
     """调用 whisper-cli 转写 WAV，临时文本用后删除。"""
-    with TemporaryDirectory(prefix="dasheng-whisper-", dir=PROJECT_ROOT) as temp_dir:
+    lease = whisper_recording_lease(audio_path)
+    # 本回合产生的文本与 WAV 一起由租约保护；外部文件入口保持原行为。
+    workspace = nullcontext(audio_path.parent) if lease else TemporaryDirectory(
+        prefix="dasheng-whisper-", dir=PROJECT_ROOT,
+    )
+    with workspace as temp_dir:
         output_base = Path(temp_dir) / "transcript"
         command = build_whisper_command(audio_path, model_path, output_base)
         try:
@@ -530,7 +536,7 @@ def _run_whisper_cli(audio_path: Path, model_path: Path) -> str:
                 capture_output=True,
                 text=True,
                 check=False,
-                **whisper_recording_lease(audio_path),
+                **lease,
             )
         except OSError as exc:
             raise RuntimeError("whisper.cpp 转写失败") from exc
