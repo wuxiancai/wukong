@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t365"></a>
+
+### T365 取消的 HUD 步骤不再显示待执行 · 修改时间 2026-12-10 19:28:43（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-03（已取消状态展示的自动分项）。
+- 完成时间：2026-12-10 19:28:43（Asia/Shanghai）
+- 直接前置：[T363](#t363)。
+- 范围：取消状态使用「已取消」／「Cancelled」，与说明一致，VoiceOver 使用同一标题；不改动作分派、停止逻辑、已完成及运行中标记。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter testSystemPauseMarksOnlyUnstartedStepsCancelled`；旧标签先失败，修正后禁网 Swift 全量 77 项通过。不重跑真实取消行为；未替换正在用的 App。
+- Tag：`task-t365-show-cancelled-action-badge`
+
 <a id="t364"></a>
 
 ### T364 启动默认右上角通过真人验收 · 修改时间 2026-12-10 19:28:02（Asia/Shanghai）

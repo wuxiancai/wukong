@@ -315,17 +315,20 @@ private struct ActionRow: View {
     }
 
     private var statusTitle: String {
-        switch action.status {
-        case "running":
-            return language.text("进行中", "Running")
-        case "success":
-            return language.text("成功", "Success")
-        case "failure":
-            return language.text("失败", "Failed")
-        case "waiting_confirmation":
-            return language.text("待确认", "Needs confirmation")
-        default:
-            return language.text("待执行", "Pending")
+        action.statusTitle(language: language.language)
+    }
+}
+
+extension HUDAction {
+    func statusTitle(language: AppLanguage) -> String {
+        switch status {
+        case "running": return language == .english ? "Running" : "进行中"
+        case "success": return language == .english ? "Success" : "成功"
+        case "failure": return language == .english ? "Failed" : "失败"
+        case "waiting_confirmation": return language == .english ? "Needs confirmation" : "待确认"
+        case "cancelled": return language == .english ? "Cancelled" : "已取消"
+
+        default: return language == .english ? "Pending" : "待执行"
         }
     }
 }

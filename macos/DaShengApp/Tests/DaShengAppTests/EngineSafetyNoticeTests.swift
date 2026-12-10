@@ -76,6 +76,9 @@ final class EngineSafetyNoticeTests: XCTestCase {
         XCTAssertEqual(client.actions.map(\.status), ["success", "running", "cancelled", "cancelled"])
         XCTAssertEqual(client.actions.first?.message, "已验证")
         XCTAssertEqual(client.actions.last?.message, "已取消，未执行")
+        XCTAssertEqual(client.actions.map { $0.statusTitle(language: .simplifiedChinese) },
+                       ["成功", "进行中", "已取消", "已取消"])
+        XCTAssertEqual(client.actions.last?.statusTitle(language: .english), "Cancelled")
     }
 
     @MainActor
