@@ -19,6 +19,8 @@ MODELS = ("qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash")
 ASR_ENDPOINT = re.compile(
     r"https://[a-z0-9-]+\.(?:cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com/api/v1/?"
 )
+QIANWEN_NATIVE_BASE = "https://maas.qianwenaiapi.com/api/v1"
+QIANWEN_COMPATIBLE_BASE = "https://maas.qianwenaiapi.com/compatible-mode/v1"
 ASR_PATH = "/services/aigc/multimodal-generation/generation"
 MAX_AUDIO_SECONDS = 30
 MAX_RESPONSE = 256 * 1024
@@ -145,6 +147,8 @@ def _request(req: Request, timeout: float) -> dict:
             code = ""
         finally:
             exc.close()
+        if req.get_method() == "GET" and exc.code in (404, 405):
+            raise CloudASRError("catalog_unsupported") from None
         raise CloudASRError(_provider_status(exc.code, str(code))) from None
     except TimeoutError:
         raise CloudASRError("timeout") from None
@@ -155,8 +159,18 @@ def _request(req: Request, timeout: float) -> dict:
         raise CloudASRError("network") from None
 
 
+def native_base_url(endpoint: str) -> str | None:
+    if not isinstance(endpoint, str):
+        return None
+    if endpoint in {QIANWEN_COMPATIBLE_BASE, QIANWEN_COMPATIBLE_BASE + "/",
+                    QIANWEN_NATIVE_BASE, QIANWEN_NATIVE_BASE + "/"}:
+        # 只转换同一个官方域名的精确入口，不转发到另一个服务商。
+        return QIANWEN_NATIVE_BASE
+    return endpoint.rstrip("/") if ASR_ENDPOINT.fullmatch(endpoint) else None
+
+
 def valid_connection(endpoint: str, key: str) -> bool:
-    return (isinstance(endpoint, str) and ASR_ENDPOINT.fullmatch(endpoint) is not None
+    return (native_base_url(endpoint) is not None
             and isinstance(key, str) and len(key) <= 512 and bool(re.fullmatch(r"[!-~]+", key)))
 
 
@@ -166,7 +180,7 @@ def list_qwen_models(endpoint: str, key: str, *, request: Callable = _request) -
         raise CloudASRError("configuration")
     result = []
     for model in MODELS:
-        data = request(Request(endpoint.rstrip("/") + "/models?model=" + model,
+        data = request(Request(native_base_url(endpoint) + "/models?model=" + model,
                                headers={"Authorization": "Bearer " + key}, method="GET"), TIMEOUT)
         if isinstance(data, dict) and data.get("code"):
             raise CloudASRError(_provider_status(0, str(data["code"])))
@@ -179,6 +193,17 @@ def list_qwen_models(endpoint: str, key: str, *, request: Callable = _request) -
         if any(isinstance(x, dict) and x.get("model") == model for x in items):
             result.append(model)
     return result
+
+
+def discover_qwen_models(endpoint: str, key: str) -> tuple[list[str], str]:
+    try:
+        models = list_qwen_models(endpoint, key)
+    except CloudASRError as exc:
+        if str(exc) == "catalog_unsupported" and native_base_url(endpoint) == QIANWEN_NATIVE_BASE:
+            # 官方文档列出的候选，不代表账户可用性。不能把鉴权错误当成目录缺失。
+            return list(MODELS), "catalog_reference"
+        raise
+    return models, "listed" if models else "models_empty"
 
 
 def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
@@ -203,7 +228,7 @@ def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
         ]}]},
         "parameters": {"format": "wav", "sample_rate": "16000"},
     }
-    data = request(Request(endpoint.rstrip("/") + ASR_PATH,
+    data = request(Request(native_base_url(endpoint) + ASR_PATH,
         data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + key,
         "Content-Type": "application/json", "X-DashScope-SSE": "disable"}, method="POST"), TIMEOUT)
     if isinstance(data, dict) and data.get("code"):

@@ -17,7 +17,7 @@ struct ASRSettingsView: View {
                 }
             }
             TextField(language.text("Base URL", "Base URL"), text: $endpoint,
-                      prompt: Text("https://…maas.aliyuncs.com/api/v1"))
+                      prompt: Text("https://maas.qianwenaiapi.com/compatible-mode/v1"))
             SecureField(language.text("API Key", "API Key"), text: $apiKey,
                         prompt: Text(language.text("粘贴百炼 API Key", "Paste the Model Studio API key")))
             HStack {
@@ -86,10 +86,12 @@ struct ASRSettingsView: View {
         case "applied": language.text("已应用设置。", "Settings applied.")
         case "testing": language.text("正在识别本机合成的示例。", "Transcribing a generated sample.")
         case "configuration": language.text(
-            "请填入百炼工作空间的 HTTPS Base URL（以 /api/v1 结尾）和 API Key，再获取模型列表。",
-            "Enter your Model Studio workspace HTTPS Base URL (ending in /api/v1) and API key, then fetch models."
+            "填写千问 AI 平台按量付费地址，或百炼工作空间的 /api/v1 地址，再填入对应的 API Key。",
+            "Enter the Qianwen AI pay-as-you-go URL or a Model Studio workspace /api/v1 URL and its API key."
         )
         case "listing": language.text("正在获取模型列表。", "Fetching model list.")
+        case "catalog_reference": language.text("此连接未返回实时目录。这里显示官方 ASR 候选，请选择后测试账户是否可调用。", "The catalog is unavailable. Choose a documented ASR model and test whether your account can use it.")
+        case "catalog_unsupported": language.text("这个地址没有返回模型目录，请检查接入地址。", "This address does not expose a model catalog. Check the endpoint.")
         case "listed": language.text("请从列表选择一个模型。", "Choose a model from the list.")
         case "models_empty": language.text("这个工作空间没有当前版本支持的同步 ASR 模型。", "No supported synchronous ASR models were found for this workspace.")
         case "keychain": language.text("无法读取或保存本机钥匙串。请确认允许大圣访问。", "Could not read or write Keychain. Check DaSheng access.")

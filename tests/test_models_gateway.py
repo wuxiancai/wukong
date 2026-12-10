@@ -290,3 +290,53 @@ def test_confirmed_connection_persists_id_but_never_key_or_url(monkeypatch, tmp_
     assert key not in saved and endpoint not in saved
     assert gateway.read_settings(tmp_path / "asr.json") == settings
     assert engine._asr_connection == (settings.profile, (endpoint, key))
+
+
+@pytest.mark.parametrize("suffix", ["/compatible-mode/v1", "/api/v1/"])
+def test_qianwen_platform_uses_native_catalog_and_asr_on_same_host(clip, suffix):
+    endpoint = "https://maas.qianwenaiapi.com" + suffix
+    base = "https://maas.qianwenaiapi.com/api/v1"
+    calls = []
+
+    def request(req, timeout):
+        calls.append((req.method, req.full_url))
+        assert req.get_header("Authorization") == "Bearer mock-key"
+        if req.method == "GET":
+            assert req.data is None
+            return {"output": {"models": [{"model": gateway.MODELS[0]}]}}
+        return {"output": {"text": "现在几点"}}
+
+    assert gateway.list_qwen_models(endpoint, "mock-key", request=request) == [gateway.MODELS[0]]
+    assert gateway.transcribe_qwen(clip, gateway.MODELS[0], endpoint, "mock-key", request=request) == "现在几点"
+    assert calls == [
+        ("GET", base + "/models?model=" + gateway.MODELS[0]),
+        ("GET", base + "/models?model=" + gateway.MODELS[1]),
+        ("POST", base + gateway.ASR_PATH),
+    ]
+
+
+@pytest.mark.parametrize("endpoint", [
+    "https://maas.qianwenaiapi.com.evil.example/compatible-mode/v1",
+    "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "https://name@maas.qianwenaiapi.com/compatible-mode/v1",
+    "https://maas.qianwenaiapi.com/compatible-mode/v1?next=hello",
+])
+def test_qianwen_alias_never_expands_to_unapproved_hosts(endpoint, clip):
+    with pytest.raises(gateway.CloudASRError, match="configuration"):
+        gateway.transcribe_qwen(clip, gateway.MODELS[0], endpoint, "mock-key",
+                               request=lambda *_: pytest.fail("must not send"))
+
+
+def test_qianwen_catalog_fallback_is_distinguished_from_verified_listing(monkeypatch):
+    def unavailable(*_):
+        raise gateway.CloudASRError("catalog_unsupported")
+
+    monkeypatch.setattr(gateway, "list_qwen_models", unavailable)
+    assert gateway.discover_qwen_models(
+        "https://maas.qianwenaiapi.com/compatible-mode/v1", "mock-key"
+    ) == (list(gateway.MODELS), "catalog_reference")
+
+    monkeypatch.setattr(gateway, "list_qwen_models",
+                        lambda *_: (_ for _ in ()).throw(gateway.CloudASRError("authentication")))
+    with pytest.raises(gateway.CloudASRError, match="authentication"):
+        gateway.discover_qwen_models("https://maas.qianwenaiapi.com/compatible-mode/v1", "mock-key")

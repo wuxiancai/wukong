@@ -1038,8 +1038,7 @@ class HeadlessEngine:
         try:
             if not self._cloud_asr_safe():
                 raise models_gateway.CloudASRError("unavailable")
-            models = models_gateway.list_qwen_models(*connection)
-            code = "listed" if models else "models_empty"
+            models, code = models_gateway.discover_qwen_models(*connection)
         except models_gateway.CloudASRError as exc:
             models, code = [], str(exc)
         with self._dispatch_lock:
