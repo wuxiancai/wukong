@@ -18,7 +18,7 @@ from orchestration import (StepOutcome, TaskPlan, TaskStep, continue_plan_sessio
 from permissions import NativePermissionRunner, PermissionUnavailable, RuntimeSafetyState, runtime_safety_state
 
 
-def run(helper: Path | None, output: Path, *, checkpoint: bool = False) -> None:
+def run(helper: Path | None, output: Path, *, checkpoint: bool = False, wait_seconds: int = 600) -> None:
     mock_state = RuntimeSafetyState(False, False)
     runner = NativePermissionRunner(helper, timeout=2) if helper else None
 
@@ -35,7 +35,7 @@ def run(helper: Path | None, output: Path, *, checkpoint: bool = False) -> None:
         if runner is None:
             mock_state = RuntimeSafetyState(locked, False)
             return
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + wait_seconds
         while time.monotonic() < deadline:
             try:
                 state = probe()
@@ -45,6 +45,7 @@ def run(helper: Path | None, output: Path, *, checkpoint: bool = False) -> None:
             if state.screen_locked is locked and (locked or not state.secure_input):
                 return
             time.sleep(0.25)
+        log("fixture_wait_timed_out", expecting_lock=locked, seconds=wait_seconds)
         raise RuntimeError("未检测到锁定提示或返回本机桌面；本轮不能标为通过。")
 
     if not probe().safe:
@@ -83,7 +84,7 @@ def run(helper: Path | None, output: Path, *, checkpoint: bool = False) -> None:
                 digest = hashlib.sha256(stream.read(16))
                 log("fixture_read_started")
                 if runner is not None:
-                    print("就绪：只读测试已开始。请点左上角  → 锁定屏幕。", flush=True)
+                    print(f"就绪：请在 {wait_seconds} 秒内点左上角  → 锁定屏幕。", flush=True)
                 wait_for_lock(True)
                 log("lock_hint_observed")
                 digest.update(stream.read())
@@ -103,7 +104,7 @@ def run(helper: Path | None, output: Path, *, checkpoint: bool = False) -> None:
             raise AssertionError("没有成功建立待清除的旧指令。")
         # 本人需要时间点菜单。只延长隔离测试计划，不更改 App 的正常任务时限。
         progress = start_plan_session(steps, app_engine.main.runtime_guarded_executor(work),
-                                      timeout_seconds=210, max_retries=0)
+                                      timeout_seconds=wait_seconds + 30, max_retries=0)
         if progress.success or progress.safety_block_reason != "screen_locked":
             log("unexpected_plan_result", reason=progress.safety_block_reason)
             raise AssertionError(progress.message)
@@ -143,13 +144,16 @@ if __name__ == "__main__":
     modes.add_argument("--helper", type=Path)
     modes.add_argument("--simulate", action="store_true")
     parser.add_argument("--checkpoint", action="store_true", help="验证保留计划的新版行为")
+    parser.add_argument("--wait-seconds", type=int, default=600, help="每一阶段等待秒数（30–1800）")
     options = parser.parse_args()
+    if not 30 <= options.wait_seconds <= 1800:
+        parser.error("--wait-seconds 必须在 30–1800 之间")
     output_dir = Path(tempfile.mkdtemp(prefix="t92-readonly-", dir=ROOT / ".build"))
     os.environ["DASHENG_ACTION_AUDIT_PATH"] = str(output_dir / "fixture-actions.jsonl")
     output = output_dir / "events.jsonl"
     print(f"本轮证据：{output.relative_to(ROOT)}", flush=True)
     try:
-        run(options.helper, output, checkpoint=options.checkpoint)
+        run(options.helper, output, checkpoint=options.checkpoint, wait_seconds=options.wait_seconds)
     except Exception as exc:
         print(f"本轮未通过：{exc}", file=sys.stderr, flush=True)
         sys.exit(1)
