@@ -1,0 +1,26 @@
+# 发布候选资源采样口径（校验用，非 F-21）
+
+`tools/check_release_latency_samples.py` 只读已经整理好的不含正文的 CSV；不会启动 App 或采样。资源模式退出 0 只表示记录可读且口径一致，不表示达到发布门槛。现有延迟模式和 100 样本逻辑不变。
+
+```text
+metric,configuration,sample_id,outcome,candidate_sha,machine,macos_version,process_scope,process_count,checkpoint,value
+```
+
+- 每次选定指标和配置只统计同一完整 Git SHA、同一台设备（使用无个人信息的机型/实验设备代号）、同一 macOS 版本及构建号。记录配置中的本地模式、是否预热、HUD 状态与采样周期；不要混入其他设置或热启动。
+- `process_scope` 固定为 `app_and_own_children`：桌面 App、引擎及各采样时点为该 App 启动的子进程。仅合计这些进程，不加其他程序，不计同一进程两次。每个样本记录实际进程数；成功要求至少 App 与引擎，失败按实记（无法启动可为 0）。`sample_id` 在该组内唯一。
+- 结果只允许 `ok`、`failed`。失败留空 `value`，仍计入总次数，不作为零耗时或零占用。工具给出成功数、失败数、成功样本进程数范围、中位数和观测最大值，不判合格线。
+
+| metric | checkpoint | 如何取得 value |
+| --- | --- | --- |
+| `idle_cpu_pct` | `idle_no_wake` | 待启动和可选预热结束、无唤醒和无会话时，按固定区间取上述进程 CPU 时间差之和÷墙钟区间×100。一核满载为 100%，不可混用整机归一口径。 |
+| `resident_rss_mib` | `resident_stable` | 固定稳定区间内每个时点汇总上述进程 RSS，以字节÷1,048,576；这是汇总 RSS，不是去重后的物理内存。区间长度和采样间隔写在该配置说明，峰值仅指实际观测。 |
+| `gui_cold_start_ms` | `launch_to_gui_ready_and_first_local_reply` | 从确认上次 App 和其子进程已退出后的启动发起时刻算起，用同一单调时钟，到 GUI 可操作且合成文本「现在几点」已得到本地回复为止。无需麦克风、不调用云端。只见 `engine_ready`、只测 CLI 版本或 Whisper 首句都不能填此行。 |
+
+以已有预脱敏 CSV 离线核对：
+
+```sh
+python3 -B tools/check_release_latency_samples.py resource-samples.csv \
+  --metric gui_cold_start_ms --configuration offline_no_prewarm
+```
+
+已可复用的是 `scripts/verify_macos_app.sh` 所用的隔离引擎就绪和本地报时信号；它单独运行不是桌面冷启动计时。CPU/RSS 延续 SP-20 的空闲观测和常驻区间，正式候选仍需独立采样。本页和工具没有新增性能实测或冻结阈值。

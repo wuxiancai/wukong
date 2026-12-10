@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t375"></a>
+
+### T375 校验空闲 CPU、常驻内存与 GUI 冷启动样本口径 · 修改时间 2026-12-10 19:54:42（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：NFR-14、NFR-17、NFR-20（仅工具准备；正式 F-21 与量测开放）。
+- 完成时间：2026-12-10 19:54:42（Asia/Shanghai）
+- 直接前置：[T360](#t360)；独立提交 `3db9c9e`。
+- 范围：沿用只读 CSV 校验器，分组要求同一候选 SHA、设备、macOS 和配置；口径是 App、引擎及自己的子进程，失败单独计数不填测量值，拒重复表头和错误采样终点。GUI 冷启动不能拿 engine_ready 或 Whisper 首句冒充；不采样、不产生发布判定，不改变旧延迟及 100 个成功样本规则。
+- 验证入口：隔离目录执行 `.venv/bin/python -m pytest -q tests/test_release_latency_samples.py tests/test_release_backfill.py tests/test_release_gap_references.py tests/test_frozen_parameter_prompt.py`，系统禁网、只用合成 CSV 的 23 项通过。资源返回 0 只表示口径通过校验，旧模式失败行与样本数规则通过回归。
+- Tag：`task-t375-validate-release-resource-sample-scope`
+
 <a id="t374"></a>
 
 ### T374 移除发布关口已完成的 S2 夹具待办 · 修改时间 2026-12-10 19:53:53（Asia/Shanghai）
