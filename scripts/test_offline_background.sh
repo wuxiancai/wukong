@@ -17,7 +17,7 @@ modules=(
   acceptance_evidence action_audit alias_store app_engine asr_normalize audio_input
   barge_in brightness_shortcut cli_alias_config cli_audio_devices cli_options cross_app
   distribution_scripts fastpath file_trash focus_shortcut frozen_parameter_prompt frozen_prd_check
-  intent_coverage_report intent_matcher launcher llm local_asr_evaluation lock_plan_checkpoint
+  intent_coverage_report intent_matcher launcher llm local_asr_evaluation lock_plan_checkpoint offline_voice_routing
   long_dictation models_gateway offline_asr_prewarm orchestration permissions pipeline plan_preview
   portaudio_dependency privacy_usage profile_local_asr release_backfill release_gap_references
   release_latency_samples risk_audit screen_context speech streaming_asr system_shortcuts
