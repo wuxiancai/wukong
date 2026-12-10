@@ -1245,6 +1245,58 @@ def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
     ]
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_speech_state_and_process_exit_do_not_offer_an_audio_timing_observation(monkeypatch, tmp_path, enabled):
+    trace = []
+    say = tmp_path / "synthetic-say"
+    say.touch(mode=0o700)
+
+    class Input:
+        def write(self, text):
+            trace.append(("stdin", text))
+
+        def close(self):
+            trace.append(("stdin_closed", None))
+
+    class Child:
+        stdin = Input()
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        returncode = 0
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self):
+            trace.append(("process_exit", self.returncode))
+            return self.returncode
+
+    def fake_popen(command, **options):
+        assert command == [str(say), "-v", app_engine.main.SAY_VOICE, "-f", "-"]
+        assert options["stdin"] == app_engine.subprocess.PIPE
+        trace.append(("process_start", None))
+        return Child()
+
+    real_backend = app_engine.main.speak_text
+
+    def backend(text, *, barge_in_helper, **kwargs):
+        return real_backend(text, say_command=say, barge_in_helper=None, **kwargs)
+
+    monkeypatch.setattr(app_engine.main.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(app_engine, "_original_speak_text", backend)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: trace.append((kind, fields)))
+    engine = app_engine.HeadlessEngine(speech_enabled=enabled)
+    engine._speak_text("纯合成朗读正文")
+
+    expected = [("state", {"value": "speaking"})]
+    if enabled:
+        expected.extend([
+            ("process_start", None), ("stdin", "纯合成朗读正文"),
+            ("stdin_closed", None), ("process_exit", 0),
+        ])
+    assert trace == expected + [("state", {"value": "idle"})]
+
+
 def test_headless_reply_uses_either_injected_speech_backend_without_bypassing_safety(monkeypatch):
     monkeypatch.setattr(app_engine, "_original_speak_text", lambda *_a, **_kw: pytest.fail("must not use system say"))
     monkeypatch.setattr(app_engine.main, "locked_plan_can_run_locally", lambda *_a: False)
