@@ -71,6 +71,13 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
     assert "| P3 无障碍需求用户 | 设计约束贯穿 | 不作为独立功能，但 NFR 无障碍项必达 |" in personas
     assert "| P4 效率爱好者 | 次要 | 延续现有快捷指令与语音别名，不据此新增通用扩展平台。 |" in personas
     assert "⟨F-07⟩" not in personas
+
+    layers = frozen.split("### 5.1 ", 1)[1].split("### 5.2 ", 1)[0]
+    assert "| L8 | MCP 第三方工具 | 首版不支持，不开发或预留接口，不启用客户端、SDK 或外部工具 | — | 仅在本文注明未来可另行评估，不承诺版本或发布日期；现有快捷指令与语音别名不变。 |" in layers
+    assert layers.count("⟨F-17⟩") == 8
+    assert "| L6 | 多步编排 | ⟨F-17⟩ | 5 | 步数上限 ⟨F-17⟩ |" in layers
+    assert workbook["F-17"]["冻结值"] == "部分：L8 首版不支持，仅文档注明未来可另行评估；L1–L7 及编排步数上限待正式确认"
+    assert workbook["F-17"]["未关闭项"] == "缺 L1–L7 正式范围及编排步数上限"
     assert "ADR-001–008" in rows[-1][5]
     assert "每路径 9（历史，不足 100）" == rows[19][6]
 
