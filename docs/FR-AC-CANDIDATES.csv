@@ -20,7 +20,7 @@ FR-UI-09,AC-CAND-UI-09,屏幕与展示状态监测,docs/prd_v1.0.md,逐一进入
 FR-UI-10,AC-CAND-UI-10,VoiceOver／Accessibility,reports/accessibility_i18n.md,关键控件可读可操作且可读率达到门槛,VoiceOver 统计和阈值
 FR-VOICE-01,AC-CAND-VOICE-01,本地 Whisper／中英口令,tests/test_local_asr_evaluation.py,支持的语言逐组实测达到 CER 目标,T217 不在此授权；缺真实混说数据
 FR-VOICE-02,AC-CAND-VOICE-02,本机播报／TTS 首包与实际首声,docs/RELEASE-BACKFILL.md,可播放首包与实际出声须可观测并单独计量；say 进程状态不算替代,正式流式范围与 F-16/F-19 阈值及同版 n≥100
-FR-VOICE-03,AC-CAND-VOICE-03,session.control／结构化回执,tests/test_pipeline.py,公布的每种操作按冻结形式与长度回复,正式语音和 HUD 目标
+FR-VOICE-03,AC-CAND-VOICE-03,本地操作及结构化回执,tests/test_pipeline.py,如实区分成功／失败／已发送；有文字且静音不朗读；普通问答追问不重执行,仅正式长度及该口径下尚缺的实际场景
 FR-VOICE-04,AC-CAND-VOICE-04,agent.stop,tests/test_barge_in.py,冻结打断词均能停止且负例不停止,真实外放及耳机场景
 FR-VOICE-05,AC-CAND-VOICE-05,text.dictate,tests/test_pipeline.py,口述标点命令按批准规则插入且不误改正文,正式输入矩阵
 FR-VOICE-06,AC-CAND-VOICE-06,text.dictate／session.control,tests/test_pipeline.py,相同语句按显式模式只走对应分支,真实场景及模式签字
