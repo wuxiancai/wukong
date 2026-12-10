@@ -167,6 +167,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t310"></a>
+
+### T310 补齐云端 ASR 配置示例 · 修改时间 2026-12-10 12:36:59（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-04（配置与启用说明）。
+- 完成时间：2026-12-10 12:36:59（Asia/Shanghai）
+- 直接前置：[T309](#t309)。
+- 范围：在 `.env.example` 增加两项占位符、区域、路径与启用步骤；不动实际 `.env`，不上传、不访问 API。
+- 验证入口：`grep '^DASHENG_ASR_' .env.example` 应只显示地址和密钥占位符；`./.venv/bin/python -m pytest -q tests/test_models_gateway.py` 应通过。
+- Tag：`task-t310-document-asr-env-template`
+
 <a id="t309"></a>
 
 ### T309 开发版可选 ASR 模型网关与设置 · 修改时间 2026-12-10 12:29:00（Asia/Shanghai）
