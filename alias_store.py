@@ -144,9 +144,11 @@ def resolve_alias(
     return aliases.get(normalize_alias_text(text))
 
 
-def _atomic_write(path: Path, aliases: dict[str, str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    os.chmod(path.parent, 0o700)
+def _atomic_write(path: Path, aliases: dict[str, str], *, private_parent: bool = True) -> None:
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    # 项目内部目录保持受保护；用户指定的既有导出目录不归别名存储管理。
+    if private_parent:
+        os.chmod(path.parent, 0o700)
     descriptor, temp_name = tempfile.mkstemp(
         prefix=f".{path.name}.",
         dir=path.parent,
@@ -168,8 +170,8 @@ def _atomic_write(path: Path, aliases: dict[str, str]) -> None:
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
+        # 替换的是已设 0600 的文件，不在提交后再做可能失败的改权。
         os.replace(temp_path, path)
-        os.chmod(path, 0o600)
     except (OSError, UnicodeError, TypeError) as exc:
         raise AliasError("语音别名保存失败") from exc
     finally:
@@ -239,7 +241,7 @@ def export_alias_config(
     path: Path = DEFAULT_ALIAS_PATH,
 ) -> int:
     aliases = load_alias_config(path) if path.exists() else {}
-    _atomic_write(destination, aliases)
+    _atomic_write(destination, aliases, private_parent=False)
     return len(aliases)
 
 

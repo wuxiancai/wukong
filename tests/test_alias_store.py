@@ -203,5 +203,45 @@ class AliasStoreTest(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
 
 
+def test_export_does_not_change_existing_destination_directory_permissions(tmp_path):
+    import os
+
+    source = tmp_path / "internal" / "aliases.json"
+    save_alias("开会", "打开终端", path=source)
+    public = tmp_path / "shared"
+    public.mkdir()
+    public.chmod(0o750)
+    unrelated = public / "fixture.txt"
+    unrelated.write_text("synthetic")
+    destination = public / "aliases.json"
+
+    assert export_alias_config(destination, path=source) == 1
+    assert os.stat(public).st_mode & 0o777 == 0o750
+    assert os.stat(destination).st_mode & 0o777 == 0o600
+    assert unrelated.read_text() == "synthetic"
+    assert load_alias_config(destination) == {"开会": "打开终端"}
+
+
+def test_alias_import_does_not_have_a_post_commit_chmod_failure(tmp_path, monkeypatch):
+    import os
+
+    destination = tmp_path / "internal" / "aliases.json"
+    source = tmp_path / "incoming" / "aliases.json"
+    save_alias("开会", "打开备忘录", path=destination)
+    save_alias("开会", "打开终端", path=source)
+    chmod = os.chmod
+
+    def forbid_destination_chmod(path, mode):
+        if path == destination:
+            raise OSError("synthetic chmod failure after rename")
+        return chmod(path, mode)
+
+    monkeypatch.setattr(os, "chmod", forbid_destination_chmod)
+    result = import_alias_config(source, path=destination)
+    assert (result.imported, result.overwritten) == (1, 1)
+    assert load_alias_config(destination) == {"开会": "打开终端"}
+    assert destination.stat().st_mode & 0o777 == 0o600
+
+
 if __name__ == "__main__":
     unittest.main()
