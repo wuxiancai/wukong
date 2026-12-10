@@ -167,6 +167,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t297"></a>
+
+### T297 核验解锁恢复安全方案 · 修改时间 2026-12-10 09:44:46（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-05、FR-RISK-06
+- 完成时间：2026-12-10 09:44:46（Asia/Shanghai）
+- 直接前置：T296；通过的是方案预检，不是恢复功能或发布验收。
+- 核对：[Apple AppKit 技术支持答复](https://developer.apple.com/forums/thread/850327)明确受保护数据可用与图形锁屏并非同一状态，且不保证所有图形锁屏场景下数据都会不可用，不作为正向放行。[系统本机认证](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication)确认用户身份，不证明图形会话持续解锁。[Endpoint Security 专项授权](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.endpoint-security.client)仍需向 Apple 申请，本轮未联系、未申请。
+- 真机预检：macOS 26.5.1 本机官方 SDK 编译只读探针；`canEvaluatePolicy(.deviceOwnerAuthentication)` 为 true，未进行认证、未弹系统提示；AppKit 受保护数据可用为 true，但严格图形锁态依旧 null。未改动麦克风、钥匙串、权限和已安装版本。
+- 候选方案待裁决：本人进入前台并主动申请，由 macOS 重新认证，再验证能否仅授权一轮本地语音。不能把认证当解锁、不能恢复旧任务、不能作为桌面或云端授权。须验证被锁、重新锁定、切换会话和安全输入的取消边界，未达到不开放。现行门禁保持不变。
+- Tag：`task-t297-qualify-lock-recovery-options`
+
 <a id="t296"></a>
 
 ### T296 核对主动锁屏与语音恢复的真机前置 · 修改时间 2026-12-10 09:42:53（Asia/Shanghai）
