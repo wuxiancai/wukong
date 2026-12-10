@@ -78,6 +78,7 @@ final class EngineClient: ObservableObject {
     let historyStore: HistoryStore
 
     private var process: Process?
+    private var processExitSignal: DispatchSemaphore?
     private var inputPipe: Pipe?
     private var outputPipe: Pipe?
     private var errorPipe: Pipe?
@@ -118,17 +119,18 @@ final class EngineClient: ObservableObject {
         )
     }
 
-    func start() {
+    func start(launch: EngineLaunch? = EngineLocator.resolve()) {
         guard process == nil else {
             return
         }
-        guard let launch = EngineLocator.resolve() else {
+        guard let launch else {
             status = .error
             errorMessage = "找不到 Python engine。开发模式请在项目根目录运行，或设置 DASHENG_ENGINE_EXECUTABLE。"
             return
         }
 
         let process = Process()
+        let exited = DispatchSemaphore(value: 0)
         let inputPipe = Pipe()
         let outputPipe = Pipe()
         let errorPipe = Pipe()
@@ -145,25 +147,28 @@ final class EngineClient: ObservableObject {
         }
         process.environment = environment
 
-        outputPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        outputPipe.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
             let data = handle.availableData
             guard !data.isEmpty else {
                 return
             }
             Task { @MainActor in
-                self?.consumeOutput(data)
+                guard let self, let process, self.process === process, !self.shouldStop else { return }
+                self.consumeOutput(data)
             }
         }
-        errorPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        errorPipe.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
             let data = handle.availableData
             guard !data.isEmpty else {
                 return
             }
             Task { @MainActor in
-                self?.consumeError(data)
+                guard let self, let process, self.process === process, !self.shouldStop else { return }
+                self.consumeError(data)
             }
         }
         process.terminationHandler = { [weak self] terminated in
+            exited.signal()
             Task { @MainActor in
                 self?.handleTermination(terminated)
             }
@@ -178,6 +183,7 @@ final class EngineClient: ObservableObject {
         }
 
         self.process = process
+        self.processExitSignal = exited
         self.inputPipe = inputPipe
         self.outputPipe = outputPipe
         self.errorPipe = errorPipe
@@ -205,18 +211,36 @@ final class EngineClient: ObservableObject {
         systemPauseObservers.removeAll()
     }
 
-    func stop() {
-        shouldStop = true
-        removeSystemPauseObservers()
-        send(type: "shutdown")
+    private func clearEngineTransport() {
         outputPipe?.fileHandleForReading.readabilityHandler = nil
         errorPipe?.fileHandleForReading.readabilityHandler = nil
-        process?.terminate()
-        process = nil
         inputPipe = nil
-        privacyClearRequestID = nil
         outputPipe = nil
         errorPipe = nil
+        processExitSignal = nil
+        outputBuffer.removeAll()
+        errorBuffer.removeAll()
+    }
+
+    func stop(shutdownGrace: TimeInterval = 5, terminationGrace: TimeInterval = 0.5) {
+        shouldStop = true
+        removeSystemPauseObservers()
+        if let stopping = process, stopping.isRunning, let exited = processExitSignal {
+            send(EngineCommand(type: "shutdown"), checkedWrite: true)
+            try? inputPipe?.fileHandleForWriting.close()
+            inputPipe = nil
+            // 先让引擎有机会完成临时文件清理；继续消耗输出，避免子进程写满管道等待。
+            if exited.wait(timeout: .now() + shutdownGrace) == .timedOut, stopping.isRunning {
+                stopping.terminate()
+                _ = exited.wait(timeout: .now() + terminationGrace)
+            }
+        }
+        let stillRunning = process?.isRunning == true
+        if !stillRunning {
+            process = nil
+            clearEngineTransport()
+        }
+        privacyClearRequestID = nil
         engineReady = false
         microphoneActive = false
         audioLevel = 0
@@ -225,7 +249,10 @@ final class EngineClient: ObservableObject {
         audioHigh = 0
         isTranscribing = false
         asrTesting = false
-        status = .idle
+        status = stillRunning ? .error : .idle
+        if stillRunning {
+            errorMessage = "语音引擎还未退出，请稍后重试；未启动第二个引擎"
+        }
         undoHideTask?.cancel()
         thinkingFeedbackTask?.cancel()
     }
@@ -963,6 +990,7 @@ final class EngineClient: ObservableObject {
         }
         removeSystemPauseObservers()
         process = nil
+        clearEngineTransport()
         engineReady = false
         privacyClearRequestID = nil
         microphoneActive = false
