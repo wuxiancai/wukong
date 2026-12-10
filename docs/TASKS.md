@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t528"></a>
+
+### T528 核对动作执行与确认等待、审计及重试的时间边界 · 修改时间 2026-12-11 05:27:10（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（F-19 动作执行阶段证据，不冻结数值）
+- 完成时间：2026-12-11 05:27:10（Asia/Shanghai）
+- 直接前置：[T33](#t33)、[T253](#t253)、[T458](#t458)、[T459](#t459)、[T520](#t520)、[T523](#t523)
+- 范围：现有单步仅 returned 不证明起点/效果；编排审计以墙钟记尝试及回执，审核写盘点和真正适配器起止有差异。确认等待、未派发、失败、重试和最终验证各自记录，不能把成功重试当第二次任务成功，也不把单步阶段作为用户端到端。按动作种类保留真实同版证据与 F-19 数值；不改生产执行、确认或阈值。
+- 验证入口：用假单调时钟和真实编排／App 审计包装验证 R2 等待不 dispatch、取消／过期零动作、正确确认后一次 R2，R0 首次失败与独立第二次成功正确分账，审计间隔不等于适配器耗时。系统禁网 `.venv/bin/python -m pytest -q tests/test_orchestration.py tests/test_risk_audit.py tests/test_action_audit.py -k "not task_timeout_env_is_used_by_new_plan"` 90 项、90 子例，通过；旧清环境计时例略过以不触真实路径。未运行任何真实动作、App、麦克风、网络或度量。
+- Tag：`task-t528-verify-action-timing-boundaries`
+
 <a id="t527"></a>
 
 ### T527 核对慢路径首 token 在现有整包回复中不可观测 · 修改时间 2026-12-11 05:26:00（Asia/Shanghai）

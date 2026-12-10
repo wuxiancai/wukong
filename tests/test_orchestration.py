@@ -238,6 +238,74 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertEqual(progress.undo_snapshots[0]["volume"], 1)
         self.assertEqual(progress.undo_snapshots[1]["volume"], 2)
 
+    def test_action_timing_boundaries_keep_waiting_retry_and_dispatch_distinct(self) -> None:
+        import app_engine
+        import orchestration
+
+        plan = TaskPlan((
+            TaskStep(1, "shortcut.run", {"name": "合成"}, "需确认步骤", "R2"),
+            TaskStep(2, "sys.status.query", {"target": "time"}, "本机合成查询", "R0"),
+        ))
+        for choice in ("confirmed", "cancelled", "expired"):
+            with self.subTest(choice=choice):
+                clock = [100]
+                executed = []
+                audits = []
+                query_attempts = 0
+
+                def fake_action(step, _shared):
+                    nonlocal query_attempts
+                    started = clock[0]
+                    clock[0] += 2
+                    executed.append((step.index, started, clock[0]))
+                    if step.index == 2:
+                        query_attempts += 1
+                        if query_attempts == 1:
+                            return StepOutcome.failure("合成可恢复失败", retryable=True)
+                    return StepOutcome.success("合成结果已经校验")
+
+                def audit(**event):
+                    audits.append((clock[0], event))
+                    clock[0] += 1  # 诊断写盘等待不是适配器本身的阶段耗时。
+
+                with (
+                    patch.object(orchestration, "confirmation_timeout_seconds", return_value=30),
+                    patch.object(app_engine.risk_audit, "append_event", side_effect=audit),
+                    patch.object(orchestration.action_audit, "append_event", side_effect=audit),
+                    patch.object(app_engine, "emit_event"),
+                ):
+                    executor = app_engine.EventingExecutor(fake_action)
+                    now = lambda: clock[0]
+                    prompt = start_plan_session(plan, executor, clock=now)
+                    self.assertTrue(prompt.waiting)
+                    self.assertEqual(executed, [])
+                    self.assertEqual(audits, [])
+                    token = prompt.session.confirmation_token
+                    clock[0] += 31 if choice == "expired" else 12
+                    result = continue_plan_session(
+                        prompt.session, "取消任务" if choice == "cancelled" else "确认执行",
+                        executor, confirmation_source="gui", confirmation_token=token,
+                        confirmation_step_index=1, clock=now,
+                    )
+                if choice != "confirmed":
+                    self.assertFalse(result.success)
+                    self.assertEqual(executed, [])
+                    self.assertEqual(audits, [])
+                    continue
+
+                self.assertTrue(result.success)
+                self.assertEqual(executed, [(1, 113, 115), (2, 117, 119), (2, 121, 123)])
+                self.assertEqual([item.attempts for item in result.completed], [1, 2])
+                low = [(when, item) for when, item in audits if item["step_index"] == 2]
+                self.assertEqual(
+                    [(item["attempt"], item["status"]) for _, item in low],
+                    [(1, "dispatched"), (1, "failed"), (2, "dispatched"), (2, "succeeded")],
+                )
+                self.assertNotEqual(low[0][1]["action_id"], low[2][1]["action_id"])
+                self.assertEqual(low[0][1]["action_id"], low[1][1]["action_id"])
+                self.assertEqual(low[2][1]["action_id"], low[3][1]["action_id"])
+                self.assertEqual(low[1][0] - low[0][0], 3)  # 审计间隔不是动作自身的 2。
+
     def test_each_high_risk_step_requires_separate_confirmation(self) -> None:
         calls: list[int] = []
 
