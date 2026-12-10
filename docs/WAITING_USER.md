@@ -94,6 +94,10 @@
 
 仅在正式 F-15 投屏方式、例外及候选获批后，由负责人主动补[实际投屏证据](RELEASE-BACKFILL.md#fr-ui-09-全屏与投屏)：用无私人内容的场景观察获批目标显示中的 HUD 是否按开关隐藏、结束后是否恢复，只回结果。不重做已验本机全屏、FaceTime 进程和双屏拖放，不新增权限或提交画面；实际共享中的录音指示可同场按 FR-UI-06／FR-PRIV-06 独立核对，不复验已有 T338。
 
+## FR-UI-10 正式 VoiceOver 关键控件（WAITING_USER）
+
+待负责人主动，且同签名候选、正式控件范围及可读率口径获批后，只补[实际 VoiceOver 遍历](RELEASE-BACKFILL.md#fr-ui-10-voiceover-关键控件)的未覆盖证据。特别观察权限种类和状态是否可读、「申请」及「系统设置」能否分别由旁白导航或选择并到达正确入口；无需真授予权限，不能验证的就记缺证据。和实际操作、越权安全、界面布局各自区分，不重做已验的基础朗读，不在当前阶段开旁白、权限或补物理断网。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

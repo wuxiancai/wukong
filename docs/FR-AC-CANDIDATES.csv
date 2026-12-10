@@ -17,7 +17,7 @@ FR-UI-06,AC-CAND-UI-06,录音状态视觉指示,docs/UX.md,录音激活时指示
 FR-UI-07,AC-CAND-UI-07,历史记录保留,docs/UX.md,本机最多最近 100 条合格大圣回合；超限淘汰且可清除；外部App对话和屏幕或听写正文不纳入,F-25 正式天数另验；不代替整包验收
 FR-UI-08,AC-CAND-UI-08,session.control,tests/test_offline_voice_routing.py,仅关闭大圣后续朗读且可恢复；保留 HUD 回执和确认；系统音量不变,T337 本机静音报时现场；T336/T502 分离系统静音和跨入口恢复与确认的自动证据；不计声学与时延
 FR-UI-09,AC-CAND-UI-09,全屏几何与会议进程提示,reports/gui_acceptance.md,目标显示 HUD 按获批全屏或投屏场景隐藏与恢复,T73/T79/T338 旧机现场；T503 目标屏几何替身；真正投屏与正式例外待定
-FR-UI-10,AC-CAND-UI-10,VoiceOver／Accessibility,reports/accessibility_i18n.md,关键控件可读可操作且可读率达到门槛,VoiceOver 统计和阈值
+FR-UI-10,AC-CAND-UI-10,VoiceOver／Accessibility,reports/gui_acceptance.md,获批关键控件读出名称状态；可操作项分别证明可导航及触发,T79 基础旁白；T368/T504 自动语义；正式可读率与权限区两动作待验
 FR-VOICE-01,AC-CAND-VOICE-01,已验中文命令／待定语种及混说,tests/test_local_asr_evaluation.py,复用中文功能；独立核支持语种与真实转写分组,正式 F-16 英语与混说及 F-20 阈值；云对照仅沿 T217 个别授权
 FR-VOICE-02,AC-CAND-VOICE-02,本机播报／TTS 首包与实际首声,docs/RELEASE-BACKFILL.md,可播放首包与实际出声须可观测并单独计量；say 进程状态不算替代,正式流式范围与 F-16/F-19 阈值及同版 n≥100
 FR-VOICE-03,AC-CAND-VOICE-03,本地操作及结构化回执,tests/test_pipeline.py,如实区分成功／失败／已发送；有文字且静音不朗读；普通问答追问不重执行,仅正式长度及该口径下尚缺的实际场景
