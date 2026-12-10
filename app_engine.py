@@ -1457,6 +1457,9 @@ class HeadlessEngine:
         *,
         model_path: Path | None = None,
     ) -> str:
+        if self._session_state.dictation_mode:
+            # 口述隐私看本轮模式，不看正文最终被分到哪个意图。
+            self._current_history_eligible = False
         emit_event("transcribing", active=True)
         emit_event("state", value="thinking")
         try:

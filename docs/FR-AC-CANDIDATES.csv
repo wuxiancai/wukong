@@ -23,7 +23,7 @@ FR-VOICE-02,AC-CAND-VOICE-02,本机播报／TTS 首包与实际首声,docs/RELEA
 FR-VOICE-03,AC-CAND-VOICE-03,本地操作及结构化回执,tests/test_pipeline.py,如实区分成功／失败／已发送；有文字且静音不朗读；普通问答追问不重执行,仅正式长度及该口径下尚缺的实际场景
 FR-VOICE-04,AC-CAND-VOICE-04,播报期本机停词与句子负例,tests/test_barge_in.py,已验本机停；正式词表需拒否定与延伸句并实际停止,短停词和延伸句误停同版检查；设备与时延见 FR-STATE-03／S7
 FR-VOICE-05,AC-CAND-VOICE-05,text.dictate,tests/test_pipeline.py,口述标点命令按批准规则插入且不误改正文,正式输入矩阵
-FR-VOICE-06,AC-CAND-VOICE-06,明确口述切换／本地正文,tests/test_pipeline.py,普通选择不劫持口述正文或退出后的新回合；不改变危险确认或授权,T124 已过真实切换；T495 合成补旧选择边界
+FR-VOICE-06,AC-CAND-VOICE-06,明确口述切换／本地正文,tests/test_pipeline.py,不接旧计划；口述正文即使被拒也不入历史；危险确认及授权不变,T124 真实切换；T495／T496 合成补边界，不代正式隐私矩阵
 FR-SYS-01,AC-SYS-01,sys.volume.set／R001／SP-11,docs/FR-SYS-01-CANDIDATE.md,明确绝对值本机设置;上限钳制并提示;接口失败反馈;陈述不写,四个功能子场景定义已登记；正式验收与签署未完成；不纳入旧样例性能值
 FR-PRIV-01,AC-CAND-PRIV-01,录音临时文件清理,tests/test_pipeline.py,正常、异常及取消路径均不保留原始音频,核对原生路径与默认设置现场
 FR-PRIV-02,AC-CAND-PRIV-02,未来唤醒音频缓冲;非意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后应核验唤醒前音频仅存本机内存且不上云,T439 已确认不启用首版唤醒；未来用途另定缓冲上限

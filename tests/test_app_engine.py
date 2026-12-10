@@ -1414,6 +1414,62 @@ def test_dictation_mode_entry_closes_old_clarification_in_hud_only(monkeypatch) 
                for name, fields in events)
 
 
+@pytest.mark.parametrize("dictation", [True, False])
+def test_history_uses_dictation_turn_provenance_even_when_blocked(monkeypatch, tmp_path, dictation):
+    main = app_engine.main
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    state = engine._session_state
+    state.dictation_mode = dictation
+    state.silent_mode = True
+    fake_body = "合成笔记提到 sudo 测试标记"
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+    monkeypatch.setattr(main, "wait_for_runtime_safety", lambda: None)
+    monkeypatch.setattr(main, "runtime_safety_state",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: fake_body)
+    monkeypatch.setattr(engine, "_cloud_transcribe", lambda *_a, **_k: pytest.fail("不得上传"))
+    monkeypatch.setattr(main, "match_intent", engine._match_intent)
+    monkeypatch.setattr(main, "respond", engine._respond)
+    monkeypatch.setattr(main, "resolve_alias", lambda _text: None)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_a: False)
+    monkeypatch.setattr(main, "read_text_context", lambda: app_engine.permissions.TextSelectionContext(
+        role="AXTextArea", text="合成控件", selection_start=0, selection_length=0, context_token="fixture",
+    ))
+
+    def reject_writing(_text, intent, **_kwargs):
+        assert intent.intent == "blocked"
+        return main.PermissionCommandResult(handled=False)
+
+    monkeypatch.setattr(main, "handle_accessibility_command", reject_writing)
+    assert main.run_voice_turn(state)
+    engine._emit_turn_completed()
+    record = next(fields for name, fields in events if name == "turn_completed")
+    assert record["intent"]["intent"] == "blocked"
+    assert "已拒绝执行" in record["reply"]
+    assert record["history_eligible"] is (not dictation)
+
+    if dictation:
+        # 同一个引擎退出口述后，下一次普通回合仍可写入本机历史。
+        state.dictation_mode = False
+        monkeypatch.setattr(engine, "_read_runtime_safety",
+                            lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+        engine.commands.put(app_engine.EngineCommand("submit_text", None, {"text": "现在几点"}))
+        output = tmp_path / "never-opened.wav"
+        assert engine._record_audio(output) == output
+        monkeypatch.setattr(main, "handle_accessibility_command",
+                            lambda *_a, **_k: main.PermissionCommandResult(handled=False))
+        monkeypatch.setattr(main, "handle_status_query", lambda _text: "合成报时")
+        events.clear()
+        assert main.run_voice_turn(state)
+        engine._emit_turn_completed()
+        record = next(fields for name, fields in events if name == "turn_completed")
+        assert record["history_eligible"] is True
+        assert record["reply"] == "合成报时"
+
+
 def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(
