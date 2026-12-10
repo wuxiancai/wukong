@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from alias_store import (
     AliasError,
@@ -147,6 +148,37 @@ class AliasStoreTest(unittest.TestCase):
                 "音量": "音量调到30%",
             },
         )
+
+    def test_import_rejects_duplicate_and_incomplete_batches_without_writing(self) -> None:
+        save_alias("时间", "现在几点", path=self.path)
+        original = self.path.read_bytes()
+        incoming = Path(self.temp) / "invalid.json"
+        valid_prefix = '{"version":1,"aliases":{"时间":"今天几号",'
+        for body in (
+            valid_prefix + '"时间":"调高音量"}}',
+            valid_prefix + '"「时间」":"调高音量"}}',
+            valid_prefix + '"退出对话":"今天几号"}}',
+            valid_prefix,
+            '{"version":1,"aliases":{"时间":"今天几号"},"aliases":{"音量":"调高音量"}}',
+        ):
+            with self.subTest(body=body):
+                self.path.write_bytes(original)
+                incoming.write_text(body, encoding="utf-8")
+                with self.assertRaises(AliasError):
+                    import_alias_config(incoming, path=self.path)
+                self.assertEqual(self.path.read_bytes(), original)
+                self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_failed_atomic_replace_leaves_original_file_untouched(self) -> None:
+        save_alias("时间", "现在几点", path=self.path)
+        original = self.path.read_bytes()
+        incoming = Path(self.temp) / "replacement.json"
+        incoming.write_text('{"version":1,"aliases":{"时间":"今天几号"}}', encoding="utf-8")
+        with patch("alias_store.os.replace", side_effect=OSError("blocked before replace")):
+            with self.assertRaisesRegex(AliasError, "保存失败"):
+                import_alias_config(incoming, path=self.path)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 
     def test_invalid_import_does_not_change_existing_config(self) -> None:
         save_alias("时间", "现在几点", path=self.path)

@@ -98,12 +98,24 @@ def load_aliases(path: Path = DEFAULT_ALIAS_PATH) -> dict[str, str]:
     return aliases
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    # 默认 JSON 解码会只保留同名字段中的最后一个，导入不能静默接受这种歧义。
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise AliasError("语音别名配置包含重复字段或别名")
+        result[key] = value
+    return result
+
+
 def load_alias_config(path: Path) -> dict[str, str]:
     """读取导入/导出配置，拒绝任何无效或规范化后冲突的条目。"""
     if not path.exists():
         raise AliasError("语音别名配置不存在")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(
+            path.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_json_keys,
+        )
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise AliasError("语音别名配置无法读取") from exc
     if (

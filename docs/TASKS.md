@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t371"></a>
+
+### T371 拒绝别名导入 JSON 重复键 · 修改时间 2026-12-10 19:50:27（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-EXT-04（既有别名导入安全子集）。
+- 完成时间：2026-12-10 19:50:27（Asia/Shanghai）
+- 直接前置：[T137](#t137)、[T138](#t138)、[T162](#t162)；独立提交 `d7a7c2c` 的重复键部分。
+- 范围：重复 JSON 别名键或顶层字段在解码前不可静默合并；损坏文件、规范化冲突、混入无效条目及替换失败不改变旧映射；有效导入继续按原规则合并并报告覆盖。落盘权限逻辑未变，不开发 DSL 或任意 Shell。
+- 验证入口：隔离目录运行 `.venv/bin/python -m pytest -q tests/test_alias_store.py tests/test_cli_alias_config.py tests/test_intent_matcher.py -k alias`，16 项、11 子用例通过；系统禁网后台白名单 983 项、1147 子用例。只用临时文件和合成别名；未读取实际配置或执行快捷指令。
+- Tag：`task-t371-reject-duplicate-voice-alias-json`
+
 <a id="t370"></a>
 
 ### T370 新音量直写废弃旧音量撤销 · 修改时间 2026-12-10 19:49:49（Asia/Shanghai）
