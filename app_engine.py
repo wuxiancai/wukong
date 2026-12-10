@@ -1399,16 +1399,21 @@ class HeadlessEngine:
             return disposition.LOCAL
         return disposition.NO_MATCH
 
-    def _route_asr(self, path: Path, model_path: Path) -> str:
+    def _route_asr(self, path: Path, model_path: Path, *, preserve_format: bool = False) -> str:
+        state = self._session_state
+
         def local() -> str:
             try:
+                if preserve_format and state.dictation_mode and (
+                    state.pending_orchestration is None or state.pending_orchestration.pending_kind != "confirm"
+                ):
+                    return _original_transcribe_audio(path, model_path=model_path, preserve_format=True)
                 return _original_transcribe_audio(path, model_path=model_path)
             except main.UnclearSpeech:
                 return ""
 
         self._command_audio = True
         settings = self._asr_settings
-        state = self._session_state
         epoch = self._cloud_capture_generation
         # 听写和待确认本地处理，但也必须遵守该次采集的取消代际。
         if state.dictation_mode or state.pending_orchestration is not None:
@@ -1468,6 +1473,7 @@ class HeadlessEngine:
         audio_path: Path,
         *,
         model_path: Path | None = None,
+        preserve_format: bool = False,
     ) -> str:
         if self._session_state.dictation_mode:
             # 口述隐私看本轮模式，不看正文最终被分到哪个意图。
@@ -1480,7 +1486,9 @@ class HeadlessEngine:
                 self._pending_text = None
             else:
                 started = time.monotonic()
-                transcript = self._route_asr(audio_path, model_path or main.MODEL_PATH)
+                transcript = self._route_asr(
+                    audio_path, model_path or main.MODEL_PATH, preserve_format=preserve_format,
+                )
                 self._asr_ms = round((time.monotonic() - started) * 1000, 3)
             self._transcript_ready_at = time.monotonic()
         finally:

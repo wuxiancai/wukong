@@ -225,6 +225,38 @@ class IntentMatcherTest(unittest.TestCase):
                 else:
                     self.assertEqual(match.slots["content"], expected_value)
 
+    def test_dictation_punctuation_only_controls_standalone_words(self) -> None:
+        spoken = {
+            "换行": "\n", "回车": "\n", "新段落": "\n\n", "另起一段": "\n\n",
+            "另起1段": "\n\n", "逗号": "，", "句号": "。", "问号": "？", "感叹号": "！",
+            "冒号": "：", "分号": "；", "空格": " ", "制表符": "\t",
+            "逗号。": "，", "句號。": "。",
+        }
+        for text, content in spoken.items():
+            with self.subTest(text=text):
+                result = intent_matcher.match_intent(text, {"mode": "dictate"})
+                self.assertIsNotNone(result)
+                self.assertEqual((result.rid, result.slots["content"]), ("R038", content))
+                regular = intent_matcher.match_intent(text)
+                self.assertTrue(regular is None or regular.rid != "R038")
+
+        body = (
+            "他说请用逗号隔开", "先别换行", "「逗号」", "请把“新段落”这几个字抄下来",
+            "请写：phrase comma，别把正文的句号换掉", "comma", "new paragraph",
+            "semicolon", "我写了空格和分号", "把空格类型叫作 space",
+            "逗号？", "逗号?", "新\n段落", "新\r\n段落",
+        )
+        for text in body:
+            with self.subTest(text=text):
+                result = intent_matcher.match_intent(text, {"mode": "dictate"})
+                self.assertIsNotNone(result)
+                self.assertEqual((result.rid, result.slots["content"]), ("R027", text))
+
+        self.assertIsNone(intent_matcher.match_intent("关掉无线网络？"))
+        self.assertIsNone(intent_matcher.match_intent("逗号？", {"mode": "dictate", "secure_input": True}))
+        redline = intent_matcher.match_intent("sudo rm -rf 合成目录", {"mode": "dictate"})
+        self.assertEqual(redline.intent, "blocked")
+
     def test_repeat_last_dictation_has_its_own_r1_intent(self) -> None:
         for utterance in (
             "重复上一句",

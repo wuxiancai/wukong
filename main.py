@@ -562,7 +562,9 @@ class UnclearSpeech(RuntimeError):
     """录音有效，但未识别出明确指令；不等同于模型或执行出错。"""
 
 
-def transcribe_audio(audio_path: Path, *, model_path: Path = MODEL_PATH) -> str:
+def transcribe_audio(
+    audio_path: Path, *, model_path: Path = MODEL_PATH, preserve_format: bool = False,
+) -> str:
     """使用 whisper.cpp small 在本地转写录制好的中文 WAV。"""
     ensure_transcription_ready(model_path=model_path)
 
@@ -575,8 +577,10 @@ def transcribe_audio(audio_path: Path, *, model_path: Path = MODEL_PATH) -> str:
         if wav_file.getnframes() == 0:
             raise RuntimeError("没有收到麦克风音频数据")
 
-    transcript = normalize_asr_text(_run_whisper_cli(audio_path, model_path))
-    if not transcript:
+    raw_transcript = _run_whisper_cli(audio_path, model_path)
+    # 已进入口述时保留正文标点与内部换行，只移除输出文件末尾换行。
+    transcript = raw_transcript.rstrip("\r\n") if preserve_format else normalize_asr_text(raw_transcript)
+    if not transcript.strip():
         raise UnclearSpeech("本地转写结果为空，可能没有识别到语音")
     return transcript
 
@@ -1503,7 +1507,13 @@ def run_voice_turn(state: SessionState) -> bool:
         audio_path = record_audio(recording_path)
         print("正在使用本地 Whisper small 转写...")
         try:
-            transcript = transcribe_audio(audio_path)
+            if state.dictation_mode and not (
+                state.pending_orchestration is not None
+                and state.pending_orchestration.pending_kind == "confirm"
+            ):
+                transcript = transcribe_audio(audio_path, preserve_format=True)
+            else:
+                transcript = transcribe_audio(audio_path)
         except UnclearSpeech:
             transcript = ""
         if state.dictation_mode and transcript:

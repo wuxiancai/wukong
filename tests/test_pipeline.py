@@ -1145,6 +1145,48 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(intent_match.slots["content"], "，")
         chat.assert_not_called()
 
+    def test_dictation_punctuation_preserves_whisper_body_at_voice_entry(self) -> None:
+        state = main.SessionState()
+        self.permission_command.return_value = main.PermissionCommandResult(
+            handled=True, message="合成写入", kind="accessibility",
+        )
+        with tempfile.TemporaryDirectory() as root:
+            audio = Path(root) / "fake.wav"
+            with wave.open(str(audio), "wb") as f:
+                f.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                f.writeframes(b"\x00\x00")
+            with (
+                patch.object(main, "record_audio", return_value=audio),
+                patch.object(main, "ensure_transcription_ready"),
+                patch.object(main, "_run_whisper_cli") as whisper,
+                patch.object(main, "chat_completion") as chat,
+                patch.object(main, "speak_text"),
+                redirect_stdout(io.StringIO()),
+            ):
+                whisper.return_value = "口述模式？\n"
+                main.run_voice_turn(state)
+                self.assertTrue(state.dictation_mode)
+                self.permission_command.assert_not_called()
+                for literal, expected_rid, content in (
+                    ("逗号。\n", "R038", "，"),
+                    ("逗号？\n", "R027", "逗号？"),
+                    ("新\n段落\n", "R027", "新\n段落"),
+                    ("中文 mixed  English。\n", "R027", "中文 mixed  English。"),
+                ):
+                    with self.subTest(literal=literal):
+                        whisper.return_value = literal
+                        self.permission_command.reset_mock()
+                        main.run_voice_turn(state)
+                        self.permission_command.assert_called_once()
+                        match = self.permission_command.call_args.args[1]
+                        self.assertEqual((match.rid, match.slots["content"]), (expected_rid, content))
+                self.permission_command.reset_mock()
+                whisper.return_value = "退出口述。"
+                main.run_voice_turn(state)
+                self.assertFalse(state.dictation_mode)
+                self.permission_command.assert_not_called()
+                chat.assert_not_called()
+
     def test_dictation_mode_delete_command_does_not_become_text(self) -> None:
         state = main.SessionState(dictation_mode=True)
         self.permission_command.return_value = main.PermissionCommandResult(

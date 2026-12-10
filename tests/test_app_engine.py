@@ -1366,6 +1366,7 @@ def test_abort_discards_late_local_dictation_or_confirmation_before_delivery(mon
         assert state.pending_orchestration is not None
 
     def local_transcribe(*_a, **_options):
+        assert _options.get("preserve_format", False) is (kind == "dictation")
         if aborted:
             assert client._dispatch(app_engine.EngineCommand("abort", None, {}))
         if kind == "dictation":

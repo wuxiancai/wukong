@@ -2639,7 +2639,7 @@ def _match_intent(
             source="永久拒绝护栏",
         )
 
-    if context.get("mode") == "dictate" and not _is_dictation_control(normalized):
+    if context.get("mode") == "dictate" and not _is_dictation_control(normalized, text):
         return IntentMatch(
             intent="text.dictate",
             slots={"content": text},
@@ -2708,10 +2708,14 @@ def _match_intent(
     return None
 
 
-def _is_dictation_control(normalized: str) -> bool:
+def _is_dictation_control(normalized: str, raw_text: str) -> bool:
     """口述模式中放行停止、标点和已有文本编辑命令。"""
+    body = raw_text.strip()
+    # 标点独立口令可有句末句号；字面问句或已分行正文不能借归一变成符号。
+    punctuation_word = not (body.endswith(("?", "？")) or "\n" in body or "\r" in body)
     return any(
         rule.rid in DICTATION_CONTROL_RIDS
+        and (rule.rid != "R038" or punctuation_word)
         and rule.regex.fullmatch(normalized) is not None
         for rule in RULES
     )
