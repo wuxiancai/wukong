@@ -448,14 +448,41 @@ func commandStatus() -> [String: Any] {
     ]
 }
 
+func runtimeScreenLockDecision(
+    _ session: NSDictionary?, currentUID: uid_t
+) -> (locked: Bool?, basis: String) {
+    func exactBool(_ value: Any?) -> Bool? {
+        guard let number = value as? NSNumber,
+              CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
+        return number.boolValue
+    }
+
+    guard let session else { return (nil, "unknown") }
+    let rawLockHint = session["CGSSessionScreenIsLocked"]
+    let lockHint = exactBool(rawLockHint)
+    if lockHint == true { return (true, "lock_hint") }
+
+    // 只为当前用户的本机登录会话兼容自用版。此路径不证明屏幕已解锁。
+    guard rawLockHint == nil || lockHint == false,
+          exactBool(session[kCGSessionOnConsoleKey as String]) == true,
+          exactBool(session[kCGSessionLoginDoneKey as String]) == true,
+          let owner = session[kCGSessionUserIDKey as String] as? NSNumber,
+          CFGetTypeID(owner) != CFBooleanGetTypeID(),
+          CFNumberIsFloatType(unsafeBitCast(owner, to: CFNumber.self)) == false,
+          owner.int64Value == Int64(currentUID) else {
+        return (nil, "unknown")
+    }
+    return (false, "console_compatibility")
+}
+
 func commandRuntimeSafety() -> [String: Any] {
-    let session = CGSessionCopyCurrentDictionary() as NSDictionary?
-    let privateLockHint = (session?["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue
-    // 私有字段只能增加一次保守拒绝。字段为 false、缺失或会话不可读，均不能授权放行。
-    let screenLocked: Any = privateLockHint == true ? true : NSNull()
+    let decision = runtimeScreenLockDecision(
+        CGSessionCopyCurrentDictionary() as NSDictionary?, currentUID: getuid()
+    )
     return [
         "ok": true,
-        "screen_locked": screenLocked,
+        "screen_locked": decision.locked.map { $0 as Any } ?? NSNull(),
+        "screen_lock_basis": decision.basis,
         "secure_input": IsSecureEventInputEnabled()
     ]
 }
