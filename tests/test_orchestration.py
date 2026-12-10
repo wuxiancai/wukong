@@ -709,6 +709,37 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertTrue(completed.success)
         self.assertEqual(calls, [1])
 
+    def test_cancel_or_expire_shortcut_confirmation_skips_all_remaining_steps(self) -> None:
+        plan = TaskPlan((
+            TaskStep(1, "sys.status.query", {"target": "time"}, "查询时间", "R0"),
+            TaskStep(2, "shortcut.run", {"name": "整理桌面"}, "运行快捷指令", "R2"),
+            TaskStep(3, "sys.status.query", {"target": "date"}, "查询日期", "R0"),
+        ))
+        for expired in (False, True):
+            with self.subTest(expired=expired), patch(
+                "orchestration_actions.handle_status_query", return_value="本地查询成功",
+            ) as status, patch("orchestration_actions.handle_shortcut_run") as run:
+                executor = ExistingActionExecutor()
+                waiting = start_plan_session(plan, executor, clock=lambda: 100.0)
+                self.assertTrue(waiting.waiting)
+                self.assertEqual(status.call_count, 1)
+                run.assert_not_called()
+                deadline = waiting.session.confirmation_deadline
+                self.assertIsNotNone(deadline)
+                result = continue_plan_session(
+                    waiting.session,
+                    "确认执行" if expired else "取消任务",
+                    executor,
+                    confirmation_source="gui",
+                    confirmation_token=waiting.session.confirmation_token,
+                    clock=lambda: deadline + 1 if expired else 100.0,
+                )
+                self.assertFalse(result.waiting)
+                self.assertFalse(result.success)
+                self.assertIn("超时" if expired else "取消", result.message)
+                self.assertEqual(status.call_count, 1)
+                run.assert_not_called()
+
     def test_close_others_cancellation_and_expiration_never_dispatch(self) -> None:
         request = TaskPlan((
             TaskStep(1, "tab.manage", {"action": "close_others", "_target_pid": 7,

@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t354"></a>
+
+### T354 验证快捷指令确认取消或超时后不执行后续步骤 · 修改时间 2026-12-10 18:55:39（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-04（取消和过期确认的自动分项）；冻结版 §2.2 S6／AC-S6。
+- 完成时间：2026-12-10 18:55:39（Asia/Shanghai）
+- 直接前置：[T353](#t353)。
+- 范围：三步编排中第一个既有只读动作完成后等待快捷指令确认；主动取消或超时才点确认，快捷指令和后续只读步骤均不分派，不改产品代码或既有权限。
+- 验证入口：隔离目录执行 `.venv/bin/python -m pytest -q tests/test_orchestration.py -k cancel_or_expire_shortcut`，应见 1 项、2 子用例通过。禁网白名单本次 963 项／1136 子用例通过，无真实快捷指令、录音或前台操作。
+- Tag：`task-t354-verify-shortcut-cancel-stops-plan`
+
 <a id="t353"></a>
 
 ### T353 指名运行快捷指令时拒绝同名歧义 · 修改时间 2026-12-10 18:54:46（Asia/Shanghai）
