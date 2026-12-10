@@ -2155,7 +2155,7 @@ class PipelineTest(unittest.TestCase):
         safe = RuntimeSafetyState(False, False)
         for phrase, category in (
             ("把选中的改正式些", "selected_text"),
-            ("把选中的内容总结一下放到备忘录新建一条", "cross_app"),
+            ("把选中的内容总结一下放到备忘录", "cross_app"),
         ):
             outcomes = {
                 "safe": safe,
@@ -2346,6 +2346,51 @@ class PipelineTest(unittest.TestCase):
         transport.assert_not_called()
         self.assertIn("屏幕内容理解失败", output.getvalue())
 
+    def test_explicit_cross_app_placement_stops_before_any_source_or_delivery(self) -> None:
+        for phrase in (
+            "把选中的内容总结一下放到备忘录新建一条",
+            "把选中的内容放到备忘录末尾",
+            "把选中内容追加到备忘录",
+        ):
+            state = main.SessionState()
+            with (
+                self.subTest(phrase=phrase),
+                patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                patch.object(main, "transcribe_audio", return_value=phrase),
+                patch.object(main, "orchestration_executor") as executor,
+                patch.object(main, "start_plan_session") as start,
+                patch.object(main, "chat_from_system_prompt") as answer,
+                patch.object(main, "speak_text") as speak,
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertTrue(main.run_voice_turn(state))
+                executor.assert_not_called()
+                start.assert_not_called()
+                answer.assert_not_called()
+                self.assertIn("手动", speak.call_args.args[0])
+
+    def test_explicit_cross_app_selection_never_reads_window_if_empty(self) -> None:
+        state = main.SessionState(silent_mode=True)
+        window = Mock(return_value=ScreenText("fixture", "UNSELECTED-SYNTHETIC"))
+        transform = Mock(return_value="不得处理")
+        executor = partial(CrossAppActionExecutor, selection_reader=lambda: "", window_reader=window)
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="把选中的内容总结一下放到备忘录"),
+            patch.object(main, "CrossAppActionExecutor", side_effect=lambda *_a, **_k: executor(transform)),
+            patch("cross_app.activate_running_app") as activate,
+            patch("cross_app.write_selected_text") as write,
+            patch.object(main, "speak_text"),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertTrue(main.run_voice_turn(state))
+        window.assert_not_called()
+        transform.assert_not_called()
+        activate.assert_not_called()
+        write.assert_not_called()
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("请先选中", output.getvalue())
+
     def test_cross_app_transfer_plan_requires_delivery_confirmation(self) -> None:
         state = main.SessionState()
         with (
@@ -2358,7 +2403,7 @@ class PipelineTest(unittest.TestCase):
                 main,
                 "transcribe_audio",
                 side_effect=[
-                    "把选中的内容总结一下放到备忘录新建一条",
+                    "把选中的内容总结一下放到备忘录",
                     "确认执行",
                 ],
             ),
@@ -2402,7 +2447,10 @@ class PipelineTest(unittest.TestCase):
                 )
                 with (
                     patch.object(main, "record_audio", return_value=Path("fixture.wav")),
-                    patch.object(main, "transcribe_audio", return_value="把选中的内容总结一下放到备忘录新建一条"),
+                    patch.object(main, "transcribe_audio", return_value=(
+                        "把选中的内容总结一下放到备忘录" if source == "selection"
+                        else "把这个页面的要点放到备忘录"
+                    )),
                     patch.object(main, "CrossAppActionExecutor", new=make_executor),
                     patch.object(main, "chat_from_system_prompt") as cloud,
                     patch.object(main, "speak_text") as speak,
@@ -2439,7 +2487,7 @@ class PipelineTest(unittest.TestCase):
                 )
                 with (
                     patch.object(main, "record_audio", return_value=Path("fixture.wav")),
-                    patch.object(main, "transcribe_audio", return_value="把选中的内容总结一下放到备忘录新建一条"),
+                    patch.object(main, "transcribe_audio", return_value="把选中的内容总结一下放到备忘录"),
                     patch.object(main, "CrossAppActionExecutor", new=make_executor),
                     patch.object(main, "chat_from_system_prompt") as cloud,
                     patch.object(main, "speak_text") as speak,
@@ -2475,7 +2523,7 @@ class PipelineTest(unittest.TestCase):
                 with (
                     patch.object(main, "record_audio", return_value=Path("fixture.wav")),
                     patch.object(main, "transcribe_audio", side_effect=[
-                        "把选中的内容总结一下放到备忘录新建一条", "确认执行",
+                        "把选中的内容总结一下放到备忘录", "确认执行",
                     ]),
                     patch.object(main, "CrossAppActionExecutor", new=make_executor),
                     patch.object(main, "chat_from_system_prompt", return_value="测试用总结"),

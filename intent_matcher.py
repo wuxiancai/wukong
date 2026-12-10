@@ -1154,6 +1154,11 @@ def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     slots["mode"] = "replace" if "替换" in normalized else (
         "append" if "追加" in normalized else "new"
     )
+    # 历史 new 是默认槽位，并不表示用户明确要求新建。
+    if normalized.endswith("新建一条"):
+        slots["requested_placement"] = "new_item"
+    elif normalized.endswith("末尾") or slots.get("verb") == "追加到":
+        slots["requested_placement"] = "end"
     return slots
 
 

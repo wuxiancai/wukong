@@ -54,12 +54,19 @@ def test_mixed_cli_modes_rejected_before_doing_work(monkeypatch, capsys):
 
 
 def test_preview_cross_app_never_reads_or_writes_user_content(monkeypatch, capsys):
-    result = preview(monkeypatch, capsys, "把选中的内容总结一下放到备忘录新建一条")
+    result = preview(monkeypatch, capsys, "把选中的内容总结一下放到备忘录")
     assert result["status"] == "preview"
     assert [step["intent"] for step in result["steps"]] == [
         "cross_app.read_source", "cross_app.transform", "cross_app.deliver",
     ]
     assert result["steps"][2]["requires_confirmation"] is True
+
+
+def test_preview_rejects_explicit_new_target_instead_of_previewing_existing_field(monkeypatch, capsys):
+    result = preview(monkeypatch, capsys, "把选中的内容总结一下放到备忘录新建一条")
+    assert result["status"] == "invalid_plan"
+    assert result["executed"] is False
+    assert "手动新建" in result["reason"]
 
 
 def test_bad_preview_flag_never_falls_through_to_recording(monkeypatch):

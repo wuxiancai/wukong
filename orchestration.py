@@ -434,6 +434,11 @@ def build_cross_app_plan(intent_match: object) -> TaskPlan:
     mode = str(slots.get("mode") or "new")
     if mode == "replace":
         raise ValueError("跨 App 搬运不支持替换原内容")
+    placement = slots.get("requested_placement")
+    if placement == "new_item":
+        raise ValueError("不能自动新建一条，请在目标 App 手动新建并放好光标，再发普通搬运指令")
+    if placement == "end" or mode == "append":
+        raise ValueError("不能确认目标末尾，请在目标 App 手动把光标放到末尾，再发普通搬运指令")
 
     steps = [
         TaskStep(

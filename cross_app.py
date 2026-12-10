@@ -86,6 +86,8 @@ class CrossAppActionExecutor:
                         f"已读取选中文本，共 {len(selected)} 个字符",
                         data={"source_text": selected, "source_label": "选中文本"},
                     )
+                if "选中" in source:
+                    return StepOutcome.failure("请先选中需要搬运的文字；尚未读取窗口")
             screen = self._window_reader()
             if self._check_safety is not None and (reason := self._check_safety()) is not None:
                 return StepOutcome.failure(
@@ -100,6 +102,8 @@ class CrossAppActionExecutor:
             )
             return StepOutcome.failure(message)
         except (OSError, RuntimeError):
+            if "选中" in source:
+                return StepOutcome.failure("无法读取选中的文字，请重新选中后再试")
             return StepOutcome.failure("读取来源文本失败", retryable=True)
 
         if not screen.text.strip():
@@ -193,8 +197,8 @@ class CrossAppActionExecutor:
         except (OSError, RuntimeError):
             return StepOutcome.failure("激活目标 App 失败", retryable=True)
         pid = activated.get("pid")
-        if not isinstance(pid, int):
-            return StepOutcome.failure("目标 App 激活结果缺少 PID")
+        if type(pid) is not int or not 1 <= pid <= 2**31 - 1:
+            return StepOutcome.failure("目标 App 激活结果缺少有效 PID，未写入")
 
         if self._check_safety is not None and (reason := self._check_safety()) is not None:
             return StepOutcome.failure(

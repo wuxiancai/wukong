@@ -28,7 +28,7 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         self.assertTrue(outcome.ok)
         self.assertEqual(outcome.data["source_text"], "选中的来源文本")
 
-    def test_empty_selection_falls_back_to_current_window(self) -> None:
+    def test_implicit_this_part_may_fall_back_to_current_window(self) -> None:
         executor = CrossAppActionExecutor(
             lambda system, user: "不应调用 LLM",
             selection_reader=lambda: "",
@@ -37,8 +37,8 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         step = TaskStep(
             1,
             "cross_app.read_source",
-            {"source": "选中内容"},
-            "读取选中内容",
+            {"source": "这段"},
+            "读取这段",
             "R0",
         )
 
@@ -46,6 +46,20 @@ class CrossAppActionExecutorTest(unittest.TestCase):
 
         self.assertTrue(outcome.ok)
         self.assertEqual(outcome.data["source_text"], "窗口来源文本")
+
+    def test_explicit_selection_read_failure_does_not_retry_or_use_window(self) -> None:
+        reads = []
+        def read():
+            reads.append("attempt")
+            raise OSError("fixture")
+        executor = CrossAppActionExecutor(
+            lambda *_: self.fail("不应上云"), selection_reader=read,
+            window_reader=lambda: self.fail("不得读取整窗"),
+        )
+        plan = TaskPlan((TaskStep(1, "cross_app.read_source", {"source": "选中内容"}, "读取", "R0"),))
+        report = execute_plan(plan, executor)
+        self.assertFalse(report.success)
+        self.assertEqual(reads, ["attempt"])
 
     def test_summary_transform_uses_existing_llm_callback(self) -> None:
         captured: list[str] = []
@@ -98,6 +112,21 @@ class CrossAppActionExecutorTest(unittest.TestCase):
         self.assertIn("未发送", outcome.message)
         activate.assert_called_once()
         write.assert_called_once_with("需要搬运的文本", pid=321, insertion_only=True)
+
+    def test_delivery_rejects_invalid_pid_receipts_before_native_write(self) -> None:
+        executor = CrossAppActionExecutor(
+            lambda *_: self.fail("不得上云"), app_resolver=lambda app: AppResolution(Path("/fixture.app"), 1),
+        )
+        step = TaskStep(1, "cross_app.deliver", {"destination": "备忘录"}, "交付", "R2")
+        for pid in (True, False, 0, -1, 2**31, "42", None):
+            with (self.subTest(pid=pid),
+                patch("cross_app.activate_running_app", return_value={"pid": pid, "active": True}),
+                patch("cross_app.write_selected_text", return_value={"verified": True}) as write,
+            ):
+                outcome = executor(step, {"source_text": "合成正文"})
+                self.assertFalse(outcome.ok)
+                self.assertFalse(outcome.retryable)
+                write.assert_not_called()
 
     def test_delivery_refuses_unconfirmed_frontmost_status(self) -> None:
         executor = CrossAppActionExecutor(
