@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t355"></a>
+
+### T355 高风险动作结束审计写入失败不重试 · 修改时间 2026-12-10 18:56:51（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-08、AC-05（R2／R3 动作结束记录失败分项）。
+- 完成时间：2026-12-10 18:56:51（Asia/Shanghai）
+- 直接前置：[T93](#t93)、[T207](#t207)。
+- 范围：R2／R3 动作已分派，结束审计失败则提示动作可能已执行、停止编排且不重试；不改变动作前审计门禁、确认或执行。旧版在可重试配置下会进入通用重试路径。
+- 验证入口：隔离目录运行 `.venv/bin/python -m pytest -q tests/test_app_engine.py -k risk_finish_audit_failure`，动作已返回与动作抛异常两项均应只分派一次、余步不执行。禁网定向 144 项、白名单 965 项／1136 子用例、Swift 75 项通过；没有真实系统动作。
+- Tag：`task-t355-no-retry-on-risk-finish-audit-failure`
+
 <a id="t354"></a>
 
 ### T354 验证快捷指令确认取消或超时后不执行后续步骤 · 修改时间 2026-12-10 18:55:39（Asia/Shanghai）

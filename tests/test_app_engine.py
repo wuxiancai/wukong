@@ -192,6 +192,36 @@ def test_risk_audit_write_failure_prevents_high_risk_executor(monkeypatch) -> No
     assert calls == []
 
 
+@pytest.mark.parametrize("inner_fails", [False, True])
+def test_risk_finish_audit_failure_never_retries_action(monkeypatch, inner_fails) -> None:
+    from orchestration import StepOutcome, execute_plan
+
+    calls = []
+    ui_events = []
+
+    def audit(**fields):
+        if fields["event"] == "action_finished":
+            raise app_engine.risk_audit.RiskAuditError("fixture")
+
+    def action(step, _shared):
+        calls.append(step.index)
+        if inner_fails:
+            raise RuntimeError("fixture after dispatch")
+        return StepOutcome.success("模拟成功")
+
+    monkeypatch.setattr(app_engine.risk_audit, "append_event", audit)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: ui_events.append((kind, fields)))
+    plan = TaskPlan((
+        TaskStep(1, "shortcut.run", {"name": "测试快捷指令"}, "运行快捷指令", "R2"),
+        TaskStep(2, "shortcut.run", {"name": "后续测试"}, "运行后续快捷指令", "R2"),
+    ))
+    report = execute_plan(plan, app_engine.EventingExecutor(action), max_retries=2)
+    assert not report.success
+    assert "动作可能已执行，但审计结果写入失败" in report.message
+    assert calls == [1]
+    assert [event["status"] for kind, event in ui_events if kind == "action_finished"] == ["failure"]
+
+
 def test_engine_accepts_one_time_gui_confirmation_command(monkeypatch) -> None:
     monkeypatch.setattr(
         app_engine.permissions,

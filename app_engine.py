@@ -29,7 +29,7 @@ import barge_in
 import fastpath
 import permissions
 import privacy_usage
-from orchestration import is_r3_lock, park_locked_plan, render_confirmation_summary
+from orchestration import StepOutcome, is_r3_lock, park_locked_plan, render_confirmation_summary
 import risk_audit
 
 
@@ -1745,6 +1745,17 @@ class EventingExecutor:
             result=result,
         )
 
+    def _finish_audit(self, step: Any, status: str, result: str) -> StepOutcome | None:
+        try:
+            self._audit(step, event="action_finished", status=status, result=result)
+        except risk_audit.RiskAuditError:
+            # 动作已经分派，不能把补写审计失败当成可以重试的执行失败。
+            message = "动作可能已执行，但审计结果写入失败；请检查本机存储权限"
+            emit_event("action_finished", index=step.index, description=step.description,
+                       status="failure", message=message)
+            return StepOutcome.failure(message, retryable=False)
+        return None
+
     def __call__(self, step: Any, shared: Any) -> Any:
         self._audit(step, event="action_started", status="running")
         emit_event(
@@ -1759,20 +1770,14 @@ class EventingExecutor:
                 self.before_action(step)
             outcome = self.inner(step, shared)
         except Exception:
-            self._audit(
-                step,
-                event="action_finished",
-                status="failure",
-                result="执行抛出异常",
-            )
+            failure = self._finish_audit(step, "failure", "执行抛出异常")
+            if failure is not None:
+                return failure
             raise
         status = "success" if outcome.ok and outcome.validated else "failure"
-        self._audit(
-            step,
-            event="action_finished",
-            status=status,
-            result=outcome.message,
-        )
+        failure = self._finish_audit(step, status, outcome.message)
+        if failure is not None:
+            return failure
         emit_event(
             "action_finished",
             index=step.index,
