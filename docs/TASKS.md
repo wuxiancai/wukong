@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t550"></a>
+
+### T550 厘清正式兼容分发与本机签名的证据边界 · 修改时间 2026-12-11 05:48:15（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：F-22（六项仍待正式确认）、FR-PERM-01、FR-PERM-02、FR-PERM-03
+- 完成时间：2026-12-11 05:48:15（Asia/Shanghai）
+- 直接前置：[T78](#t78)、[T80](#t80)、[T82](#t82)、[T119](#t119)、[T238](#t238)、[T436](#t436)
+- 范围：macOS 14 是清单/构建声明并非正式实测；历史 arm64 与单个双架构库不证明全包 Intel。在同签名正式候选分别验证随包组件、支持设备、沙盒、权限步数和适用渠道；Hardened Runtime 不等于 App Sandbox，Apple Development／ad-hoc 不是公证。关口⑥清单的系统与设备前置限定故事原范围，不把私用路径变成正式发布矩阵，不批采购、发布或权限。
+- 验证入口：复用 T436 假签名 9 项既有证据与 T119/T238 原范围；静态核 Package.swift、Info.plist、Entitlements、组件打包路径及 ADR。验证方式：G 的 F-22 和关口⑥链接应明确六项仍开放和清单历史适用范围；未签名、启动、读凭据或请求 Apple。
+- Tag：`task-t550-compatibility-distribution-evidence`
+
 <a id="t549"></a>
 
 ### T549 归位桌面冷启动的人机入口与真实终点 · 修改时间 2026-12-11 05:47:23（Asia/Shanghai）
