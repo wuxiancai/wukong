@@ -8,10 +8,32 @@ enum HUDOrbPhase: Equatable {
     case thinking
     case speaking
     case error
+    case paused
+    case permissionNeeded
+
+    static func resolve(status: AgentStatus, isTranscribing: Bool) -> Self {
+        switch status {
+        case .idle:
+            return .idle
+        case .listening:
+            return .listening
+        case .thinking:
+            // 转写是思考中的显示细分，不能覆盖较新的暂停、空闲等状态。
+            return isTranscribing ? .recognizing : .thinking
+        case .speaking:
+            return .speaking
+        case .error:
+            return .error
+        case .paused:
+            return .paused
+        case .permissionNeeded:
+            return .permissionNeeded
+        }
+    }
 
     var settingsKey: String {
         switch self {
-        case .idle:
+        case .idle, .paused, .permissionNeeded:
             return "idle"
         case .listening:
             return "listening"
@@ -26,7 +48,7 @@ enum HUDOrbPhase: Equatable {
 
     var webState: String {
         switch self {
-        case .idle, .error:
+        case .idle, .error, .paused, .permissionNeeded:
             return "idle"
         case .listening:
             return "listening"
@@ -52,6 +74,10 @@ enum HUDOrbPhase: Equatable {
                 return "Speaking"
             case .error:
                 return "Error"
+            case .paused:
+                return "Microphone paused"
+            case .permissionNeeded:
+                return "Permission needed"
             }
         }
         switch self {
@@ -67,6 +93,10 @@ enum HUDOrbPhase: Equatable {
             return "正在回答"
         case .error:
             return "发生错误"
+        case .paused:
+            return "麦克风已暂停"
+        case .permissionNeeded:
+            return "需要权限"
         }
     }
 
@@ -85,6 +115,10 @@ enum HUDOrbPhase: Equatable {
                 return "Responding now"
             case .error:
                 return "Check the message below"
+            case .paused:
+                return "Check the microphone pause notice"
+            case .permissionNeeded:
+                return "Check permission settings"
             }
         }
         switch self {
@@ -100,6 +134,10 @@ enum HUDOrbPhase: Equatable {
             return "正在为你回答"
         case .error:
             return "请查看下方提示"
+        case .paused:
+            return "请查看麦克风暂停提示"
+        case .permissionNeeded:
+            return "请检查权限设置"
         }
     }
 }

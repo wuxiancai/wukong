@@ -211,24 +211,7 @@ struct HUDView: View {
     }
 
     private var orbPhase: HUDOrbPhase {
-        if engine.status == .error {
-            return .error
-        }
-        if engine.isTranscribing {
-            return .recognizing
-        }
-        switch engine.status {
-        case .listening:
-            return .listening
-        case .thinking:
-            return .thinking
-        case .speaking:
-            return .speaking
-        case .error:
-            return .error
-        case .idle, .paused, .permissionNeeded:
-            return .idle
-        }
+        HUDOrbPhase.resolve(status: engine.status, isTranscribing: engine.isTranscribing)
     }
 
     private func performPrimaryAction() {
