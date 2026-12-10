@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t391"></a>
+
+### T391 补齐 A1 的明确电量查询短句 · 修改时间 2026-12-10 20:55:45（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-10、FR-PRIV-04（首组源码子项；发布候选尚未验证）
+- 完成时间：2026-12-10 20:55:45（Asia/Shanghai）
+- 直接前置：[T21](#t21)、[T389](#t389)、[T390](#t390)；独立提交 `ad60501`。
+- 范围：仅新增三个完整的只读电量查询短句，共用既有 R025 匹配、槽位及执行，不扩大模糊匹配或权限。原有精确短句保留，明确网页要求不改为本机查询。没听懂则提示重说；真正的本机读取失败不转云或网页。
+- 验证入口：在无 .env 的隔离树中，经系统禁网及系统调用拦截执行 `.venv/bin/python -m pytest -q tests/test_offline_voice_routing.py tests/test_models_gateway.py tests/test_llm_transport.py tests/test_wifi_status_routing.py tests/test_intent_matcher.py`：194 项及 816 子用例通过，三个持久设置状态下 ASR／问答实发边界各为零；Swift 全量 91 项通过。后台白名单使用更严隔离复跑净基线及候选：通过 1021→1023，1135 子用例通过、3 项真实会话跳过；33 个失败（含子用例）集合前后一致，系隔离限制已知夹具（本机 helper、临时主目录和可执行预检），不是全量通过。临时适配只替换五个朗读 X_OK、清环境审计路径及一个忙麦测试的安全态，未提交到仓库。没有读写真实电量、录音、联网、构建候选或代替本人复测。
+- Tag：`task-t391-a1-exact-battery-status`
+
 <a id="t390"></a>
 
 ### T390 A1 状态查询补验：电池电量 · 修改时间 2026-12-10 20:52:23（Asia/Shanghai）

@@ -38,6 +38,9 @@ TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
 NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
+BATTERY_STATUS_QUERY_PATTERN = (
+    r"(?:还剩多少电|电量多少|电量还有多少|电池还剩多少|查询电池电量|现在电量多少|查询电量)"
+)
 WIFI_CONTROL_DISABLED_MESSAGE = (
     "已识别 Wi-Fi 控制请求；当前仅完成识别，未执行网络切换。"
 )
@@ -963,7 +966,7 @@ def handle_status_query(
         return f"今天是 {now.month}月{now.day}日"
     if normalized in {"今天星期几", "今天周几"}:
         return f"今天是 {now.month}月{now.day}日，{weekdays[now.weekday()]}"
-    if normalized in {"还剩多少电", "电量多少", "电量还有多少", "电池还剩多少"}:
+    if re.fullmatch(BATTERY_STATUS_QUERY_PATTERN, normalized):
         return query_battery()
     if normalized in {"磁盘还剩多少空间", "磁盘还剩多少"}:
         try:

@@ -11,7 +11,7 @@ import unicodedata
 
 from alias_store import AliasError, validate_alias
 from asr_normalize import WIFI_STATUS_QUERY_PATTERN, normalize_asr_text
-from fastpath import parse_file_find
+from fastpath import BATTERY_STATUS_QUERY_PATTERN, parse_file_find
 
 
 @dataclass(frozen=True)
@@ -454,7 +454,7 @@ def _media_track(value: str) -> str:
 
 
 def _status_target(value: str) -> str:
-    if value in {"还剩多少电", "电量多少", "电量还有多少", "电池还剩多少"}:
+    if re.fullmatch(BATTERY_STATUS_QUERY_PATTERN, value):
         return "battery"
     if value in {
         "现在几点",
@@ -1469,7 +1469,7 @@ RULES: list[RuleSpec] = [
         "R025",
         "sys.status.query",
         100,
-        r"^(?P<target>还剩多少电|电量多少|电量还有多少|电池还剩多少|"
+        rf"^(?P<target>{BATTERY_STATUS_QUERY_PATTERN}|"
         r"现在几点|现在几点了|几点了|现在什么时间|今天几号|今天星期几|今天周几|whattimeisit)$",
         risk="R0",
         slots=(_slot("target", "target", _status_target),),

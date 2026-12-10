@@ -8,6 +8,7 @@ import wave
 
 import app_engine
 import fastpath
+from intent_matcher import match_intent
 import llm_transport
 import models_gateway
 import main
@@ -161,6 +162,7 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
 
     # One representative sequence for the six approved groups; OS I/O is substituted.
     wifi = Mock(return_value="合成本机 Wi-Fi 状态")
+    battery = Mock(return_value="电量 87%，使用电池")
     volume = Mock()
     appearance = Mock()
     media = Mock()
@@ -168,6 +170,7 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
     capture = Mock()
     copy = Mock()
     monkeypatch.setattr(fastpath, "query_wifi_ssid", wifi)
+    monkeypatch.setattr(fastpath, "query_battery", battery)
     monkeypatch.setattr(fastpath, "run_osascript", volume)
     monkeypatch.setattr(fastpath, "set_system_appearance", appearance)
     monkeypatch.setattr(fastpath, "read_system_appearance", lambda: "dark" if appearance.called else "light")
@@ -190,6 +193,10 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
 
     for utterance, expected in (
         ("查询 Wi-Fi 状态", "合成本机 Wi-Fi 状态"),
+        ("查询电池电量", "电量 87%，使用电池"),
+        ("现在电量多少", "电量 87%，使用电池"),
+        ("查询电量", "电量 87%，使用电池"),
+        ("电量多少", "电量 87%，使用电池"),
         ("音量调到30%", "音量 30%"),
         ("打开深色模式", "已切换到深色模式"),
         ("下一首", "已切换到下一首"),
@@ -199,6 +206,7 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
         ("切换输入法", "已通过快捷指令切换输入法"),
         ("截全屏", "已截取整个屏幕并复制到剪贴板"),
         ("帮我查一下奇怪的东西", "我没听明白，请重说一遍"),
+        ("", "我没听明白，请重说一遍"),
     ):
         # Model a fresh active recording after every settings change, not a stale generation.
         engine._cloud_recording = True
@@ -206,7 +214,14 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
         monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_, **__: utterance)
         assert main.run_voice_turn(engine._session_state), utterance
         assert f"助手回复：{expected}" in capsys.readouterr().out
+        if expected.startswith("电量 "):
+            battery_intent = match_intent(utterance)
+            assert battery_intent is not None
+            assert (battery_intent.intent, battery_intent.slots["target"], battery_intent.risk) == (
+                "sys.status.query", "battery", "R0",
+            )
     wifi.assert_called_once_with()
+    assert battery.call_count == 4
     volume.assert_called_once_with("set volume output volume 30")
     appearance.assert_called_once_with("dark")
     media.assert_called_once_with("next")
@@ -218,5 +233,20 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
     ]
     capture.assert_called_once()
     copy.assert_called_once()
+    battery.side_effect = RuntimeError("合成电量读取失败")
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_, **__: "查询电池电量")
+    with pytest.raises(RuntimeError, match="合成电量读取失败"):
+        main.run_voice_turn(engine._session_state)
+    assert battery.call_count == 5
     browser.assert_not_called()
     assert attempts == {}
+
+
+@pytest.mark.parametrize("explicit_web", ["搜索网页 查询电池电量", "百度搜索电量多少"])
+def test_explicit_web_search_about_battery_is_not_a_local_status_query(monkeypatch, explicit_web):
+    battery = Mock()
+    monkeypatch.setattr(fastpath, "query_battery", battery)
+    result = match_intent(explicit_web)
+    assert result is not None and result.intent == "browser.search"
+    assert fastpath.handle_status_query(explicit_web) is None
+    battery.assert_not_called()
