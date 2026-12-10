@@ -49,6 +49,43 @@ final class HUDStatePresentationTests: XCTestCase {
     }
 
     @MainActor
+    func testHUDStateTranscriptAndReplyComeFromDistinctEngineEvents() throws {
+        let client = EngineClient()
+        let decoder = JSONDecoder()
+        func receive(_ json: String) throws {
+            client.handle(try decoder.decode(EngineEvent.self, from: Data(json.utf8)))
+        }
+
+        try receive(#"{"type":"recording","active":true}"#)
+        try receive(#"{"type":"audio_level","level":0.6}"#)
+        XCTAssertEqual(client.status, .listening)
+        XCTAssertEqual(client.transcript, "")
+        XCTAssertEqual(client.reply, "")
+
+        try receive(#"{"type":"recording","active":false}"#)
+        try receive(#"{"type":"transcribing","active":true}"#)
+        XCTAssertTrue(client.isTranscribing)
+        XCTAssertEqual(client.transcript, "")
+        XCTAssertEqual(client.reply, "")
+
+        try receive(#"{"type":"transcribing","active":false}"#)
+        try receive(#"{"type":"transcript","text":"合成转写","final":true}"#)
+        XCTAssertFalse(client.isTranscribing)
+        XCTAssertEqual(client.status, .thinking)
+        XCTAssertEqual(client.transcript, "合成转写")
+        XCTAssertEqual(client.reply, "")
+
+        try receive(#"{"type":"assistant_reply","text":"合成回复"}"#)
+        XCTAssertEqual(client.transcript, "合成转写")
+        XCTAssertEqual(client.reply, "合成回复")
+
+        try receive(#"{"type":"recording","active":true}"#)
+        XCTAssertEqual(client.status, .listening)
+        XCTAssertEqual(client.transcript, "")
+        XCTAssertEqual(client.reply, "")
+    }
+
+    @MainActor
     func testThinkingFeedbackStartsAfterTranscriptionAndClearsOnExit() async throws {
         let domain = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
