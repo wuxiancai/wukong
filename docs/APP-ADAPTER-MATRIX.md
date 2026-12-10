@@ -41,7 +41,7 @@
 |---|---|---|
 | `app.open` | Spotlight 唯一解析 `.app` 路径，再用固定 `/usr/bin/open` | 只支持精确可解析名称；歧义或未安装失败 |
 | `app.switch` | AppleEvents 激活明确且正在运行的 App，取得 PID | 未运行不自动启动；需要 Automation 授权 |
-| `window.layout_multi` | 明确命名的 2 或 3 个已运行 App；PID 绑定到 `kAXWindowsAttribute` 的第一个窗口，再写 frame | 已验证 Finder/Terminal/TextEdit 的三栏 frame；其他 App 未按 App 实测 |
+| `window.layout_multi` | 明确命名的两个或三个已运行 App；四宫格可按需打开四个明确 App。按绑定 PID 选择可操作窗口、写 frame 后回读。 | 三栏见 [T135](TASKS.md#t135)；同屏双窗左右及四宫格的人验分别见 [T414](TASKS.md#t414)、[T160](TASKS.md#t160)。只复用各自范围，未证明全 App、跨屏、通用文本或菜单能力。 |
 | `tab.manage` / `tab.navigate` | Safari、Chrome、Terminal 的精确 AX 菜单路径，唯一匹配才 `AXPress` | 关闭其他标签需 R2 确认并复核原窗口；序号和标题走标准标签集合，剩余现场范围见 [T165](TASKS.md#t165) |
 | 文本读取/编辑 | `kAXFocusedUIElementAttribute`、`kAXValueAttribute`、`kAXSelectedTextAttribute`、选区范围和内容令牌 | TextEdit 已验证；其他 App 的完整输入矩阵未测；安全输入 fail-closed |
 | `app.menu_invoke` | 递归读取可见菜单标题，完整路径唯一后 `AXPress` | 删除、清空、发送、付款、关机、重启等不可逆词拒绝 |
