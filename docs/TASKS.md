@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t342"></a>
+
+### T342 应用空闲及唤醒后按设置清理到期历史 · 修改时间 2026-12-10 17:54:28（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-05（到期清理分项）。
+- 完成时间：2026-12-10 17:54:28（Asia/Shanghai）
+- 直接前置：[T341](#t341)、独立审查第 6 项。
+- 范围：按最早到期点设置一次性计时；系统唤醒后补查。到期先写盘再刷新历史，写入失败保留原记录并提示、等下次相关事件重试。保持原默认值和各保留期限，无固定轮询。
+- 验证入口：`swift test --package-path macos/DaShengApp --filter 'HistoryExpiryTests|HistoryDeletionTests|testHistoryStore|testHistoryRowsExposeAccessibilityActions'` 定向 18 项通过；可控时钟与临时目录，合入后完整 Swift 71 项通过。无真实历史或前台操作。
+- Tag：`task-t342-expire-local-history-while-idle`
+
 <a id="t341"></a>
 
 ### T341 历史删除成功以本机文件结果为准 · 修改时间 2026-12-10 17:51:21（Asia/Shanghai）

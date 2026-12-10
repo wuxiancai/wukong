@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hudController = HUDController(engine: engine)
         hotKeyMonitor = GlobalHotKeyMonitor(engine: engine)
         hotKeyMonitor?.start()
+        engine.historyStore.observeRetentionWake()
         engine.start()
         hudController?.show()
     }

@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import Darwin
@@ -10,9 +11,14 @@ final class HistoryStore: ObservableObject {
     @Published private(set) var storageSizeBytes: Int64 = 0
     @Published private(set) var hasDeletionError = false
 
+    typealias ScheduleExpiry = (Date, @escaping @MainActor () -> Void) -> AnyCancellable
+
     private let fileURL: URL
     private let userDefaults: UserDefaults
     private let now: () -> Date
+    private let scheduleExpiry: ScheduleExpiry
+    private var expiryTimer: AnyCancellable?
+    private var wakeObserver: AnyCancellable?
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
     private static let retentionKey = "DaSheng.historyRetention"
@@ -23,12 +29,14 @@ final class HistoryStore: ObservableObject {
     init(
         fileURL: URL? = nil,
         userDefaults: UserDefaults = .standard,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        scheduleExpiry: ScheduleExpiry? = nil
     ) {
         let baseURL = fileURL ?? Self.defaultFileURL()
         self.fileURL = baseURL
         self.userDefaults = userDefaults
         self.now = now
+        self.scheduleExpiry = scheduleExpiry ?? Self.scheduleOnMainRunLoop
         let storedRetention = userDefaults.string(forKey: Self.retentionKey)
         retention = HistoryRetention(storedValue: storedRetention)
         if storedRetention == "seven_days" {
@@ -53,18 +61,15 @@ final class HistoryStore: ObservableObject {
         refreshStorageSize()
     }
 
+    func observeRetentionWake(on center: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+        let observer = center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) {
+            [weak self] _ in MainActor.assumeIsolated { self?.enforceRetention() }
+        }
+        wakeObserver = AnyCancellable { center.removeObserver(observer) }
+    }
+
     func add(_ entry: HistoryEntry) {
-        guard retention != .off else {
-            entries = []
-            deleteHistoryFile()
-            return
-        }
-        entries.insert(entry, at: 0)
-        if entries.count > 100 {
-            entries.removeLast(entries.count - 100)
-        }
-        enforceRetention(persistChanges: false)
-        try? write(entries)
+        enforceRetention(adding: entry)
     }
 
     func setRetention(_ next: HistoryRetention) {
@@ -96,6 +101,7 @@ final class HistoryStore: ObservableObject {
             try write(remaining)
             entries = remaining
             hasDeletionError = false
+            scheduleNextExpiry()
         } catch {
             hasDeletionError = true
         }
@@ -104,6 +110,7 @@ final class HistoryStore: ObservableObject {
     func clear() {
         if deleteHistoryFile() {
             entries.removeAll()
+            expiryTimer = nil
         }
     }
 
@@ -114,23 +121,58 @@ final class HistoryStore: ObservableObject {
         } catch {
             entries = []
         }
-        enforceRetention(persistChanges: true)
+        enforceRetention()
     }
 
-    private func enforceRetention(persistChanges: Bool = true) {
+    private func enforceRetention(adding entry: HistoryEntry? = nil) {
+        expiryTimer = nil
         guard retention != .off else {
             entries = []
             deleteHistoryFile()
             return
         }
-        let cutoff = now().addingTimeInterval(
-            -Double(retentionDays) * 24 * 60 * 60
-        )
-        let before = entries.count
-        entries.removeAll { $0.timestamp < cutoff }
-        if persistChanges && before != entries.count {
-            try? write(entries)
+        let instant = now()
+        var recent = entries.filter { deadline(for: $0) > instant }
+        let expired = recent.count != entries.count
+        if let entry, deadline(for: entry) > instant {
+            recent = [entry] + recent.prefix(99)
         }
+        if expired || entry != nil {
+            do {
+                try write(recent)
+                if expired { hasDeletionError = false }
+            } catch {
+                if expired {
+                    // 到期写入失败时不立即重排同一个截止点，下一次唤醒或操作再试。
+                    hasDeletionError = true
+                    return
+                }
+                // 普通新增仍可在当前运行中查看，即使写入失败。
+            }
+            entries = recent
+        }
+        scheduleNextExpiry()
+    }
+
+    private func deadline(for entry: HistoryEntry) -> Date {
+        entry.timestamp.addingTimeInterval(Double(retentionDays) * 86_400)
+    }
+
+    private func scheduleNextExpiry() {
+        expiryTimer = nil
+        guard retention != .off, let earliest = entries.map(deadline).min() else { return }
+        expiryTimer = scheduleExpiry(earliest) { [weak self] in self?.enforceRetention() }
+    }
+
+    private static func scheduleOnMainRunLoop(
+        _ date: Date,
+        _ action: @escaping @MainActor () -> Void
+    ) -> AnyCancellable {
+        let timer = Timer(fire: date, interval: 0, repeats: false) { _ in
+            MainActor.assumeIsolated { action() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        return AnyCancellable { timer.invalidate() }
     }
 
     private func write(_ next: [HistoryEntry]) throws {
