@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t340"></a>
+
+### T340 分离四宫格定位与缩高的自动回归 · 修改时间 2026-12-10 17:50:50（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-APP-03、FR-AGENT-01（无窗口自动验证分项）。
+- 完成时间：2026-12-10 17:50:50（Asia/Shanghai）
+- 直接前置：[T160](#t160)、[T237](#t237)。
+- 范围：旧测试要求占格高 80%，与允许格内留白的契约不同。保留原窗可容纳尺寸、四边、22 点顶部留白和读回校验；内存夹具通过编译期接缝测试生产布局分支，不改变生产 AX 读写顺序、产品门槛或默认入口。
+- 验证：`./.venv/bin/python -m pytest -q tests/test_native_text_edit.py -k grid_readback` 通过（1 项含 7 个几何用例）；默认生产入口隔离编译通过。原生桌面组需独占前台串行运行，不重启验收 App，不重开 T160 真人验证。
+- Tag：`task-t340-check-grid-geometry-without-desktop`
+
 <a id="t333"></a>
 
 ### T333 实现本地优先的一次语音复识与安全收尾 · 修改时间 2026-12-10 17:47:52（Asia/Shanghai）

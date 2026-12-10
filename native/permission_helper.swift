@@ -1581,12 +1581,22 @@ func restorePreviousWindowFrame(_ window: AXUIElement, original: CGRect) -> Stri
 func arrangeVerifiedWindow(_ window: AXUIElement, from original: CGRect, to target: CGRect) throws {
     let positionKey = kAXPositionAttribute as String
     let sizeKey = kAXSizeAttribute as String
+    try arrangeVerifiedGridFrame(
+        to: target, readFrame: { readWindowFrame(window) },
+        resize: { try setSize(window, sizeKey, $0) },
+        move: { try setPoint(window, positionKey, $0) },
+        restore: { restorePreviousWindowFrame(window, original: original) }
+    )
+}
+
+func arrangeVerifiedGridFrame(
+    to target: CGRect, readFrame: () -> CGRect?, resize: (CGSize) throws -> Void,
+    move: (CGPoint) throws -> Void, restore: () -> String
+) throws {
     let tolerance: CGFloat = 2
-    func readFrame() -> CGRect? { readWindowFrame(window) }
-    func restore() -> String { restorePreviousWindowFrame(window, original: original) }
     // AX 写入成功不代表 App 采用了尺寸；先缩放再移位，超出单格就恢复，不挤占其他格。
     do {
-        try setSize(window, sizeKey, target.size)
+        try resize(target.size)
     } catch {
         throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法调整窗口尺寸" + restore())
     }
@@ -1597,7 +1607,7 @@ func arrangeVerifiedWindow(_ window: AXUIElement, from original: CGRect, to targ
         throw JSONError(code: "AX_WINDOW_TOO_LARGE", message: "窗口最小尺寸超过单格，无法放入" + restore())
     }
     do {
-        try setPoint(window, positionKey, target.origin)
+        try move(target.origin)
     } catch {
         throw JSONError(code: "AX_WINDOW_WRITE_FAILED", message: "无法移动窗口" + restore())
     }
@@ -1621,8 +1631,8 @@ func arrangeVerifiedWindow(_ window: AXUIElement, from original: CGRect, to targ
             let usableHeight = floor(target.height - inset)
             if usableHeight >= 100 {
                 do {
-                    try setSize(window, sizeKey, CGSize(width: placed.width, height: usableHeight))
-                    try setPoint(window, positionKey, target.origin)
+                    try resize(CGSize(width: placed.width, height: usableHeight))
+                    try move(target.origin)
                     if let adjusted = readFrame(), fits(adjusted, topInset: allowedInset) { return }
                 } catch {
                     // 进入统一恢复分支；恢复也必须以读回为准。
@@ -2281,7 +2291,9 @@ func commandTrashPath(_ arguments: [String]) throws -> [String: Any] {
     return ["ok": true]
 }
 
+#if !GRID_FRAME_PROBE
 @main
+#endif
 struct PermissionHelper {
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())

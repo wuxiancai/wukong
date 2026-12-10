@@ -386,6 +386,21 @@ class NativeWindowSelectionIntegrationTest(FixtureProcessMixin, unittest.TestCas
         self.assertTrue(capabilities["c2_frame_writable"])
 
 
+@unittest.skipUnless(sys.platform == "darwin", "macOS Swift helper")
+class NativeGridFrameProbeTest(unittest.TestCase):
+    def test_grid_readback_and_single_retry_without_desktop(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="dasheng-grid-probe-") as tmp:
+            probe = Path(tmp) / "probe"
+            subprocess.run([
+                "/usr/bin/swiftc", "-parse-as-library", "-D", "GRID_FRAME_PROBE",
+                "-target", f"{os.uname().machine}-apple-macosx14.0",
+                str(root / "native/permission_helper.swift"),
+                str(root / "tests/fixtures/grid_frame_probe.swift"), "-o", str(probe),
+            ], check=True)
+            subprocess.run([str(probe)], check=True)
+
+
 @unittest.skipUnless(sys.platform == "darwin", "macOS AX integration")
 class NativeGridMinimumSizeIntegrationTest(FixtureProcessMixin, unittest.TestCase):
     def test_window_too_wide_for_grid_is_not_reported_as_arranged(self) -> None:
@@ -482,12 +497,16 @@ class NativeGridMinimumSizeIntegrationTest(FixtureProcessMixin, unittest.TestCas
             self.skipTest("AX fixture 或已有辅助权限不可用")
         self.launch_fixture("--top-inset-grid-window")
 
+        before = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
         result = runner.run(["ax-arrange-window", "--position", "tr", "--pid", str(self.pid)])
         target = result["target"]
         window = runner.run(["ax-windows", "--pid", str(self.pid)])["windows"][0]
         self.assertEqual(window["x"], target["x"])
         self.assertEqual(window["y"], target["y"] + 22)
-        self.assertGreaterEqual(window["height"], target["height"] * 0.8)
+        # 可留白而不必填满；原夹具大小能放入时，不能退化成一条线或一块图标。
+        self.assertGreaterEqual(window["width"], min(before["width"], target["width"]) - 2)
+        self.assertGreaterEqual(window["height"], min(before["height"], target["height"] - 22) - 2)
+        self.assertLessEqual(window["x"] + window["width"], target["x"] + target["width"] + 2)
         self.assertLessEqual(window["y"] + window["height"], target["y"] + target["height"] + 2)
 
     def test_large_top_inset_is_rejected_and_original_frame_is_restored(self) -> None:
