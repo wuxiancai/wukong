@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t409"></a>
+
+### T409 OBJ-03 候选能力去重与离线证据核对 · 修改时间 2026-12-10 22:10:07（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（OBJ-03 候选分母及机器口径，不填 F-03 或判终版通过）
+- 完成时间：2026-12-10 22:10:07（Asia/Shanghai）
+- 直接前置：[T348](#t348)、[T389](#t389)、[T402](#t402)、[T403](#t403)、[T404](#t404)、[T407](#t407)。
+- 范围：对照冻结版 §1.2/§13 和已批准的六组，建立建议的 18 个候选用户结果：同结果的同义词、双向动作与变体不重复，明确不同的可观察结果分开；未接入执行或识别后走云的动作不进候选。逐组复用既有声控/真机证据，未逐条报告的断网观察不做数量外推。
+- 验证入口：实际源码归一、意图和复识前门纯检查覆盖 18 个代表，均不触合成云回调；断网缺默认接口/地址 2 个替身明确提示失败，不制造 IP。无 .env 的隔离目录系统禁网，定向 fastpath、wifi_status_routing、permissions、focus_shortcut、brightness_shortcut、system_shortcuts、offline_voice_routing 共 102 项及 21 子用例通过；只选六组相关替身，不运行前台。详见[证据与口径](../reports/offline-capability-candidate-evidence.md#obj03-candidate-counting)。留下同签名逐项证据及获批分母；未改 F-03、F-08、PRD、清单或产品实现。只读比对，未读取真实设备、录音、网络或权限。
+- Tag：`task-t409-inventory-offline-capability-count`
+
 <a id="t408"></a>
 
 ### T408 确认 F-27 的网络断开行为与文案 · 修改时间 2026-12-10 22:06:20（Asia/Shanghai）
