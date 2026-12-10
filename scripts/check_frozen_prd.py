@@ -130,7 +130,7 @@ def check() -> tuple[list[str], bool]:
         if sid == "S10":
             status = statuses.get("T92", "MISSING")
             output.append(
-                f"🟥 {sid} {name}｜T92={status}；真实安全输入与暂停证据未完成。"
+                f"🟥 {sid} {name}｜T92={status}；正式验收仍待闭合；已取得的分项证据见 TASKS.md。"
             )
             passed = False
         elif sid == "S8":
@@ -145,7 +145,7 @@ def check() -> tuple[list[str], bool]:
     output.append("\nRelease Gate 阻塞关系（任务状态只读自 TASKS.md）")
     blockers = [
         ("T90", "S8 / FR-RISK-01/02", "实时语音 R3 锁屏、确认来源与锁屏后静默；当前公开锁屏探针未知"),
-        ("T92", "S10 / FR-RISK-05/06", "真实安全输入暂停、锁屏拒执与恢复"),
+        ("T92", "S10 / FR-RISK-05/06", "锁屏持续运行与交互保护，正式边界见 RELEASE-GATE.md"),
         ("T93", "FR-RISK-08", "R2/R3 本地审计日志与敏感字段排除"),
         ("T105", "FR-SYS-04", "产品负责人已将 Wi-Fi 控制排除；冻结需求仍未满足，不可按此声明完整符合 PRD"),
         ("T111", "FR-PRIV-08", "供应商账户级不训练证据或产品负责人另选关闭云端问答"),

@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t331"></a>
+
+### T331 对齐发布自检提示与现有 T92 证据 · 修改时间 2026-12-10 14:59:40（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-05、FR-RISK-06（验收提示溯源，不改变门槛）。
+- 完成时间：2026-12-10 14:59:40（Asia/Shanghai）
+- 直接前置：[T92](#t92) 的已记录分项证据、[T318](#t318)、[T321](#t321)；不以 T92 整体通过为前置。
+- 范围：S10 自检不再误称真实安全输入与暂停分项缺证；分项证据以任务台账为准，正式整体验收仍红。干净 Mac 清单指向现有包任务入口，不再要求重复纠正 T84。未修改冻结版、验收判定、产品行为或门禁。
+- 验证：`./.venv/bin/python -m pytest -q tests/test_frozen_prd_check.py tests/test_waiting_user_inventory.py` 得到 3 项通过；自检 `python3 scripts/check_frozen_prd.py` 仍返回 1、显示 T92=BLOCKED，且结论为「未通过」。
+- Tag：`task-t331-align-release-check-evidence`
+
 <a id="t330"></a>
 
 ### T330 修正「查询无线网络状态」的离线同音误路由 · 修改时间 2026-12-10 14:58:56（Asia/Shanghai）

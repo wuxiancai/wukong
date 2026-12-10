@@ -1,6 +1,6 @@
 # v1.0 Release Gate 工作清单
 
-最后更新：2026-12-09 22:31:24（Asia/Shanghai）
+最后更新：2026-12-10 14:59:40（Asia/Shanghai）
 
 本文只定义验收关系和所需证据，不保存任务状态。任务状态、完成时间和 tag 只查 [TASKS.md](TASKS.md)；现场待办只查 [WAITING_USER.md](WAITING_USER.md)；冻结值只查冻结版 PRD 与 [FROZEN-PARAMETERS.csv](FROZEN-PARAMETERS.csv)。自检命令为 `python3 scripts/check_frozen_prd.py`；任何红项都不能宣称冻结或 Release Gate 通过。
 
@@ -59,7 +59,7 @@ NFR 编号和冻结值只来自冻结版 PRD §6。当前不得使用草案同�
 - FR-SYS-09 键盘背光按负责人裁决永久不开发，不排入正式版验收；冻结版原条目保持不变，不能把此范围差异写成原需求已通过。输入法、夜览另见 [T157](TASKS.md#t157)。
 
 - GOAL 当前选择自用方案 B、不加入 Developer ID、不公证；冻结版 §9.3 仍要求公证。需要经产品负责人确认的 ECR/版本处置，不能静默改写冻结基线。
-- T84 是流式语音停止验收，不是分发任务；`WAITING_USER.md` 中外部干净 Mac 的 T84 前置指针需要纠正到实际包任务和当前重建产物。
+- 外部干净 Mac 安装的包任务及候选产物指针只查 [WAITING_USER.md](WAITING_USER.md) 的「方案 B 外部干净 Mac」；T84 是流式语音停止验收。
 - `CGSessionCopyCurrentDictionary()` 是公开函数，但 Apple 文档列出的标准会话属性未包含屏幕锁定键；当前锁屏探针回报 `unknown`，该信号不能作为 S8/S10 通过证据。[Apple 会话函数文档](https://developer.apple.com/documentation/coregraphics/cgsessioncopycurrentdictionary%28%29)；[Apple 标准会话属性](https://developer.apple.com/documentation/coregraphics/window-server-session-properties)
 
 ```mermaid

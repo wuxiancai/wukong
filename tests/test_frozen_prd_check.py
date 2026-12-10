@@ -24,6 +24,8 @@ def test_frozen_prd_checker_reports_current_hard_blockers_without_greenwashing()
     assert "未满足：§13 溯源表" in result.stdout
     assert "T90=WAITING_USER" not in result.stdout
     assert "T92=BLOCKED" in result.stdout
+    assert "正式验收仍待闭合；已取得的分项证据见 TASKS.md" in result.stdout
+    assert "真实安全输入与暂停证据未完成" not in result.stdout
     assert "T93=WAITING_USER" not in result.stdout
     assert "T105=EXCLUDED" in result.stdout
     assert "冻结需求仍未满足" in result.stdout
