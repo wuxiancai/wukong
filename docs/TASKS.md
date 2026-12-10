@@ -165,6 +165,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t325"></a>
+
+### T325 千问真人转写路线与 Wi-Fi 误路由核验 · 修改时间 2026-12-10 14:35:41（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-03、FR-NLU-04（首轮真人转写证据，不代替正式准确率）。
+- 完成时间：2026-12-10 14:35:41（Asia/Shanghai）
+- 直接前置：[T324](#t324)。
+- 实测：14:34 四次均由 `qwen-audio-3.1-asr-flash` 云端转写成功，未回退本地；转写耗时 1.010／0.732／2.233／0.824 秒。报时完成，打开文本编辑命中；两次 Wi-Fi 均误走浏览器，即使第二次已转写为「查询wifi状态。」。
+- 独立复现：无需录音或联网，`match_intent("查询wifi状态。")` 返回 `browser.search`，而目标是只读系统状态。本轮只核对日志，未改路由。
+- 证据：`.build/asr-live-dev.QkQ2R7/asr-live.Inkf63/events.jsonl` 与隔离目录动作审计。小样本不作整体准确率或速度结论，云端对照不需重录。T217 正式范围和账号协议核对仍开放。
+- Tag：`task-t325-verify-live-qwen-asr-and-detect-wifi-routing`
+
 <a id="t324"></a>
 
 ### T324 T217 本地 ASR 基线与目录限流核查 · 修改时间 2026-12-10 14:32:13（Asia/Shanghai）
