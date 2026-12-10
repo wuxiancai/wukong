@@ -167,6 +167,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t304"></a>
+
+### T304 核对候选 App 锁屏来源和进程采样 · 修改时间 2026-12-10 11:38:58（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-05、FR-RISK-06
+- 完成时间：2026-12-10 11:38:58（Asia/Shanghai）
+- 直接前置：[T303](#t303)；本项通过的是证据复核，非主动锁屏验收。
+- 验证：11:36:14–11:37:56（Asia/Shanghai）95 次采样中，App PID 312 和引擎 PID 321 均未变；1 次锁定提示后连续 6 次回到 `console_compatibility`。引擎仅记录普通锁屏拒绝 `screen_locked` 和 `paused`；没有录音、确认卡、动作事件、主动锁屏暂停或 `safety_resumed`。不能归因于候选 App 自己锁屏，且探针恢复不等于引擎已恢复交互，不补盖 T303 的特定自动锁屏恢复场景。
+- 证据：本机 `.build/t92-candidate-e11ad67.lm9mus/own-_5wtnl_n/samples.jsonl` 和同目录脱敏 `events.jsonl`。运行 `wc -l .build/t92-candidate-e11ad67.lm9mus/own-_5wtnl_n/samples.jsonl` 应显示 95，SHA-256 为 `dd77ff74d08653d18064b6bc41e92aa9a228386c0eb2a370b12faafb82b98942`。未读录音、未更改权限或产品代码；继续等待主动锁屏证据。
+- Tag：`task-t304-audit-candidate-lock-attribution`
+
 <a id="t303"></a>
 
 ### T303 候选 App 自动锁屏连续性验收 · 修改时间 2026-12-10 11:34:12（Asia/Shanghai）
@@ -323,7 +335,7 @@ T153 专注模式 Shortcut 适配器
 - 公开暂停事件：App 监听 NSWorkspace 的系统即将睡眠、显示器休眠、用户会话切出三种已文档化信号，通知引擎丢弃排队命令、旧确认/撤销并停止播报；不订阅唤醒作放行。App 恢复需要新显式命令及可信安全状态，unknown 不允许恢复。该通道仅适用于菜单栏 App；不是所有来源的锁屏通知，不能将显示器休眠当锁屏或唤醒当解锁。Python/Swift 回归先红后绿；未操作真实休眠/切换会话、未覆盖已发到系统的动作或云请求中途撤回。
 - 统一系统状态：菜单栏引擎使用一个 `SystemStateManager` 汇合系统暂停、主动锁屏请求与原生探针；暂停发生在探针返回前时丢弃旧读数。主动锁屏在调用系统前即阻断共用探针的放行和新的播报，不能在原引擎中恢复。两项回归先红后绿；定向 222 项（19 子用例）通过，隔离 helper 的完整回归 Python 675 项（1069 子用例）、Swift 48 项通过。本机未锁时隔离 helper 仍报 null；不表示外部锁屏及解锁已可验收。
 - 源码与本机再核对：核对同版本 Apple XNU、Electron 与 Codex CLI。IORegistry 在本机正常桌面确有显式 `IOConsoleLocked=false`，但它是全局的控制台/电源派生值，不能证明当前图形会话未锁；Electron 分布式广播也不能授权解锁。扩展只读观察入口用于比对这些状态，不接入生产；新回归先红后绿，隔离 helper 定向 8 项通过，仍给出 `screen_locked=null`。证据见 [公开源码复核](../reports/t92-lock-boundary-review.md#公开源码复核ioregistryelectron-和-codex)。无新的生产来源，不重复要求本人做旧取样。
-- 当前发布门槛：语音恢复见 [T301](#t301)，系统菜单与自动锁屏连续性分别见 [T302](#t302)、[T303](#t303)；主动锁屏和自动锁屏场景的同进程解锁恢复等仍待核验；兼容判定不能证明任意锁屏均已检测，不代替正式验收。旧锁态证据保持原样。
+- 当前发布门槛：语音恢复见 [T301](#t301)，系统菜单与自动锁屏连续性分别见 [T302](#t302)、[T303](#t303)；主动锁屏和自动锁屏场景的同进程解锁恢复等仍待核验（[T304](#t304) 未能归因主动锁屏）；兼容判定不能证明任意锁屏均已检测，不代替正式验收。旧锁态证据保持原样。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 
