@@ -193,16 +193,12 @@ final class HUDController {
         textAppearance.update(backgroundLuminance: luminance)
     }
 
-    private func positionAtTopCenter() {
-        guard let screen = NSScreen.main else {
-            return
-        }
-        let frame = screen.visibleFrame
-        let origin = NSPoint(
-            x: frame.midX - panel.frame.width / 2,
-            y: frame.maxY - panel.frame.height - 20
+    static func defaultOrigin(in frame: NSRect, size: NSSize) -> NSPoint {
+        let inset: CGFloat = 20
+        return NSPoint(
+            x: max(frame.minX, frame.maxX - size.width - inset),
+            y: max(frame.minY, frame.maxY - size.height - inset)
         )
-        panel.setFrameOrigin(origin)
     }
 
     private func savePosition() {
@@ -213,7 +209,9 @@ final class HUDController {
     private func restorePosition() {
         guard UserDefaults.standard.object(forKey: "hud.origin.x") != nil,
               UserDefaults.standard.object(forKey: "hud.origin.y") != nil else {
-            positionAtTopCenter()
+            if let frame = NSScreen.main?.visibleFrame {
+                panel.setFrameOrigin(Self.defaultOrigin(in: frame, size: panel.frame.size))
+            }
             return
         }
         let origin = NSPoint(
@@ -230,8 +228,7 @@ final class HUDController {
             )
         }
         guard let frame = matchingScreen?.visibleFrame else {
-            positionAtTopCenter()
-            return panel.frame.origin
+            return NSScreen.main.map { Self.defaultOrigin(in: $0.visibleFrame, size: size) } ?? origin
         }
         return NSPoint(
             x: min(max(origin.x, frame.minX), frame.maxX - size.width),

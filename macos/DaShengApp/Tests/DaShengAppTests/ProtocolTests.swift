@@ -450,6 +450,20 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testHUDDefaultOriginAlignsToVisibleTopRight() {
+        let frame = NSRect(x: -1280, y: 40, width: 1280, height: 720)
+        let origin = HUDController.defaultOrigin(in: frame, size: NSSize(width: 360, height: 330))
+        XCTAssertEqual(origin, NSPoint(x: -380, y: 410))
+    }
+
+    @MainActor
+    func testHUDDefaultOriginKeepsMarginFromPushingPanelOutsideSmallScreen() {
+        let frame = NSRect(x: 100, y: 40, width: 365, height: 335)
+        let origin = HUDController.defaultOrigin(in: frame, size: NSSize(width: 360, height: 330))
+        XCTAssertEqual(origin, frame.origin)
+    }
+
+    @MainActor
     func testHUDPanelIsBorderlessNonactivatingAndNonkey() {
         let engine = EngineClient()
         let controller = HUDController(engine: engine)

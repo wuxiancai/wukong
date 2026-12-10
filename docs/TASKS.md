@@ -165,6 +165,17 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t362"></a>
+
+### T362 大圣 HUD 的启动默认位置改为屏幕右上 · 修改时间 2026-12-10 19:24:38（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01（启动摆放的局部变更与自动验证）。
+- 完成时间：2026-12-10 19:24:38（Asia/Shanghai）
+- 范围：无有效保存坐标时，HUD 在主屏可用区域右上角留 20 点间距，小区域自动压缩间距。保留有效拖动坐标、窗口层级、焦点与屏幕隐藏策略，不改变其他 App 窗口。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter HUDDefaultOrigin`，负坐标显示器与小可用区两个几何用例通过；禁网 Swift 全量 77 项通过。此条只关闭实现和自动验证，实际视觉需验收包现场观察。
+- Tag：`task-t362-default-hud-to-top-right`
+
 <a id="t361"></a>
 
 ### T361 真人通过 S1 音量、外观与报时三步语音编排 · 修改时间 2026-12-10 19:22:10（Asia/Shanghai）
