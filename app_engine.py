@@ -60,6 +60,7 @@ ACCEPTANCE_EVENT_FIELDS = {
     "safety_resumed": (),
     "microphone_busy": (),
     "turn_timing": ("recording_ms", "asr_ms", "reply_ready_ms"),
+    "asr_route": ("mode", "route"),
 }
 
 
@@ -117,6 +118,11 @@ def _write_acceptance_event(event_type: str, fields: dict[str, Any]) -> None:
         for key in allowed
         if key in fields and isinstance(fields[key], (str, int, float, bool))
     }
+    if event_type == "asr_route" and (
+        safe_fields.get("mode") not in models_gateway.MODES
+        or safe_fields.get("route") not in ("local", "cloud", "local_fallback", "failed")
+    ):
+        return
     if event_type == "turn_timing":
         safe_fields = {
             key: value if type(value) in {int, float} else None
@@ -1172,7 +1178,13 @@ class HeadlessEngine:
             self._session_state.dictation_mode or self._session_state.pending_orchestration is not None
             or self._session_state.deferred_orchestration is not None
         ):
-            return local()
+            try:
+                text = local()
+            except Exception:
+                emit_event("asr_route", mode=settings.mode, route="failed")
+                raise
+            emit_event("asr_route", mode=settings.mode, route="local" if text else "failed")
+            return text
         epoch = self._cloud_capture_generation
         attempted = False
 
@@ -1186,10 +1198,20 @@ class HeadlessEngine:
             attempted = True
             return self._cloud_transcribe(clip, settings.model)
 
-        result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
-                                      may_upload=may_upload)
+        try:
+            result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
+                                          may_upload=may_upload)
+        except Exception:
+            emit_event("asr_route", mode=settings.mode, route="failed")
+            raise
         if attempted and not may_upload():
             raise EngineAbort("语音转写已取消")
+        route = (
+            "failed" if not result.text else
+            "local_fallback" if attempted and result.notice else
+            "cloud" if attempted else "local"
+        )
+        emit_event("asr_route", mode=settings.mode, route=route)
         if result.notice:
             with self._dispatch_lock:
                 if result.notice == "quota" and epoch == self._asr_epoch:

@@ -33,7 +33,7 @@
 
 - 当前任务：T92 沿用自用版在本机登录会话的兼容判定，不引入额外身份认证。终版 App 语音恢复见 [T301](TASKS.md#t301)，系统菜单与自动锁屏连续性见 [T302](TASKS.md#t302)、[T303](TASKS.md#t303)；App 主动锁屏见 [T316](TASKS.md#t316)，解锁后首次快捷键真人验收见 [T318](TASKS.md#t318)，锁屏只读与旧指令现场验证见 [T319](TASKS.md#t319)，新版锁屏续做现场验证见 [T321](TASKS.md#t321)，发布范围核对查 [WAITING_USER.md](WAITING_USER.md)。T92 整体仍是正式发布门槛。发布证据见 [发布证据工作单](RELEASE-BACKFILL.md)，未获正式验收，不发布。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
-- 当前源码回归见 [TEST-REPORT.md](TEST-REPORT.md)。当前开发候选构建见 [T320](TASKS.md#t320)，此前锁屏同音回归见 [T308](TASKS.md#t308)；不将历史构建视为当前分支的验收包。
+- 当前源码回归见 [TEST-REPORT.md](TEST-REPORT.md)。当前开发候选构建见 [T323](TASKS.md#t323)，真人转写对照的授权与验收见 [T217](TASKS.md#t217)，此前锁屏同音回归见 [T308](TASKS.md#t308)；不将历史构建视为当前分支的验收包。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - 前置：当前完整回归和构建核验见 [TEST-REPORT.md](TEST-REPORT.md)；产品负责人待处理节点只查 [WAITING_USER.md](WAITING_USER.md)。
 - T126 的文本改写已通过自动回归、真实云端 smoke test、App 重建和签名核验；当前真实语音现场未取得有效证据，不把它记成现场通过，证据只查 [TASKS.md](TASKS.md)。

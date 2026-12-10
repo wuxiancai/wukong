@@ -456,3 +456,55 @@ def test_manual_asr_catalog_is_not_audio_capture(monkeypatch, tmp_path, locked, 
             "profile": "19a72269-0638-46bb-9663-fda83b808ba4",
         }))
         assert events[-1][1]["code"] == "secure_input"
+
+
+@pytest.mark.parametrize(("mode", "offline", "failure", "expected"), [
+    ("offline", False, False, "local"),
+    ("cloud_first", True, False, "local"),
+    ("cloud_first", False, False, "cloud"),
+    ("cloud_first", False, True, "local_fallback"),
+    ("local_first", False, True, "failed"),
+])
+def test_acceptance_log_proves_asr_route_without_content(
+    monkeypatch, tmp_path, clip, mode, offline, failure, expected,
+):
+    import app_engine
+
+    log = tmp_path / "acceptance.jsonl"
+    log.touch(mode=0o600)
+    monkeypatch.setenv("DASHENG_ACCEPTANCE_LOG", str(log))
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._asr_settings = gateway.Settings(mode, "mock-model")
+    engine._cloud_recording = not offline
+    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio",
+                        lambda *_a, **_k: "现在几点，然厚锁屏" if mode == "local_first" else "本机识别正文")
+
+    def cloud(*_):
+        if failure:
+            raise gateway.CloudASRError("timeout")
+        return "云端识别正文"
+
+    monkeypatch.setattr(engine, "_cloud_transcribe", cloud)
+    if expected == "failed":
+        with pytest.raises(RuntimeError, match="没听清"):
+            engine._transcribe_audio(clip)
+    else:
+        engine._transcribe_audio(clip)
+
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+    routes = [event for event in events if event["type"] == "asr_route"]
+    assert len(routes) == 1
+    assert routes[0]["mode"] == mode and routes[0]["route"] == expected
+    assert set(routes[0]) == {"timestamp_asia_shanghai", "type", "mode", "route"}
+    assert all(value not in log.read_text() for value in ["本机识别正文", "云端识别正文", "mock-model", str(clip)])
+
+
+def test_asr_route_acceptance_log_drops_non_enum_values(monkeypatch, tmp_path):
+    import app_engine
+    log = tmp_path / "acceptance.jsonl"
+    log.touch(mode=0o600)
+    monkeypatch.setenv("DASHENG_ACCEPTANCE_LOG", str(log))
+    app_engine._write_acceptance_event("asr_route", {"mode": "private", "route": "secret"})
+    assert log.read_text() == ""
