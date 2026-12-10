@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t341"></a>
+
+### T341 历史删除成功以本机文件结果为准 · 修改时间 2026-12-10 17:51:21（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-05（删除/清空失败分项）。
+- 完成时间：2026-12-10 17:51:21（Asia/Shanghai）
+- 直接前置：独立审查第 2 项及当前基线复核。
+- 范围：单删和清空成功后才更新历史列表及占用量；文件故障时保留原记录并提示重试。历史不存在时清空仍可成功；拒绝把旧历史文件位置的目录递归清除。不涉及到期调度，也未使用真实历史。
+- 验证入口：`swift test --package-path macos/DaShengApp --filter 'HistoryDeletionTests|testHistoryStore|testHistoryRowsExposeAccessibilityActions'` 13 项通过；临时文件故障先红后绿，合入后完整 Swift 66 项通过。
+- Tag：`task-t341-report-history-delete-failures`
+
 <a id="t340"></a>
 
 ### T340 分离四宫格定位与缩高的自动回归 · 修改时间 2026-12-10 17:50:50（Asia/Shanghai）

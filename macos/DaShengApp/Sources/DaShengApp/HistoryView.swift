@@ -35,6 +35,7 @@ struct HistoryView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            HistoryDeletionNotice(store: store)
             Divider()
             HStack {
                 Text(
@@ -52,7 +53,7 @@ struct HistoryView: View {
                 ) {
                     store.clear()
                 }
-                .disabled(store.entries.isEmpty)
+                .disabled(store.entries.isEmpty && !store.hasDeletionError)
             }
             .padding()
         }
@@ -121,6 +122,22 @@ private struct HistoryRow: View {
             named: Text(language.text("删除", "Delete"))
         ) {
             delete()
+        }
+    }
+}
+
+struct HistoryDeletionNotice: View {
+    @ObservedObject var store: HistoryStore
+    @EnvironmentObject private var language: AppLanguageStore
+
+    var body: some View {
+        if store.hasDeletionError {
+            Label(
+                language.text("历史记录未能删除，请重试。", "Could not delete history. Please try again."),
+                systemImage: "exclamationmark.triangle"
+            )
+            .foregroundStyle(.red)
+            .padding(.vertical, 4)
         }
     }
 }

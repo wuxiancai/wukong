@@ -240,6 +240,7 @@ struct SettingsView: View {
                     )
                         .monospacedDigit()
                 }
+                HistoryDeletionNotice(store: engine.historyStore)
                 HStack {
                     Button(language.text("刷新统计", "Refresh stats")) {
                         engine.requestPrivacyStats()
