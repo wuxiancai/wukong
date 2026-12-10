@@ -1726,8 +1726,11 @@ def run_voice_turn(state: SessionState) -> bool:
         if read_aloud.handled:
             print("命中剪贴板朗读")
             if read_aloud.message is not None:
-                print(f"助手回复：{read_aloud.message}")
-            if read_aloud.speech_text is not None:
+                if state.silent_mode:
+                    respond(read_aloud.message, state, speaking_label="正在朗读...", remember=False)
+                else:
+                    print(f"助手回复：{read_aloud.message}")
+            if read_aloud.speech_text is not None and not state.silent_mode:
                 print("正在朗读...")
                 speak_text(read_aloud.speech_text)
             if read_aloud.performed:
@@ -1737,8 +1740,11 @@ def run_voice_turn(state: SessionState) -> bool:
                     True,
                 )
                 if audit_warning is not None:
-                    print(f"助手回复：{audit_warning}")
-                    speak_text(audit_warning)
+                    if state.silent_mode:
+                        respond(audit_warning, state, speaking_label="正在朗读...", remember=False)
+                    else:
+                        print(f"助手回复：{audit_warning}")
+                        speak_text(audit_warning)
             return True
 
         was_silent = state.silent_mode

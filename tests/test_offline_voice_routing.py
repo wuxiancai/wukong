@@ -710,3 +710,51 @@ def test_local_llm_configuration_rejection_does_not_count_as_service_failure(
     with pytest.raises(RuntimeError):
         main.chat_from_system_prompt("合成提示", "合成上下文", usage_category="selected_text")
     assert main._llm_circuit_open_until == 0.0
+
+
+@pytest.mark.parametrize("implementation", ["terminal", "app"])
+def test_muted_pending_read_can_cancel_without_speaking(
+    monkeypatch, tmp_path, capsys, implementation,
+):
+    from contextlib import nullcontext
+
+    state = main.SessionState(silent_mode=True, pending_read_text="合成的上一段长文")
+    utterance = ["不读"]
+    speech, events = [], []
+    monkeypatch.setattr(main, "wait_for_runtime_safety", lambda: None)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "recording_workspace", lambda _: nullcontext(tmp_path / "unused.wav"))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", lambda _: utterance[0])
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_: False)
+    monkeypatch.setattr(main, "read_clipboard_text", lambda: pytest.fail("取消不应再读剪贴板"))
+    monkeypatch.setattr(main, "chat_completion", lambda *_: pytest.fail("取消不应进入云端"))
+    if implementation == "app":
+        engine = app_engine.HeadlessEngine(speech_enabled=True)
+        engine._session_state = state
+        monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+        monkeypatch.setattr(app_engine, "_original_speak_text", lambda text, **_: speech.append(text))
+        monkeypatch.setattr(main, "speak_text", engine._speak_text)
+        monkeypatch.setattr(main, "respond", engine._respond)
+        assert engine._dispatch(app_engine.EngineCommand("set_muted", None, {"value": True}))
+    else:
+        monkeypatch.setattr(main, "speak_text", speech.append)
+
+    assert main.run_voice_turn(state)
+    assert "已取消朗读" in capsys.readouterr().out
+    assert state.pending_read_text is None
+    assert speech == []
+    assert not any(kind == "state" and fields.get("value") == "speaking" for kind, fields in events)
+
+    if implementation == "app":
+        assert ("assistant_reply", {"text": "已取消朗读"}) in events
+        assert engine._dispatch(app_engine.EngineCommand("set_muted", None, {"value": False}))
+    else:
+        utterance[0] = "恢复朗读"
+        assert main.run_voice_turn(state)
+        assert speech.pop() == "已恢复语音朗读"
+    utterance[0] = "现在几点"
+    monkeypatch.setattr(main, "handle_status_query", lambda _: "合成报时")
+    assert main.run_voice_turn(state)
+    assert speech == ["合成报时"]

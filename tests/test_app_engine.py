@@ -160,12 +160,17 @@ def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(
     assert "private utterance" not in logged
 
 
+@pytest.mark.parametrize("muted", [False, True])
 @pytest.mark.parametrize("transcript", ["现在几点，然后锁屏", "现在几点,人后锁屏", "现在极点,然后锁屏"])
-def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatch, tmp_path, transcript) -> None:
+def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatch, tmp_path, transcript, muted) -> None:
     import orchestration_actions
 
     main = app_engine.main
-    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine = app_engine.HeadlessEngine(speech_enabled=True)
+    spoken = []
+    monkeypatch.setattr(app_engine, "_original_speak_text", lambda text, **_: spoken.append(text))
+    monkeypatch.setattr(app_engine.fastpath, "restore_output_audio_state", lambda *_: pytest.fail("大圣静音不能写系统音量"))
+    assert engine._dispatch(app_engine.EngineCommand("set_muted", None, {"value": muted}))
     for name, value in (
         ("PROJECT_ROOT", tmp_path),
         ("runtime_safety_state", lambda: app_engine.permissions.RuntimeSafetyState(False, False)),
@@ -173,7 +178,7 @@ def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatc
         ("transcribe_audio", lambda _path: transcript),
         ("chat_completion", lambda *_args, **_kwargs: pytest.fail("本地锁屏命令不能上云")),
         ("ExistingActionExecutor", engine._existing_action_executor),
-        ("speak_text", lambda *_args, **_kwargs: None),
+        ("speak_text", engine._speak_text),
         ("append_asr_observation", lambda *_args, **_kwargs: False),
         ("present_orchestration", engine._present_orchestration),
     ):
@@ -187,6 +192,8 @@ def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatc
     assert any(kind == "confirmation_required" and fields["index"] == 2 and fields["risk"] == "R3"
                for kind, fields in events)
     assert engine._session_state.pending_orchestration is not None
+    assert any(kind == "assistant_reply" for kind, _ in events)
+    assert bool(spoken) is not muted
 
 
 def test_app_continue_plan_wraps_existing_executor_only_once(monkeypatch) -> None:
