@@ -1,31 +1,16 @@
 # AC-05 已实现执行动作审计覆盖
 
-最后更新：2026-12-09 03:39:12（Asia/Shanghai）
+[冻结版 §1.5](<../docs/macOS语音智能体 PRD 冻结版.md>) 要求执行层所有动作可审计、可分级。此表继承 [T207](../docs/TASKS.md#t207)，仅覆盖列出的生产入口和已核证范围，不是正式动作全集或 §7.5 完整率证据。拒绝、参数错误、不执行和仅识别不得当作执行成功。
 
-## 覆盖口径
+| 已核生产路径 | 持久记录与可复用证据 |
+|---|---|
+| 语音单步 R0/R1：音量、状态查询、文件找/打开、App 与网页、外观、亮度、勿扰、夜览、输入法、媒体、快捷指令列表 | `main._audit_fastpath_action` 对已有回执写最小完成记录。字符串回执只记录处理器返回，不冒称系统动作成功。复用 [T195](../docs/TASKS.md#t195)、[T199](../docs/TASKS.md#t199) 与 [动作审计测试](../tests/test_action_audit.py)。 |
+| 结构化单步：窗口、标签页、AX、AppleEvents、截图、Vision、屏幕理解、文本改写/撤销 | `main._audit_structured_action` 依处理结果记录成功或失败，敏感内容不进入最小记录。复用 [T197](../docs/TASKS.md#t197)、[T201](../docs/TASKS.md#t201)；仅看 OCR 发送保护应参考 [独立出站清册](egress-inventory.md)。 |
+| 口述模式、朗读、会话控制、待确认任务停止、退出或最近动作撤销 | 复用具有真实 `performed` 或结构化结果的最小审计。无待办不写取消成功，无可朗读内容不写朗读成功。见 [T203](../docs/TASKS.md#t203)、[T205](../docs/TASKS.md#t205)、[T208](../docs/TASKS.md#t208)、[T210](../docs/TASKS.md#t210)。 |
+| 多步 R0/R1 | 编排的单步尝试写起始与结果；重试使用不同动作 ID，开始审计失败不执行，结果审计失败不重试。复用 [T190](../docs/TASKS.md#t190) 与 [动作审计测试](../tests/test_action_audit.py)。 |
+| 打包 App 的编排 R2/R3 | `HeadlessEngine._install_adapters` 挂接确认审计与 `EventingExecutor`，用 `risk_audit.append_event` 记确认来源及执行。复用 [T93](../docs/TASKS.md#t93)、[T355](../docs/TASKS.md#t355) 的结束失败不重试、[T356](../docs/TASKS.md#t356) 的显式凭据脱敏。 |
+| 独立终端无参数启动的语音编排 R2/R3 | [T458](../docs/TASKS.md#t458) 补 `run_conversation` 的受控执行起止审计：同一 ID 填意图、风险和实际确认来源；开始登记失败不执行，结束失败不得自动重试。禁止把终端键入或脚本视作实时语音，也不等同 App 完整确认事件与正式现场。 |
+| 系统输出音量设置滑块 | `SettingsView` 经 `EngineClient.setVolume` 到 `HeadlessEngine._dispatch_active`，目前仅返回状态或错误，未持久审计。它实际修改系统输出，不是只改 App 偏好，需独立补证。 |
+| 永久排除或不开放的执行 | 键盘背光自 [T420](../docs/TASKS.md#t420) 的终版实现仅给不支持反馈，旧配置也不执行；不列入已实现音量/快捷指令路径。Wi-Fi/蓝牙写入同属已排除；本机 Wi-Fi 查询仍是只读执行。 |
 
-本清单只覆盖当前 `docs/GOAL.md` 授权的语音与多步编排执行路径。识别、参数校验失败、只读问答、被红线拒绝或尚未开放执行的动作不会产生“已执行”审计；它们不能被写成行动成功证据。
-
-## 执行路径映射
-
-| 执行路径 | 审计入口 | 任务与回归证据 |
-|---|---|---|
-| 多步编排 R0/R1 | `orchestration.py:516` 写 `action_started`，`orchestration.py:588` 写 `action_finished`；风险仅接受 `action_audit.LOW_RISK_LEVELS` | T190；`tests/test_action_audit.py::test_low_risk_orchestration_audits_without_content`、`test_start_audit_failure_blocks_low_risk_execution`、`test_finish_audit_failure_does_not_reexecute_low_risk_action` |
-| 单步快速路径 R0/R1 | `main.py:1151` 的 `_audit_fastpath_action` 只在处理器命中后写完成态 | T195/T199；`tests/test_action_audit.py::test_single_step_fastpath_audit_records_completion_only`、`test_single_step_fastpath_audit_skips_unhandled_action`、`test_single_step_audit_failure_does_not_rerun_action` |
-| 结构化单步结果 | `main.py:1170` 的 `_audit_structured_action` 映射 `succeeded/ok` 或 `failed/failed` | T197/T201/T203/T205；`tests/test_action_audit.py::test_structured_single_step_audit_maps_success_and_failure`、`test_structured_single_step_audit_failure_returns_warning` |
-| 窗口、标签页、AX、AppleEvents、截图、Vision、屏幕理解 | 对应处理结果在 `main.py:1446`、`main.py:1493`、`main.py:1811`、`main.py:1862`、`main.py:1888`、`main.py:1916`、`main.py:1949` 写入结构化完成态 | T197；各处理器主链路测试与结构化审计回归 |
-| 外观、亮度、专注、输入法/夜览/键盘背光、媒体控制 | 对应纯字符串结果在 `main.py:1546` 至 `main.py:1602` 经快速路径完成态审计；不推断业务成功 | T199；`tests/test_pipeline.py` 中外观与媒体集成测试 |
-| 文本改写与改写撤销 | `main.py:1684`、`main.py:1779` 写结构化结果 | T201；改写成功/失败、撤销成功/失败与正文隔离回归 |
-| 口述模式、朗读、会话控制、最近动作撤销 | `main.py:1278`、`main.py:1384`、`main.py:1400`、`main.py:1413`、`main.py:2087` 写最小完成态；朗读只在 `ReadAloudResult.performed=True` 后记录，会话只在 `SessionCommandResult.performed=True` 后记录 | T203/T205/T208/T210；成功朗读、no-op、静音、退出、重播与正文隔离回归 |
-| 待确认任务停止 | `main.py:1311` 在编排确实取消后写成功；语音外层停止在 `main.py:2099`，无待办时只拒绝 no-op，不写成功 | T205；`tests/test_pipeline.py::PipelineTest::test_stop_command_cancels_pending_orchestration`、`test_stop_without_pending_orchestration_does_not_record_success` |
-| 退出连续会话 | `main.py:1400` 写 `session.control`；审计写失败在结束前可见 | T205；`tests/test_pipeline.py::PipelineTest::test_exit_command_ends_continuous_session_without_llm`、`test_exit_command_surfaces_audit_failure_before_ending` |
-| R2/R3 高风险动作 | `app_engine.py:1033` 与 `app_engine.py:1160` 使用独立强审计；`risk_audit.py:42` 拒绝非 R2/R3 记录 | T93；`tests/test_risk_audit.py`、`tests/test_app_engine.py` 的高风险审计回归 |
-| 纯识别、阻止执行、参数错误、无待办停止 | `intent_matcher.py:71` 至 `intent_matcher.py:116` 区分 `recognized_only`/`partial_existing`；`main.py:2104` 处理 permanent blocked | Top 50 识别、护栏、参数校验与 T205 no-op 回归；这些路径不写执行成功 |
-
-## 仍不能声明完成的边界
-
-- 冻结版安全红线集数量仍是 `⟨F-26⟩`，没有正式来源与签字，不能声明红线集 100% 通过。
-- 冻结版中尚未授权实现的 PTT、唤醒词、VAD、AEC、Shell、通用 AX 兜底和完整 App 矩阵没有执行路径，不适用“已实现动作审计”，也不能写成 AC-05 全量完成。
-- GUI 设置维护（隐私清理、云端同意、历史期限）和 CLI 别名导入/导出属于独立管理流程，本清单不把它们冒充语音执行动作；若产品负责人要求把这些纳入 AC-05，需要另立范围任务。
-
-结论：当前 GOAL 内已实现的语音与多步编排执行动作，要么进入低风险最小审计，要么进入 R2/R3 强审计；无执行路径不会伪造成功记录。AC-05 仍保持“部分实现”，直至冻结红线集、未实现功能和上述管理流程范围得到正式裁决。
+正式差额：以正式候选逐入口、风险级和适用结果（分派、成功、失败、取消、过期）对账，防止漏记、重复或状态错误；按各自范围复用 F-26、S8 各证据，不替代正式完整率。App 本地隐私清理、云端开关、历史期限及 CLI 别名导入/导出等管理流程与执行动作分别归类；是否并入正式分母尚待确认，不自动加审计或记录额外个人资料。

@@ -3598,6 +3598,56 @@ class PipelineTest(unittest.TestCase):
         )
         self.assertIn("[静音模式] 已关闭", output.getvalue())
 
+    def test_standalone_terminal_audits_and_controls_each_confirmed_risk_attempt(self) -> None:
+        import risk_audit
+
+        for scenario in ("accepted", "declined", "start_failure", "finish_failure"):
+            with self.subTest(scenario=scenario):
+                calls = []
+                audit_records = []
+                request = "运行快捷指令 验收夹具"
+                reply = "取消任务" if scenario == "declined" else "确认执行"
+
+                def execute(step, _shared):
+                    self.assertEqual(step.intent, "shortcut.run")
+                    calls.append(step.index)
+                    return StepOutcome.success("fixture action result")
+
+                def audit(**fields):
+                    audit_records.append(fields)
+                    if ((scenario == "start_failure" and fields["event"] == "action_started")
+                            or (scenario == "finish_failure" and fields["event"] == "action_finished")):
+                        raise risk_audit.RiskAuditError("fixture audit failed")
+
+                with (
+                    patch.object(main.sys, "argv", ["main.py"]),
+                    patch.object(main, "ensure_transcription_ready"),
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", side_effect=(request, reply, "退出对话")),
+                    patch.object(main, "ExistingActionExecutor", return_value=execute),
+                    patch.object(main, "speak_text"),
+                    patch.object(main, "chat_completion") as chat,
+                    patch.object(risk_audit, "append_event", side_effect=audit),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main.main()
+
+                chat.assert_not_called()
+                if scenario == "declined":
+                    self.assertEqual(calls, [])
+                    self.assertEqual(audit_records, [])
+                    continue
+                self.assertEqual(calls, [] if scenario == "start_failure" else [1])
+                events = ["action_started"] if scenario == "start_failure" else ["action_started", "action_finished"]
+                self.assertEqual([entry["event"] for entry in audit_records], events)
+                self.assertEqual(len({entry["audit_id"] for entry in audit_records}), 1)
+                for entry in audit_records:
+                    self.assertEqual((entry["risk"], entry["confirmation_source"]), ("R2", "voice"))
+                    self.assertEqual((entry["transcript"], entry["confirmation_transcript"]), (request, reply))
+                if scenario in {"start_failure", "finish_failure"}:
+                    self.assertIn("审计", output.getvalue())
+                    self.assertNotIn("任务完成：1/1", output.getvalue())
+
     def test_dangerous_confirmation_uses_complete_transcript_not_alias_or_fragment(self) -> None:
         from orchestration import TaskPlan, TaskStep, start_plan_session
 

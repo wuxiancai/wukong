@@ -23,6 +23,7 @@ from audio_input import list_input_devices, resolve_input_device
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
 from llm_transport import CloudConsentRequired, TextEgressBlocked, request_llm_json
 import action_audit
+import risk_audit
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "bin" / "python"
@@ -86,6 +87,7 @@ from orchestration import (
     continue_plan_session,
     describe_plan_preview,
     is_local_background_step,
+    render_confirmation_summary,
     resume_locked_plan,
     start_plan_session,
 )
@@ -298,6 +300,8 @@ class SessionState:
     dictation_mode: bool = False
     consecutive_llm_failures: int = 0
     on_undo_unavailable: Callable[[], None] | None = None
+    audit_standalone_risk: bool = False
+    audit_request_transcript: str = ""
 
     def discard_volume_undo(self) -> None:
         record = self.last_undo
@@ -1309,6 +1313,52 @@ def orchestration_executor(session: OrchestrationSession) -> object:
     return ExistingActionExecutor(check_safety=runtime_safety_block_reason)
 
 
+def _standalone_risk_executor(
+    executor: StepExecutor,
+    session: OrchestrationSession,
+    *,
+    request: str,
+    confirmation: str,
+    source: str,
+) -> StepExecutor:
+    """独立终端无 App 事件适配器，但实际执行的高风险步骤仍须写同一强审计。"""
+    def execute(step: TaskStep, shared: Mapping[str, object]) -> StepOutcome:
+        if step.risk not in risk_audit.RISK_LEVELS:
+            return executor(step, shared)
+        audit_id = risk_audit.new_audit_id()
+
+        def audit(event: str, status: str, result: str = "") -> None:
+            risk_audit.append_event(
+                event=event, audit_id=audit_id, step_index=step.index,
+                transcript=request, normalized_transcript=normalize_asr_text(request),
+                intent=step.intent, risk=step.risk,
+                key_parameters=render_confirmation_summary(step, session.completed),
+                confirmation_source=source, confirmation_transcript=confirmation,
+                status=status, result=result,
+            )
+
+        try:
+            audit("action_started", "running")
+        except risk_audit.RiskAuditError:
+            return StepOutcome.failure("高风险动作审计记录失败，未执行")
+        try:
+            outcome = executor(step, shared)
+        except Exception:
+            try:
+                audit("action_finished", "failure", "执行抛出异常")
+            except risk_audit.RiskAuditError:
+                return StepOutcome.failure("动作可能已执行，但审计结果写入失败")
+            raise
+        try:
+            status = "success" if outcome.ok and outcome.validated else "failure"
+            audit("action_finished", status, outcome.message)
+        except risk_audit.RiskAuditError:
+            return StepOutcome.failure("动作可能已执行，但审计结果写入失败")
+        return outcome
+
+    return execute
+
+
 def _audit_fastpath_action(
     intent: str,
     risk: str,
@@ -1514,6 +1564,9 @@ def run_voice_turn(state: SessionState) -> bool:
             )
             return True
 
+    if state.audit_standalone_risk and ordinary_command and state.pending_orchestration is None:
+        state.audit_request_transcript = transcript
+
     if state.pending_orchestration is not None:
         is_stop_request = normalize_asr_text(working_transcript) in {
             "停",
@@ -1526,10 +1579,17 @@ def run_voice_turn(state: SessionState) -> bool:
         state.confirmation_source = "voice"
         state.confirmation_token = None
         state.confirmation_step_index = None
+        session = state.pending_orchestration
+        executor = orchestration_executor(session)
+        if state.audit_standalone_risk and pending_confirmation:
+            executor = _standalone_risk_executor(
+                executor, session, request=state.audit_request_transcript,
+                confirmation=transcript, source=confirmation_source,
+            )
         progress = continue_plan_session(
-            state.pending_orchestration,
+            session,
             transcript if pending_confirmation else working_transcript,
-            runtime_guarded_executor(orchestration_executor(state.pending_orchestration)),
+            runtime_guarded_executor(executor),
             confirmation_source=confirmation_source,
             confirmation_token=confirmation_token,
             confirmation_step_index=confirmation_step_index,
@@ -2558,7 +2618,7 @@ def run_voice_turn(state: SessionState) -> bool:
 def run_conversation() -> None:
     """持续处理语音回合，直到用户明确退出。"""
     print("连续会话已启动。每轮按两次 Enter；说“退出对话”结束。")
-    state = SessionState()
+    state = SessionState(audit_standalone_risk=True)
     while True:
         try:
             ensure_microphone_available()
