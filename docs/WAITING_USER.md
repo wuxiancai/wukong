@@ -82,6 +82,10 @@
 
 等正式 F-16 语种范围、F-20 评分单位和候选确定，由负责人主动补真正缺少的英语、中英混说或不同声学组合。同组尽量复用本地授权样本，不复录中文已过口令、不补物理断网；真实云对照只按原 T217 单独授权，当前不发任何录音。参见[采集边界](RELEASE-BACKFILL.md#fr-voice-01-中文主路径与语言验收)。
 
+## F-27 正式云端超时（WAITING_USER）
+
+仅在正式范围、阈值及候选获批后，由本人主动验证确实缺少的超时回执；需要真实账号、云端或录音时按原范围另行明确授权。不复测断网，不要求提供凭据或音频。已用假 HTTP 核对的超时与取消分支见[证据边界](RELEASE-BACKFILL.md#f-27-云端超时与在途文字取消)。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

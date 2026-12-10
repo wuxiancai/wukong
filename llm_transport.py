@@ -16,6 +16,10 @@ class CloudConsentRequired(RuntimeError):
     """用户尚未明确同意把问答内容发送到云端。"""
 
 
+class TextTurnCancelled(Exception):
+    """本轮已由用户取消；不作为云服务错误，也不交付旧结果。"""
+
+
 class TextEgressBlocked(RuntimeError):
     """发送前会话进入保护或状态不可判定。"""
 

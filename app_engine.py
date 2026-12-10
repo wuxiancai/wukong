@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import action_audit
 import main
+from llm_transport import TextTurnCancelled
 import models_gateway
 from offline_asr_prewarm import OfflineASRPrewarm
 import barge_in
@@ -295,6 +296,8 @@ class HeadlessEngine:
         self._cloud_recording = False
         self._command_audio = False
         self._cloud_capture_generation = 0
+        self._text_abort_epoch = 0
+        self._active_text_turn_epoch = 0
         main.set_cloud_consent(False)
         self._confirmation_speech_stop: threading.Event | None = None
         self._playback_stop: threading.Event | None = None
@@ -376,7 +379,13 @@ class HeadlessEngine:
         if self._asr_prewarm is not None:
             self._asr_prewarm.cancel()
 
+    def _check_current_text_turn(self) -> None:
+        with self._dispatch_lock:
+            if self._active_text_turn_epoch != self._text_abort_epoch:
+                raise TextTurnCancelled()
+
     def _install_adapters(self) -> None:
+        main.check_text_turn_current = self._check_current_text_turn
         main.runtime_safety_state = self._probe_runtime_safety
         main.locked_plan_can_run_locally = self._locked_plan_can_run_locally
         main.record_audio = self._record_audio
@@ -588,6 +597,7 @@ class HeadlessEngine:
                     return True
             if command_type == "abort":
                 self._asr_epoch += 1
+                self._text_abort_epoch += 1
                 session = self._session_state.pending_orchestration
                 if (
                     session is not None
@@ -909,13 +919,15 @@ class HeadlessEngine:
             while self.running:
                 if self._safety_pause_reason is None and time.monotonic() >= self._paused_until:
                     emit_event("state", value="idle")
+                with self._dispatch_lock:
+                    self._active_text_turn_epoch = self._text_abort_epoch
                 try:
                     keep_running = main.run_voice_turn(self._session_state)
                     self._emit_turn_completed()
                 except RuntimeSafetyPause as exc:
                     self._pause_for_safety(exc.reason)
                     keep_running = True
-                except EngineAbort:
+                except (EngineAbort, TextTurnCancelled):
                     emit_event("aborted")
                     emit_event("state", value="paused" if time.monotonic() < self._paused_until else "idle")
                     keep_running = True

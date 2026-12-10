@@ -355,3 +355,178 @@ def test_ac02_local_voice_bypasses_both_available_cloud_transports(monkeypatch, 
     # A separate synthetic positive control proves the enabled LLM boundary was reachable.
     assert main.chat_completion("合成问答输入") == "合成问答正控"
     assert attempts == {"ASR": 1, "LLM": 1}
+
+
+@pytest.mark.parametrize("route", ["conversation", "selected_text", "screen_context"])
+@pytest.mark.parametrize("result", ["ordinary", "timeout", "cancelled_reply", "cancelled_timeout"])
+def test_actual_text_post_timeout_and_cancelled_result_are_distinct(
+    monkeypatch, tmp_path, capsys, route, result,
+):
+    from contextlib import nullcontext
+    from functools import partial
+
+    import privacy_usage
+    import screen_context
+    from text_rewriting import rewrite_text
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(main, "check_text_turn_current", engine._check_current_text_turn)
+    state = engine._session_state
+    state.silent_mode = True
+    utterance = {
+        "conversation": "请给我讲个故事",
+        "selected_text": "把选中的改正式些",
+        "screen_context": "总结一下这个页面",
+    }[route]
+    response, source = "合成本轮回复", "合成输入"
+    usage_path = tmp_path / "usage.json"
+    attempts, writes, events = [], [], []
+
+    monkeypatch.setattr(main, "wait_for_runtime_safety", lambda: None)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "recording_workspace", lambda _: nullcontext(tmp_path / "unused.wav"))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", lambda _: utterance)
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_a: False)
+    monkeypatch.setattr(main, "_audit_structured_action", lambda *_a: None)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 0.0)
+    monkeypatch.setattr(main, "_cloud_consent_override", True)
+    monkeypatch.setenv("DASHENG_LLM_TIMEOUT_SECONDS", "2.5")
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(usage_path))
+    monkeypatch.setattr(main, "get_llm_config", lambda: main.LLMConfig(
+        "custom", "https://llm.example.invalid/v1", "fixture-key", "fixture",
+    ))
+    monkeypatch.setattr(main, "respond", engine._respond)
+    monkeypatch.setattr(main, "read_text_context", lambda: permissions.TextSelectionContext(
+        role="AXTextArea", text=source, selection_start=0,
+        selection_length=len(source), context_token="fixture",
+    ))
+    monkeypatch.setattr(main, "rewrite_text", partial(
+        rewrite_text, replace=lambda text, **_k: writes.append(text),
+    ))
+    monkeypatch.setattr(main, "handle_screen_context_command", partial(
+        screen_context.handle_screen_context_command,
+        screen_reader=lambda: permissions.ScreenText(label="合成窗口", text=source),
+    ))
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+    monkeypatch.setattr(fastpath, "open_browser_url", lambda *_a: pytest.fail("不能转网页"))
+
+    def opener(request, *, timeout):
+        attempts.append((request.get_method(), timeout))
+        if result.startswith("cancelled"):
+            engine._dispatch(app_engine.EngineCommand("abort", None, {}))
+        if result.endswith("timeout"):
+            raise TimeoutError("synthetic-only")
+        return BytesIO(json.dumps({"choices": [{"message": {"content": response}}]}).encode())
+
+    monkeypatch.setattr(llm_transport, "build_opener", lambda *_: SimpleNamespace(open=opener))
+    if result.startswith("cancelled"):
+        with pytest.raises(llm_transport.TextTurnCancelled):
+            main.run_voice_turn(state)
+        assert not any(response in str(fields) for _, fields in events)
+        assert response not in capsys.readouterr().out
+        assert state.last_user_text is None
+        assert main._llm_circuit_open_until == 0.0
+    else:
+        assert main.run_voice_turn(state)
+        if result == "timeout":
+            assert state.last_reply is None or response not in state.last_reply
+            assert main._llm_circuit_open_until > 0.0
+        elif route != "selected_text":
+            assert response in state.last_reply
+
+    assert writes == ([response] if route == "selected_text" and result == "ordinary" else [])
+    assert attempts == [("POST", 2.5)]
+    assert privacy_usage.summary(path=usage_path)["categories"] == {route: 1}
+    assert response not in usage_path.read_text() and source not in usage_path.read_text()
+    if result == "timeout":
+        monkeypatch.setattr(main, "transcribe_audio", lambda _: "现在几点")
+        monkeypatch.setattr(main, "handle_status_query", lambda _: "合成本机报时")
+        assert main.run_voice_turn(state) and state.last_reply == "合成本机报时"
+        assert attempts == [("POST", 2.5)]
+
+
+@pytest.mark.parametrize("nested", [True, False])
+def test_asr_transport_timeout_is_one_audio_attempt(monkeypatch, tmp_path, nested):
+    import privacy_usage
+
+    attempts = []
+    usage_path = tmp_path / "usage.json"
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(usage_path))
+    monkeypatch.setattr(models_gateway, "_read_clip", lambda _: b"synthetic-only")
+
+    def opener(request, *, timeout):
+        attempts.append((request.get_method(), timeout))
+        error = TimeoutError("synthetic-only")
+        raise URLError(error) if nested else error
+
+    monkeypatch.setattr(models_gateway, "build_opener", lambda *_: SimpleNamespace(open=opener))
+    answer = models_gateway.route(
+        tmp_path / "not-read.wav", mode="local_repair",
+        local=lambda: "不在指令里的合成句",
+        cloud=lambda path: models_gateway.transcribe_cloud(
+            path, "fixture-asr", "https://asr.example.invalid/v1", "fixture-key"
+        ),
+        may_upload=lambda: True,
+    )
+    assert answer.notice == "timeout" and not answer.text
+    assert attempts == [("POST", models_gateway.TIMEOUT)]
+    assert privacy_usage.summary(path=usage_path)["categories"] == {"asr_audio": 1}
+
+
+@pytest.mark.parametrize("cancel_stage", ["none", "pre_send", "in_flight"])
+def test_cross_app_text_cancellation_never_retries_or_reaches_delivery(
+    monkeypatch, tmp_path, cancel_stage,
+):
+    from cross_app import CrossAppActionExecutor
+    from orchestration import TaskPlan, TaskStep, start_plan_session
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(main, "check_text_turn_current", engine._check_current_text_turn)
+    monkeypatch.setattr(main, "_cloud_consent_override", True)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 0.0)
+    monkeypatch.setattr(main, "get_llm_config", lambda: main.LLMConfig(
+        "custom", "https://llm.example.invalid/v1", "fixture-key", "fixture",
+    ))
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(tmp_path / "usage.json"))
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(tmp_path / "actions.jsonl"))
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
+    posts, invoked = [], []
+
+    def opener(request, *, timeout):
+        posts.append(request.get_method())
+        if cancel_stage == "in_flight":
+            engine._dispatch(app_engine.EngineCommand("abort", None, {}))
+        return BytesIO(b'{"choices":[{"message":{"content":"synthetic result"}}]}')
+
+    def prepare(*_a):
+        if cancel_stage == "pre_send":
+            engine._dispatch(app_engine.EngineCommand("abort", None, {}))
+        return SimpleNamespace(open=opener)
+
+    monkeypatch.setattr(llm_transport, "build_opener", prepare)
+    cross_app = CrossAppActionExecutor(
+        lambda *a: main.chat_from_system_prompt(*a, usage_category="cross_app"),
+        selection_reader=lambda: "合成来源",
+    )
+
+    def execute(step, shared):
+        invoked.append(step.intent)
+        assert step.intent != "cross_app.deliver"
+        return cross_app(step, shared)
+
+    plan = TaskPlan((
+        TaskStep(1, "cross_app.read_source", {"source": "选中的内容"}, "读取选择", "R0"),
+        TaskStep(2, "cross_app.transform", {"transform": "summarize"}, "变换文字", "R0"),
+        TaskStep(3, "cross_app.deliver", {"destination": "备忘录"}, "写入选择", "R2"),
+    ))
+    progress = start_plan_session(plan, execute)
+    assert invoked == ["cross_app.read_source", "cross_app.transform"]
+    assert posts == ([] if cancel_stage == "pre_send" else ["POST"])
+    if cancel_stage == "none":
+        assert progress.session.pending_kind == "confirm"
+    else:
+        assert progress.session is None and not progress.success
+        assert "已取消跨 App 文本变换" in progress.message
+    assert main._llm_circuit_open_until == 0.0

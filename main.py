@@ -23,7 +23,7 @@ from alias_store import (
 from audio_input import list_input_devices, resolve_input_device
 from audio_temp import recording_workspace, whisper_recording_lease
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
-from llm_transport import CloudConsentRequired, TextEgressBlocked, TextRedactionBlocked, request_llm_json
+from llm_transport import CloudConsentRequired, TextEgressBlocked, TextRedactionBlocked, TextTurnCancelled, request_llm_json
 import action_audit
 import risk_audit
 
@@ -746,6 +746,10 @@ def get_llm_config() -> LLMConfig:
     )
 
 
+# 仅打包 App 安装按其当前语音回合的显式取消检查；终端无需此接线。
+check_text_turn_current: Callable[[], None] | None = None
+
+
 def request_json(
     method: str,
     url: str,
@@ -756,6 +760,9 @@ def request_json(
     before_send_check: Callable[[], None] | None = None,
 ) -> dict[str, object]:
     """调用 OpenAI 兼容 HTTP 接口并返回 JSON 对象。"""
+    check_turn = check_text_turn_current if method == "POST" else None
+    if check_turn is not None:
+        check_turn()
     ensure_cloud_consent()
     if payload is not None:
         payload = _redact_payload(payload)
@@ -769,18 +776,28 @@ def request_json(
         if before_send_check is not None:
             before_send_check()
         ensure_cloud_consent()
+        if check_turn is not None:
+            check_turn()
         dispatched = True
 
     try:
-        return request_llm_json(
-            method, url, api_key=api_key, data=data, timeout=timeout, before_send=before_send,
-        )
-    finally:
-        if dispatched and usage_category is not None:
-            try:
-                privacy_usage.record_cloud_request(usage_category)
-            except (OSError, ValueError):
-                pass
+        try:
+            result = request_llm_json(
+                method, url, api_key=api_key, data=data, timeout=timeout, before_send=before_send,
+            )
+        finally:
+            if dispatched and usage_category is not None:
+                try:
+                    privacy_usage.record_cloud_request(usage_category)
+                except (OSError, ValueError):
+                    pass
+    except RuntimeError:
+        if check_turn is not None:
+            check_turn()
+        raise
+    if check_turn is not None:
+        check_turn()
+    return result
 
 
 def _redact_payload(value: object) -> object:
@@ -2620,6 +2637,9 @@ def run_voice_turn(state: SessionState) -> bool:
     state.last_user_text = working_transcript
     try:
         reply = chat_completion(working_transcript)
+    except TextTurnCancelled:
+        state.last_user_text = None
+        raise
     except TextRedactionBlocked:
         respond("内容无法安全脱敏，未发送到云端", state, speaking_label="正在朗读本机隐私提示...", remember=False)
         return True
