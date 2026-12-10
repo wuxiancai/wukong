@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t400"></a>
+
+### T400 AC-02 双云同意下的本地优先发送门回归 · 修改时间 2026-12-10 21:23:41（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（AC-02 自动分项；不替代发布同版验收）
+- 完成时间：2026-12-10 21:23:41（Asia/Shanghai）
+- 直接前置：[T333](#t333)、[T389](#t389)、[T398](#t398)；独立测试提交 `a00e78c`。
+- 范围：只加替身测试。用合成配置打开云端复识和云端问答：本机报时沿本地语音业务链执行，ASR／问答发送边界 0／0；下一次不明确口令只走一次经同意的 ASR 复识、问答为 0，复识后的文本仍由本地执行。不打开网页。明确的另行问答正控触达问答发送边界，未知口令的复识正控触达 ASR 边界，不用设置统计代替网络边界计数。
+- 验证入口：在无 .env 的隔离工作树用系统禁网并禁原生业务进程，执行 `.venv/bin/python -m pytest -q -rs tests/test_offline_voice_routing.py tests/test_models_gateway.py tests/test_llm_transport.py tests/test_wifi_status_routing.py tests/test_intent_matcher.py`；195 项、816 子用例通过。只有合成音频和 HTTP 替身，不接触真实录音、密钥、供应商或前台；仅 Python 测试变化未重跑全量或 Swift。正式名单、候选实际断网和独立出站仍开，验证不得抽推完整发布。
+- Tag：`task-t400-ac02-local-first-with-both-cloud-consents`
+
 <a id="t399"></a>
 
 ### T399 按负责人裁决收口标准口令命中后的功能验收 · 修改时间 2026-12-10 21:23:08（Asia/Shanghai）

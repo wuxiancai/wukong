@@ -250,3 +250,74 @@ def test_explicit_web_search_about_battery_is_not_a_local_status_query(monkeypat
     assert result is not None and result.intent == "browser.search"
     assert fastpath.handle_status_query(explicit_web) is None
     battery.assert_not_called()
+
+
+def test_ac02_local_voice_bypasses_both_available_cloud_transports(monkeypatch, tmp_path, capsys):
+    profile = "19a72269-0638-46bb-9663-fda83b808ba4"
+    endpoint, key = "https://asr.example.invalid/v1", "synthetic-key"
+    models_gateway.write_settings(
+        tmp_path / "asr.json", models_gateway.Settings("local_repair", "fixture-asr", profile),
+    )
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "fixture.env")
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "_cloud_consent_override", False)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 0.0)
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(tmp_path / "privacy.json"))
+
+    attempts = Counter()
+
+    def fake_opener(service, reply):
+        def open_request(request, *, timeout):
+            assert request.get_method() == "POST"
+            attempts[service] += 1
+            return BytesIO(json.dumps(reply).encode())
+        return lambda *_: SimpleNamespace(open=open_request)
+
+    monkeypatch.setattr(models_gateway, "build_opener", fake_opener("ASR", {"text": "现在几点"}))
+    monkeypatch.setattr(llm_transport, "build_opener", fake_opener("LLM", {
+        "choices": [{"message": {"content": "合成问答正控"}}],
+    }))
+    monkeypatch.setattr(main, "get_llm_config", lambda: main.LLMConfig(
+        "custom", "https://llm.example.invalid/v1", key, "fixture-llm",
+    ))
+    monkeypatch.setattr(models_gateway, "_read_clip", lambda _: b"fixture-only")
+    monkeypatch.setattr(main, "record_audio", lambda _: tmp_path / "unused-audio")
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "append_asr_observation", Mock())
+    browser = Mock(side_effect=AssertionError("不应打开网页"))
+    monkeypatch.setattr(fastpath, "open_browser_url", browser)
+    routes = []
+
+    def capture_route(kind, **fields):
+        if kind == "asr_route":
+            routes.append((fields["mode"], fields["route"]))
+
+    monkeypatch.setattr(app_engine, "emit_event", capture_route)
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.silent_mode = True
+    monkeypatch.setattr(engine, "_read_runtime_safety", main.runtime_safety_state)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    assert engine._dispatch(app_engine.EngineCommand("restore_asr_connection", None, {
+        "token": profile, "endpoint": endpoint, "apiKey": key,
+    }))
+    assert engine._dispatch(app_engine.EngineCommand("set_cloud_consent", None, {"value": True}))
+    assert engine._asr_settings.mode == "local_repair"
+    assert engine._asr_connection == (profile, (endpoint, key))
+    assert main.cloud_consent_enabled()
+
+    for utterance, expected_attempts in (
+        ("现在几点", {}),
+        ("帮我查一下奇怪的东西", {"ASR": 1}),
+    ):
+        engine._cloud_recording = True
+        engine._cloud_capture_generation = engine._asr_epoch
+        monkeypatch.setattr(app_engine, "_original_transcribe_audio", Mock(return_value=utterance))
+        assert main.run_voice_turn(engine._session_state)
+        assert "助手回复：现在是 " in capsys.readouterr().out
+        assert attempts == expected_attempts
+    assert routes == [("local_repair", "local"), ("local_repair", "cloud")]
+    browser.assert_not_called()
+    # A separate synthetic positive control proves the enabled LLM boundary was reachable.
+    assert main.chat_completion("合成问答输入") == "合成问答正控"
+    assert attempts == {"ASR": 1, "LLM": 1}
