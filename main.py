@@ -306,6 +306,12 @@ class SessionState:
     on_undo_unavailable: Callable[[], None] | None = None
     audit_standalone_risk: bool = False
     audit_request_transcript: str = ""
+    last_reply_from_screen: bool = False
+    turn_replays_screen_reply: bool = False
+
+    def remember_reply(self, text: str | None, *, from_screen: bool = False) -> None:
+        self.last_reply = text
+        self.last_reply_from_screen = from_screen and text is not None
 
     def discard_volume_undo(self) -> None:
         record = self.last_undo
@@ -336,6 +342,7 @@ class ReadAloudResult:
     message: str | None = None
     speech_text: str | None = None
     performed: bool = False
+    replays_screen_reply: bool = False
 
 
 @dataclass(frozen=True)
@@ -343,6 +350,7 @@ class SessionCommandResult:
     reply: str | None
     should_exit: bool = False
     performed: bool = False
+    replays_screen_reply: bool = False
 
 
 def should_record_asr_observation(
@@ -1154,6 +1162,7 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
             message="正在朗读上一条回复。",
             speech_text=state.last_reply,
             performed=True,
+            replays_screen_reply=state.last_reply_from_screen,
         )
     if is_clipboard:
         try:
@@ -1207,7 +1216,9 @@ def handle_session_command(text: str, state: SessionState) -> SessionCommandResu
     if normalized in {"再说一遍", "重复一遍", "刚才说什么"}:
         if state.last_reply is None:
             return SessionCommandResult("还没有可重复的回复")
-        return SessionCommandResult(state.last_reply, performed=True)
+        return SessionCommandResult(
+            state.last_reply, performed=True, replays_screen_reply=state.last_reply_from_screen,
+        )
     return SessionCommandResult(None)
 
 
@@ -1248,7 +1259,7 @@ def respond(
     """显示助手回复，并在非静音模式下朗读。"""
     print(f"助手回复：{text}")
     if remember:
-        state.last_reply = text
+        state.remember_reply(text)
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
         return
@@ -1319,7 +1330,7 @@ def present_orchestration(
     """显示计划/结果，并保存等待用户确认或澄清的编排。"""
     print(label)
     print(f"助手回复：{progress.message}")
-    state.last_reply = progress.message
+    state.remember_reply(progress.message)
     if not state_is_current:
         store_orchestration_progress(progress, state)
     if state.silent_mode:
@@ -1499,6 +1510,7 @@ def _answer_screen_context(
 
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
+    state.turn_replays_screen_reply = False
     wait_for_runtime_safety()
     paragraph_sentences = (
         dictation_paragraph_sentences()
@@ -1759,6 +1771,7 @@ def run_voice_turn(state: SessionState) -> bool:
 
         read_aloud = handle_read_aloud_command(working_transcript, state)
         if read_aloud.handled:
+            state.turn_replays_screen_reply = read_aloud.replays_screen_reply
             print("命中剪贴板朗读")
             if read_aloud.message is not None:
                 if state.silent_mode:
@@ -1801,6 +1814,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 print("已退出连续会话。")
             return False
         if session_command.reply is not None:
+            state.turn_replays_screen_reply = session_command.replays_screen_reply
             audit_warning = (
                 _audit_structured_action("session.control", "R0", True)
                 if session_command.performed
@@ -2197,7 +2211,7 @@ def run_voice_turn(state: SessionState) -> bool:
             and permission_result.succeeded
         ):
             state.rewrite_requires_app_undo = False
-        state.last_reply = permission_result.message or permission_result.speech_text
+        state.remember_reply(permission_result.message or permission_result.speech_text)
         if permission_result.speech_text is not None:
             if state.silent_mode:
                 print("[静音模式] 跳过语音朗读")
@@ -2223,7 +2237,7 @@ def run_voice_turn(state: SessionState) -> bool:
         print("命中 AppleEvents 快路径")
         if automation_result.message is not None:
             print(f"助手回复：{automation_result.message}")
-        state.last_reply = automation_result.message or automation_result.speech_text
+        state.remember_reply(automation_result.message or automation_result.speech_text)
         if automation_result.speech_text is not None:
             if state.silent_mode:
                 print("[静音模式] 跳过语音朗读")
@@ -2251,9 +2265,7 @@ def run_voice_turn(state: SessionState) -> bool:
         print("命中屏幕读取快路径")
         if screen_capture_result.message is not None:
             print(f"助手回复：{screen_capture_result.message}")
-        state.last_reply = (
-            screen_capture_result.message or screen_capture_result.speech_text
-        )
+        state.remember_reply(screen_capture_result.message or screen_capture_result.speech_text)
         if screen_capture_result.speech_text is not None:
             if state.silent_mode:
                 print("[静音模式] 跳过语音朗读")
@@ -2281,7 +2293,7 @@ def run_voice_turn(state: SessionState) -> bool:
         print("命中屏幕文字提取快路径")
         if vision_result.message is not None:
             print(f"助手回复：{vision_result.message}")
-        state.last_reply = vision_result.message or vision_result.speech_text
+        state.remember_reply(vision_result.message or vision_result.speech_text)
         if vision_result.speech_text is not None:
             if state.silent_mode:
                 print("[静音模式] 跳过语音朗读")
@@ -2309,8 +2321,8 @@ def run_voice_turn(state: SessionState) -> bool:
         print("命中屏幕理解")
         if screen_context_result.message is not None:
             print(f"助手回复：{screen_context_result.message}")
-        state.last_reply = (
-            screen_context_result.message or screen_context_result.speech_text
+        state.remember_reply(
+            screen_context_result.message or screen_context_result.speech_text, from_screen=True,
         )
         if screen_context_result.speech_text is not None:
             if state.silent_mode:

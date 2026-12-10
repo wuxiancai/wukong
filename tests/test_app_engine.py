@@ -2236,3 +2236,65 @@ def test_explicit_screen_selection_does_not_store_reply_in_history(monkeypatch, 
         engine._emit_turn_completed()
         event = [fields for kind, fields in events if kind == "turn_completed"][-1]
         assert event["history_eligible"] is eligible
+
+
+def test_screen_reply_replays_without_history_even_after_multiple_repeats(monkeypatch, tmp_path):
+    main = app_engine.main
+    import screen_context
+    from permissions import RuntimeSafetyState, ScreenText
+
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "no-config")
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(tmp_path / "audit.jsonl"))
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    state = engine._session_state
+    state.silent_mode = True
+    events, spoken = [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **values: events.append((name, values)))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "speak_text", spoken.append)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    monkeypatch.setattr(main, "match_intent", engine._match_intent)
+    monkeypatch.setattr(main, "respond", engine._respond)
+    monkeypatch.setattr(main, "append_asr_observation", lambda *_a, **_kw: None)
+    monkeypatch.setattr(main, "resolve_alias", lambda _text: None)
+    monkeypatch.setattr(screen_context, "read_current_window_text", lambda: ScreenText("fixture", "FAKE-WINDOW"))
+    monkeypatch.setattr(screen_context, "read_bound_selected_text", lambda: ("FAKE-SELECTION", "binding"))
+    monkeypatch.setattr(main, "chat_from_system_prompt",
+                        lambda _system, user, **kw: (kw["before_send_check"](), user.splitlines()[1])[1])
+    monkeypatch.setattr(main, "chat_completion", lambda *_a, **_kw: "普通回答")
+
+    def turn(phrase):
+        engine._current_history_eligible = True
+        engine._current_reply = ""
+        engine._pending_text = phrase
+        assert main.run_voice_turn(state)
+        engine._emit_turn_completed()
+        return [value for kind, value in events if kind == "turn_completed"][-1]
+
+    for phrase, mark in (("这个报错是什么意思", "FAKE-WINDOW"), ("总结选中内容", "FAKE-SELECTION")):
+        turn(phrase)
+        for repeat in ("再说一遍", "刚才说什么", "读一下上一条回复"):
+            before = len(events)
+            state.silent_mode = repeat != "读一下上一条回复"
+            event = turn(repeat)
+            state.silent_mode = True
+            assert event["history_eligible"] is False
+            assert mark not in event["reply"]
+            assert state.last_reply_from_screen
+            assert mark in state.last_reply
+            if repeat != "读一下上一条回复":
+                assert any(kind == "assistant_reply" and mark in value["text"]
+                           for kind, value in events[before:])
+            else:
+                assert mark in spoken[-1]
+
+    ordinary = turn("你好，今天想聊天")
+    assert ordinary["history_eligible"]
+    assert state.last_reply == "普通回答" and not state.last_reply_from_screen
+    replay = turn("再说一遍")
+    assert replay["reply"] == "普通回答" and replay["history_eligible"]
+    audit = (tmp_path / "audit.jsonl").read_text()
+    assert "screen.explain" in audit and "session.control" in audit
+    assert "FAKE-WINDOW" not in audit and "FAKE-SELECTION" not in audit
