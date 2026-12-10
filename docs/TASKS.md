@@ -165,6 +165,20 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t333"></a>
+
+### T333 实现本地优先的一次语音复识与安全收尾 · 修改时间 2026-12-10 17:47:52（Asia/Shanghai）
+
+- 状态：IN_PROGRESS
+- PRD 需求：FR-NLU-03、FR-PRIV-08。
+- 直接前置：[T332](#t332)；不依赖真实供应商账号即可用模拟接口完成代码回归。
+- 范围与验收：[ASR 网关的已确认变更](ASR-GATEWAY.md#local-first-repair)，先修路由与用户提示，再收敛设置与授权迁移。不请求真实供应商、启用录音上传或变更已安装 App 的设置。
+- 写入范围：转写网关、原生 App 引擎与设置、相应协议／路由回归；如果触达公共语音执行入口，保护已有文本注入与快捷指令流程。
+- 验证入口：`./.venv/bin/python -m pytest -q tests/test_models_gateway.py tests/test_wifi_status_routing.py`，另补 App 路由／设置回归并运行完整 `make test`。
+- 集成检查点：1 号源码已在工作区；旧 Top 50 网页正例已对齐明确搜索规则。Python 非前台回归 895 项／1130 子用例、Swift 63 项全部通过；明确排除了会争用桌面的 `tests/test_native_text_edit.py`，不是完整 `make test`，不把已有四宫格断言红记绿。不上传录音、未改当前运行 App。
+- 下一步：先隔离处理已知原生回归，再完成适用全量验证、提交产品改动及任务标签；正式真人/账户证据仍归 T217。
+- Tag：完成后创建。
+
 <a id="t339"></a>
 
 ### T339 让大圣菜单栏图标订阅实际录音状态 · 修改时间 2026-12-10 17:44:43（Asia/Shanghai）
@@ -236,17 +250,6 @@ T153 专注模式 Shortcut 适配器
 - 验证入口：打开 `AGENTS.md`，预期首段为「第一原则：本地优先」；文档一致性与补丁检查通过。
 - Tag：`task-t334-record-local-first-principle`
 
-<a id="t333"></a>
-
-### T333 实现本地优先的一次语音复识与安全收尾 · 修改时间 2026-12-10 15:08:25（Asia/Shanghai）
-
-- 状态：PENDING
-- PRD 需求：FR-NLU-03、FR-PRIV-08。
-- 直接前置：[T332](#t332)；不依赖真实供应商账号即可用模拟接口完成代码回归。
-- 范围与验收：[ASR 网关的已确认变更](ASR-GATEWAY.md#local-first-repair)，先修路由与用户提示，再收敛设置与授权迁移。不请求真实供应商、启用录音上传或变更已安装 App 的设置。
-- 写入范围：转写网关、原生 App 引擎与设置、相应协议／路由回归；如果触达公共语音执行入口，保护已有文本注入与快捷指令流程。
-- 验证入口：`./.venv/bin/python -m pytest -q tests/test_models_gateway.py tests/test_wifi_status_routing.py`，另补 App 路由／设置回归并运行完整 `make test`。
-- Tag：完成后创建。
 
 <a id="t332"></a>
 
