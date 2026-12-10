@@ -1,10 +1,14 @@
 import json
 import os
+import socket
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.error import URLError
 
+import llm_transport
 import main
 
 
@@ -18,14 +22,18 @@ class FakeResponse:
     def __exit__(self, *args: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self.payload
+    def read(self, size: int) -> bytes:
+        return self.payload[:size]
 
 
 class LLMTest(unittest.TestCase):
     def setUp(self) -> None:
         main._llm_circuit_open_until = 0.0
-        main.set_cloud_consent(True)
+        self.enterContext(patch.object(main, "_cloud_consent_override", True))
+        self.opener = SimpleNamespace(open=self.unexpected_transport_open)
+        self.enterContext(
+            patch.object(llm_transport, "build_opener", return_value=self.opener),
+        )
         privacy_directory = tempfile.TemporaryDirectory()
         self.addCleanup(privacy_directory.cleanup)
         privacy_path_patcher = patch(
@@ -34,6 +42,18 @@ class LLMTest(unittest.TestCase):
         )
         privacy_path_patcher.start()
         self.addCleanup(privacy_path_patcher.stop)
+
+        self.enterContext(
+            patch("socket.create_connection", side_effect=self.unexpected_transport_open),
+        )
+
+    @staticmethod
+    def unexpected_transport_open(*args, **kwargs):
+        raise AssertionError("未模拟的 LLM 请求不得访问网络")
+
+    def test_test_fixture_blocks_unmocked_connections(self) -> None:
+        with self.assertRaisesRegex(AssertionError, "未模拟的 LLM 请求不得访问网络"):
+            socket.create_connection(("guard.invalid", 443))
 
     def test_env_file_loads_without_overriding_existing_values(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -75,7 +95,7 @@ class LLMTest(unittest.TestCase):
     def test_chat_completion_uses_openai_compatible_payload(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
@@ -93,7 +113,7 @@ class LLMTest(unittest.TestCase):
             os.environ,
             {"LLM_SYSTEM_PROMPT": "请简洁回答。"},
             clear=True,
-        ), patch("main.urlopen", side_effect=fake_urlopen):
+        ), patch.object(self.opener, "open", side_effect=fake_urlopen):
             reply = main.chat_completion("你好", config)
 
         self.assertEqual(reply, "你好，我是大圣。")
@@ -108,13 +128,13 @@ class LLMTest(unittest.TestCase):
     def test_chat_completion_records_declared_usage_category(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
         with (
-            patch(
-                "main.urlopen",
+            patch.object(
+                self.opener, "open",
                 return_value=FakeResponse(
                     {"choices": [{"message": {"content": "已处理"}}]}
                 ),
@@ -132,10 +152,45 @@ class LLMTest(unittest.TestCase):
 
         record.assert_called_once_with("screen_context")
 
+    def test_transport_rejection_is_not_counted_for_any_entry(self) -> None:
+        config = main.LLMConfig(
+            provider="custom", base_url="http://provider.invalid/v1",
+            model="fixture", api_key="test-only",
+        )
+        for call in (
+            lambda: main.chat_completion("测试问答", config),
+            lambda: main.chat_from_system_prompt("测试指令", "测试上下文", config),
+            lambda: main.list_llm_models(config),
+        ):
+            with (
+                patch.object(main, "_llm_circuit_open_until", 0.0),
+                patch.object(self.opener, "open") as network,
+                patch.object(main.privacy_usage, "record_cloud_request") as record,
+                self.assertRaisesRegex(RuntimeError, "远程服务须使用 HTTPS"),
+            ):
+                call()
+            network.assert_not_called()
+            record.assert_not_called()
+
+    def test_dispatched_failure_retains_usage_count_and_circuit(self) -> None:
+        config = main.LLMConfig(
+            provider="custom", base_url="https://provider.invalid/v1",
+            model="fixture", api_key="test-only",
+        )
+        with (
+            patch.object(self.opener, "open", side_effect=URLError("not reported")) as network,
+            patch.object(main.privacy_usage, "record_cloud_request") as record,
+            self.assertRaisesRegex(RuntimeError, "^无法连接 LLM API$"),
+        ):
+            main.chat_from_system_prompt("测试指令", "测试上下文", config, usage_category="screen_context")
+        network.assert_called_once()
+        record.assert_called_once_with("screen_context")
+        self.assertGreater(main._llm_circuit_open_until, 0.0)
+
     def test_cloud_timeout_env_override_and_invalid_fallback(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
@@ -160,7 +215,7 @@ class LLMTest(unittest.TestCase):
                         {"DASHENG_LLM_TIMEOUT_SECONDS": raw_value},
                         clear=True,
                     ),
-                    patch("main.urlopen", side_effect=fake_urlopen),
+                    patch.object(self.opener, "open", side_effect=fake_urlopen),
                 ):
                     main.chat_completion("hello", config)
 
@@ -169,7 +224,7 @@ class LLMTest(unittest.TestCase):
     def test_context_completion_uses_temperature_zero(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
@@ -182,7 +237,7 @@ class LLMTest(unittest.TestCase):
                 {"choices": [{"message": {"content": "2026年12月20日"}}]}
             )
 
-        with patch("main.urlopen", side_effect=fake_urlopen):
+        with patch.object(self.opener, "open", side_effect=fake_urlopen):
             reply = main.chat_from_system_prompt(
                 "只依据屏幕文字回答。",
                 "屏幕文字：截止日期 2026-12-20",
@@ -198,7 +253,7 @@ class LLMTest(unittest.TestCase):
     def test_cloud_payload_redacts_sensitive_text_before_request(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
@@ -212,7 +267,7 @@ class LLMTest(unittest.TestCase):
             )
 
         sensitive = "密码: fake-password 银行卡: 6222021234567890123"
-        with patch("main.urlopen", side_effect=fake_urlopen):
+        with patch.object(self.opener, "open", side_effect=fake_urlopen):
             reply = main.chat_completion(
                 f"请总结以下内容：{sensitive} 不要遗漏普通说明",
                 config,
@@ -228,7 +283,7 @@ class LLMTest(unittest.TestCase):
     def test_context_payload_redacts_system_and_user_text(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
@@ -241,7 +296,7 @@ class LLMTest(unittest.TestCase):
                 {"choices": [{"message": {"content": "已处理"}}]}
             )
 
-        with patch("main.urlopen", side_effect=fake_urlopen):
+        with patch.object(self.opener, "open", side_effect=fake_urlopen):
             main.chat_from_system_prompt(
                 "系统说明 password: system-secret",
                 "用户内容 API Key: sk-abcdefghijklmnop",
@@ -257,32 +312,40 @@ class LLMTest(unittest.TestCase):
     def test_list_models_returns_sorted_ids(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
 
-        with patch(
-            "main.urlopen",
-            return_value=FakeResponse(
-                {"data": [{"id": "qwen-plus"}, {"id": "qwen-max"}]}
-            ),
+        with (
+            patch.object(
+                self.opener, "open",
+                return_value=FakeResponse(
+                    {"data": [{"id": "qwen-plus"}, {"id": "qwen-max"}]}
+                ),
+            ) as network,
+            patch.object(main.privacy_usage, "record_cloud_request") as record,
         ):
             models = main.list_llm_models(config)
 
         self.assertEqual(models, ["qwen-max", "qwen-plus"])
+        network.assert_called_once()
+        request = network.call_args.args[0]
+        self.assertEqual(request.get_method(), "GET")
+        self.assertEqual(request.full_url, "https://example.invalid/v1/models")
+        record.assert_not_called()
 
     def test_cloud_consent_disabled_blocks_network_before_request(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
         main.set_cloud_consent(False)
 
         with (
-            patch("main.urlopen") as urlopen,
+            patch.object(self.opener, "open") as urlopen,
             self.assertRaisesRegex(main.CloudConsentRequired, "云端问答未开启"),
         ):
             main.chat_completion("你好", config)
@@ -290,7 +353,7 @@ class LLMTest(unittest.TestCase):
         urlopen.assert_not_called()
 
     def test_consent_revoked_during_request_preparation_blocks_dispatch_and_usage(self) -> None:
-        make_request = main.Request
+        make_request = llm_transport.Request
 
         def revoke_while_preparing(*args, **kwargs):
             result = make_request(*args, **kwargs)
@@ -299,8 +362,8 @@ class LLMTest(unittest.TestCase):
 
         with (
             patch.object(main, "_cloud_consent_override", True),
-            patch.object(main, "Request", side_effect=revoke_while_preparing),
-            patch.object(main, "urlopen", return_value=FakeResponse({})) as network,
+            patch.object(llm_transport, "Request", side_effect=revoke_while_preparing),
+            patch.object(self.opener, "open", return_value=FakeResponse({})) as network,
             patch.object(main.privacy_usage, "record_cloud_request") as record,
         ):
             with self.assertRaises(main.CloudConsentRequired):
@@ -328,7 +391,7 @@ class LLMTest(unittest.TestCase):
                     patch.object(main, "_llm_circuit_open_until", 0.0),
                     patch.object(main, "_cloud_consent_override", False),
                     patch("main.time.monotonic", return_value=100.0),
-                    patch("main.urlopen", return_value=FakeResponse(
+                    patch.object(self.opener, "open", return_value=FakeResponse(
                         {"choices": [{"message": {"content": "已恢复"}}]},
                     )) as network,
                 ):
@@ -343,18 +406,18 @@ class LLMTest(unittest.TestCase):
     def test_failed_chat_opens_circuit_before_second_request(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
         with (
-            patch("main.urlopen", side_effect=main.URLError("offline")),
+            patch.object(self.opener, "open", side_effect=URLError("offline")),
             self.assertRaisesRegex(RuntimeError, "无法连接 LLM API"),
         ):
             main.chat_completion("第一轮", config)
 
         with (
-            patch("main.urlopen") as urlopen,
+            patch.object(self.opener, "open") as urlopen,
             self.assertRaisesRegex(RuntimeError, "熔断"),
         ):
             main.chat_completion("第二轮", config)
@@ -364,7 +427,7 @@ class LLMTest(unittest.TestCase):
     def test_circuit_duration_env_override_and_invalid_fallback(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
@@ -383,7 +446,7 @@ class LLMTest(unittest.TestCase):
                         clear=True,
                     ),
                     patch("main.time.monotonic", return_value=100.0),
-                    patch("main.urlopen", side_effect=main.URLError("offline")),
+                    patch.object(self.opener, "open", side_effect=URLError("offline")),
                     self.assertRaises(RuntimeError),
                 ):
                     main.chat_completion("hello", config)
@@ -396,14 +459,14 @@ class LLMTest(unittest.TestCase):
     def test_circuit_expires_and_success_resets_it(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
-            base_url="https://example.com/v1",
+            base_url="https://example.invalid/v1",
             model="qwen-plus",
             api_key="test-key",
         )
         main._llm_circuit_open_until = 100.0
         with (
             patch("main.time.monotonic", return_value=90.0),
-            patch("main.urlopen") as blocked,
+            patch.object(self.opener, "open") as blocked,
             self.assertRaisesRegex(RuntimeError, "熔断"),
         ):
             main.chat_completion("请求", config)
@@ -411,8 +474,8 @@ class LLMTest(unittest.TestCase):
 
         with (
             patch("main.time.monotonic", return_value=101.0),
-            patch(
-                "main.urlopen",
+            patch.object(
+                self.opener, "open",
                 return_value=FakeResponse(
                     {"choices": [{"message": {"content": "恢复"}}]}
                 ),

@@ -1985,7 +1985,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "_ensure_llm_circuit_closed"),
             patch.object(main, "_mark_llm_request_failed"),
             patch.object(main, "_cloud_consent_override", True),
-            patch.object(main, "urlopen") as network,
+            patch("llm_transport.build_opener") as transport,
             patch.object(main, "speak_text"),
             redirect_stdout(io.StringIO()) as output,
         ):
@@ -1998,7 +1998,7 @@ class PipelineTest(unittest.TestCase):
             main.run_voice_turn(main.SessionState())
 
         read.assert_called_once()
-        network.assert_not_called()
+        transport.assert_not_called()
         self.assertIn("屏幕内容理解失败", output.getvalue())
 
     def test_cross_app_transfer_plan_requires_delivery_confirmation(self) -> None:

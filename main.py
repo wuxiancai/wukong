@@ -12,8 +12,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
 from alias_store import (
     AliasError,
@@ -23,6 +21,7 @@ from alias_store import (
 )
 from audio_input import list_input_devices, resolve_input_device
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
+from llm_transport import request_llm_json
 import action_audit
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -736,38 +735,26 @@ def request_json(
     ensure_cloud_consent()
     if payload is not None:
         payload = _redact_payload(payload)
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-    data = None
-    if payload is not None:
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    request = Request(url, data=data, headers=headers, method=method)
-
+    data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
     timeout = effective_command_timeout(llm_request_timeout_seconds())
-    # 脱敏和编码期间可能撤回同意；复核后不再先写本地统计。
-    ensure_cloud_consent()
+    dispatched = False
+
+    def before_send() -> None:
+        nonlocal dispatched
+        # 脱敏及传输准备期间可能撤回同意；确认后不先写本地统计。
+        ensure_cloud_consent()
+        dispatched = True
+
     try:
-        with urlopen(request, timeout=timeout) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace").strip()
-        raise RuntimeError(f"LLM API 返回 HTTP {exc.code}：{detail}") from exc
-    except URLError as exc:
-        raise RuntimeError(f"无法连接 LLM API：{exc.reason}") from exc
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("LLM API 返回了无法解析的 JSON") from exc
+        return request_llm_json(
+            method, url, api_key=api_key, data=data, timeout=timeout, before_send=before_send,
+        )
     finally:
-        if usage_category is not None:
+        if dispatched and usage_category is not None:
             try:
                 privacy_usage.record_cloud_request(usage_category)
             except (OSError, ValueError):
                 pass
-
-    if not isinstance(result, dict):
-        raise RuntimeError("LLM API 返回格式不是 JSON 对象")
-    return result
 
 
 def _redact_payload(value: object) -> object:
