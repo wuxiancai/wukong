@@ -12,7 +12,7 @@
 | 安全输入与锁屏拒执 | S10、FR-RISK-05/06、FR-TXT-06；T92 | 真实安全输入暂停、任意来源锁屏拒执及恢复证据；大圣主动锁屏与系统菜单、快捷键、自动锁屏均属于 T92；不可把主动锁屏子项当作整项关闭；不得将普通文本框、测试替身或未文档化会话属性算作锁屏证据 | [TASKS.md](TASKS.md)、[WAITING_USER.md](WAITING_USER.md) |
 | Wi-Fi 范围差异 | FR-SYS-04；T105 | 产品负责人于 2026-12-07 17:00:29 明确“永久搁置。不开发”，并于 2026-12-08 00:12:34 确认：T105 不阻塞当前自用交付，但冻结 PRD 的 FR-SYS-04 仍未满足，不能宣称完整符合 v1.0，Release Gate 保留范围例外。当前只保留 Wi-Fi 状态只读查询和 R016 识别，不执行任何 Wi-Fi/蓝牙写入；未来若要求完整符合 v1.0，必须另行授权并建立有来源的基线变更 | [TASKS.md](TASKS.md)、[SAFE-FEATURE-BACKLOG.md](SAFE-FEATURE-BACKLOG.md) |
 | 供应商隐私门槛 | FR-PRIV-08；T111 | 产品负责人选择并提供账户级证据、明确支持不训练的供应商/套餐，或确认永久关闭云端问答；口头确认不构成证据 | [TASKS.md](TASKS.md)、[WAITING_USER.md](WAITING_USER.md) |
-| 冻结参数与签字 | F-00–F-36、§13、§15、NFR-01–20 | 每项冻结值有真实来源、数据文件、样本数、采集时间和关闭条件；六个角色签字齐全；F-36 需解决 §13 缺行而 §14 引用 F-36 的结构差异 | [FROZEN-PARAMETERS.csv](FROZEN-PARAMETERS.csv)、冻结版 PRD §13/§15 |
+| 冻结参数与签字 | F-00–F-36、§13、§15、NFR-01–20 | 每项冻结值有真实来源、数据文件、样本数、采集时间和关闭条件；六个角色签字齐全；F-36 需核验 ADR-001–008 的正式状态、结论和批准证据 | [FROZEN-PARAMETERS.csv](FROZEN-PARAMETERS.csv)、冻结版 PRD §13/§15 |
 
 ## NFR 实测清单
 
