@@ -179,11 +179,23 @@ struct BargeInHelper {
             }
             outputHandle = handle
         }
-        let speechStatus = await requestSpeechAuthorization()
+        let authorizedOnly = arguments.contains("--authorized-only")
+        let speechStatus: SFSpeechRecognizerAuthorizationStatus
+        if authorizedOnly {
+            speechStatus = SFSpeechRecognizer.authorizationStatus()
+        } else {
+            speechStatus = await requestSpeechAuthorization()
+        }
         guard speechStatus == .authorized else {
             fail("SPEECH_RECOGNITION_PERMISSION_MISSING", "需要语音识别权限")
         }
-        guard await requestMicrophoneAuthorization() else {
+        let microphoneAuthorized: Bool
+        if authorizedOnly {
+            microphoneAuthorized = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        } else {
+            microphoneAuthorized = await requestMicrophoneAuthorization()
+        }
+        guard microphoneAuthorized else {
             fail("MICROPHONE_PERMISSION_MISSING", "需要麦克风权限")
         }
 

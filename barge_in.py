@@ -88,26 +88,16 @@ class BargeInMonitor:
                 )
                 os.close(pid_fd)
                 self._pid_path = Path(pid_name)
-                subprocess.run(
-                    [
-                        "/System/Library/Frameworks/CoreServices.framework/"
-                        "Frameworks/LaunchServices.framework/Support/lsregister",
-                        "-f",
-                        str(self.helper),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=5,
-                    check=False,
-                )
                 self.process = subprocess.Popen(
                     [
                         "/usr/bin/open",
                         "-W",
-                        "-b",
-                        BARGE_IN_BUNDLE_ID,
+                        "-g",
                         "-n",
+                        "-a",
+                        str(self.helper),
                         "--args",
+                        "--authorized-only",
                         "--output",
                         str(self._output_path),
                         "--pid-file",
@@ -121,7 +111,7 @@ class BargeInMonitor:
                 )
             else:
                 self.process = subprocess.Popen(
-                    [str(self.helper), "--timeout", str(self.timeout)],
+                    [str(self.helper), "--authorized-only", "--timeout", str(self.timeout)],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,

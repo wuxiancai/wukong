@@ -613,24 +613,8 @@ def speak_text(
     if stop_requested is not None and stop_requested():
         return False
     monitor: BargeInMonitor | None = None
-    if barge_in_helper is not None and barge_in_helper.exists():
-        candidate = BargeInMonitor(
-            barge_in_helper,
-            timeout=max(10, min(60, len(text) / 3 + 5)),
-        )
-        try:
-            candidate.start()
-            if stop_requested is None:
-                candidate.wait_ready()
-            elif not candidate.wait_ready(stop_requested=stop_requested):
-                candidate.close()
-                return False
-            monitor = candidate
-        except BargeInError as exc:
-            candidate.close()
-            print(f"实时打断不可用：{exc.message}")
-
-    if monitor is None and stop_requested is None:
+    can_listen = barge_in_helper is not None and barge_in_helper.exists()
+    if not can_listen and stop_requested is None:
         try:
             completed = subprocess.run(
                 command,
@@ -658,12 +642,29 @@ def speak_text(
         )
         if process.stdin is None:
             raise RuntimeError("say 朗读失败")
+        if stop_requested is not None and stop_requested():
+            process.stdin.close()
+            return False
         process.stdin.write(text)
         process.stdin.close()
+
+        # 可选停词监听不能挡住出声。朗读和监听仍由同一轮负责停止与清理。
+        listening = False
+        if (can_listen and barge_in_helper is not None and process.poll() is None
+                and (stop_requested is None or not stop_requested())):
+            monitor = BargeInMonitor(
+                barge_in_helper, timeout=max(10, min(60, len(text) / 3 + 5))
+            )
+            try:
+                monitor.start()
+                listening = True
+            except BargeInError as exc:
+                print(f"实时打断不可用：{exc.message}")
+
         while process.poll() is None:
             if stop_requested is not None and stop_requested():
                 return False
-            if monitor is None:
+            if not listening or monitor is None:
                 time.sleep(0.04)
                 continue
             try:
@@ -676,11 +677,10 @@ def speak_text(
                         process.wait(timeout=2)
                     print("朗读已停止")
                     return True
-            except BargeInError:
-                if stop_requested is None:
-                    break
-                monitor.close()
-                monitor = None
+            except BargeInError as exc:
+                # 可选监听失败不打断剩下的语音；退出时仍撤票并回收进程。
+                listening = False
+                print(f"实时打断不可用：{exc.message}")
         if process.stdout is not None:
             process.stdout.read()
         if process.stderr is not None:

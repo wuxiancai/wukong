@@ -262,6 +262,10 @@ try start()
 class InterruptibleSpeechTest(unittest.TestCase):
     def setUp(self) -> None:
         FakeMonitor.instances.clear()
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.program = Path(directory.name) / "test-tool"
+        self.program.touch(mode=0o700)
 
     def test_detected_stop_terminates_say(self) -> None:
         process = FakeProcess()
@@ -272,8 +276,8 @@ class InterruptibleSpeechTest(unittest.TestCase):
         ):
             interrupted = main.speak_text(
                 "这是一段很长的朗读",
-                say_command=Path("/usr/bin/say"),
-                barge_in_helper=main.BARGE_IN_HELPER,
+                say_command=self.program,
+                barge_in_helper=self.program,
             )
 
         self.assertTrue(interrupted)
@@ -284,13 +288,12 @@ class InterruptibleSpeechTest(unittest.TestCase):
 
     def test_gui_stop_terminates_say_even_without_voice_monitor(self) -> None:
         process = FakeProcess()
-        checks = iter((False, False, True))
         with patch("main.subprocess.Popen", return_value=process):
             result = main.speak_text(
                 "旧的确认播报",
-                say_command=Path("/usr/bin/say"),
+                say_command=self.program,
                 barge_in_helper=None,
-                stop_requested=lambda: next(checks, True),
+                stop_requested=lambda: bool(process.written),
             )
         self.assertFalse(result, "GUI 停止不能伪装成语音停用词")
         self.assertTrue(process.terminated)
@@ -303,15 +306,18 @@ class InterruptibleSpeechTest(unittest.TestCase):
         ):
             interrupted = main.speak_text(
                 "普通朗读",
-                say_command=Path("/usr/bin/say"),
+                say_command=self.program,
                 barge_in_helper=None,
             )
 
         self.assertFalse(interrupted)
 
-    def test_monitor_permission_failure_falls_back_to_blocking_say(self) -> None:
+    def test_monitor_permission_failure_does_not_restart_speech(self) -> None:
+        process = FakeProcess()
+
         class FailingMonitor(FakeMonitor):
-            def wait_ready(self) -> None:
+            def poll(self):
+                process.returncode = 0
                 raise BargeInError(
                     "SPEECH_RECOGNITION_PERMISSION_MISSING",
                     "需要语音识别权限",
@@ -319,43 +325,32 @@ class InterruptibleSpeechTest(unittest.TestCase):
 
         with (
             patch("main.BargeInMonitor", FailingMonitor),
-            patch(
-                "main.subprocess.run",
-                return_value=subprocess.CompletedProcess([], 0, "", ""),
-            ) as run,
+            patch("main.subprocess.Popen", return_value=process) as popen,
             patch("builtins.print"),
         ):
-            main.speak_text(
-                "你好",
-                say_command=Path("/usr/bin/say"),
-                barge_in_helper=main.BARGE_IN_HELPER,
-            )
-
-        run.assert_called_once()
+            self.assertFalse(main.speak_text("你好", say_command=self.program,
+                                            barge_in_helper=self.program))
+        popen.assert_called_once()
+        self.assertEqual(process.written, "你好")
         self.assertTrue(FailingMonitor.instances[0].closed)
 
     def test_on_device_unavailable_preserves_gui_stop(self) -> None:
+        denied = False
+
         class LocalSpeechUnavailable(FakeMonitor):
-            def wait_ready(self, *, stop_requested=None) -> bool:
+            def poll(self):
+                nonlocal denied
+                denied = True
                 raise BargeInError("SPEECH_ON_DEVICE_UNAVAILABLE", "设备不支持本机停止词")
 
         process = FakeProcess()
-        checks = iter((False, False, True))
-        with tempfile.TemporaryDirectory() as directory:
-            fixture = Path(directory) / "pretend-say"
-            fixture.write_text("", encoding="utf-8")
-            fixture.chmod(0o700)
-            with (
-                patch("main.BargeInMonitor", LocalSpeechUnavailable),
-                patch("main.subprocess.Popen", return_value=process),
-                patch("builtins.print"),
-            ):
-                result = main.speak_text(
-                    "要停止的播报",
-                    say_command=fixture,
-                    barge_in_helper=fixture,
-                    stop_requested=lambda: next(checks, True),
-                )
+        with (
+            patch("main.BargeInMonitor", LocalSpeechUnavailable),
+            patch("main.subprocess.Popen", return_value=process),
+            patch("builtins.print"),
+        ):
+            result = main.speak_text("要停止的播报", say_command=self.program,
+                                     barge_in_helper=self.program, stop_requested=lambda: denied)
         self.assertFalse(result, "GUI 停止不应被报告成识别到停用词")
         self.assertTrue(process.terminated)
         self.assertEqual(process.written, "要停止的播报")
@@ -370,8 +365,8 @@ class InterruptibleSpeechTest(unittest.TestCase):
         ):
             main.speak_text(
                 "快速朗读",
-                say_command=Path("/usr/bin/say"),
-                barge_in_helper=main.BARGE_IN_HELPER,
+                say_command=self.program,
+                barge_in_helper=self.program,
                 rate=1.6,
             )
 
