@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var showClearPrivacyConfirmation = false
 
     var body: some View {
+        let clearCopy = LocalPrivacyClearCopy(language: language.language)
         Form {
             ASRSettingsView(engine: engine)
             Section(language.text("运行", "Runtime")) {
@@ -247,7 +248,7 @@ struct SettingsView: View {
                     }
                     Spacer()
                     Button(
-                        language.text("清空本机隐私数据", "Clear local privacy data"),
+                        clearCopy.action,
                         role: .destructive
                     ) {
                         showClearPrivacyConfirmation = true
@@ -266,34 +267,42 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 560, minHeight: 520)
         .confirmationDialog(
-            language.text(
-                "清空历史转写和近 7 天上云统计？",
-                "Clear history transcripts and the last 7 days of cloud stats?"
-            ),
+            clearCopy.question,
             isPresented: $showClearPrivacyConfirmation
         ) {
             Button(
-                language.text(
-                    "清空历史与上云统计",
-                    "Clear history and cloud stats"
-                ),
+                clearCopy.action,
                 role: .destructive
             ) {
                 engine.clearPrivacyData()
             }
             Button(language.text("取消", "Cancel"), role: .cancel) {}
         } message: {
-            Text(
-                language.text(
-                    "不会改动云端同意、权限、语音别名或风险审计记录。",
-                    "Cloud consent, permissions, voice aliases, and risk audit records are unchanged."
-                )
-            )
+            Text(clearCopy.retained)
         }
         .onAppear {
             permissions.refresh()
             engine.requestPermissionStatus()
             engine.requestPrivacyStats()
+        }
+    }
+}
+
+struct LocalPrivacyClearCopy {
+    let action: String
+    let question: String
+    let retained: String
+
+    init(language: AppLanguage) {
+        switch language {
+        case .simplifiedChinese:
+            action = "清空本机历史和上云统计"
+            question = "清空本机历史（包括转写和回复）及本地上云统计？"
+            retained = "保留普通动作审计和风险审计。不删除云端服务商的记录，不改动上云授权、权限或语音别名。"
+        case .english:
+            action = "Clear local history and cloud usage stats"
+            question = "Clear conversation history on this Mac, including transcripts and replies, and locally stored cloud usage stats?"
+            retained = "Action and risk audit records are kept. Records at cloud providers are not deleted. Cloud consent, permissions, and voice aliases are unchanged."
         }
     }
 }
