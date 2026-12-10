@@ -98,6 +98,7 @@ final class GlobalHotKeyMonitor {
             0,
             &hotKeyRef
         )
+        engine.updateGlobalHotKeyRegistration(succeeded: status == noErr)
         guard status == noErr else {
             stop()
             return

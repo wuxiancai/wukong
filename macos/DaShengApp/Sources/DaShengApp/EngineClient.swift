@@ -22,6 +22,19 @@ final class EngineClient: ObservableObject {
         guard let notice else { return nil }
         return language == .english ? notice.english ?? notice.primary : notice.primary
     }
+    @Published private(set) var globalHotKeyUnavailable = false
+
+    func updateGlobalHotKeyRegistration(succeeded: Bool) {
+        globalHotKeyUnavailable = !succeeded
+    }
+
+    func globalHotKeyNotice(language: AppLanguage) -> String? {
+        guard globalHotKeyUnavailable else { return nil }
+        return language == .english
+            ? "Option+Space isn’t available. Choose Start speaking from the DaSheng menu, or click the HUD orb."
+            : "无法启用 Option+Space。请从菜单栏大圣菜单选择「开始说话」，或点击 HUD 球。"
+    }
+
     @Published var microphoneActive = false
     @Published var isMuted = false
     @Published var autoHideDuringScreenShare = true

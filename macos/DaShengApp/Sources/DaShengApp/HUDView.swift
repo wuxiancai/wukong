@@ -180,6 +180,14 @@ struct HUDView: View {
                 .frame(maxWidth: 330)
             }
 
+            if let hotKeyNotice = engine.globalHotKeyNotice(language: language.language) {
+                Text(hotKeyNotice)
+                    .font(.caption)
+                    .foregroundStyle(appearance.secondaryColor)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 330)
+            }
+
             if let errorMessage = engine.visibleErrorMessage(language: language.language), !errorMessage.isEmpty {
                 Text(errorMessage)
                     .font(.caption)

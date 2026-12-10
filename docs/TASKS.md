@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t372"></a>
+
+### T372 解释 Option+Space 注册失败并给出本地入口 · 修改时间 2026-12-10 19:50:59（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TRG-04（自动分项，不代替实体热键冲突验收）。
+- 完成时间：2026-12-10 19:50:59（Asia/Shanghai）
+- 直接前置：[T318](#t318)；12 号独立提交 `32c1c86`。
+- 范围：仅全局录音键注册返回失败时显示菜单「开始说话」/点击 HUD 球的本地替代，后续成功注册后清除；独立于录音和安全提示。没有新增热键重试或修改 Esc、锁屏与解锁。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter UnavailableGlobalHotKey` 应通过，另系统禁网 Swift 全量 82 项；未启动 App、注册真实热键、开启麦克风或变更权限。
+- Tag：`task-t372-explain-hotkey-registration-failure`
+
 <a id="t371"></a>
 
 ### T371 拒绝别名导入 JSON 重复键 · 修改时间 2026-12-10 19:50:27（Asia/Shanghai）

@@ -9,6 +9,9 @@ struct MenuBarView: View {
     var body: some View {
         Group {
             Text(statusText)
+            if let hotKeyNotice = engine.globalHotKeyNotice(language: language.language) {
+                Text(hotKeyNotice)
+            }
             Divider()
 
             Button {

@@ -398,6 +398,31 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testUnavailableGlobalHotKeyOffersLocalControlsWithoutChangingEngineState() {
+        let client = EngineClient()
+        client.engineReady = true
+        XCTAssertNil(client.globalHotKeyNotice(language: .simplifiedChinese))
+        client.updateGlobalHotKeyRegistration(succeeded: false)
+
+        XCTAssertEqual(
+            client.globalHotKeyNotice(language: .simplifiedChinese),
+            "无法启用 Option+Space。请从菜单栏大圣菜单选择「开始说话」，或点击 HUD 球。"
+        )
+        let english = client.globalHotKeyNotice(language: .english)
+        XCTAssertTrue(english?.contains("Start speaking") ?? false)
+        XCTAssertTrue(english?.contains("HUD orb") ?? false)
+        XCTAssertTrue(client.engineReady)
+        XCTAssertEqual(client.status, .idle)
+        XCTAssertNil(client.errorMessage)
+        client.errorMessage = "Another test notice"
+        client.errorMessage = nil
+        XCTAssertNotNil(client.globalHotKeyNotice(language: .english))
+
+        client.updateGlobalHotKeyRegistration(succeeded: true)
+        XCTAssertNil(client.globalHotKeyNotice(language: .english))
+    }
+
+    @MainActor
     func testGlobalEscapeUsesSafeStateMatrix() {
         XCTAssertTrue(
             GlobalHotKeyMonitor.requiresGlobalEscape(
