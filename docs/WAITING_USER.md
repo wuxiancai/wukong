@@ -62,6 +62,10 @@
 
 等正式阈值确定并由负责人主动验收：同一签名候选以无私人内容的慢回合，核对实际思考达到获批阈值才提示、退出思考即撤下。不拿识别或待确认耗时冒充，不使用开发暂用 3 秒作为标准，不保留转写或真实音频。合成证据见 [T487](TASKS.md#t487)。
 
+## FR-VOICE-02 正式朗读出声（WAITING_USER）
+
+待负责人主动开始，且正式同签名候选、配置及采样口径获批后，只补实际回答出声时间；同组首包仅在已选后端具备独立音频观测点且获允时另行采集。复用 T98 语速与本机朗读，不再按同样设置听一遍。使用无私人内容的回合，仅保存时点和结果，不开新权限、不留录音、不把 HUD 或进程状态当出声。详见[采样边界](RELEASE-BACKFILL.md#fr-voice-02-本机朗读与采样边界)。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。
