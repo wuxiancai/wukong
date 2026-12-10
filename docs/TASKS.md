@@ -167,6 +167,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t295"></a>
+
+### T295 真机快捷键锁屏持续运行验证 · 修改时间 2026-12-10 09:40:41（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-07、FR-RISK-06
+- 完成时间：2026-12-10 09:40:41（Asia/Shanghai）
+- 直接前置：T294。
+- 范围：本人在 MacBook Air 上按快捷键锁屏并自行解锁；测试为 `a65f3d5` 的源码引擎和隔离编译的严格 helper，关闭语音输出且没有启动录音。仅验进程在真锁屏前后不退出。
+- 验证：09:39:19–09:40:04 采样 45 次，进程号始终为 79191 且存活，采样期间未发出停止事件。中途 5 次取到私有锁定提示；结合本人操作佐证锁屏，不用提示证明解锁。末次锁态仍未知，未验证麦克风恢复、原生 App 工作流或大圣主动锁屏；T92 整体不通过。
+- 证据：[进程与锁态验证摘要](../reports/t92-real-shortcut-liveness-20261210.md)；原始取样仅保存在本机 `evidence/T92/20261210-093919/engine-liveness.jsonl`，SHA-256 `cb541d3aeccb612433e00cae7a267ac0bad5a7077a924e9f739754e564affe50`；无录音、转写或密码。验证：`wc -l evidence/T92/20261210-093919/engine-liveness.jsonl` 应显示 45；首尾行应显示同一个 PID。
+- Tag：`task-t295-verify-session-lock-engine-liveness`
+
 <a id="t294"></a>
 
 ### T294 锁屏不退出引擎 · 修改时间 2026-12-10 09:32:07（Asia/Shanghai）
