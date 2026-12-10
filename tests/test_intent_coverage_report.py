@@ -77,3 +77,50 @@ def test_generator_keeps_distinct_phrases_but_rejects_duplicate_fixture_groups(t
         text = report.read_text(encoding="utf-8")
         assert "- 正例：2" in text and "- Top 50 文档示例：2/2" in text
         assert "- Fixture 正例：2" in text
+
+
+@pytest.mark.parametrize("has_fast", [True, False])
+def test_warm_matcher_timing_uses_only_distinct_correct_fast_results(tmp_path, monkeypatch, capsys, has_fast):
+    from collections import Counter
+    from types import SimpleNamespace
+    from tools import measure_fast_intent
+
+    (tmp_path / "tests" / "fixtures").mkdir(parents=True)
+    (tmp_path / "tests" / "fixtures" / "intent_cases.json").write_text(json.dumps([{
+        "intent": "synthetic_intent",
+        "positives": [{"text": value} for value in (
+            "fixture-fast", "fixture-fast", "fixture-escalate", "fixture-wrong", "fixture-unmatched",
+        )],
+    }]), encoding="utf-8")
+    outcomes = {
+        "fixture-fast": SimpleNamespace(intent="synthetic_intent", path="fast" if has_fast else "escalate"),
+        "fixture-escalate": SimpleNamespace(intent="synthetic_intent", path="escalate"),
+        "fixture-wrong": SimpleNamespace(intent="other_intent", path="fast"),
+        "fixture-unmatched": None,
+    }
+    synthetic_durations = dict(zip(outcomes, (200_000, 20_000_000, 30_000_000, 40_000_000)))
+    calls = Counter()
+    clock = 0
+
+    def match(text):
+        nonlocal clock
+        calls[text] += 1
+        clock += 100_000_000 if calls[text] == 1 else synthetic_durations[text]
+        return outcomes[text]
+
+    monkeypatch.setattr(measure_fast_intent, "ROOT", tmp_path)
+    monkeypatch.setattr(measure_fast_intent, "match_intent", match)
+    monkeypatch.setattr(measure_fast_intent, "perf_counter_ns", lambda: clock)
+    if has_fast:
+        measure_fast_intent.main()
+        result = json.loads(capsys.readouterr().out)
+        assert result["positive_rows"] == 5
+        assert result["distinct_texts"] == 4
+        assert result["outcomes"] == {"fast": 1, "escalate": 1, "wrong_intent": 1, "no_match": 1}
+        assert result["fast_distinct"] == 1
+        assert result["p50_ms"] == result["p95_ms"] == 0.2
+    else:
+        with pytest.raises(RuntimeError, match="No correct fast matches"):
+            measure_fast_intent.main()
+        assert capsys.readouterr().out == ""
+    assert calls == {text: 2 for text in outcomes}
