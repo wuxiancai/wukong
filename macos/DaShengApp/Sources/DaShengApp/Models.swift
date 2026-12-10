@@ -96,6 +96,10 @@ struct EngineCommand: Codable, Equatable {
     var rate: Double?
     var index: Int?
     var token: String?
+    var endpoint: String?
+    var apiKey: String?
+    var profile: String?
+    var catalog: String?
 
     init(
         id: String = UUID().uuidString,
@@ -106,7 +110,11 @@ struct EngineCommand: Codable, Equatable {
         volume: Int? = nil,
         rate: Double? = nil,
         index: Int? = nil,
-        token: String? = nil
+        token: String? = nil,
+        endpoint: String? = nil,
+        apiKey: String? = nil,
+        profile: String? = nil,
+        catalog: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -117,6 +125,10 @@ struct EngineCommand: Codable, Equatable {
         self.rate = rate
         self.index = index
         self.token = token
+        self.endpoint = endpoint
+        self.apiKey = apiKey
+        self.profile = profile
+        self.catalog = catalog
     }
 }
 
@@ -160,10 +172,12 @@ struct EngineEvent: Decodable, Equatable {
     let privacyBytes: Int?
     let privacyActionAuditBytes: Int?
     let privacyRiskAuditBytes: Int?
+    let models: [String]?
 
     enum CodingKeys: String, CodingKey {
         case type
         case id
+        case models
         case value
         case text
         case active

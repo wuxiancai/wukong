@@ -47,9 +47,17 @@ final class EngineClient: ObservableObject {
     @Published var privacyUsage = PrivacyUsageStats.empty
     @Published var cloudConsentEnabled: Bool
     @Published private(set) var asrMode = ASRMode.offline
-    @Published private(set) var asrModel = ASRMode.cloudModels[0]
+    @Published private(set) var asrModel = ""
     @Published private(set) var asrStatus: String?
     @Published private(set) var asrTesting = false
+    @Published private(set) var asrModels: [String] = []
+    @Published private(set) var asrDiscovering = false
+    @Published private(set) var asrSavedEndpoint = ""
+    private var asrCatalogID: String?
+    private var asrDraftConnection: ASRConnection?
+    private var asrProfile = ""
+    private var asrRestoredProfile = ""
+    private var asrPendingProfile: String?
     let historyStore: HistoryStore
 
     private var process: Process?
@@ -395,9 +403,61 @@ final class EngineClient: ObservableObject {
         send(type: "rerun_text", text: transcript)
     }
 
+    func invalidateASRCatalog() {
+        asrCatalogID = nil
+        asrDraftConnection = nil
+        asrModels = []
+        asrDiscovering = false
+    }
+
+    func restoreASRConnectionIfNeeded() {
+        guard engineReady, !asrProfile.isEmpty, asrRestoredProfile != asrProfile else { return }
+        asrRestoredProfile = asrProfile
+        guard let saved = ASRConnectionStore.read(asrProfile) else {
+            asrStatus = "keychain"
+            return
+        }
+        asrSavedEndpoint = saved.endpoint
+        send(EngineCommand(type: "restore_asr_connection", token: asrProfile,
+                           endpoint: saved.endpoint, apiKey: saved.apiKey))
+    }
+
+    func discoverASR(endpoint: String, key: String) {
+        guard engineReady, !asrTesting, !asrDiscovering else { return }
+        let address = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        let explicitKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let saved = explicitKey.isEmpty && !asrProfile.isEmpty ? ASRConnectionStore.read(asrProfile) : nil
+        let credential = explicitKey.isEmpty && saved?.endpoint == address ? saved?.apiKey ?? "" : explicitKey
+        invalidateASRCatalog()
+        guard !address.isEmpty, !credential.isEmpty else {
+            asrStatus = "configuration"
+            return
+        }
+        let command = EngineCommand(type: "discover_asr_models", endpoint: address, apiKey: credential)
+        asrCatalogID = command.id
+        asrDraftConnection = ASRConnection(endpoint: address, apiKey: credential)
+        asrDiscovering = true
+        asrStatus = "listing"
+        send(command)
+    }
+
     func configureASR(mode: ASRMode, model: String) {
         guard engineReady, !asrTesting || mode == .offline else { return }
-        send(type: "configure_asr", text: mode.rawValue, token: model)
+        if mode == .offline {
+            send(type: "configure_asr", text: mode.rawValue, token: asrModel)
+            return
+        }
+        guard !asrDiscovering, let draft = asrDraftConnection, let catalog = asrCatalogID,
+              asrModels.contains(model), !model.isEmpty else { return }
+        let profile = UUID().uuidString
+        guard ASRConnectionStore.save(draft, profile: profile) else {
+            asrStatus = "keychain"
+            return
+        }
+        asrPendingProfile = profile
+        asrTesting = true
+        send(EngineCommand(type: "configure_asr", text: mode.rawValue, token: model,
+                           profile: profile, catalog: catalog))
     }
 
     private func send(
@@ -410,9 +470,6 @@ final class EngineClient: ObservableObject {
         index: Int? = nil,
         token: String? = nil
     ) {
-        guard let inputPipe else {
-            return
-        }
         let command = EngineCommand(
             type: type,
             text: text,
@@ -423,6 +480,11 @@ final class EngineClient: ObservableObject {
             index: index,
             token: token
         )
+        send(command)
+    }
+
+    private func send(_ command: EngineCommand) {
+        guard let inputPipe else { return }
         guard let data = try? JSONEncoder().encode(command) else {
             return
         }
@@ -463,6 +525,8 @@ final class EngineClient: ObservableObject {
     func handle(_ event: EngineEvent) {
         switch event.type {
         case "engine_ready":
+            asrRestoredProfile = ""
+            invalidateASRCatalog()
             engineReady = true
             status = .idle
             errorMessage = nil
@@ -674,15 +738,37 @@ final class EngineClient: ObservableObject {
                 )
             }
             currentIntent = "未识别"
+        case "asr_catalog":
+            guard let asrCatalogID, event.id == asrCatalogID else { return }
+            asrDiscovering = false
+            asrModels = (event.models ?? []).filter { ASRMode.cloudModels.contains($0) }
+            if asrModels.isEmpty { asrDraftConnection = nil }
+            asrStatus = event.code
         case "asr_settings":
             if let mode = event.value.flatMap(ASRMode.init(rawValue:)) {
                 asrMode = mode
             }
-            if let model = event.text, ASRMode.cloudModels.contains(model) {
+            if let model = event.text, model.isEmpty || ASRMode.cloudModels.contains(model) {
                 asrModel = model
             }
             asrStatus = event.code
             asrTesting = event.active ?? false
+            if let profile = event.token {
+                if let pending = asrPendingProfile, !asrTesting {
+                    if profile == pending {
+                        if !asrProfile.isEmpty && asrProfile != profile {
+                            ASRConnectionStore.remove(asrProfile)
+                        }
+                        asrRestoredProfile = profile
+                        asrSavedEndpoint = asrDraftConnection?.endpoint ?? asrSavedEndpoint
+                    } else {
+                        ASRConnectionStore.remove(pending)
+                    }
+                    asrPendingProfile = nil
+                }
+                asrProfile = profile
+                if asrMode != .offline { restoreASRConnectionIfNeeded() }
+            }
         case "asr_fallback":
             if event.code == "quota" {
                 notice = EngineNotice(primary: "云端语音识别额度不足，已切回本地。可在「设置 → 语音识别」换模型。",

@@ -28,7 +28,8 @@ TIMEOUT = 5.0
 @dataclass(frozen=True)
 class Settings:
     mode: str = "offline"
-    model: str = MODELS[0]
+    model: str = ""
+    profile: str = ""
 
 
 @dataclass(frozen=True)
@@ -44,21 +45,34 @@ class CloudASRError(RuntimeError):
 def read_settings(path: Path) -> Settings:
     try:
         data = json.loads(path.read_text())
-        if data["mode"] in MODES and data["model"] in MODELS:
-            return Settings(data["mode"], data["model"])
+        profile = data.get("profile", "") if isinstance(data, dict) else ""
+        if valid_settings(data["mode"], data["model"], profile):
+            return Settings(data["mode"], data["model"], profile)
     except (OSError, ValueError, TypeError, KeyError):
         pass
     return Settings()
 
 
+def valid_profile(profile: str) -> bool:
+    return isinstance(profile, str) and bool(re.fullmatch(r"[0-9a-fA-F-]{36}", profile))
+
+
+def valid_settings(mode: str, model: str, profile: str = "") -> bool:
+    return (mode in MODES and (model in MODELS or (mode == "offline" and model == ""))
+            and (profile == "" or valid_profile(profile)))
+
+
 def write_settings(path: Path, settings: Settings) -> None:
-    if settings.mode not in MODES or settings.model not in MODELS:
+    if not valid_settings(settings.mode, settings.model, settings.profile):
         raise ValueError("invalid ASR settings")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
         temporary = Path(f.name)
         try:
-            json.dump({"mode": settings.mode, "model": settings.model}, f)
+            data = {"mode": settings.mode, "model": settings.model}
+            if settings.profile:
+                data["profile"] = settings.profile
+            json.dump(data, f)
             f.close()
             os.replace(temporary, path)
         finally:
@@ -141,9 +155,35 @@ def _request(req: Request, timeout: float) -> dict:
         raise CloudASRError("network") from None
 
 
+def valid_connection(endpoint: str, key: str) -> bool:
+    return (isinstance(endpoint, str) and ASR_ENDPOINT.fullmatch(endpoint) is not None
+            and isinstance(key, str) and len(key) <= 512 and bool(re.fullmatch(r"[!-~]+", key)))
+
+
+def list_qwen_models(endpoint: str, key: str, *, request: Callable = _request) -> list[str]:
+    """实查此工作空间的模型目录，仅交付现有同步 ASR 适配器能处理的模型。"""
+    if not valid_connection(endpoint, key):
+        raise CloudASRError("configuration")
+    result = []
+    for model in MODELS:
+        data = request(Request(endpoint.rstrip("/") + "/models?model=" + model,
+                               headers={"Authorization": "Bearer " + key}, method="GET"), TIMEOUT)
+        if isinstance(data, dict) and data.get("code"):
+            raise CloudASRError(_provider_status(0, str(data["code"])))
+        try:
+            items = data["output"]["models"]
+            if not isinstance(items, list):
+                raise TypeError
+        except (KeyError, TypeError):
+            raise CloudASRError("service") from None
+        if any(isinstance(x, dict) and x.get("model") == model for x in items):
+            result.append(model)
+    return result
+
+
 def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
                     *, request: Callable = _request) -> str:
-    if model not in MODELS or not ASR_ENDPOINT.fullmatch(endpoint) or not key or any(c.isspace() for c in key):
+    if model not in MODELS or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
     try:
         if audio_path.stat().st_size > MAX_AUDIO_SECONDS * 32000 + 4096:

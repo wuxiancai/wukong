@@ -101,7 +101,7 @@ def test_settings_default_offline_and_persist_without_secret(tmp_path):
 def test_failed_route_in_engine_disables_cloud_for_quota(monkeypatch, tmp_path, clip):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
-    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first"))
+    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first", gateway.MODELS[0]))
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._cloud_recording = True
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
@@ -121,7 +121,7 @@ def test_engine_never_uploads_protected_turns(monkeypatch, tmp_path, clip, block
     import app_engine
     from types import SimpleNamespace
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
-    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first"))
+    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first", gateway.MODELS[0]))
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._cloud_recording = blocked != "not_user_recorded"
     engine._session_state.dictation_mode = blocked == "dictation"
@@ -164,7 +164,7 @@ def test_switching_offline_invalidates_inflight_configuration_probe(monkeypatch,
         return True
 
     monkeypatch.setattr(engine, "_test_cloud_asr", probe)
-    engine._finish_asr_probe(gateway.Settings("cloud_first"), 0)
+    engine._finish_asr_probe(gateway.Settings("cloud_first", gateway.MODELS[0]), 0)
     assert engine._asr_settings.mode == "offline"
     assert gateway.read_settings(tmp_path / "asr.json").mode == "offline"
 
@@ -185,7 +185,7 @@ def test_voice_command_provenance_not_overridable_by_payload(monkeypatch, tmp_pa
 def test_cancelled_inflight_asr_does_not_dispatch_transcription(monkeypatch, tmp_path, clip):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
-    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first"))
+    gateway.write_settings(tmp_path / "asr.json", gateway.Settings("cloud_first", gateway.MODELS[0]))
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._cloud_recording = True
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
@@ -226,3 +226,67 @@ def test_packaged_run_persists_configuration_outside_the_bundle(monkeypatch, tmp
     assert engine.run() == 0
     assert not bundle_env.with_name("asr.json").exists()
     assert gateway.read_settings(data_env.with_name("asr.json")).model == gateway.MODELS[1]
+
+
+def test_list_models_queries_provider_and_keeps_only_supported_sync_asr():
+    requests = []
+    def request(req, timeout):
+        requests.append(req.full_url)
+        assert req.method == "GET"
+        assert req.data is None
+        assert req.get_header("Authorization") == "Bearer simulated-key"
+        if gateway.MODELS[0] in req.full_url:
+            return {"output": {"models": [{"model": gateway.MODELS[0]}, {"model": "qwen-plus"}]}}
+        return {"output": {"models": []}}
+    assert gateway.list_qwen_models("https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1",
+                                    "simulated-key", request=request) == [gateway.MODELS[0]]
+    assert len(requests) == len(gateway.MODELS)
+
+
+def test_list_models_rejects_other_hosts_before_sending():
+    with pytest.raises(gateway.CloudASRError, match="configuration"):
+        gateway.list_qwen_models("https://example.com/api/v1", "simulated-key",
+                                 request=lambda *_: pytest.fail("must not send key"))
+
+
+def test_discovery_produces_list_without_selecting_or_enabling(monkeypatch, tmp_path):
+    import app_engine
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    assert engine._asr_settings == gateway.Settings("offline", "")
+    events = []
+    key = "mock-discovery-secret"
+    endpoint = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
+    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(gateway, "list_qwen_models", lambda e, k: [gateway.MODELS[0]] if (e, k) == (endpoint, key) else [])
+    engine._asr_catalog_id = "current-request"
+    engine._finish_asr_discovery("stale-request", (endpoint, key))
+    assert events == []
+    engine._finish_asr_discovery("current-request", (endpoint, key))
+    assert events == [("asr_catalog", {"id": "current-request", "code": "listed", "models": [gateway.MODELS[0]]})]
+    assert engine._asr_settings == gateway.Settings("offline", "")
+    assert not (tmp_path / "asr.json").exists()
+    engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
+        "text": "cloud_first", "token": gateway.MODELS[1], "catalog": "current-request",
+        "profile": "19a72269-0638-46bb-9663-fda83b808ba4",
+    }))
+    assert events[-1][1]["code"] == "configuration"
+    assert not engine._asr_probe_running
+
+
+def test_confirmed_connection_persists_id_but_never_key_or_url(monkeypatch, tmp_path):
+    import app_engine
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    endpoint = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
+    key = "mock-asr-key"
+    settings = gateway.Settings("cloud_first", gateway.MODELS[0], "19a72269-0638-46bb-9663-fda83b808ba4")
+    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
+    monkeypatch.setattr(engine, "_test_cloud_asr", lambda model, epoch, connection: connection == (endpoint, key))
+    engine._finish_asr_probe(settings, 0, (endpoint, key))
+    saved = (tmp_path / "asr.json").read_text()
+    assert key not in saved and endpoint not in saved
+    assert gateway.read_settings(tmp_path / "asr.json") == settings
+    assert engine._asr_connection == (settings.profile, (endpoint, key))

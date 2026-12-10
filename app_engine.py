@@ -264,6 +264,9 @@ class HeadlessEngine:
         self._asr_settings = models_gateway.read_settings(self._asr_settings_path)
         self._asr_epoch = 0
         self._asr_probe_running = False
+        self._asr_catalog_id: str | None = None
+        self._asr_catalog: tuple[tuple[str, str], list[str]] | None = None
+        self._asr_connection: tuple[str, tuple[str, str]] | None = None
         self._cloud_recording = False
         self._cloud_capture_generation = 0
         main.set_cloud_consent(False)
@@ -355,7 +358,7 @@ class HeadlessEngine:
 
     def _dispatch(self, command: EngineCommand, *, user_recording: bool = False) -> bool:
         with self._dispatch_lock:
-            if command.command_type in {"get_asr_settings", "configure_asr"}:
+            if command.command_type in {"get_asr_settings", "configure_asr", "discover_asr_models", "restore_asr_connection"}:
                 return self._dispatch_asr_settings(command)
             if command.command_type == "start_recording":
                 command = EngineCommand(command.command_type, command.request_id,
@@ -971,17 +974,42 @@ class HeadlessEngine:
 
     def _emit_asr_settings(self, code: str | None = None) -> None:
         emit_event("asr_settings", value=self._asr_settings.mode,
-                   text=self._asr_settings.model, code=code, active=self._asr_probe_running)
+                   text=self._asr_settings.model, token=self._asr_settings.profile, code=code, active=self._asr_probe_running)
 
     def _dispatch_asr_settings(self, command: EngineCommand) -> bool:
         if command.command_type == "get_asr_settings":
             self._emit_asr_settings()
             return True
+        if command.command_type == "discover_asr_models":
+            self._asr_catalog = None
+            self._asr_catalog_id = command.request_id
+            endpoint, key = command.payload.get("endpoint"), command.payload.get("apiKey")
+            if not command.request_id or not models_gateway.valid_connection(endpoint, key):
+                emit_event("asr_catalog", id=command.request_id, code="configuration")
+            elif not self._cloud_asr_safe():
+                emit_event("asr_catalog", id=command.request_id, code="unavailable")
+            else:
+                threading.Thread(target=self._finish_asr_discovery,
+                    args=(command.request_id, (endpoint, key)), daemon=True).start()
+            return True
+        if command.command_type == "restore_asr_connection":
+            profile = command.payload.get("token")
+            endpoint, key = command.payload.get("endpoint"), command.payload.get("apiKey")
+            if models_gateway.valid_profile(profile) and profile == self._asr_settings.profile:
+                if models_gateway.valid_connection(endpoint, key):
+                    self._asr_connection = (profile, (endpoint, key))
+                else:
+                    self._emit_asr_settings("keychain")
+            return True
+
         mode, model = command.payload.get("text"), command.payload.get("token")
-        if mode not in models_gateway.MODES or model not in models_gateway.MODELS:
+        profile = command.payload.get("profile", "")
+        if mode == "offline":
+            profile = self._asr_settings.profile
+        if not models_gateway.valid_settings(mode, model, profile):
             self._emit_asr_settings("configuration")
             return True
-        settings = models_gateway.Settings(mode, model)
+        settings = models_gateway.Settings(mode, model, profile)
         if mode == "offline":
             self._asr_epoch += 1
             self._asr_settings = settings  # 即使落盘失败，本进程也立即停止上传。
@@ -995,25 +1023,48 @@ class HeadlessEngine:
         if self._asr_probe_running or not self._cloud_asr_safe():
             self._emit_asr_settings("unavailable")
             return True
+        catalog = self._asr_catalog
+        if not profile or not catalog or command.payload.get("catalog") != self._asr_catalog_id or model not in catalog[1]:
+            self._emit_asr_settings("configuration")
+            return True
         self._asr_epoch += 1
         self._asr_probe_running = True
         self._emit_asr_settings("testing")
-        threading.Thread(target=self._finish_asr_probe, args=(settings, self._asr_epoch),
+        threading.Thread(target=self._finish_asr_probe, args=(settings, self._asr_epoch, catalog[0]),
                          daemon=True).start()
         return True
+
+    def _finish_asr_discovery(self, request_id: str, connection: tuple[str, str]) -> None:
+        try:
+            if not self._cloud_asr_safe():
+                raise models_gateway.CloudASRError("unavailable")
+            models = models_gateway.list_qwen_models(*connection)
+            code = "listed" if models else "models_empty"
+        except models_gateway.CloudASRError as exc:
+            models, code = [], str(exc)
+        with self._dispatch_lock:
+            if request_id != self._asr_catalog_id:
+                return
+            if models:
+                self._asr_catalog = (connection, models)
+            emit_event("asr_catalog", id=request_id, code=code, models=models)
 
     def _cloud_asr_safe(self) -> bool:
         state = self._read_runtime_safety()
         return self.running and state is not None and state.safe and self._safety_pause_reason is None
 
     def _cloud_transcribe(self, path: Path, model: str) -> str:
+        if self._asr_settings.profile:
+            if not self._asr_connection or self._asr_connection[0] != self._asr_settings.profile:
+                raise models_gateway.CloudASRError("keychain")
+            return models_gateway.transcribe_qwen(path, model, *self._asr_connection[1])
         try:
             values = models_gateway.credentials(main.ENV_PATH)
         except (OSError, UnicodeError):
             raise models_gateway.CloudASRError("configuration") from None
         return models_gateway.transcribe_qwen(path, model, *values)
 
-    def _test_cloud_asr(self, model: str, epoch: int) -> bool:
+    def _test_cloud_asr(self, model: str, epoch: int, connection: tuple[str, str] | None = None) -> bool:
         # 不录麦克风；只上传固定的本机合成短句，且测试结果不进入指令系统。
         with tempfile.TemporaryDirectory(prefix="dasheng-asr-demo-") as directory:
             source = Path(directory) / "sample.aiff"
@@ -1028,11 +1079,16 @@ class HeadlessEngine:
                 raise models_gateway.CloudASRError("sample") from None
             if not self._cloud_asr_safe() or epoch != self._asr_epoch:
                 return False
+            if connection is not None:
+                return bool(models_gateway.transcribe_qwen(audio, model, *connection).strip())
             return bool(self._cloud_transcribe(audio, model).strip())
 
-    def _finish_asr_probe(self, settings: models_gateway.Settings, epoch: int) -> None:
+    def _finish_asr_probe(self, settings: models_gateway.Settings, epoch: int,
+                          connection: tuple[str, str] | None = None) -> None:
         try:
-            code = "applied" if self._test_cloud_asr(settings.model, epoch) else "unavailable"
+            tested = (self._test_cloud_asr(settings.model, epoch, connection) if connection
+                      else self._test_cloud_asr(settings.model, epoch))
+            code = "applied" if tested else "unavailable"
         except models_gateway.CloudASRError as exc:
             code = str(exc)
         with self._dispatch_lock:
@@ -1050,6 +1106,8 @@ class HeadlessEngine:
                         code = "storage"
                     else:
                         self._asr_settings = settings
+                        if settings.profile and connection is not None:
+                            self._asr_connection = (settings.profile, connection)
                         self._asr_epoch += 1
             self._emit_asr_settings(code)
 
@@ -1058,7 +1116,7 @@ class HeadlessEngine:
             return _original_transcribe_audio(path, model_path=model_path)
 
         settings = self._asr_settings
-        if not self._cloud_recording or settings.mode == "offline" or (
+        if (settings.profile and self._asr_connection is None) or not self._cloud_recording or settings.mode == "offline" or (
             self._session_state.dictation_mode or self._session_state.pending_orchestration is not None
         ):
             return local()

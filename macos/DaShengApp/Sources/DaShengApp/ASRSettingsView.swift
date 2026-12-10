@@ -4,7 +4,9 @@ struct ASRSettingsView: View {
     @ObservedObject var engine: EngineClient
     @EnvironmentObject private var language: AppLanguageStore
     @State private var mode = ASRMode.offline
-    @State private var model = ASRMode.cloudModels[0]
+    @State private var model = ""
+    @State private var endpoint = ""
+    @State private var apiKey = ""
 
     var body: some View {
         Section(language.text("语音识别", "Speech Recognition")) {
@@ -14,10 +16,31 @@ struct ASRSettingsView: View {
                     Text(item.title(language)).tag(item)
                 }
             }
-            if mode != .offline {
-                Picker(language.text("云端模型", "Cloud model"), selection: $model) {
-                    ForEach(ASRMode.cloudModels, id: \.self) { Text($0).tag($0) }
+            TextField(language.text("Base URL", "Base URL"), text: $endpoint,
+                      prompt: Text("https://…maas.aliyuncs.com/api/v1"))
+            SecureField(language.text("API Key", "API Key"), text: $apiKey,
+                        prompt: Text(language.text("粘贴百炼 API Key", "Paste the Model Studio API key")))
+            HStack {
+                Button(language.text("获取模型列表", "Fetch models")) {
+                    model = ""
+                    engine.discoverASR(endpoint: endpoint, key: apiKey)
                 }
+                .disabled(!engine.engineReady || engine.asrDiscovering || engine.asrTesting || endpoint.isEmpty)
+                if engine.asrDiscovering { ProgressView().controlSize(.small) }
+            }
+            Text(language.text(
+                "获取列表只查询模型目录，不上传录音。密钥在测试启用时保存在本机钥匙串；若地址不变，可留空使用已保存的密钥。",
+                "Fetching queries the catalog only and uploads no audio. The key is saved locally in Keychain when testing and enabling. For the same address, leave the field blank to use the saved key."
+            )).font(.caption).foregroundStyle(.secondary)
+            Picker(language.text("云端模型", "Cloud model"), selection: $model) {
+                Text(language.text("未选择", "Not selected")).tag("")
+                ForEach(engine.asrModels, id: \.self) { Text($0).tag($0) }
+            }
+            .disabled(engine.asrModels.isEmpty || engine.asrTesting)
+            if !engine.asrModel.isEmpty {
+                LabeledContent(language.text("已配置模型", "Configured model"), value: engine.asrModel)
+            }
+            if mode != .offline {
                 Text(language.text(
                     "测试使用大圣生成的示例音频，不打开麦克风。启用后，符合所选策略的主动录音会发送给阿里云；唤醒、听写和待确认回复仍只在本机转写。",
                     "The test sends a generated sample and does not open your microphone. Once enabled, eligible manual recordings go to Alibaba Cloud. Wake audio, dictation and pending confirmations stay local."
@@ -29,21 +52,33 @@ struct ASRSettingsView: View {
                     : language.text("同意上传并测试启用", "Allow upload, test and enable")) {
                     engine.configureASR(mode: mode, model: model)
                 }
-                .disabled(!engine.engineReady || (engine.asrTesting && mode != .offline))
+                .disabled(!engine.engineReady || (mode != .offline && (engine.asrTesting || model.isEmpty || !engine.asrModels.contains(model))))
                 if engine.asrTesting { ProgressView().controlSize(.small) }
             }
             if let status = engine.asrStatus {
                 Text(statusText(status)).font(.caption)
             }
         }
-        .onAppear(perform: sync)
+        .onAppear {
+            engine.restoreASRConnectionIfNeeded()
+            sync()
+            if endpoint.isEmpty { endpoint = engine.asrSavedEndpoint }
+        }
         .onChange(of: engine.asrMode) { _, _ in sync() }
-        .onChange(of: engine.asrModel) { _, _ in sync() }
+        .onChange(of: endpoint) { _, _ in clearSelection() }
+        .onChange(of: apiKey) { _, _ in clearSelection() }
+        .onChange(of: engine.asrStatus) { _, code in
+            if code == "applied" { apiKey = "" }
+        }
     }
 
     private func sync() {
         mode = engine.asrMode
-        model = engine.asrModel
+    }
+
+    private func clearSelection() {
+        model = ""
+        engine.invalidateASRCatalog()
     }
 
     private func statusText(_ code: String) -> String {
@@ -51,9 +86,13 @@ struct ASRSettingsView: View {
         case "applied": language.text("已应用设置。", "Settings applied.")
         case "testing": language.text("正在识别本机合成的示例。", "Transcribing a generated sample.")
         case "configuration": language.text(
-            "请在本机 .env 配置 DASHENG_ASR_BASE_URL 和 DASHENG_ASR_API_KEY。",
-            "Configure DASHENG_ASR_BASE_URL and DASHENG_ASR_API_KEY in the local .env."
+            "请填入百炼工作空间的 HTTPS Base URL（以 /api/v1 结尾）和 API Key，再获取模型列表。",
+            "Enter your Model Studio workspace HTTPS Base URL (ending in /api/v1) and API key, then fetch models."
         )
+        case "listing": language.text("正在获取模型列表。", "Fetching model list.")
+        case "listed": language.text("请从列表选择一个模型。", "Choose a model from the list.")
+        case "models_empty": language.text("这个工作空间没有当前版本支持的同步 ASR 模型。", "No supported synchronous ASR models were found for this workspace.")
+        case "keychain": language.text("无法读取或保存本机钥匙串。请确认允许大圣访问。", "Could not read or write Keychain. Check DaSheng access.")
         case "quota": language.text("云端额度不足。可更换模型后重新测试。", "Cloud quota exhausted. Select another model and test again.")
         case "rate_limited": language.text("云端请求受限，请稍后再试。", "Cloud request rate limited; try again later.")
         case "authentication": language.text("云端拒绝访问，请检查密钥或模型权限。", "Cloud access denied. Check the API key or model access.")

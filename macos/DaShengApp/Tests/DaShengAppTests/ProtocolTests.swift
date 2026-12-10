@@ -88,6 +88,17 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testCloudASRHasNoDefaultModelAndIgnoresUnmatchedCatalog() throws {
+        let client = EngineClient()
+        XCTAssertEqual(client.asrModel, "")
+        XCTAssertEqual(client.asrModels, [])
+        let data = #"{"type":"asr_catalog","id":"stale","models":["qwen-audio-3.1-asr-flash"],"code":"listed"}"#
+        client.handle(try JSONDecoder().decode(EngineEvent.self, from: Data(data.utf8)))
+        XCTAssertEqual(client.asrModel, "")
+        XCTAssertEqual(client.asrModels, [])
+    }
+
+    @MainActor
     func testASRSettingsEventsShowAppliedModeAndQuotaOffline() throws {
         let client = EngineClient()
         XCTAssertEqual(client.asrMode, .offline)
