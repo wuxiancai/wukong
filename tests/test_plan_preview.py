@@ -95,7 +95,10 @@ def test_preview_refuses_steps_missing_from_active_executor(monkeypatch, capsys)
     assert result["steps"] == []
 
 
-@pytest.mark.parametrize("text", ["现在几点,人后锁屏", "现在几点人后锁屏"])
+@pytest.mark.parametrize("text", [
+    "现在几点,人后锁屏", "现在几点人后锁屏", "现在极点,然后锁屏",
+    "现在极点人后锁屏", "现在极点，锁屏", "现在机电，然后锁屏",
+])
 def test_preview_repairs_known_lock_connector_without_granting_confirmation(monkeypatch, capsys, text):
     result = preview(monkeypatch, capsys, text)
     assert result["status"] == "preview"
@@ -105,6 +108,10 @@ def test_preview_repairs_known_lock_connector_without_granting_confirmation(monk
     ]
 
 
-@pytest.mark.parametrize("text", ["为什么说现在几点,人后锁屏", "别执行现在几点,人后锁屏", "现在几点,人后锁屏？", "现在几点,人后睡眠", "现在几点,人后锁屏再打开访达"])
+@pytest.mark.parametrize("text", [
+    "为什么说现在几点,人后锁屏", "别执行现在极点,然后锁屏", "现在几点,人后锁屏？",
+    "现在极点,然后锁屏？", "现在极点,然后睡眠", "现在几年,然后锁屏",
+    "现在九点,然后锁屏", "现在极点锁屏", "现在极点,然后锁屏再打开访达",
+])
 def test_lock_connector_repair_does_not_expand_to_other_utterances(text):
-    assert main.correct_command_text(text).reason != "known-time-lock-connector"
+    assert main.correct_command_text(text).confidence not in {"high", "exact"}

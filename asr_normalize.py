@@ -319,10 +319,19 @@ def correct_command_text(text: str) -> CommandCorrection:
     if COMMAND_GUARD_PATTERN.search(normalized):
         return CommandCorrection(text, text, None, "none", "guard")
 
-    # 只修正真机出现的整句；末步锁屏仍须走 R3 确认。
-    if normalized in {"现在几点,人后锁屏", "现在几点人后锁屏"} and not text.rstrip().endswith(("?", "？")):
+    # 仅在完整「查时间 → 锁屏」结构中修正同音字；保持末步 R3 确认。
+    time_lock = re.fullmatch(
+        r"现在(?P<clock>[一-鿿]{2})(?:[,、](?:然后|人后)?|然后|人后)锁屏",
+        normalized,
+    )
+    if (
+        time_lock is not None
+        and not text.rstrip().endswith(("?", "？"))
+        and phonetic_key(time_lock["clock"]) == "jidian"
+        and (time_lock["clock"] != "几点" or "人后" in normalized)
+    ):
         canonical = "现在几点,然后锁屏"
-        return CommandCorrection(text, canonical, canonical, "high", "known-time-lock-connector")
+        return CommandCorrection(text, canonical, canonical, "high", "time-lock-phonetic")
 
     night_shift_command = NIGHT_SHIFT_COMMAND_CORRECTIONS.get(normalized)
     if night_shift_command is not None and not text.rstrip().endswith(("?", "？")):

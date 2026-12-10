@@ -104,7 +104,7 @@ def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(
     assert "private utterance" not in logged
 
 
-@pytest.mark.parametrize("transcript", ["现在几点，然后锁屏", "现在几点,人后锁屏"])
+@pytest.mark.parametrize("transcript", ["现在几点，然后锁屏", "现在几点,人后锁屏", "现在极点,然后锁屏"])
 def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatch, tmp_path, transcript) -> None:
     import orchestration_actions
 
