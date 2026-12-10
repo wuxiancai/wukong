@@ -10,7 +10,7 @@ import re
 import unicodedata
 
 from alias_store import AliasError, validate_alias
-from asr_normalize import normalize_asr_text
+from asr_normalize import WIFI_STATUS_QUERY_PATTERN, normalize_asr_text
 
 
 @dataclass(frozen=True)
@@ -463,7 +463,7 @@ def _status_target(value: str) -> str:
         return "time"
     if value in {"今天几号", "今天星期几", "今天周几"}:
         return "date"
-    if value in {"我连的哪个wifi", "我连的什么wifi"}:
+    if re.fullmatch(WIFI_STATUS_QUERY_PATTERN, value):
         return "wifi_ssid"
     if value in {"本机ip", "ip地址", "本机ip是多少", "ip地址是多少"}:
         return "ip"
@@ -1442,7 +1442,7 @@ RULES: list[RuleSpec] = [
         "R026",
         "sys.status.query",
         101,
-        r"^(?P<target>我连的哪个wifi|我连的什么wifi|本机ip|ip地址|"
+        rf"^(?P<target>{WIFI_STATUS_QUERY_PATTERN}|本机ip|ip地址|"
         r"本机ip是多少|ip地址是多少|"
         r"磁盘还剩多少空间|磁盘还剩多少|当前音量多少|现在亮度多少|cpu占用多少)$",
         risk="R0",

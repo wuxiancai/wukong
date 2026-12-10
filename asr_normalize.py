@@ -101,6 +101,12 @@ COMMAND_GUARD_PATTERN = re.compile(
     r"帮我写|帮我输入|写|记一下|输入|口述|听写)"
     r"|(?:的话|吗)$"
 )
+# 匹配经过繁简转换、转小写并去空格后的完整只读口令，不扩大普通网页查询。
+WIFI_STATUS_QUERY_PATTERN = (
+    r"(?:我连的(?:哪个|什么)(?:wifi|无线网(?:络)?)|"
+    r"(?:(?:查询|查看|查|查查询|查型[、,]?)?(?:wifi|无线网(?:络)?)(?:连接)?状态))"
+)
+
 ASR_PROMPT_COMMANDS = (
     "打开深色模式",
     "切换到浅色模式",
@@ -141,8 +147,12 @@ def normalize_asr_text(text: str) -> str:
     normalized = re.sub(r"\s+", " ", normalized).strip()
     for misheard, canonical in ASR_PHRASE_CORRECTIONS.items():
         normalized = normalized.replace(misheard, canonical)
-    normalized = re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized)
-    return normalized.strip()
+    normalized = re.sub(r"[。.!！?？~～,，;；:：]+$", "", normalized).strip()
+    # 这两个实测变体仅在整句确为 Wi-Fi 状态查询时归一，避免顿号触发多步编排。
+    compact = re.sub(r"\s+", "", normalized.lower()).replace("wi-fi", "wifi")
+    if compact.startswith(("查型", "查查询")) and re.fullmatch(WIFI_STATUS_QUERY_PATTERN, compact):
+        return "查询 Wi-Fi 状态"
+    return normalized
 
 
 def phonetic_key(text: str) -> str:

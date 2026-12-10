@@ -460,6 +460,8 @@ class FastpathTest(unittest.TestCase):
                     if mode["value"] == "off"
                     else "Wi-Fi Power (en0): On\n"
                 )
+            elif command[0].endswith("/ifconfig"):
+                output = "status: inactive\n"
             elif mode["value"] == "disconnected":
                 output = "You are not associated with an AirPort network.\n"
             else:

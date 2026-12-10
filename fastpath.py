@@ -13,6 +13,7 @@ import unicodedata
 from urllib.parse import quote_plus, urlsplit
 
 from asr_normalize import (
+    WIFI_STATUS_QUERY_PATTERN,
     canonicalize_unique,
     find_best_match,
     normalize_asr_text,
@@ -914,7 +915,18 @@ def query_wifi_ssid() -> str:
         [str(NETWORKSETUP), "-getairportnetwork", interface]
     )
     if "not associated" in output.lower():
-        return "当前没有连接 Wi-Fi"
+        # 此输出在当前 macOS 上可能与接口实际状态矛盾；不要把读不到 SSID 当断网。
+        try:
+            link = run_status_command(["/sbin/ifconfig", interface])
+            if re.search(r"^\s*status:\s*inactive\s*$", link, re.MULTILINE):
+                return "当前没有连接 Wi-Fi"
+            if re.search(r"^\s*status:\s*active\s*$", link, re.MULTILINE):
+                route = run_status_command([str(ROUTE), "-n", "get", "default"])
+                if re.search(rf"^\s*interface:\s*{re.escape(interface)}\s*$", route, re.MULTILINE):
+                    return "Wi-Fi 已连接，但无法读取网络名称"
+        except RuntimeError:
+            pass
+        return "Wi-Fi 已开启，但无法确认连接状态"
     if "wi-fi is off" in output.lower() or "airport is off" in output.lower():
         return "Wi-Fi 已关闭"
 
@@ -959,7 +971,7 @@ def handle_status_query(
         return f"磁盘剩余 {free_gb:.0f} GB"
     if normalized in {"本机ip", "ip地址", "本机ip是多少", "ip地址是多少"}:
         return query_local_ip()
-    if normalized in {"我连的哪个wifi", "我连的什么wifi"}:
+    if re.fullmatch(WIFI_STATUS_QUERY_PATTERN, normalized):
         return query_wifi_ssid()
     if normalized == "当前音量多少":
         try:
