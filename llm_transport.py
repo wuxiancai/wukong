@@ -16,6 +16,10 @@ class CloudConsentRequired(RuntimeError):
     """用户尚未明确同意把问答内容发送到云端。"""
 
 
+class LLMRequestConfigurationError(RuntimeError):
+    """本机配置校验拒绝，未尝试连接云端。"""
+
+
 class TextTurnCancelled(Exception):
     """本轮已由用户取消；不作为云服务错误，也不交付旧结果。"""
 
@@ -50,20 +54,20 @@ def _destination(url: str) -> tuple[str, bool]:
         host = parts.hostname
         port = parts.port
     except ValueError:
-        raise RuntimeError(invalid) from None
+        raise LLMRequestConfigurationError(invalid) from None
     if (not host or not re.fullmatch(r"(?:[a-zA-Z0-9._-]+|\[[a-fA-F0-9:.]+\])(?::[0-9]+)?", parts.netloc)
             or parts.scheme not in ("http", "https") or "?" in url or "#" in url or "\\" in url
             or any(c.isspace() or not c.isprintable() for c in url)):
-        raise RuntimeError(invalid)
+        raise LLMRequestConfigurationError(invalid)
     if parts.scheme == "https":
         return url, False
     # 明文永不经过环境代理。localhost 固定到数字回环，不依赖外部名称解析。
     try:
         addr = ip_address("127.0.0.1" if host == "localhost" else host)
     except ValueError:
-        raise RuntimeError(invalid) from None
+        raise LLMRequestConfigurationError(invalid) from None
     if not addr.is_loopback:
-        raise RuntimeError(invalid)
+        raise LLMRequestConfigurationError(invalid)
     authority = f"[{addr}]" if addr.version == 6 else str(addr)
     if port is not None:
         authority += f":{port}"
@@ -76,7 +80,7 @@ def request_llm_json(method: str, url: str, *, api_key: str, data: bytes | None,
     if method not in ("GET", "POST"):
         raise RuntimeError("LLM 请求方法无效")
     if not api_key or not api_key.isascii() or not api_key.isprintable():
-        raise RuntimeError("LLM 凭据格式无效")
+        raise LLMRequestConfigurationError("LLM 凭据格式无效")
     req = Request(url, data=data, headers={"Content-Type": "application/json"}, method=method)
     req.add_unredirected_header("Authorization", f"Bearer {api_key}")
     handlers = [_NoRedirect()]

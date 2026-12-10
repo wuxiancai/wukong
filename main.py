@@ -23,7 +23,14 @@ from alias_store import (
 from audio_input import list_input_devices, resolve_input_device
 from audio_temp import recording_workspace, whisper_recording_lease
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
-from llm_transport import CloudConsentRequired, TextEgressBlocked, TextRedactionBlocked, TextTurnCancelled, request_llm_json
+from llm_transport import (
+    CloudConsentRequired,
+    LLMRequestConfigurationError,
+    TextEgressBlocked,
+    TextRedactionBlocked,
+    TextTurnCancelled,
+    request_llm_json,
+)
 import action_audit
 import risk_audit
 
@@ -720,7 +727,7 @@ def get_llm_config() -> LLMConfig:
     preset = LLM_PROVIDER_PRESETS.get(provider)
     if preset is None:
         supported = "、".join(LLM_PROVIDER_PRESETS)
-        raise RuntimeError(
+        raise LLMRequestConfigurationError(
             f"不支持的 LLM_PROVIDER：{provider}\n可选值：{supported}"
         )
 
@@ -729,11 +736,11 @@ def get_llm_config() -> LLMConfig:
     model = os.getenv("LLM_MODEL", "").strip() or preset_model
     api_key = os.getenv("LLM_API_KEY", "").strip()
     if not base_url:
-        raise RuntimeError("缺少 LLM_BASE_URL；custom 服务商必须配置该地址")
+        raise LLMRequestConfigurationError("缺少 LLM_BASE_URL；custom 服务商必须配置该地址")
     if not model:
-        raise RuntimeError("缺少 LLM_MODEL；请填写服务商支持的模型名称")
+        raise LLMRequestConfigurationError("缺少 LLM_MODEL；请填写服务商支持的模型名称")
     if not api_key:
-        raise RuntimeError(
+        raise LLMRequestConfigurationError(
             "缺少 LLM_API_KEY\n"
             "请先执行：cp .env.example .env\n"
             "然后在 .env 中填写 API Key。"
@@ -881,7 +888,7 @@ def chat_completion(
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
-    except (CloudConsentRequired, TextEgressBlocked):
+    except (CloudConsentRequired, TextEgressBlocked, LLMRequestConfigurationError):
         # 请求在本机被拦截，不能算作服务故障。
         raise
     except RuntimeError:
@@ -929,7 +936,7 @@ def chat_from_system_prompt(
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
-    except (CloudConsentRequired, TextEgressBlocked):
+    except (CloudConsentRequired, TextEgressBlocked, LLMRequestConfigurationError):
         # 请求在本机被拦截，不能把用户的同意设置算成服务故障。
         raise
     except RuntimeError:
@@ -2664,6 +2671,14 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
     except LLMCircuitOpen as exc:
         respond(str(exc), state, speaking_label="正在朗读云端熔断提示...", remember=False)
+        return True
+    except LLMRequestConfigurationError:
+        respond(
+            "云端问答设置不完整或无效；请检查服务地址、模型和 API Key。本地命令仍可使用",
+            state,
+            speaking_label="正在朗读云端问答设置提示...",
+            remember=False,
+        )
         return True
     except RuntimeError:
         state.consecutive_llm_failures += 1
