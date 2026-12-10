@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t366"></a>
+
+### T366 复用本机旧千问 ASR 连接，不迁移同意 · 修改时间 2026-12-10 19:44:26（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-03、FR-PRIV-04。
+- 完成时间：2026-12-10 19:44:26（Asia/Shanghai）
+- 直接前置：[T333](#t333)；11 号独立提交 `579cacf`。
+- 范围：本地优先处理不变；设置可预填本机旧连接，只读取配对的 ASR 专用参数，已存的钥匙串连接优先；地址改动不会复用旧密钥。旧授权不迁移，未单独同意则不上云，仍可关闭云端复识。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter LegacyASRConnectionTests`，3 项应通过；系统禁网另有 Gateway 92 项通过。未启用真实云端、未操作现有 App；现场供应商验收另计。
+- Tag：`task-t366-reuse-local-asr-connection`
+
 <a id="t365"></a>
 
 ### T365 取消的 HUD 步骤不再显示待执行 · 修改时间 2026-12-10 19:28:43（Asia/Shanghai）

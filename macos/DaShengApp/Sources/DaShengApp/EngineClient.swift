@@ -420,13 +420,28 @@ final class EngineClient: ObservableObject {
                            endpoint: saved.endpoint, apiKey: saved.apiKey))
     }
 
+    private func legacyASRConnection() -> ASRConnection? {
+        let launch = EngineLocator.resolve()
+        return LegacyASRConnection.envFile(
+            environment: ProcessInfo.processInfo.environment,
+            home: FileManager.default.homeDirectoryForCurrentUser,
+            project: launch?.workingDirectory,
+            packaged: launch?.resourceRoot != nil
+        ).flatMap(LegacyASRConnection.read)
+    }
+
+    func suggestedASREndpoint() -> String {
+        if !asrProfile.isEmpty { return asrSavedEndpoint }
+        return legacyASRConnection()?.endpoint ?? ""
+    }
+
     private func resolveASRConnection(endpoint: String, key: String) -> ASRConnection? {
         let address = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         let explicitKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = explicitKey.isEmpty && !asrProfile.isEmpty ? ASRConnectionStore.read(asrProfile) : nil
-        let credential = explicitKey.isEmpty && saved?.endpoint == address ? saved?.apiKey ?? "" : explicitKey
-        guard !address.isEmpty, !credential.isEmpty else { return nil }
-        return ASRConnection(endpoint: address, apiKey: credential)
+        return LegacyASRConnection.resolve(endpoint: address, explicitKey: explicitKey, saved: saved) {
+            self.asrProfile.isEmpty ? self.legacyASRConnection() : nil
+        }
     }
 
     func discoverASR(endpoint: String, key: String) {

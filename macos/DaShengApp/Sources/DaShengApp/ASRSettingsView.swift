@@ -30,8 +30,8 @@ struct ASRSettingsView: View {
                 if engine.asrDiscovering { ProgressView().controlSize(.small) }
             }
             Text(language.text(
-                "获取列表只查询模型目录，不上传录音。密钥在测试启用时保存在本机钥匙串；若地址不变，可留空使用已保存的密钥。",
-                "Fetching queries the catalog only and uploads no audio. The key is saved locally in Keychain when testing and enabling. For the same address, leave the field blank to use the saved key."
+                "获取列表只查询模型目录，不上传录音。密钥在测试启用时保存在本机钥匙串；若地址不变，可留空复用已保存的密钥或旧配置里的千问 ASR 密钥。",
+                "Fetching queries the catalog only and uploads no audio. The key is saved locally in Keychain when testing and enabling. For the same address, leave the field blank to use the saved key or the Qianwen ASR key from your previous configuration."
             )).font(.caption).foregroundStyle(.secondary)
             LabeledContent(language.text("云端模型", "Cloud model"),
                            value: engine.asrModel.isEmpty ? language.text("未选择", "Not selected") : engine.asrModel)
@@ -49,7 +49,7 @@ struct ASRSettingsView: View {
         }
         .onAppear {
             engine.restoreASRConnectionIfNeeded()
-            if endpoint.isEmpty { endpoint = engine.asrSavedEndpoint }
+            if endpoint.isEmpty { endpoint = engine.suggestedASREndpoint() }
         }
         .onChange(of: endpoint) { _, _ in clearSelection() }
         .onChange(of: apiKey) { _, _ in clearSelection() }

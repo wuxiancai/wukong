@@ -36,3 +36,60 @@ enum ASRConnectionStore {
         SecItemDelete(query(profile) as CFDictionary)
     }
 }
+
+// Legacy configuration supplies a connection draft only, never a model or consent.
+enum LegacyASRConnection {
+    static func resolve(endpoint: String, explicitKey: String, saved: ASRConnection?,
+                        legacy: () -> ASRConnection?) -> ASRConnection? {
+        guard !endpoint.isEmpty else { return nil }
+        if !explicitKey.isEmpty { return ASRConnection(endpoint: endpoint, apiKey: explicitKey) }
+        if let saved { return saved.endpoint == endpoint ? saved : nil }
+        guard let candidate = legacy(), candidate.endpoint == endpoint else { return nil }
+        return candidate
+    }
+
+    static func envFile(environment: [String: String], home: URL,
+                        project: URL?, packaged: Bool) -> URL? {
+        func absoluteURL(_ key: String) -> URL? {
+            guard let path = environment[key], path.hasPrefix("/") else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+        if let source = absoluteURL("DASHENG_ASR_LEGACY_ENV_PATH") { return source }
+        if let data = absoluteURL("DASHENG_DATA_ROOT") { return data.appendingPathComponent(".env") }
+        if let source = absoluteURL("DASHENG_PROJECT_ROOT") { return source.appendingPathComponent(".env") }
+        if packaged {
+            return home.appendingPathComponent("Library/Application Support/DaSheng/.env")
+        }
+        return project?.appendingPathComponent(".env")
+    }
+
+    static func read(_ file: URL) -> ASRConnection? {
+        guard let contents = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        return parse(contents)
+    }
+
+    static func parse(_ contents: String) -> ASRConnection? {
+        let whitespace = CharacterSet.whitespacesAndNewlines
+        var values: [String: String] = [:]
+        for raw in contents.split(whereSeparator: \.isNewline) {
+            var line = raw.trimmingCharacters(in: whitespace)
+            if line.hasPrefix("export ") { line.removeFirst("export ".count) }
+            guard let equals = line.firstIndex(of: "=") else { continue }
+            let name = line[..<equals].trimmingCharacters(in: whitespace)
+            guard name == "DASHENG_ASR_BASE_URL" || name == "DASHENG_ASR_API_KEY" else { continue }
+            var value = line[line.index(after: equals)...].trimmingCharacters(in: whitespace)
+            if value.count >= 2, let quote = value.first, quote == "\"" || quote == "'", value.last == quote {
+                value = String(value.dropFirst().dropLast()).trimmingCharacters(in: whitespace)
+            }
+            values[name] = value
+        }
+        guard let endpoint = values["DASHENG_ASR_BASE_URL"],
+              let key = values["DASHENG_ASR_API_KEY"], !key.isEmpty, key != "YOUR_ASR_API_KEY" else { return nil }
+        // Do not load legacy keys for arbitrary destinations. The settings UI still
+        // supports explicit credentials for other providers.
+        let qwen = #"^https://(?:maas\.qianwenaiapi\.com/(?:api|compatible-mode)/v1|[a-z0-9-]+\.(?:cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com/api/v1)/?$"#
+        guard endpoint.range(of: qwen, options: .regularExpression) != nil,
+              endpoint.range(of: "YOUR_WORKSPACE_ID", options: .caseInsensitive) == nil else { return nil }
+        return ASRConnection(endpoint: endpoint, apiKey: key)
+    }
+}
