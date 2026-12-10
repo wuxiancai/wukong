@@ -60,6 +60,7 @@ class FocusShortcutTest(TestCase):
             "Stop Focus",
             shortcuts_command=Path("/usr/bin/shortcuts"),
             input_text=None,
+            ignore_stdin=True,
         )
 
     def test_on_without_duration_runs_without_input(self) -> None:
@@ -160,12 +161,14 @@ class FocusShortcutTest(TestCase):
 def test_close_focus_reports_timeout_without_retry_or_fallback(monkeypatch, tmp_path, capsys, scenario, reply):
     turns = []
 
-    def run(args, *, timeout, **_):
+    def run(args, *, timeout, **options):
         turns.append((args, timeout))
         if args == ["/usr/bin/shortcuts", "list"]:
+            assert "stdin" not in options
             listed = "别的测试快捷指令" if scenario == "missing" else "关闭勿扰"
             return subprocess.CompletedProcess(args, 0, listed, "")
         assert args == ["/usr/bin/shortcuts", "run", "关闭勿扰"]
+        assert options["stdin"] == subprocess.DEVNULL
         if scenario == "timeout":
             raise subprocess.TimeoutExpired(args, timeout)
         return subprocess.CompletedProcess(args, 1 if scenario == "nonzero" else 0, "", "")
@@ -190,3 +193,19 @@ def test_close_focus_reports_timeout_without_retry_or_fallback(monkeypatch, tmp_
     )
     cloud.assert_not_called()
     browser.assert_not_called()
+
+
+@pytest.mark.parametrize("input_text", [None, "5"])
+def test_shortcut_runner_does_not_change_stdin_by_default(monkeypatch, input_text):
+    def run(args, **options):
+        assert args[:3] == ["/usr/bin/shortcuts", "run", "合成快捷指令"]
+        assert "stdin" not in options
+        if input_text is None:
+            assert len(args) == 3
+        else:
+            assert args[3] == "--input-path"
+            assert Path(args[4]).read_text(encoding="utf-8") == input_text
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(fastpath.subprocess, "run", run)
+    fastpath.run_shortcut("合成快捷指令", input_text=input_text)

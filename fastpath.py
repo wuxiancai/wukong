@@ -1188,9 +1188,11 @@ def run_shortcut(
     *,
     shortcuts_command: Path = SHORTCUTS,
     input_text: str | None = None,
+    ignore_stdin: bool = False,
 ) -> None:
     arguments = [str(shortcuts_command), "run", name]
     input_file = None
+    stdin_options = {"stdin": subprocess.DEVNULL} if ignore_stdin else {}
     try:
         if input_text is not None:
             input_file = NamedTemporaryFile(
@@ -1208,6 +1210,7 @@ def run_shortcut(
             text=True,
             timeout=effective_command_timeout(60),
             check=False,
+            **stdin_options,
         )
     except subprocess.TimeoutExpired as exc:
         raise ShortcutRunTimeout("运行快捷指令超时") from exc
@@ -1360,11 +1363,14 @@ def handle_focus_shortcut(
     if name not in names:
         return f"没有找到快捷指令 {name}"
     input_text = str(duration) if state == "on" and duration is not None else None
+    # 关闭动作不读输入，不继承仍然打开的 Swift→引擎命令管道。
+    close_options = {"ignore_stdin": True} if state == "off" else {}
     try:
         run_shortcut(
             name,
             shortcuts_command=shortcuts_command,
             input_text=input_text,
+            **close_options,
         )
     except ShortcutRunTimeout:
         if state == "off":
