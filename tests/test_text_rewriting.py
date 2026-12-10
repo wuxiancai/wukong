@@ -4,14 +4,11 @@ import unittest
 from unittest.mock import Mock
 
 from intent_matcher import IntentMatch
-from text_editing import TextInsertion
 from text_rewriting import (
-    TextRewriteSnapshot,
     UnsupportedRewrite,
     build_rewrite_instruction,
     build_rewrite_prompts,
     rewrite_text,
-    undo_text_rewrite,
 )
 
 
@@ -100,7 +97,6 @@ class TextRewritingTest(unittest.TestCase):
 
         outcome = rewrite_text(
             match("text.rewrite.tone", tone="formal"),
-            last_insertion=None,
             transform=lambda system, user: "正式文本",
             context_reader=Mock(side_effect=[context, context]),
             replace=replace,
@@ -113,57 +109,35 @@ class TextRewritingTest(unittest.TestCase):
             selection_start=2,
             selection_length=4,
         )
-        self.assertIsNotNone(outcome.snapshot)
+        self.assertIn("原应用", outcome.message)
         self.assertNotIn(original, outcome.message)
         self.assertNotIn("正式文本", outcome.message)
 
-    def test_rewrite_falls_back_to_exact_last_insertion_when_selection_is_empty(self) -> None:
-        original = "前缀口述内容后缀"
-        context = Context(original, len(original), 0, "moved-cursor-token")
-        insertion = TextInsertion(
-            text="口述内容",
-            full_text=original,
-            selection_start=2,
-            selection_length=4,
-        )
-        replace = Mock(return_value={"ok": True})
+    def test_empty_selection_does_not_send_or_replace_even_if_text_is_identical(self) -> None:
+        earlier = Context("原稿合成正文", 2, 0, "copied-path-token")
+        another_object = Context("原稿合成正文", 2, 0, "copied-path-token")
+        for context in (earlier, another_object):
+            with self.subTest(context=context):
+                send = Mock(); write = Mock()
+                outcome = rewrite_text(
+                    match("text.rewrite.tone", tone="formal"), transform=send, replace=write,
+                    context_reader=Mock(return_value=context),
+                )
+                self.assertFalse(outcome.succeeded)
+                self.assertIn("先在当前应用选中", outcome.message)
+                send.assert_not_called()
+                write.assert_not_called()
 
+    def test_explicit_last_insertion_never_changes_to_other_current_selection(self) -> None:
+        context = Context("当前可见选中文字", 0, 5, "current-token")
+        send = Mock(); write = Mock()
         outcome = rewrite_text(
-            match("text.rewrite.length", direction="shorten", ratio=0.5),
-            last_insertion=insertion,
-            transform=lambda system, user: "口述",
-            context_reader=Mock(side_effect=[context, context]),
-            replace=replace,
+            match("text.translate", target_lang="en", scope="last_inserted"),
+            transform=send, replace=write, context_reader=Mock(return_value=context),
         )
-
-        self.assertTrue(outcome.succeeded)
-        replace.assert_called_once_with(
-            "前缀口述后缀",
-            context_token="moved-cursor-token",
-            selection_start=2,
-            selection_length=2,
-        )
-        self.assertEqual(outcome.last_insertion.text, "口述")
-
-    def test_rewrite_rejects_target_when_no_selection_or_exact_last_insertion_exists(self) -> None:
-        context = Context("其他文字", 4, 0)
-        insertion = TextInsertion(
-            text="口述内容",
-            full_text="前缀口述内容",
-            selection_start=2,
-            selection_length=4,
-        )
-
-        outcome = rewrite_text(
-            match("text.format", format="bullets"),
-            last_insertion=insertion,
-            transform=Mock(side_effect=AssertionError("must not call cloud")),
-            context_reader=Mock(return_value=context),
-            replace=Mock(),
-        )
-
         self.assertFalse(outcome.succeeded)
-        self.assertIn("请先选中文本", outcome.message)
+        send.assert_not_called()
+        write.assert_not_called()
 
     def test_context_change_during_rewrite_never_calls_replace(self) -> None:
         before = Context("原文", 0, 2, "before-token")
@@ -172,7 +146,6 @@ class TextRewritingTest(unittest.TestCase):
 
         outcome = rewrite_text(
             match("text.translate", target_lang="en", scope="selection"),
-            last_insertion=None,
             transform=lambda system, user: "translated",
             context_reader=Mock(side_effect=[before, after]),
             replace=replace,
@@ -188,7 +161,6 @@ class TextRewritingTest(unittest.TestCase):
 
         outcome = rewrite_text(
             match("text.rewrite.length", direction="shorten", ratio=0.5),
-            last_insertion=None,
             transform=lambda system, user: "一段和原文一样长的结果",
             context_reader=Mock(side_effect=[context, context]),
             replace=replace,
@@ -196,53 +168,6 @@ class TextRewritingTest(unittest.TestCase):
 
         self.assertFalse(outcome.succeeded)
         self.assertIn("没有产生更短的文本", outcome.message)
-        replace.assert_not_called()
-
-    def test_undo_restores_snapshot_only_when_rewritten_text_is_unchanged(self) -> None:
-        snapshot = TextRewriteSnapshot(
-            original_full_text="前缀原文后缀",
-            rewritten_full_text="前缀正式文本后缀",
-            original_start=2,
-            original_length=2,
-            rewritten_start=2,
-            rewritten_length=4,
-        )
-        context = Context("前缀正式文本后缀", 6, 0, "current-token")
-        replace = Mock(return_value={"ok": True})
-
-        outcome = undo_text_rewrite(
-            snapshot,
-            context_reader=Mock(return_value=context),
-            replace=replace,
-        )
-
-        self.assertTrue(outcome.succeeded)
-        replace.assert_called_once_with(
-            "前缀原文后缀",
-            context_token="current-token",
-            selection_start=2,
-            selection_length=2,
-        )
-
-    def test_undo_never_overwrites_text_changed_after_rewrite(self) -> None:
-        snapshot = TextRewriteSnapshot(
-            original_full_text="原文",
-            rewritten_full_text="正式文本",
-            original_start=0,
-            original_length=2,
-            rewritten_start=0,
-            rewritten_length=4,
-        )
-        replace = Mock()
-
-        outcome = undo_text_rewrite(
-            snapshot,
-            context_reader=Mock(return_value=Context("用户后来输入的内容")),
-            replace=replace,
-        )
-
-        self.assertFalse(outcome.succeeded)
-        self.assertIn("文本已变化", outcome.message)
         replace.assert_not_called()
 
 

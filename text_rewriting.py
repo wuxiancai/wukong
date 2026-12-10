@@ -1,4 +1,4 @@
-"""在选中文本或最近一次成功口述上执行受控文本改写。"""
+"""只在当前明确选中的文本上执行受控改写。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from permissions import (
 )
 from text_editing import (
     TextEditContext,
-    TextInsertion,
     replace_text_range,
 )
 
@@ -33,25 +32,12 @@ class RewriteTarget:
     text: str
     selection_start: int
     selection_length: int
-    from_last_insertion: bool
-
-
-@dataclass(frozen=True)
-class TextRewriteSnapshot:
-    original_full_text: str
-    rewritten_full_text: str
-    original_start: int
-    original_length: int
-    rewritten_start: int
-    rewritten_length: int
 
 
 @dataclass(frozen=True)
 class TextRewriteOutcome:
     succeeded: bool
     message: str
-    snapshot: TextRewriteSnapshot | None = None
-    last_insertion: TextInsertion | None = None
     safety_block_reason: str | None = None
 
 
@@ -94,36 +80,14 @@ def build_rewrite_instruction(match: object) -> RewriteInstruction:
 def resolve_rewrite_target(
     instruction: RewriteInstruction,
     context: TextSelectionContext,
-    last_insertion: TextInsertion | None,
 ) -> RewriteTarget | None:
-    if instruction.scope != "last_inserted" and context.selection_length > 0:
-        selected = context.text[
-            context.selection_start : context.selection_start + context.selection_length
-        ]
-        if selected.strip():
-            return RewriteTarget(
-                text=selected,
-                selection_start=context.selection_start,
-                selection_length=context.selection_length,
-                from_last_insertion=False,
-            )
-
-    if last_insertion is None or context.text != last_insertion.full_text:
+    # 不同 App/控件可能有完全相同的原文；跨回合不能靠文字或 AX 路径判定为同一对象。
+    if instruction.scope == "last_inserted" or context.selection_length <= 0:
         return None
-    end = last_insertion.selection_start + last_insertion.selection_length
-    if (
-        last_insertion.selection_start < 0
-        or end > len(context.text)
-        or context.text[last_insertion.selection_start : end] != last_insertion.text
-        or not last_insertion.text.strip()
-    ):
+    selected = context.text[context.selection_start : context.selection_start + context.selection_length]
+    if not selected.strip():
         return None
-    return RewriteTarget(
-        text=last_insertion.text,
-        selection_start=last_insertion.selection_start,
-        selection_length=last_insertion.selection_length,
-        from_last_insertion=True,
-    )
+    return RewriteTarget(selected, context.selection_start, context.selection_length)
 
 
 def build_rewrite_prompts(
@@ -167,7 +131,6 @@ def _validate_output(
 def rewrite_text(
     match: object,
     *,
-    last_insertion: TextInsertion | None,
     transform: RewriteTransform,
     context_reader: ContextReader = read_text_context,
     replace: TextReplacer = replace_text_value,
@@ -184,11 +147,11 @@ def rewrite_text(
         return TextRewriteOutcome(
             False, "已停止文本改写，未发送选区", safety_block_reason=reason,
         )
-    target = resolve_rewrite_target(instruction, context, last_insertion)
+    target = resolve_rewrite_target(instruction, context)
     if target is None:
         return TextRewriteOutcome(
             False,
-            "请先选中文本，或先完成一次口述再改写",
+            "请先在当前应用选中要改写的文字，再说改写指令",
         )
 
     system, user = build_rewrite_prompts(instruction, target.text)
@@ -224,24 +187,6 @@ def rewrite_text(
         selection_start=edited.selection_start,
         selection_length=edited.selection_length,
     )
-    snapshot = TextRewriteSnapshot(
-        original_full_text=current.text,
-        rewritten_full_text=edited.text,
-        original_start=target.selection_start,
-        original_length=target.selection_length,
-        rewritten_start=edited.selection_start,
-        rewritten_length=len(output),
-    )
-    insertion = (
-        TextInsertion(
-            text=output,
-            full_text=edited.text,
-            selection_start=snapshot.rewritten_start,
-            selection_length=snapshot.rewritten_length,
-        )
-        if target.from_last_insertion
-        else None
-    )
     label = {
         "formal": "已改为更正式表达",
         "casual": "已改为更口语表达",
@@ -251,28 +196,5 @@ def rewrite_text(
     }[instruction.action]
     return TextRewriteOutcome(
         True,
-        f"{label}，可以说“撤销”恢复原文",
-        snapshot=snapshot,
-        last_insertion=insertion,
+        f"{label}；如需恢复，请回原应用使用它的撤销功能",
     )
-
-
-def undo_text_rewrite(
-    snapshot: TextRewriteSnapshot,
-    *,
-    context_reader: ContextReader = read_text_context,
-    replace: TextReplacer = replace_text_value,
-) -> TextRewriteOutcome:
-    current = context_reader()
-    if current.text != snapshot.rewritten_full_text:
-        return TextRewriteOutcome(
-            False,
-            "文本已变化，未覆盖当前内容；请使用应用自身的撤销",
-        )
-    replace(
-        snapshot.original_full_text,
-        context_token=current.context_token,
-        selection_start=snapshot.original_start,
-        selection_length=snapshot.original_length,
-    )
-    return TextRewriteOutcome(True, "已恢复改写前的原文")

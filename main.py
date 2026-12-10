@@ -123,13 +123,8 @@ from permissions import (
 )
 from operation_timeout import effective_command_timeout
 import privacy_usage
-from text_editing import TextInsertion, insert_dictation_paragraphs
-from text_rewriting import (
-    TextRewriteOutcome,
-    TextRewriteSnapshot,
-    rewrite_text,
-    undo_text_rewrite,
-)
+from text_editing import insert_dictation_paragraphs
+from text_rewriting import TextRewriteOutcome, rewrite_text
 from window_layout import LayoutOutcome, layout_running_apps
 from tab_control import TabOutcome, handle_tab_command, tab_close_target
 from file_trash import (
@@ -305,8 +300,7 @@ class SessionState:
     confirmation_step_index: int | None = None
     last_user_text: str | None = None
     last_inserted_text: str | None = None
-    last_insertion: TextInsertion | None = None
-    last_rewrite: TextRewriteSnapshot | None = None
+    rewrite_requires_app_undo: bool = False
     dictation_mode: bool = False
     consecutive_llm_failures: int = 0
     on_undo_unavailable: Callable[[], None] | None = None
@@ -1692,6 +1686,22 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
+    if (
+        intent_match is not None
+        and intent_match.intent == "text.edit.undo"
+        and intent_match.slots.get("action") == "undo"
+        and state.rewrite_requires_app_undo
+    ):
+        # 无法在新回合核实原控件，不向当前焦点写旧正文或转发通用撤销键。
+        audit_warning = _audit_structured_action(intent_match.intent, intent_match.risk, False)
+        respond(
+            audit_warning or "无法确认是刚才改写的控件，未恢复文字；请回原应用使用它的撤销功能",
+            state,
+            speaking_label="正在朗读文本恢复提示...",
+            remember=False,
+        )
+        return True
+
     requires_text_context = (
         intent_match is not None
         and (
@@ -2051,70 +2061,6 @@ def run_voice_turn(state: SessionState) -> bool:
 
     if (
         intent_match is not None
-        and intent_match.intent == "text.edit.undo"
-        and intent_match.slots.get("action") == "undo"
-        and state.last_rewrite is not None
-    ):
-        try:
-            outcome = undo_text_rewrite(
-                state.last_rewrite,
-                context_reader=read_text_context,
-            )
-        except PermissionUnavailable as exc:
-            outcome_message = accessibility_message(exc)
-        except (OSError, RuntimeError):
-            outcome_message = "恢复原文失败，当前内容未改变"
-        else:
-            audit_warning = _audit_structured_action(
-                intent_match.intent,
-                intent_match.risk,
-                outcome.succeeded,
-            )
-            if audit_warning is not None:
-                respond(
-                    audit_warning,
-                    state,
-                    speaking_label="正在朗读文本恢复错误...",
-                    remember=False,
-                )
-                return True
-            if outcome.succeeded:
-                print("命中文本改写撤销")
-                restored = state.last_rewrite
-                state.last_rewrite = None
-                if (
-                    state.last_insertion is not None
-                    and state.last_insertion.full_text == restored.rewritten_full_text
-                ):
-                    original_text = restored.original_full_text[
-                        restored.original_start : restored.original_start
-                        + restored.original_length
-                    ]
-                    state.last_inserted_text = original_text
-                    state.last_insertion = TextInsertion(
-                        text=original_text,
-                        full_text=restored.original_full_text,
-                        selection_start=restored.original_start,
-                        selection_length=restored.original_length,
-                    )
-                respond(
-                    outcome.message,
-                    state,
-                    speaking_label="正在朗读文本恢复结果...",
-                    remember=False,
-                )
-                return True
-            outcome_message = outcome.message
-        respond(
-            outcome_message,
-            state,
-            speaking_label="正在朗读文本恢复错误...",
-            remember=False,
-        )
-        return True
-
-    if (
-        intent_match is not None
         and intent_match.intent
         in {
             "text.rewrite.tone",
@@ -2127,7 +2073,6 @@ def run_voice_turn(state: SessionState) -> bool:
         try:
             outcome = rewrite_text(
                 intent_match,
-                last_insertion=state.last_insertion,
                 transform=lambda system_prompt, user_text: chat_from_system_prompt(
                     system_prompt,
                     user_text,
@@ -2168,6 +2113,8 @@ def run_voice_turn(state: SessionState) -> bool:
             )
             return True
 
+        if outcome.succeeded:
+            state.rewrite_requires_app_undo = True
         audit_warning = _audit_structured_action(
             intent_match.intent,
             intent_match.risk,
@@ -2184,11 +2131,6 @@ def run_voice_turn(state: SessionState) -> bool:
                 remember=False,
             )
             return True
-        if outcome.succeeded:
-            state.last_rewrite = outcome.snapshot
-            if outcome.last_insertion is not None:
-                state.last_insertion = outcome.last_insertion
-                state.last_inserted_text = outcome.last_insertion.text
         respond(
             outcome.message,
             state,
@@ -2226,23 +2168,20 @@ def run_voice_turn(state: SessionState) -> bool:
             content = intent_match.slots.get("content")
             if isinstance(content, str) and content:
                 state.last_inserted_text = content
-                state.last_insertion = permission_result.insertion
-                state.last_rewrite = None
+                state.rewrite_requires_app_undo = False
         elif (
             intent_match is not None
             and intent_match.intent == "text.edit.repeat"
             and permission_result.succeeded
         ):
-            state.last_insertion = permission_result.insertion
-            state.last_rewrite = None
+            state.rewrite_requires_app_undo = False
         elif (
             intent_match is not None
             and intent_match.intent
             in {"text.edit.delete", "text.edit.undo"}
             and permission_result.succeeded
         ):
-            state.last_insertion = None
-            state.last_rewrite = None
+            state.rewrite_requires_app_undo = False
         state.last_reply = permission_result.message or permission_result.speech_text
         if permission_result.speech_text is not None:
             if state.silent_mode:

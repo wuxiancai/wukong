@@ -26,7 +26,7 @@ from permissions import (
     handle_screen_capture_command,
     handle_vision_command,
 )
-from text_rewriting import TextRewriteOutcome, TextRewriteSnapshot, rewrite_text
+from text_rewriting import TextRewriteOutcome, rewrite_text
 
 
 class PipelineTest(unittest.TestCase):
@@ -830,19 +830,7 @@ class PipelineTest(unittest.TestCase):
 
     def test_selected_text_rewrite_uses_checked_context_route_not_llm_chat(self) -> None:
         state = main.SessionState()
-        snapshot = TextRewriteSnapshot(
-            original_full_text="原文",
-            rewritten_full_text="正式文本",
-            original_start=0,
-            original_length=2,
-            rewritten_start=0,
-            rewritten_length=4,
-        )
-        outcome = TextRewriteOutcome(
-            True,
-            "已改为更正式表达，可以说“撤销”恢复原文",
-            snapshot=snapshot,
-        )
+        outcome = TextRewriteOutcome(True, "已改为更正式表达；如需恢复，请回原应用使用它的撤销功能")
         with (
             patch.object(
                 main,
@@ -861,7 +849,7 @@ class PipelineTest(unittest.TestCase):
         rewrite.assert_called_once()
         accessibility.assert_not_called()
         chat.assert_not_called()
-        self.assertEqual(state.last_rewrite, snapshot)
+        self.assertTrue(state.rewrite_requires_app_undo)
         speak.assert_called_once_with(outcome.message)
         audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
         audit = json.loads(audit_path.read_text(encoding="utf-8"))
@@ -892,7 +880,7 @@ class PipelineTest(unittest.TestCase):
                 main.run_voice_turn(state)
 
         accessibility.assert_not_called()
-        self.assertIsNone(state.last_rewrite)
+        self.assertFalse(state.rewrite_requires_app_undo)
         speak.assert_called_once_with(
             "云端问答未开启；请先在设置中允许云端问答，本地命令仍可使用"
         )
@@ -930,7 +918,7 @@ class PipelineTest(unittest.TestCase):
                 write.assert_not_called()
                 read.assert_called_once()
                 speak.assert_not_called()
-                self.assertIsNone(state.last_rewrite)
+                self.assertFalse(state.rewrite_requires_app_undo)
                 self.assertIn("已停止文本改写，未发送选区", output.getvalue())
                 self.assertNotIn("测试原文", output.getvalue())
 
@@ -968,46 +956,61 @@ class PipelineTest(unittest.TestCase):
                 write.assert_not_called()
                 self.text_context.assert_called_once()
                 speak.assert_not_called()
-                self.assertIsNone(state.last_rewrite)
+                self.assertFalse(state.rewrite_requires_app_undo)
                 self.assertIn("已停止文本改写，未写入原文", output.getvalue())
 
-    def test_voice_undo_restores_latest_text_rewrite_snapshot(self) -> None:
-        snapshot = TextRewriteSnapshot(
-            original_full_text="原文",
-            rewritten_full_text="正式文本",
-            original_start=0,
-            original_length=2,
-            rewritten_start=0,
-            rewritten_length=4,
-        )
-        state = main.SessionState(last_rewrite=snapshot)
+    def test_rewrite_undo_cannot_write_an_identical_stale_target_or_fall_through(self) -> None:
+        state = main.SessionState()
+        first = TextSelectionContext("AXTextArea", "合成原稿", 0, 4, "same-ax-path")
+        other = TextSelectionContext("AXTextArea", "合成改稿", 0, 4, "same-ax-path")
+        self.text_context.return_value = first
+        write = Mock(return_value={"ok": True})
         with (
-            patch.object(
-                main,
-                "record_audio",
-                return_value=Path("reports/recording.wav"),
-            ),
-            patch.object(main, "transcribe_audio", return_value="撤销"),
-            patch.object(
-                main,
-                "undo_text_rewrite",
-                return_value=TextRewriteOutcome(True, "已恢复改写前的原文"),
-            ) as undo_rewrite,
-            patch.object(main, "handle_accessibility_command") as accessibility,
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", side_effect=["把选中的改正式些", "撤销", "撤销"]),
+            patch.object(main, "rewrite_text", new=partial(rewrite_text, replace=write)),
+            patch.object(main, "chat_from_system_prompt", return_value="合成改稿") as cloud,
             patch.object(main, "speak_text") as speak,
+            redirect_stdout(io.StringIO()),
         ):
-            with redirect_stdout(io.StringIO()):
-                main.run_voice_turn(state)
+            main.run_voice_turn(state)
+            self.assertTrue(state.rewrite_requires_app_undo)
+            self.text_context.return_value = other
+            reads = self.text_context.call_count
+            main.run_voice_turn(state)
+            self.assertEqual(self.text_context.call_count, reads)
+            self.assertIn("原应用", speak.call_args.args[0])
+            self.permission_command.assert_not_called()
+            write.assert_called_once()
+            cloud.assert_called_once()
 
-        undo_rewrite.assert_called_once()
-        accessibility.assert_not_called()
-        self.assertIsNone(state.last_rewrite)
-        speak.assert_called_once_with("已恢复改写前的原文")
-        audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
-        audit = json.loads(audit_path.read_text(encoding="utf-8"))
-        self.assertEqual(audit["intent"], "text.edit.undo")
-        self.assertEqual(audit["status"], "succeeded")
-        self.assertNotIn("正式文本", audit_path.read_text(encoding="utf-8"))
+            # 没有关联旧改写的普通编辑撤销仍走既有本地入口。
+            self.permission_command.return_value = main.PermissionCommandResult(
+                True, "本地应用编辑撤销", None, kind="accessibility",
+            )
+            main.run_voice_turn(main.SessionState())
+            self.permission_command.assert_called_once()
+
+
+    def test_completed_rewrite_restricts_undo_even_if_audit_receipt_fails(self) -> None:
+        state = main.SessionState()
+        write = Mock(return_value={"ok": True})
+        self.text_context.return_value = TextSelectionContext("AXTextArea", "合成原稿", 0, 4, "same-ax-path")
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", side_effect=["把选中的改正式些", "撤销"]),
+            patch.object(main, "rewrite_text", new=partial(rewrite_text, replace=write)),
+            patch.object(main, "chat_from_system_prompt", return_value="合成改稿"),
+            patch.object(main, "_audit_structured_action", side_effect=["审计回执失败", None]),
+            patch.object(main, "speak_text") as speak,
+            redirect_stdout(io.StringIO()),
+        ):
+            main.run_voice_turn(state)
+            self.assertTrue(state.rewrite_requires_app_undo)
+            main.run_voice_turn(state)
+            self.assertIn("原应用", speak.call_args.args[0])
+        self.permission_command.assert_not_called()
+        write.assert_called_once()
 
     def test_dictation_mode_writes_raw_transcript_without_llm_or_alias(self) -> None:
         transcript = "打开 Safari 然后搜索天气"
@@ -2222,7 +2225,7 @@ class PipelineTest(unittest.TestCase):
                         if category == "selected_text":
                             replace.assert_called_once()
                             deliver.assert_not_called()
-                            self.assertIsNotNone(state.last_rewrite)
+                            self.assertTrue(state.rewrite_requires_app_undo)
                         else:
                             deliver.assert_not_called()
                             replace.assert_not_called()
@@ -2234,7 +2237,7 @@ class PipelineTest(unittest.TestCase):
                         succeeded.assert_not_called()
                         deliver.assert_not_called()
                         replace.assert_not_called()
-                        self.assertIsNone(state.last_rewrite)
+                        self.assertFalse(state.rewrite_requires_app_undo)
                         self.assertIsNone(state.pending_orchestration)
                         if scenario == "revoked":
                             self.assertIn("云端问答未开启", output.getvalue())
