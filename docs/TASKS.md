@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t405"></a>
+
+### T405 统一隔离快捷指令运行与引擎控制输入 · 修改时间 2026-12-10 21:49:52（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-02、FR-SYS-05、FR-SYS-09（既有快捷指令执行的同类问题复查，不改变正式范围）
+- 完成时间：2026-12-10 21:49:52（Asia/Shanghai）
+- 直接前置：[T48](#t48)、[T395](#t395)、[T403](#t403)、[T404](#t404)。
+- 范围：生产 shortcuts run 只由共用执行器发起。普通指名运行、无时长开启专注、无目标输入法循环原不传参数却继承父管道；亮度百分比、带时长专注、带目标输入法的文本已通过独立 input-path 文件。将执行器的 stdin 一律设为 EOF，保留显式文件传值、原 argv、60 秒上限、权限/同名与风险确认、失败文案和原生路径。T395 勿扰关闭与 T403 夜览的保护继续生效。未改只读目录、原生 AX 文本、朗读或 Swift 命令管道；无其他实际命令曾挂起的证据。
+- 验证入口：在无 .env 的隔离目录执行 `.venv/bin/python -m pytest -q tests/test_focus_shortcut.py tests/test_brightness_shortcut.py tests/test_system_shortcuts.py tests/test_offline_voice_routing.py tests/test_asr_normalize.py -k "not main_routes and not voice_night_shift"`，保持父管道写端的六条本机合成进程用例由 6 红到 6 绿，且真实读到合成参数文件的预期文本；合计 63 项、81 子用例通过（4 个旧夹具未跑）。严格禁网后台白名单较同 guard 的 T403，1036→1042 通过、1135 子例、3 会话跳过、33 个已知隔离失败（含子例）集合不变，不称全绿。未启动 App、执行真实快捷指令、读取用户配置或重打包；不能由此推断第三方快捷指令兼容或 AC-02 出站已验。
+- Tag：`task-t405-isolate-shortcut-run-stdin`
+
 <a id="t404"></a>
 
 ### T404 AC-02 夜览开关断网真人复测通过 · 修改时间 2026-12-10 21:48:19（Asia/Shanghai）

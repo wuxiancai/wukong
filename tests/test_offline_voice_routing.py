@@ -228,7 +228,7 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
     assert shortcut.call_args_list == [
         call("fixture-brightness", shortcuts_command=fastpath.SHORTCUTS, input_text="50"),
         call("fixture-focus", shortcuts_command=fastpath.SHORTCUTS, input_text=None),
-        call("fixture-night-shift", shortcuts_command=fastpath.SHORTCUTS, input_text=None, ignore_stdin=True),
+        call("fixture-night-shift", shortcuts_command=fastpath.SHORTCUTS, input_text=None),
         call("fixture-input-method", shortcuts_command=fastpath.SHORTCUTS, input_text=None),
     ]
     capture.assert_called_once()

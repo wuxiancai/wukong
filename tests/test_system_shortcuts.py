@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import os
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
@@ -95,7 +96,6 @@ class ExtendedSystemShortcutTest(TestCase):
                     name,
                     shortcuts_command=Path("/usr/bin/shortcuts"),
                     input_text=None,
-                    ignore_stdin=True,
                 )
 
     def test_keyboard_brightness_accepts_value_and_action(self) -> None:
@@ -368,3 +368,62 @@ def test_night_shift_voice_does_not_inherit_engine_stdin(
     assert turns == [(["/usr/bin/shortcuts", "list"], 5.0), (["/usr/bin/shortcuts", "run", name], 60.0)]
     cloud.assert_not_called()
     browser.assert_not_called()
+
+
+@pytest.mark.parametrize(("intent", "slots", "expected_input"), [
+    ("shortcut.run", {"name": "fixture"}, ""),
+    ("sys.focus.set", {"state": "on"}, ""),
+    ("sys.inputmethod.switch", {}, ""),
+    ("sys.brightness.set", {"value": 60}, "60"),
+    ("sys.focus.set", {"state": "on", "duration": 5}, "5"),
+    ("sys.inputmethod.switch", {"target": "中文"}, "中文"),
+])
+def test_shortcut_adapter_does_not_read_parent_pipe(tmp_path, intent, slots, expected_input):
+    import json
+
+    helper = tmp_path / "fake-shortcut"
+    helper.write_text(
+        '#!/bin/sh\n'
+        '[ "$1" = run ] && [ "$2" = fixture ] || exit 2\n'
+        'if IFS= read -r unexpected; then exit 3; fi\n'
+        'if [ "$#" = 4 ] && [ "$3" = --input-path ]; then /bin/cat "$4"; '
+        'elif [ "$#" != 2 ]; then exit 4; fi > "$FIXTURE_RESULT"\n'
+    )
+    helper.chmod(0o700)
+    result = tmp_path / "result"
+    worker = """
+import json, os, sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+import fastpath
+
+intent, raw_slots, executable = sys.argv[1:]
+match = SimpleNamespace(intent=intent, slots=json.loads(raw_slots))
+commands = {
+    "shortcut.run": fastpath.handle_shortcut_run,
+    "sys.focus.set": fastpath.handle_focus_shortcut,
+    "sys.inputmethod.switch": fastpath.handle_extended_system_shortcut,
+    "sys.brightness.set": fastpath.handle_brightness_shortcut,
+}
+with patch.object(fastpath, "list_shortcut_names", return_value=("fixture",)):
+    with patch.object(fastpath, "effective_command_timeout", return_value=0.5):
+        reply = commands[intent](match, shortcuts_command=Path(executable))
+assert reply.startswith("已"), reply
+"""
+    # Forward the deliberately open read end to a stand-alone engine substitute.
+    pipe_read, writer = os.pipe()
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", worker, intent, json.dumps(slots), str(helper)],
+            stdin=pipe_read, capture_output=True, text=True, timeout=5,
+            env={**os.environ, "FIXTURE_RESULT": str(result),
+                 "DASHENG_FOCUS_ON_SHORTCUT": "fixture",
+                 "DASHENG_INPUT_METHOD_SHORTCUT": "fixture",
+                 "DASHENG_BRIGHTNESS_SHORTCUT": "fixture"},
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert result.read_text() == expected_input
+    finally:
+        os.close(pipe_read)
+        os.close(writer)

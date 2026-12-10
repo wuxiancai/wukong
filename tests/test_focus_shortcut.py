@@ -60,7 +60,6 @@ class FocusShortcutTest(TestCase):
             "Stop Focus",
             shortcuts_command=Path("/usr/bin/shortcuts"),
             input_text=None,
-            ignore_stdin=True,
         )
 
     def test_on_without_duration_runs_without_input(self) -> None:
@@ -196,10 +195,10 @@ def test_close_focus_reports_timeout_without_retry_or_fallback(monkeypatch, tmp_
 
 
 @pytest.mark.parametrize("input_text", [None, "5"])
-def test_shortcut_runner_does_not_change_stdin_by_default(monkeypatch, input_text):
+def test_shortcut_runner_owns_stdin_and_keeps_explicit_input(monkeypatch, input_text):
     def run(args, **options):
         assert args[:3] == ["/usr/bin/shortcuts", "run", "合成快捷指令"]
-        assert "stdin" not in options
+        assert options["stdin"] == subprocess.DEVNULL
         if input_text is None:
             assert len(args) == 3
         else:
