@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t389"></a>
+
+### T389 复核 A1 六组本机动作与两类云请求门禁 · 修改时间 2026-12-10 20:50:23（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-04（自动分项；同签名 App 真人验证、独立出站观察仍开放）
+- 完成时间：2026-12-10 20:50:23（Asia/Shanghai）
+- 直接前置：[T104](#t104)、[T333](#t333)、[T366](#t366)、[T377](#t377)、[T388](#t388)；独立测试提交 `3655971`。
+- 范围：按负责人批准的 A1 六组只补现有本机动作和未授权上云的自动证据，复用已有合格真人结果；不承诺自由问答、网页或任意第三方快捷指令。不改运行实现、F-03、F-08、冻结原稿或正式覆盖。代表动作均用替身，ASR／问答各一次合成正控证实拦截真实发送代码路径；随后分别验证初始未启用、仅还原旧连接、撤回授权时两种请求都为零。含糊语音提醒重说，不开网页、不补识、不问答。
+- 验证入口：在无 .env 的隔离工作树用系统禁网执行 `.venv/bin/python -m pytest -q -rs tests/test_offline_voice_routing.py tests/test_models_gateway.py tests/test_llm_transport.py tests/test_wifi_status_routing.py`，152 项通过；未跑全量/Swift（只改 Python 测试），未请求供应商、读取真实设备数据、启动 App 或录音。不等于正式包的断网和进程级出站实测。
+- Tag：`task-t389-a1-offline-consent-boundaries`
+
 <a id="t388"></a>
 
 ### T388 收口 T387 净快照回归、隔离候选和历史观察 · 修改时间 2026-12-10 20:42:16（Asia/Shanghai）

@@ -1,7 +1,15 @@
 """A1/S9：验证替身语音回合，不需 App、网络、录音或真实系统设置。"""
-from unittest.mock import Mock
+from collections import Counter
+from io import BytesIO
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock, call
+import wave
 
+import app_engine
 import fastpath
+import llm_transport
+import models_gateway
 import main
 import permissions
 import pytest
@@ -66,3 +74,149 @@ def test_offline_chat_failure_does_not_redirect_local_voice_turns(
     chat.assert_called_once_with("请给我讲个故事")
     transport.assert_called_once()
     assert state.consecutive_llm_failures == 1
+
+
+@pytest.mark.parametrize("case", ["not_enabled", "legacy_connection", "revoked"])
+def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatch, tmp_path, capsys):
+    profile = "19a72269-0638-46bb-9663-fda83b808ba4"
+    endpoint, key = "https://asr.example.invalid/v1", "synthetic-key"
+    asr_path = tmp_path / "asr.json"
+    if case != "not_enabled":
+        asr_path.write_text(json.dumps({
+            "mode": "local_first" if case == "legacy_connection" else "local_repair",
+            "model": "fixture-asr", "profile": profile,
+        }))
+    clip = tmp_path / "synthetic.wav"
+    with wave.open(str(clip), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(bytes(64))
+
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(permissions, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "fixture.env")
+    monkeypatch.setattr(main, "_cloud_consent_override", False)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 0.0)
+    for name, filename in (
+        ("DASHENG_ACTION_AUDIT_PATH", "action.jsonl"),
+        ("DASHENG_RISK_AUDIT_PATH", "risk.jsonl"),
+        ("DASHENG_PRIVACY_USAGE_PATH", "privacy.json"),
+    ):
+        monkeypatch.setenv(name, str(tmp_path / filename))
+
+    # Replace only HTTP dispatch, after all real routing, validation and consent checks.
+    attempts = Counter()
+    positive_control = True
+
+    def observe_open(service, reply):
+        def open_request(request, *, timeout):
+            attempts[service] += 1
+            assert positive_control, f"不应尝试发送 {service}"
+            assert request.get_method() == "POST"
+            return BytesIO(json.dumps(reply).encode())
+        return lambda *_: SimpleNamespace(open=open_request)
+
+    monkeypatch.setattr(models_gateway, "build_opener", observe_open("ASR", {"text": "现在几点"}))
+    monkeypatch.setattr(llm_transport, "build_opener", observe_open("LLM", {
+        "choices": [{"message": {"content": "合成回执"}}],
+    }))
+    monkeypatch.setattr(main, "get_llm_config", lambda: main.LLMConfig(
+        "custom", "https://llm.example.invalid/v1", key, "fixture-llm",
+    ))
+    main.set_cloud_consent(True)
+    assert models_gateway.transcribe_cloud(clip, "fixture-asr", endpoint, key) == "现在几点"
+    assert main.chat_completion("合成正控") == "合成回执"
+    assert attempts == {"ASR": 1, "LLM": 1}
+    attempts.clear()
+    positive_control = False
+
+    def safe():
+        return permissions.RuntimeSafetyState(False, False)
+
+    monkeypatch.setattr(main, "runtime_safety_state", safe)
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "record_audio", lambda _: clip)
+    monkeypatch.setattr(main, "append_asr_observation", Mock())
+    monkeypatch.setattr(app_engine, "emit_event", Mock())
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.silent_mode = True
+    monkeypatch.setattr(engine, "_read_runtime_safety", safe)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    if case != "not_enabled":
+        assert engine._dispatch(app_engine.EngineCommand("restore_asr_connection", None, {
+            "token": profile, "endpoint": endpoint, "apiKey": key,
+        }))
+        assert engine._asr_connection == (profile, (endpoint, key))
+    if case == "revoked":
+        assert engine._asr_settings.mode == "local_repair"
+        assert engine._dispatch(app_engine.EngineCommand("set_cloud_consent", None, {"value": True}))
+        assert engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
+            "text": "offline", "token": "fixture-asr",
+        }))
+        assert engine._dispatch(app_engine.EngineCommand("set_cloud_consent", None, {"value": False}))
+    assert engine._asr_settings.mode == "offline"
+    assert not main.cloud_consent_enabled()
+    with pytest.raises(main.CloudConsentRequired):
+        main.chat_completion("合成未授权输入")
+    assert attempts == {}
+
+    # One representative sequence for the six approved groups; OS I/O is substituted.
+    wifi = Mock(return_value="合成本机 Wi-Fi 状态")
+    volume = Mock()
+    appearance = Mock()
+    media = Mock()
+    shortcut = Mock()
+    capture = Mock()
+    copy = Mock()
+    monkeypatch.setattr(fastpath, "query_wifi_ssid", wifi)
+    monkeypatch.setattr(fastpath, "run_osascript", volume)
+    monkeypatch.setattr(fastpath, "set_system_appearance", appearance)
+    monkeypatch.setattr(fastpath, "read_system_appearance", lambda: "dark" if appearance.called else "light")
+    monkeypatch.setattr(fastpath, "send_media_control", media)
+    for variable, name in (
+        ("DASHENG_BRIGHTNESS_SHORTCUT", "fixture-brightness"),
+        ("DASHENG_FOCUS_ON_SHORTCUT", "fixture-focus"),
+        ("DASHENG_NIGHT_SHIFT_ON_SHORTCUT", "fixture-night-shift"),
+        ("DASHENG_INPUT_METHOD_SHORTCUT", "fixture-input-method"),
+    ):
+        monkeypatch.setenv(variable, name)
+    monkeypatch.setattr(fastpath, "list_shortcut_names", lambda **_: [
+        "fixture-brightness", "fixture-focus", "fixture-night-shift", "fixture-input-method",
+    ])
+    monkeypatch.setattr(fastpath, "run_shortcut", shortcut)
+    monkeypatch.setattr(permissions, "capture_display_image", capture)
+    monkeypatch.setattr(permissions, "copy_image_to_clipboard", copy)
+    browser = Mock(side_effect=AssertionError("不应打开浏览器"))
+    monkeypatch.setattr(fastpath, "open_browser_url", browser)
+
+    for utterance, expected in (
+        ("查询 Wi-Fi 状态", "合成本机 Wi-Fi 状态"),
+        ("音量调到30%", "音量 30%"),
+        ("打开深色模式", "已切换到深色模式"),
+        ("下一首", "已切换到下一首"),
+        ("亮度调到50%", "已通过快捷指令设置屏幕亮度为 50%"),
+        ("开启专注模式", "已通过快捷指令开启专注模式"),
+        ("开启夜览", "已通过快捷指令开启夜览"),
+        ("切换输入法", "已通过快捷指令切换输入法"),
+        ("截全屏", "已截取整个屏幕并复制到剪贴板"),
+        ("帮我查一下奇怪的东西", "我没听明白，请重说一遍"),
+    ):
+        # Model a fresh active recording after every settings change, not a stale generation.
+        engine._cloud_recording = True
+        engine._cloud_capture_generation = engine._asr_epoch
+        monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_, **__: utterance)
+        assert main.run_voice_turn(engine._session_state), utterance
+        assert f"助手回复：{expected}" in capsys.readouterr().out
+    wifi.assert_called_once_with()
+    volume.assert_called_once_with("set volume output volume 30")
+    appearance.assert_called_once_with("dark")
+    media.assert_called_once_with("next")
+    assert shortcut.call_args_list == [
+        call("fixture-brightness", shortcuts_command=fastpath.SHORTCUTS, input_text="50"),
+        call("fixture-focus", shortcuts_command=fastpath.SHORTCUTS, input_text=None),
+        call("fixture-night-shift", shortcuts_command=fastpath.SHORTCUTS, input_text=None),
+        call("fixture-input-method", shortcuts_command=fastpath.SHORTCUTS, input_text=None),
+    ]
+    capture.assert_called_once()
+    copy.assert_called_once()
+    browser.assert_not_called()
+    assert attempts == {}
