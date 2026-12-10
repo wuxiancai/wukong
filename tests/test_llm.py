@@ -125,6 +125,59 @@ class LLMTest(unittest.TestCase):
         self.assertEqual(payload["messages"][1]["content"], "你好")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
 
+    def test_slow_text_paths_only_deliver_full_json_not_partial_tokens(self) -> None:
+        config = main.LLMConfig(
+            provider="synthetic", base_url="https://fixture.invalid/v1",
+            model="fixture", api_key="test-only",
+        )
+
+        def request(request, timeout):
+            self.assertEqual(request.get_method(), "POST")
+            self.assertIs(json.loads(request.data)["stream"], False)
+            return response
+
+        for entry in (
+            lambda: main.chat_completion("合成问答", config),
+            lambda: main.chat_from_system_prompt("合成规则", "合成选区", config),
+        ):
+            for partial in (False, True):
+                stages = []
+
+                class TracedResponse(FakeResponse):
+                    def __enter__(self):
+                        stages.append("headers")
+                        return self
+
+                    def read(self, size):
+                        self.assert_read_cap(size)
+                        stages.append("bounded_body_read")
+                        if partial:
+                            return b'data: {"choices":[{"delta":{"content":"synthetic-first-token"}}]}\n\n'
+                        return super().read(size)
+
+                    def assert_read_cap(self, size):
+                        if size != llm_transport.MAX_RESPONSE + 1:
+                            raise AssertionError("unexpected text response read limit")
+
+                    def __exit__(self, *args):
+                        stages.append("closed")
+
+                response = TracedResponse({
+                    "choices": [{"message": {"content": "合成完整回复"}}],
+                })
+                with (
+                    patch.object(main, "_llm_circuit_open_until", 0.0),
+                    patch.object(self.opener, "open", side_effect=request),
+                    self.subTest(partial=partial),
+                ):
+                    if partial:
+                        with self.assertRaisesRegex(RuntimeError, "无法解析的 JSON") as exc:
+                            entry()
+                        self.assertNotIn("synthetic-first-token", str(exc.exception))
+                    else:
+                        self.assertEqual(entry(), "合成完整回复")
+                    self.assertEqual(stages, ["headers", "bounded_body_read", "closed"])
+
     def test_chat_completion_records_declared_usage_category(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
