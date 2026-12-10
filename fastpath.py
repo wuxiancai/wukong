@@ -1389,11 +1389,7 @@ def handle_extended_system_shortcut(
     input_switcher: Callable[[str], dict[str, object]] = select_input_source,
 ) -> str | None:
     intent = getattr(intent_match, "intent", None)
-    if intent not in {
-        "sys.inputmethod.switch",
-        "sys.nightshift.set",
-        "sys.keyboard_brightness.set",
-    }:
+    if intent not in {"sys.inputmethod.switch", "sys.nightshift.set"}:
         return None
     slots = getattr(intent_match, "slots", None)
     if not isinstance(slots, Mapping):
@@ -1412,7 +1408,7 @@ def handle_extended_system_shortcut(
             if target is not None
             else "已通过快捷指令切换输入法"
         )
-    elif intent == "sys.nightshift.set":
+    else:
         state = slots.get("state")
         if state not in {"on", "off"}:
             return "夜览状态无效"
@@ -1426,35 +1422,6 @@ def handle_extended_system_shortcut(
             success_message = "已通过快捷指令开启夜览"
         else:
             success_message = "已通过快捷指令关闭夜览"
-    else:
-        value = slots.get("value")
-        action = slots.get("action")
-        if (value is None) == (action is None):
-            return "键盘背光参数无效"
-        if value is not None:
-            if (
-                not isinstance(value, int)
-                or isinstance(value, bool)
-                or not 0 <= value <= 100
-            ):
-                return "键盘背光必须是 0–100 的整数"
-            input_text = str(value)
-            success_message = f"已通过快捷指令把键盘背光调到 {value}%"
-        else:
-            action_labels = {
-                "on": ("on", "开启"),
-                "off": ("off", "关闭"),
-                "max": ("max", "调到最大"),
-                "min": ("min", "调到最小"),
-                "up": ("up", "调亮"),
-                "down": ("down", "调暗"),
-            }
-            if not isinstance(action, str) or action not in action_labels:
-                return "键盘背光动作无效"
-            input_text, label = action_labels[action]
-            success_message = f"已通过快捷指令{label}键盘背光"
-        variable = "DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT"
-
     environment = environ if environ is not None else os.environ
     name = (environment.get(variable) or "").strip()
     if not name:

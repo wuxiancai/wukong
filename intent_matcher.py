@@ -121,7 +121,7 @@ INTENT_CATALOG: dict[str, IntentMeta] = {
         54,
         "L1",
         "键盘背光",
-        "existing",
+        "recognized_only",
         "R062",
     ),
 }
@@ -2667,5 +2667,7 @@ def recognized_intent_notice(match: IntentMatch) -> str:
         return "未锁屏。请一次说完整的「现在几点，然后锁屏」，等出现锁屏确认卡后再确认。"
     if match.intent == "file.find":
         return "请说清要找的文件，例如「搜索下载的 PDF」。"
+    if match.intent == "sys.keyboard_brightness.set":
+        return "不支持控制键盘背光，请使用系统原生操作"
     meta = INTENT_CATALOG[match.intent]
     return f"已识别意图：{meta.name}；该能力当前只完成识别，尚未接入执行"

@@ -83,7 +83,7 @@
 | 51 | L2 | `text.edit.repeat` | 重复上次口述 | COMPLETE | 已接入现有执行 | R081 | 0 | 2 | 6 | 8 |
 | 52 | L1 | `sys.inputmethod.switch` | 切换输入法 | COMPLETE | 已接入现有执行 | R060 | 0 | 2 | 6 | 8 |
 | 53 | L1 | `sys.nightshift.set` | 夜览 | COMPLETE | 已接入现有执行 | R061 | 0 | 2 | 6 | 8 |
-| 54 | L1 | `sys.keyboard_brightness.set` | 键盘背光 | COMPLETE | 已接入现有执行 | R062 | 0 | 2 | 6 | 8 |
+| 54 | L1 | `sys.keyboard_brightness.set` | 键盘背光 | COMPLETE | 仅识别，不执行 | R062 | 0 | 2 | 6 | 8 |
 
 ## 规则缺口
 

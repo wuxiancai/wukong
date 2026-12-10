@@ -98,45 +98,30 @@ class ExtendedSystemShortcutTest(TestCase):
                     input_text=None,
                 )
 
-    def test_keyboard_brightness_accepts_value_and_action(self) -> None:
-        cases = (
-            (
-                {"value": 60},
-                "60",
-                "已通过快捷指令把键盘背光调到 60%",
-            ),
-            (
-                {"action": "up"},
-                "up",
-                "已通过快捷指令调亮键盘背光",
-            ),
-        )
-        for slots, input_text, expected in cases:
-            with self.subTest(slots=slots):
-                match = SimpleNamespace(
-                    intent="sys.keyboard_brightness.set",
-                    slots=slots,
-                )
-                with (
-                    patch.dict(
-                        os.environ,
-                        {"DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT": "Keyboard Light"},
-                        clear=True,
-                    ),
-                    patch(
-                        "fastpath.list_shortcut_names",
-                        return_value=("Keyboard Light",),
-                    ),
-                    patch("fastpath.run_shortcut") as run,
-                ):
-                    result = handle_extended_system_shortcut(match)
+    def test_builtin_keyboard_brightness_is_not_an_executable_adapter(self) -> None:
+        match = SimpleNamespace(intent="sys.keyboard_brightness.set", slots={"value": 60})
+        name = "Keyboard Light Synthetic"
+        with (
+            patch.dict(os.environ, {"DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT": name}),
+            patch("fastpath.list_shortcut_names", return_value=(name,)) as names,
+            patch("fastpath.run_shortcut") as run,
+        ):
+            self.assertIsNone(handle_extended_system_shortcut(match))
+        names.assert_not_called()
+        run.assert_not_called()
 
-                self.assertEqual(result, expected)
-                run.assert_called_once_with(
-                    "Keyboard Light",
-                    shortcuts_command=Path("/usr/bin/shortcuts"),
-                    input_text=input_text,
-                )
+    def test_explicit_named_shortcut_is_not_blocked_by_builtin_exclusion(self) -> None:
+        name = "Keyboard Light Synthetic"
+        match = SimpleNamespace(intent="shortcut.run", slots={"name": name})
+        with (
+            patch.dict(os.environ, {"DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT": name}),
+            patch("fastpath.list_shortcut_names", return_value=(name,)),
+            patch("fastpath.run_shortcut") as run,
+        ):
+            reply = fastpath.handle_shortcut_run(match)
+
+        self.assertEqual(reply, f"已运行快捷指令：{name}")
+        run.assert_called_once_with(name, shortcuts_command=Path("/usr/bin/shortcuts"))
 
     def test_missing_or_unknown_shortcut_is_rejected(self) -> None:
         cases = (
@@ -151,14 +136,6 @@ class ExtendedSystemShortcutTest(TestCase):
                     slots={"state": "on"},
                 ),
                 "DASHENG_NIGHT_SHIFT_ON_SHORTCUT",
-                "没有找到",
-            ),
-            (
-                SimpleNamespace(
-                    intent="sys.keyboard_brightness.set",
-                    slots={"value": 30},
-                ),
-                "DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT",
                 "没有找到",
             ),
         )
@@ -177,16 +154,16 @@ class ExtendedSystemShortcutTest(TestCase):
 
     def test_run_failure_returns_explicit_message(self) -> None:
         match = SimpleNamespace(
-            intent="sys.keyboard_brightness.set",
-            slots={"action": "off"},
+            intent="sys.nightshift.set",
+            slots={"state": "off"},
         )
         with (
             patch.dict(
                 os.environ,
-                {"DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT": "Keyboard Light"},
+                {"DASHENG_NIGHT_SHIFT_OFF_SHORTCUT": "Turn Off Night Shift"},
                 clear=True,
             ),
-            patch("fastpath.list_shortcut_names", return_value=("Keyboard Light",)),
+            patch("fastpath.list_shortcut_names", return_value=("Turn Off Night Shift",)),
             patch("fastpath.run_shortcut", side_effect=RuntimeError("failed")),
         ):
             result = handle_extended_system_shortcut(match)
@@ -203,18 +180,8 @@ class ExtendedSystemShortcutTest(TestCase):
                 "夜览状态无效",
             ),
             (
-                SimpleNamespace(
-                    intent="sys.keyboard_brightness.set",
-                    slots={"value": 101},
-                ),
-                "键盘背光必须是 0–100 的整数",
-            ),
-            (
-                SimpleNamespace(
-                    intent="sys.keyboard_brightness.set",
-                    slots={"value": 20, "action": "up"},
-                ),
-                "键盘背光参数无效",
+                SimpleNamespace(intent="sys.inputmethod.switch", slots={"target": 101}),
+                "输入法目标无效",
             ),
         )
         for match, expected in cases:

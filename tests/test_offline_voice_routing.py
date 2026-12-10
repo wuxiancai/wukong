@@ -313,10 +313,21 @@ def test_ac02_local_voice_bypasses_both_available_cloud_transports(monkeypatch, 
     assert engine._asr_connection == (profile, (endpoint, key))
     assert main.cloud_consent_enabled()
 
+    monkeypatch.setenv("DASHENG_KEYBOARD_BRIGHTNESS_SHORTCUT", "Keyboard Light Synthetic")
+    names = Mock(return_value=("Keyboard Light Synthetic",))
+    run = Mock()
+    monkeypatch.setattr(fastpath, "list_shortcut_names", names)
+    monkeypatch.setattr(fastpath, "run_shortcut", run)
+    audit = Mock()
+    monkeypatch.setattr(main.action_audit, "append_completed_action", audit)
+    keyboard_reply = "不支持控制键盘背光，请使用系统原生操作"
+
     now_reply = "现在是 "
     unclear_reply = "我没听明白，请重说一遍" if network_down else now_reply
     for utterance, expected_attempts, reply in (
         ("现在几点", {}, now_reply),
+        ("把键盘背光调到60%", {}, keyboard_reply),
+        ("键盘灯亮一点", {}, keyboard_reply),
         ("帮我查一下奇怪的东西", {"ASR": 1}, unclear_reply),
         ("现在几点", {"ASR": 1}, now_reply),
     ):
@@ -328,11 +339,19 @@ def test_ac02_local_voice_bypasses_both_available_cloud_transports(monkeypatch, 
         assert attempts == expected_attempts
     assert routes == [
         ("local_repair", "local"),
+        ("local_repair", "local"),
+        ("local_repair", "local"),
         ("local_repair", "failed" if network_down else "cloud"),
         ("local_repair", "local"),
     ]
     assert fallbacks == ([("network", False)] if network_down else [])
     browser.assert_not_called()
+    names.assert_not_called()
+    run.assert_not_called()
+    assert all(
+        call.kwargs.get("intent") != "sys.keyboard_brightness.set"
+        for call in audit.call_args_list
+    )
     # A separate synthetic positive control proves the enabled LLM boundary was reachable.
     assert main.chat_completion("合成问答输入") == "合成问答正控"
     assert attempts == {"ASR": 1, "LLM": 1}
