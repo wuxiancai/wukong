@@ -44,7 +44,21 @@ def test_parse_command_accepts_abort() -> None:
     assert command.command_type == "abort"
 
 
-def test_privacy_stats_and_clear_commands(monkeypatch) -> None:
+def test_offline_privacy_diagnostics_and_clear_stay_local(monkeypatch, tmp_path) -> None:
+    import socket
+
+    def unexpected_network(*_args, **_kwargs):
+        pytest.fail("纯离线诊断和统计不应尝试联网")
+
+    for target, name in (
+        (socket, "getaddrinfo"),
+        (socket, "create_connection"),
+        (socket.socket, "connect"),
+        (socket.socket, "connect_ex"),
+    ):
+        monkeypatch.setattr(target, name, unexpected_network)
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(app_engine.main, "_cloud_consent_override", False)
     events: list[tuple[str, dict[str, object]]] = []
     monkeypatch.setattr(
         app_engine,
@@ -58,6 +72,9 @@ def test_privacy_stats_and_clear_commands(monkeypatch) -> None:
     risk_path.write_text("risk-audit", encoding="utf-8")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
 
+    assert engine._dispatch(app_engine.EngineCommand("get_asr_settings", None, {}))
+    assert events[-1][0] == "asr_settings"
+    assert events[-1][1]["value"] == "offline"
     assert engine._dispatch(
         app_engine.EngineCommand("get_privacy_stats", None, {})
     )

@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t357"></a>
+
+### T357 核对纯离线诊断与本机隐私统计不联网 · 修改时间 2026-12-10 19:08:03（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-PRIV-07、FR-PRIV-04（本地设置读取、统计刷新及清空的自动分项）。
+- 完成时间：2026-12-10 19:08:03（Asia/Shanghai）
+- 直接前置：[T333](#t333)、[T345](#t345)。
+- 范围：核对设置端经本地引擎获取 ASR 状态及统计，统计只读取本地计数及审计文件大小。默认纯离线的三条诊断／统计命令在封锁连接和 DNS 的测试里仍能返回。此证据不外推整机网络，也不影响用户明确发起的云端请求或网页操作。
+- 验证入口：隔离目录运行 `.venv/bin/python -m pytest -q tests/test_app_engine.py -k offline_privacy_diagnostics`，应显示通过；禁网定向 90 项、后台白名单 971 项及 1136 子用例通过。只用临时文件和合成计数，不改产品代码。
+- Tag：`task-t357-verify-offline-local-privacy-stats`
+
 <a id="t356"></a>
 
 ### T356 高风险审计在写盘前清除有标记的凭据 · 修改时间 2026-12-10 19:05:27（Asia/Shanghai）
