@@ -5,7 +5,7 @@ FR-STATE-03,AC-CAND-STATE-03,朗读、麦克风互斥与打断,tests/test_barge_
 FR-STATE-04,AC-CAND-STATE-04,thinking 与超时反馈,tests/test_app_engine.py,人工触发超时后按批准阈值显示反馈,确认阈值及实测
 FR-STATE-05,AC-CAND-STATE-05,session.control,docs/prd_v1.0.md,连续对话达到无声阈值后回 Idle,关闭条件和能力未完整核对
 FR-TRG-01,AC-CAND-TRG-01,PTT 触发;非语音意图,docs/TASKS.md,按下开始且按批准的释放策略结束,T57 暂缓；未获正式触发参数
-FR-TRG-02,AC-CAND-TRG-02,本地唤醒;非语音意图库规则,docs/TASKS.md,唤醒前不联网且误唤醒及漏唤醒达到阈值,范围和实测均未冻结
+FR-TRG-02,AC-CAND-TRG-02,未来本地唤醒;非语音意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后再独立验收,T439 已确认首版不纳入
 FR-TRG-03,AC-CAND-TRG-03,HUD 点击／录音按钮,docs/UX.md,点击可开始或停止且 HUD 与引擎状态一致,正式场景签字
 FR-TRG-04,AC-CAND-TRG-04,Option+Space／Esc 全局事件,docs/UX.md,指定热键触发并对系统冲突给出明确提示,正式热键与兼容范围
 FR-UI-01,AC-CAND-UI-01,HUD 非抢焦点窗口,reports/hud_spike.md,HUD 显示后目标应用仍保留焦点,实测样本及保持率
@@ -25,7 +25,7 @@ FR-VOICE-04,AC-CAND-VOICE-04,agent.stop,tests/test_barge_in.py,冻结打断词�
 FR-VOICE-05,AC-CAND-VOICE-05,text.dictate,tests/test_pipeline.py,口述标点命令按批准规则插入且不误改正文,正式输入矩阵
 FR-VOICE-06,AC-CAND-VOICE-06,text.dictate／session.control,tests/test_pipeline.py,相同语句按显式模式只走对应分支,真实场景及模式签字
 FR-PRIV-01,AC-CAND-PRIV-01,录音临时文件清理,tests/test_pipeline.py,正常、异常及取消路径均不保留原始音频,核对原生路径与默认设置现场
-FR-PRIV-02,AC-CAND-PRIV-02,唤醒音频缓冲;非意图库规则,docs/TASKS.md,唤醒前无文件及网络输出且缓冲不超阈值,T57 暂缓；缓冲上限未定
+FR-PRIV-02,AC-CAND-PRIV-02,未来唤醒音频缓冲;非意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后应核验唤醒前音频仅存本机内存且不上云,T439 已确认不启用首版唤醒；未来用途另定缓冲上限
 FR-PRIV-03,AC-CAND-PRIV-03,历史留存与清除,docs/UX.md,到期可自动淘汰且关闭后不新增转写历史,正式保留天数
 FR-PRIV-04,AC-CAND-PRIV-04,云端同意门禁,tests/test_pipeline.py,未同意与撤回后未发云请求且本地命令可用,正式隐私口径与用户场景
 FR-PRIV-05,AC-CAND-PRIV-05,屏幕脱敏,tests/test_screen_context.py,规定敏感字段不进入云请求且规则集达到门槛,正式红线全集和样本
