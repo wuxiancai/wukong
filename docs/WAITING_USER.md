@@ -42,6 +42,10 @@
 
 待负责人主动进行同签名正式候选验证：只补未覆盖的 HUD 隐藏、实际屏幕共享和麦克风权限变化。用无私人内容的测试场景，核对采集开启时仍可辨认录音指示、停录后恢复，禁止采集时不显示录音。无需提交录音或截图，不重测 [T338](TASKS.md#t338) 的本机 TextEdit 全屏与菜单暂停，不追加物理断网验证。目前不操作权限、共享或前台。
 
+## FR-TRG-04 实体键盘、输入源与快捷键冲突（WAITING_USER）
+
+待负责人主动：在正式发布范围确认后，只补未覆盖的实体键盘、输入源和系统快捷键冲突；用同一签名候选核对现有默认键及系统注册失败时的菜单/HUD入口。不重测 [T79](TASKS.md#t79) 的跨 App 键或 [T318](TASKS.md#t318) 的解锁后首个热键；不开新权限、不代改快捷键或抢占已注册键。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

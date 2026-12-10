@@ -56,11 +56,34 @@ final class GlobalHotKeyMonitor {
         guard hotKeyRef == nil, localMonitor == nil else {
             return
         }
-        guard setupRecordingHotKey(
+        startControls(
             installHandler: installRecordingEventHandler,
             registerHotKey: registerRecordingHotKey,
-            cleanup: stop
-        ) else { return }
+            cleanup: stop,
+            startGlobalEscape: observeGlobalEscape,
+            startLocalEscape: installLocalEscape
+        )
+    }
+
+    func startControls(
+        installHandler: () -> OSStatus,
+        registerHotKey: () -> OSStatus,
+        cleanup: () -> Void,
+        startGlobalEscape: () -> Void,
+        startLocalEscape: () -> Void
+    ) {
+        if setupRecordingHotKey(
+            installHandler: installHandler,
+            registerHotKey: registerHotKey,
+            cleanup: cleanup
+        ) {
+            startGlobalEscape()
+        }
+        // 菜单或 HUD 仍可使用，应用内 Esc 不依赖全局录音键。
+        startLocalEscape()
+    }
+
+    private func observeGlobalEscape() {
         statusCancellable = engine.$status
             .combineLatest(engine.$confirmation)
             .receive(on: RunLoop.main)
@@ -72,6 +95,9 @@ final class GlobalHotKeyMonitor {
                     )
                 }
             }
+    }
+
+    private func installLocalEscape() {
         localMonitor = NSEvent.addLocalMonitorForEvents(
             matching: .keyDown
         ) { [weak self] event in

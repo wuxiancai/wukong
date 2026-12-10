@@ -7,7 +7,7 @@ FR-STATE-05,AC-CAND-STATE-05,session.control,docs/prd_v1.0.md,连续对话达到
 FR-TRG-01,AC-CAND-TRG-01,PTT 触发;非语音意图,docs/TASKS.md,首版不纳入长按说话；保留现行按次切换,T478 范围决定；不适用不记为实测通过
 FR-TRG-02,AC-CAND-TRG-02,未来本地唤醒;非语音意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后再独立验收,T439 已确认首版不纳入
 FR-TRG-03,AC-CAND-TRG-03,HUD 点击／录音按钮,docs/UX.md,点击可开始或停止且 HUD 与引擎状态一致,正式场景签字
-FR-TRG-04,AC-CAND-TRG-04,Option+Space／Esc 全局事件,docs/UX.md,指定热键触发并对系统冲突给出明确提示,正式热键与兼容范围
+FR-TRG-04,AC-CAND-TRG-04,Option+Space／Esc 事件,docs/UX.md,Option+空格按次切换；注册失败时菜单／HUD替代并保留应用内Esc,正式设备／输入源与实体冲突
 FR-UI-01,AC-CAND-UI-01,HUD 非抢焦点窗口,reports/hud_spike.md,HUD 显示后目标应用仍保留焦点,实测样本及保持率
 FR-UI-02,AC-CAND-UI-02,transcript／assistant_reply 事件,reports/ui_events.md,状态区、转写区和回复区各显示对应内容,发布版 HUD 设计与现场证据
 FR-UI-03,AC-CAND-UI-03,agent.multi_action／执行卡片,reports/orchestration.md,逐步展示计划、结果和未执行动作,真实任务现场复核

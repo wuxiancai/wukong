@@ -470,6 +470,32 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testLocalEscapeWorksWhenGlobalRecordingHotKeyIsUnavailable() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let unusedHistory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let engine = EngineClient(historyStore: HistoryStore(fileURL: unusedHistory, userDefaults: defaults))
+        let monitor = GlobalHotKeyMonitor(engine: engine)
+        for (handler, registration, expected) in [
+            (-50, 0, ["handler", "cleanup", "local-esc"]),
+            (0, -50, ["handler", "registration", "cleanup", "local-esc"]),
+            (0, 0, ["handler", "registration", "global-esc", "local-esc"]),
+        ] {
+            var calls: [String] = []
+            monitor.startControls(
+                installHandler: { calls.append("handler"); return OSStatus(handler) },
+                registerHotKey: { calls.append("registration"); return OSStatus(registration) },
+                cleanup: { calls.append("cleanup") },
+                startGlobalEscape: { calls.append("global-esc") },
+                startLocalEscape: { calls.append("local-esc") }
+            )
+            XCTAssertEqual(calls, expected)
+            XCTAssertEqual(engine.globalHotKeyNotice(language: .english) == nil, handler == 0 && registration == 0)
+        }
+    }
+
+    @MainActor
     func testGlobalEscapeUsesSafeStateMatrix() {
         XCTAssertTrue(
             GlobalHotKeyMonitor.requiresGlobalEscape(
