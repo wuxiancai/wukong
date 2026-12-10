@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t406"></a>
+
+### T406 校准独立出站观察器并确认覆盖限制 · 修改时间 2026-12-10 21:57:10（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（仅 AC-02 技术取证预检，不替代正式出站实测）
+- 完成时间：2026-12-10 21:57:10（Asia/Shanghai）
+- 直接前置：[T382](#t382)、[T389](#t389)、[T400](#t400)、[T402](#t402)、[T404](#t404)。
+- 范围：macOS 26.5.1 自建回环正控，无提权、无载荷。xctrace 的空白模板只加 System Call Trace，实际 PID 限定的 syscall 表分别看到成功 connect 1 次（errno 0）、拒连 1 次（61）、系统禁出站拒绝 1 次（1，EPERM）。两条并行单 PID 录制一条报无法开启 ktrace（退出 2）；只有父进程的 trace 中 53 条系统调用、0 个 connect，独立短命子进程确有 2 次，证明不能跟随。fs_usage 需要 root、DTrace 需额外权限；nettop/lsof 采样不能证明没有短时或失败连接。
+- 验证入口：复核入口：对单个自建 PID 使用 `xcrun xctrace record --no-prompt --instrument "System Call Trace" --attach PID --time-limit 8s`，随后 `xcrun xctrace export --toc` 检查唯一目标，再仅统计 syscall 表的 connect/errno。启动通知在失败录次也可能发出；工具错误、正控缺失、PID 改变或窗口不连续不判零。原始 trace/导出已删除，只保留本行脱敏计数。可在额外明确批准后补同签名引擎的单 PID 短窗，但不能证明同窗 App＋引擎＋短命子进程、已连接 fd 或 OS/XPC 代理归因；本轮不要求重复真人，正式出站仍开放。未启动 App、采集业务或安装监测依赖，不改清单。
+- Tag：`task-t406-calibrate-single-pid-egress-observer`
+
 <a id="t405"></a>
 
 ### T405 统一隔离快捷指令运行与引擎控制输入 · 修改时间 2026-12-10 21:49:52（Asia/Shanghai）
