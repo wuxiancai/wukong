@@ -878,7 +878,8 @@ class AccessibilityPermissionTest(unittest.TestCase):
         speak.assert_called_once_with("需要辅助功能权限")
 
     def test_automation_switch_resolves_running_app_and_activates(self) -> None:
-        runner = FakeRunner()
+        runner = Mock()
+        runner.run.return_value = {"ok": True, "active": True}
         app_path = main.PROJECT_ROOT / "tests" / "fixtures" / "Finder.app"
 
         with patch(
@@ -893,14 +894,9 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertTrue(result.handled)
         self.assertEqual(result.kind, "automation")
         self.assertEqual(result.message, "已切换到 Finder")
-        self.assertIn(
-            [
-                "automation-activate",
-                "--app-path",
-                str(app_path),
-                "--prompt",
-            ],
-            runner.calls,
+        self.assertTrue(result.succeeded)
+        runner.run.assert_called_once_with(
+            ["automation-activate", "--app-path", str(app_path), "--prompt"],
         )
 
     def test_default_browser_activation_uses_native_resolver(self) -> None:
@@ -962,7 +958,7 @@ class AccessibilityPermissionTest(unittest.TestCase):
         app_path = main.PROJECT_ROOT / "tests" / "fixtures" / "Finder.app"
         runner = Mock()
         runner.run.side_effect = [
-            {"ok": True},
+            {"ok": True, "active": True},
             PermissionUnavailable(
                 "automation",
                 "AUTOMATION_PERMISSION_DENIED",

@@ -1292,15 +1292,6 @@ def handle_automation_command(
             kind="automation",
             succeeded=False,
         )
-    if resolution.match_count == 0 or resolution.path is None:
-        message = f"没有找到 {app_name}，可能未安装"
-        return PermissionCommandResult(
-            handled=True,
-            message=message,
-            speech_text=message,
-            kind="automation",
-            succeeded=False,
-        )
     if resolution.match_count > 1:
         message = f"找到多个 {app_name} 应用，暂未切换"
         return PermissionCommandResult(
@@ -1311,8 +1302,17 @@ def handle_automation_command(
             succeeded=False,
         )
 
+    if resolution.match_count == 0 or resolution.path is None:
+        message = f"没有找到 {app_name}，可能未安装"
+        return PermissionCommandResult(
+            handled=True,
+            message=message,
+            speech_text=message,
+            kind="automation",
+            succeeded=False,
+        )
     try:
-        activate_running_app(resolution.path, runner=runner)
+        receipt = activate_running_app(resolution.path, runner=runner)
     except PermissionUnavailable as exc:
         message = automation_message(exc)
         return PermissionCommandResult(
@@ -1322,12 +1322,14 @@ def handle_automation_command(
             kind="automation",
             succeeded=False,
         )
-    message = f"已切换到 {app_name}"
+    active = receipt.get("active") is True
+    message = f"已切换到 {app_name}" if active else f"未能确认 {app_name} 已切到前台"
     return PermissionCommandResult(
         handled=True,
         message=message,
         speech_text=message,
         kind="automation",
+        succeeded=active,
     )
 
 

@@ -102,6 +102,10 @@
 
 由负责人主动且同签名候选、支持名单获批后，只核 [T506](TASKS.md#t506) 改动的目标窗口和标签复核在拟承诺浏览器上的实际兼容性；以临时窗口和无私人内容标签判断变更时未按错、不提交实际标题或画面。复用 T165 的既有功能和 T174 的确认、取消、超时，不重做普通使用，不要求真实权限变化。发布范围仍以 [适配矩阵](APP-ADAPTER-MATRIX.md) 为准。
 
+## F-27 正式 App 不可用（WAITING_USER）
+
+仅在正式支持范围、替代措辞和同签名候选获批后，由负责人主动补[尚未覆盖的 App 不可用现场](RELEASE-BACKFILL.md#f-27-app-未安装与不支持)；可用无私人内容场景观察不会误切或假报成功。已有正向四宫格和真实打开路线不重做，不需要安装新应用、修改系统权限、开启云端或发真实日志。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。
