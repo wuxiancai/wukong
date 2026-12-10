@@ -306,18 +306,16 @@ def test_qianwen_alias_never_expands_to_unapproved_hosts(endpoint, clip):
                                request=lambda *_: pytest.fail("must not send"))
 
 
-def test_qianwen_catalog_tries_documented_same_host_native_endpoint(monkeypatch):
+def test_qianwen_catalog_uses_same_host_native_endpoint(monkeypatch):
     calls = []
     def catalog(address, key):
         calls.append(address)
-        if len(calls) == 1:
-            raise gateway.CloudASRError("catalog_unsupported")
         return ["unfiltered-text", gateway.MODELS[0]]
     monkeypatch.setattr(gateway, "list_models", catalog)
     assert gateway.discover_models(
         "https://maas.qianwenaiapi.com/compatible-mode/v1", "mock-key"
     ) == (["unfiltered-text", gateway.MODELS[0]], "listed")
-    assert calls == [gateway.QIANWEN_COMPATIBLE_BASE, gateway.QIANWEN_NATIVE_BASE]
+    assert calls == [gateway.QIANWEN_NATIVE_BASE]
 
 
 def test_openai_catalog_keeps_all_model_types_and_exact_supplied_path():
@@ -344,11 +342,11 @@ def test_generic_asr_uses_selected_model_and_multipart_not_chat(clip):
 
 @pytest.mark.parametrize("address", ["http://vendor.example/v1", "https://user@vendor.example/v1", "https://vendor.example/v1?key=bad", "https://vendor.example/v1#frag"])
 def test_generic_catalog_rejects_unsafe_or_ambiguous_addresses(address):
-    with pytest.raises(gateway.CloudASRError, match="configuration"):
+    with pytest.raises(gateway.CloudASRError, match="invalid_base_url"):
         gateway.list_models(address, "mock", request=lambda *_: pytest.fail("must not send"))
 
 
-def test_manual_selection_tests_generic_model_without_model_directory(monkeypatch, tmp_path):
+def test_catalog_model_must_pass_probe_before_activation(monkeypatch, tmp_path):
     import app_engine
     monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
     engine = app_engine.HeadlessEngine(speech_enabled=False)
@@ -372,9 +370,13 @@ def test_manual_selection_tests_generic_model_without_model_directory(monkeypatc
     endpoint, key = "https://vendor.example/v1", "mock-key"
     def configure(model):
         engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
-            "text": "cloud_first", "value": True, "token": model,
-            "endpoint": endpoint, "apiKey": key, "profile": profile,
+            "text": "cloud_first", "token": model,
+            "catalog": "response-id", "profile": profile,
         }))
+    configure("custom/asr-2026")
+    assert not calls
+    engine._asr_catalog_id = "response-id"
+    engine._asr_catalog = ((endpoint, key), ["general-text", "custom/asr-2026"])
     configure("general-text")
     assert engine._asr_settings.mode == "offline"
     assert not (tmp_path / "asr.json").exists()
@@ -382,3 +384,27 @@ def test_manual_selection_tests_generic_model_without_model_directory(monkeypatc
     assert calls[-1] == ("custom/asr-2026", (endpoint, key))
     assert engine._asr_settings.model == "custom/asr-2026"
     assert key not in str(events) and key not in (tmp_path / "asr.json").read_text()
+
+
+def test_catalog_accepts_pasted_bearer_format_without_double_prefix():
+    def request(req, timeout):
+        assert req.get_header("Authorization") == "Bearer test-only-key"
+        return {"data": [{"id": "asr/custom"}]}
+    assert gateway.list_models("https://vendor.example/v1", "Authorization: Bearer  test-only-key\n",
+                               request=request) == ["asr/custom"]
+
+
+def test_catalog_reasons_distinguish_base_url_from_key():
+    with pytest.raises(gateway.CloudASRError, match="invalid_base_url"):
+        gateway.list_models("http://vendor.example", "test-only-key")
+    with pytest.raises(gateway.CloudASRError, match="invalid_api_key"):
+        gateway.list_models("https://vendor.example/v1", "part one")
+
+
+def test_catalog_supports_model_map_without_filtering_modalities():
+    result = {"models": {
+        "asr/custom": {"modality": "asr"}, "chat/custom": {"modality": "text"},
+        "vision/custom": {"modality": "vision"},
+    }}
+    assert gateway.list_models("https://vendor.example/v1", "test-only-key",
+                               request=lambda *_: result) == ["asr/custom", "chat/custom", "vision/custom"]

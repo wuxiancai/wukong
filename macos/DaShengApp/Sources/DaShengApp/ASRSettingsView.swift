@@ -5,8 +5,8 @@ struct ASRSettingsView: View {
     @EnvironmentObject private var language: AppLanguageStore
     @State private var mode = ASRMode.offline
     @State private var model = ""
-    @State private var useManualModel = false
-    @State private var manualModel = ""
+    @State private var showModelPicker = false
+    @State private var search = ""
     @State private var endpoint = ""
     @State private var apiKey = ""
 
@@ -34,36 +34,15 @@ struct ASRSettingsView: View {
                 "获取列表只查询模型目录，不上传录音。密钥在测试启用时保存在本机钥匙串；若地址不变，可留空使用已保存的密钥。",
                 "Fetching queries the catalog only and uploads no audio. The key is saved locally in Keychain when testing and enabling. For the same address, leave the field blank to use the saved key."
             )).font(.caption).foregroundStyle(.secondary)
-            if useManualModel {
-                TextField(language.text("云端模型 ID", "Cloud model ID"), text: $manualModel)
-            } else {
-                Picker(language.text("云端模型", "Cloud model"), selection: $model) {
-                    Text(language.text("未选择", "Not selected")).tag("")
-                    ForEach(engine.asrModels, id: \.self) { Text($0).tag($0) }
+            LabeledContent(language.text("云端模型", "Cloud model"),
+                           value: engine.asrModel.isEmpty ? language.text("未选择", "Not selected") : engine.asrModel)
+            if engine.asrMode != .offline {
+                Button(language.text("切回纯离线", "Switch to offline")) {
+                    engine.configureASR(mode: .offline, model: engine.asrModel)
                 }
-                .disabled(engine.asrModels.isEmpty || engine.asrTesting)
             }
-            Toggle(language.text("手动输入模型 ID", "Enter model ID manually"), isOn: $useManualModel)
-            Text(language.text("目录包含供应商返回的全部模型；请选择支持音频转写的模型。", "The directory shows all models returned by the provider. Choose a model that supports transcription."))
-                .font(.caption).foregroundStyle(.secondary)
-            if !engine.asrModel.isEmpty {
-                LabeledContent(language.text("已配置模型", "Configured model"), value: engine.asrModel)
-            }
-            if mode != .offline {
-                Text(language.text(
-                    "测试使用大圣生成的示例音频，不打开麦克风。启用后，符合所选策略的主动录音会发送给你选定的供应商；唤醒、听写和待确认回复仍只在本机转写。",
-                    "The test sends a generated sample and does not open your microphone. Once enabled, eligible manual recordings go to the selected provider. Wake audio, dictation and pending confirmations stay local."
-                )).font(.caption).foregroundStyle(.secondary)
-            }
-            HStack {
-                Button(mode == .offline
-                    ? language.text("应用纯离线", "Apply offline mode")
-                    : language.text("同意上传并测试启用", "Allow upload, test and enable")) {
-                    engine.configureASR(mode: mode, model: useManualModel ? manualModel : model,
-                                        manual: useManualModel, endpoint: endpoint, key: apiKey)
-                }
-                .disabled(!engine.engineReady || (mode != .offline && (engine.asrTesting || !canTestModel)))
-                if engine.asrTesting { ProgressView().controlSize(.small) }
+            if engine.asrTesting {
+                ProgressView().controlSize(.small)
             }
             if let status = engine.asrStatus {
                 Text(statusText(status)).font(.caption)
@@ -79,12 +58,59 @@ struct ASRSettingsView: View {
         .onChange(of: apiKey) { _, _ in clearSelection() }
         .onChange(of: engine.asrStatus) { _, code in
             if code == "applied" { apiKey = "" }
+            if code == "listed", !engine.asrModels.isEmpty {
+                search = ""
+                model = ""
+                showModelPicker = true
+            }
+        }
+        .onChange(of: mode) { _, next in
+            if next == .offline && engine.asrMode != .offline {
+                engine.configureASR(mode: .offline, model: engine.asrModel)
+            }
+        }
+        .sheet(isPresented: $showModelPicker) {
+            modelPicker
         }
     }
 
-    private var canTestModel: Bool {
-        useManualModel ? !endpoint.isEmpty && !manualModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            : !model.isEmpty && engine.asrModels.contains(model)
+    private var modelPicker: some View {
+        let targetMode = mode == .offline ? ASRMode.localFirst : mode
+        let entries = search.isEmpty ? engine.asrModels : engine.asrModels.filter {
+            $0.localizedCaseInsensitiveContains(search)
+        }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(language.text("选择云端模型", "Choose a cloud model")).font(.headline)
+            TextField(language.text("搜索模型", "Search models"), text: $search)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(entries, id: \.self) { id in
+                        Button {
+                            model = id
+                        } label: {
+                            HStack {
+                                Image(systemName: model == id ? "checkmark.circle.fill" : "circle")
+                                Text(id).multilineTextAlignment(.leading)
+                                Spacer()
+                            }.contentShape(Rectangle()).padding(.vertical, 5)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }.frame(height: 240)
+            Text(language.text(
+                "确定后用本机合成样句测试，不开启麦克风。通过后按「\(targetMode.title(language))」启用，并将符合策略的主动录音发给所选供应商。",
+                "OK sends a generated sample without opening your microphone. After a successful test, eligible manual recordings use the selected provider in \(targetMode.title(language)) mode."
+            )).font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button(language.text("取消", "Cancel")) { showModelPicker = false }
+                    .keyboardShortcut(.cancelAction)
+                Button(language.text("确定", "OK")) {
+                    engine.configureASR(mode: targetMode, model: model)
+                    showModelPicker = false
+                }.keyboardShortcut(.defaultAction).disabled(model.isEmpty)
+            }
+        }.padding(20).frame(width: 530)
     }
 
     private func sync() {
@@ -107,14 +133,16 @@ struct ASRSettingsView: View {
             "填写供应商提供的 HTTPS Base URL（不带查询参数）和对应 API Key。",
             "Enter the provider HTTPS Base URL without query parameters and its API key."
         )
+        case "invalid_base_url": language.text("Base URL 格式无效，未发送请求。请使用供应商的 HTTPS 接入地址。", "Invalid Base URL. No request was sent. Enter the provider’s HTTPS endpoint.")
+        case "invalid_api_key": language.text("API Key 为空或包含空格、换行等无效字符，未发送请求。请重新复制完整 Key。", "The API key is empty or contains invalid characters. No request was sent. Copy the complete key again.")
         case "listing": language.text("正在获取模型列表。", "Fetching model list.")
-        case "catalog_unsupported": language.text("这个地址没有提供模型目录。可手动输入供应商给出的 ASR 模型 ID。", "This endpoint does not expose a catalog. Enter the provider’s ASR model ID manually.")
+        case "catalog_unsupported": language.text("供应商的这个地址不提供模型列表，请核对其官方目录入口。", "This endpoint does not expose a model catalog. Check the provider’s official catalog endpoint.")
         case "listed": language.text("请从列表选择一个模型。", "Choose a model from the list.")
-        case "models_empty": language.text("供应商返回了空目录。也可手动输入 ASR 模型 ID。", "The provider returned an empty directory. You can enter an ASR model ID manually.")
+        case "models_empty": language.text("供应商为此连接返回了空模型列表。", "The provider returned no models for this connection.")
         case "keychain": language.text("无法读取或保存本机钥匙串。请确认允许大圣访问。", "Could not read or write Keychain. Check DaSheng access.")
-        case "catalog_incomplete": language.text("目录还有未返回的分页，请手动输入需要的模型 ID。", "The provider did not return every catalog page. Enter the model ID manually.")
+        case "catalog_incomplete": language.text("供应商没有返回完整的分页目录。", "The provider did not return every catalog page.")
         case "invalid_response": language.text("响应不是支持的目录或转写格式。请核对供应商接口。", "The response was not a supported catalog or transcription format. Check the provider protocol.")
-        case "response_limit": language.text("供应商响应过大，可改用手动模型 ID。", "Provider response exceeded the limit. Enter the model ID manually.")
+        case "response_limit": language.text("供应商模型目录响应超过读取上限。", "The provider catalog exceeded the response limit.")
         case "quota": language.text("云端额度不足。可更换模型后重新测试。", "Cloud quota exhausted. Select another model and test again.")
         case "rate_limited": language.text("云端请求受限，请稍后再试。", "Cloud request rate limited; try again later.")
         case "authentication": language.text("云端拒绝访问，请检查密钥或模型权限。", "Cloud access denied. Check the API key or model access.")

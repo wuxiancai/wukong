@@ -199,16 +199,33 @@ def provider_base_url(endpoint: str) -> str | None:
     return None
 
 
+def normalized_key(key: str) -> str | None:
+    if not isinstance(key, str):
+        return None
+    value = key.strip(" \t\r\n\u200b\ufeff")
+    value = re.sub(r"^(?:Authorization:[ \t]*)?Bearer[ \t]+", "", value, count=1, flags=re.I)
+    return value if len(value) <= 8192 and re.fullmatch(r"[!-~]+", value) else None
+
+
+def connection_error(endpoint: str, key: str) -> str | None:
+    if provider_base_url(endpoint) is None:
+        return "invalid_base_url"
+    if normalized_key(key) is None:
+        return "invalid_api_key"
+    return None
+
+
 def valid_connection(endpoint: str, key: str) -> bool:
-    return (provider_base_url(endpoint) is not None
-            and isinstance(key, str) and len(key) <= 512 and bool(re.fullmatch(r"[!-~]+", key)))
+    return connection_error(endpoint, key) is None
 
 
 def list_models(endpoint: str, key: str, *, request: Callable = _request) -> list[str]:
     """查询用户指定的目录，不按供应商、模型名或模态筛选。"""
     base = provider_base_url(endpoint)
-    if base is None or not valid_connection(endpoint, key):
-        raise CloudASRError("configuration")
+    error = connection_error(endpoint, key)
+    if error is not None:
+        raise CloudASRError(error)
+    key = normalized_key(key)
     models: dict[str, None] = {}
     for page in range(1, 51):
         suffix = "" if page == 1 else f"?page_no={page}&page_size={page_size}"
@@ -222,6 +239,10 @@ def list_models(endpoint: str, key: str, *, request: Callable = _request) -> lis
             items, native = data["data"], False
         elif isinstance(data.get("output"), dict) and isinstance(data["output"].get("models"), list):
             items, native = data["output"]["models"], True
+        elif isinstance(data.get("models"), dict):
+            items, native = list(data["models"]), False
+        elif isinstance(data.get("models"), list):
+            items, native = data["models"], False
         else:
             raise CloudASRError("invalid_response")
         for item in items:
@@ -242,15 +263,9 @@ def list_models(endpoint: str, key: str, *, request: Callable = _request) -> lis
 
 
 def discover_models(endpoint: str, key: str) -> tuple[list[str], str]:
-    # 按用户填写的接口请求；千问两种已确认的同域协议才允许原生目录补查。
-    try:
-        models = list_models(endpoint, key)
-    except CloudASRError as exc:
-        if (str(exc) in {"catalog_unsupported", "authentication"}
-                and provider_base_url(endpoint) == QIANWEN_COMPATIBLE_BASE):
-            models = list_models(QIANWEN_NATIVE_BASE, key)
-        else:
-            raise
+    # 千问中国按量兼容入口没有 GET /models；仅对这个官方域名取同域原生目录。
+    base = QIANWEN_NATIVE_BASE if provider_base_url(endpoint) == QIANWEN_COMPATIBLE_BASE else endpoint
+    models = list_models(base, key)
     return models, "listed" if models else "models_empty"
 
 
@@ -275,6 +290,7 @@ def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
         raise CloudASRError("configuration")
     if model in MODELS and native_base_url(endpoint):
         return transcribe_qwen(audio_path, model, endpoint, key, request=request)
+    key = normalized_key(key)
     boundary = "dasheng-" + uuid4().hex
     body = (
         f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{model}\r\n'
@@ -294,6 +310,7 @@ def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
                     *, request: Callable = _request) -> str:
     if model not in MODELS or not native_base_url(endpoint) or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
+    key = normalized_key(key)
     audio = base64.b64encode(_read_clip(audio_path)).decode("ascii")
     body = {
         "model": model,

@@ -435,7 +435,8 @@ final class EngineClient: ObservableObject {
         guard engineReady, !asrTesting, !asrDiscovering else { return }
         invalidateASRCatalog()
         guard let connection = resolveASRConnection(endpoint: endpoint, key: key) else {
-            asrStatus = "configuration"
+            asrStatus = endpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "invalid_base_url" : "invalid_api_key"
             return
         }
         let command = EngineCommand(type: "discover_asr_models", endpoint: connection.endpoint, apiKey: connection.apiKey)
@@ -446,36 +447,23 @@ final class EngineClient: ObservableObject {
         send(command)
     }
 
-    func configureASR(mode: ASRMode, model: String, manual: Bool = false, endpoint: String = "", key: String = "") {
+    func configureASR(mode: ASRMode, model: String) {
         guard engineReady, !asrTesting || mode == .offline else { return }
         if mode == .offline {
             send(type: "configure_asr", text: mode.rawValue, token: asrModel)
             return
         }
-        let chosen = manual ? model.trimmingCharacters(in: .whitespacesAndNewlines) : model
-        guard !asrDiscovering, !chosen.isEmpty else { return }
-        let draft: ASRConnection
-        if manual {
-            guard let entered = resolveASRConnection(endpoint: endpoint, key: key) else {
-                asrStatus = "configuration"
-                return
-            }
-            draft = entered
-        } else {
-            guard let discovered = asrDraftConnection, asrCatalogID != nil, asrModels.contains(chosen) else { return }
-            draft = discovered
-        }
+        guard !asrDiscovering, let draft = asrDraftConnection, let catalog = asrCatalogID,
+              !model.isEmpty, asrModels.contains(model) else { return }
         let profile = UUID().uuidString
         guard ASRConnectionStore.save(draft, profile: profile) else {
             asrStatus = "keychain"
             return
         }
-        asrDraftConnection = draft
         asrPendingProfile = profile
         asrTesting = true
-        send(EngineCommand(type: "configure_asr", text: mode.rawValue, value: manual, token: chosen,
-                           endpoint: manual ? draft.endpoint : nil, apiKey: manual ? draft.apiKey : nil,
-                           profile: profile, catalog: asrCatalogID))
+        send(EngineCommand(type: "configure_asr", text: mode.rawValue, token: model,
+                           profile: profile, catalog: catalog))
     }
 
     private func send(

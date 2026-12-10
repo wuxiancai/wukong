@@ -984,8 +984,9 @@ class HeadlessEngine:
             self._asr_catalog = None
             self._asr_catalog_id = command.request_id
             endpoint, key = command.payload.get("endpoint"), command.payload.get("apiKey")
-            if not command.request_id or not models_gateway.valid_connection(endpoint, key):
-                emit_event("asr_catalog", id=command.request_id, code="configuration")
+            error = models_gateway.connection_error(endpoint, key)
+            if not command.request_id or error:
+                emit_event("asr_catalog", id=command.request_id, code=error or "configuration")
             elif not self._cloud_asr_safe():
                 emit_event("asr_catalog", id=command.request_id, code="unavailable")
             else:
@@ -1025,11 +1026,7 @@ class HeadlessEngine:
             return True
         connection = None
         catalog = self._asr_catalog
-        if command.payload.get("value") is True:
-            manual = (command.payload.get("endpoint"), command.payload.get("apiKey"))
-            if models_gateway.valid_connection(*manual):
-                connection = manual
-        elif catalog and command.payload.get("catalog") == self._asr_catalog_id and model in catalog[1]:
+        if catalog and command.payload.get("catalog") == self._asr_catalog_id and model in catalog[1]:
             connection = catalog[0]
         if not profile or connection is None:
             self._emit_asr_settings("configuration")
