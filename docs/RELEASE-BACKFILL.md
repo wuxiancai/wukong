@@ -45,7 +45,7 @@ python3 tools/check_release_latency_samples.py /path/to/measurements.csv \
   --metric first_sound --configuration local-fast
 ```
 
-CSV 表头为 `metric,configuration,sample_id,outcome,elapsed_ms`。每个指标和配置单独运行；少于 100 个有效样本返回 1、不计算百分位，失败轮次另计；重复表头、重复编号或异常格式返回 2。延迟表只做格式、分组与样本数量检查，候选、设备和实际观测点要从配套采集元数据核对；同名两个数值字段不能互相覆盖。
+CSV 表头为 `metric,configuration,sample_id,outcome,elapsed_ms`。每个指标和配置单独运行；少于 100 个有效样本返回 1、不计算百分位，失败轮次另计；重复表头、重复编号或异常格式返回 2。延迟表只做结构、分组和样本数量检查，不证明签名、设备身份、真句末或实际首声。旧五列表保留诊断兼容；若同时提供 `candidate_sha,machine,macos_version`，所选组须全列非空且来自同一组标记，缺任一列或跨组即返回 2、无百分位。配套获批准的采集元数据与实际端点证据仍是正式必需，不把导出里相同的字符串当成证据。
 
 ## FR-UI-01 HUD 焦点保持
 

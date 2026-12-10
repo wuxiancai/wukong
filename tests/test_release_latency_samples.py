@@ -136,3 +136,66 @@ def test_latency_cli_does_not_silently_choose_duplicate_elapsed_column(tmp_path,
         assert captured.out == ""
     else:
         assert json.loads(captured.out)["p50_ms"] == 50.5
+
+
+@pytest.mark.parametrize(("changed", "expected_exit"), [
+    ({}, 0),
+    ({"candidate_sha": "b" * 40}, 2),
+    ({"machine": "room-b"}, 2),
+    ({"macos_version": "alternate-fixture"}, 2),
+    ({"candidate_sha": ""}, 2),
+])
+def test_fast_e2e_cli_respects_supplied_release_group(tmp_path, monkeypatch, capsys, changed, expected_exit):
+    import csv
+    import json
+    import sys
+    from tools.check_release_latency_samples import main
+
+    source = tmp_path / "latency.csv"
+    common = {
+        "candidate_sha": "a" * 40, "machine": "room-a", "macos_version": "synthetic",
+    }
+    with source.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=[*row(1), *common])
+        writer.writeheader()
+        for n in range(1, 101):
+            writer.writerow({**row(n), **common, **(changed if n > 50 else {})})
+        # 其它配置是独立分组，不影响所选组。
+        writer.writerow({**row(1, configuration="other"), **common, "candidate_sha": "f" * 40})
+    before = source.read_bytes()
+    monkeypatch.setattr(sys, "argv", [
+        "check", str(source), "--metric", "first_sound", "--configuration", "local-fast",
+    ])
+
+    assert main() == expected_exit
+    captured = capsys.readouterr()
+    assert source.read_bytes() == before
+    if expected_exit == 0:
+        assert json.loads(captured.out)["n"] == 100
+    else:
+        assert "无法核对样本" in captured.err
+        assert captured.out == ""
+
+
+@pytest.mark.parametrize("fields", [
+    ["candidate_sha"], ["machine", "macos_version"],
+])
+def test_fast_e2e_cli_refuses_incomplete_supplied_release_group(tmp_path, monkeypatch, capsys, fields):
+    import csv
+    import sys
+    from tools.check_release_latency_samples import main
+
+    common = {"candidate_sha": "a" * 40, "machine": "room-a", "macos_version": "synthetic"}
+    source = tmp_path / "partial.csv"
+    with source.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=[*row(1), *fields])
+        writer.writeheader()
+        for n in range(1, 101):
+            writer.writerow({**row(n), **{field: common[field] for field in fields}})
+    monkeypatch.setattr(sys, "argv", [
+        "check", str(source), "--metric", "first_sound", "--configuration", "local-fast",
+    ])
+    assert main() == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "分组字段不完整" in captured.err

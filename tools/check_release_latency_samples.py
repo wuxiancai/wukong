@@ -11,9 +11,9 @@ import sys
 
 
 BASE_FIELDS = {"metric", "configuration", "sample_id", "outcome"}
-RESOURCE_FIELDS = BASE_FIELDS | {
-    "candidate_sha", "machine", "macos_version", "process_scope",
-    "process_count", "checkpoint", "value",
+RELEASE_GROUP_FIELDS = {"candidate_sha", "machine", "macos_version"}
+RESOURCE_FIELDS = BASE_FIELDS | RELEASE_GROUP_FIELDS | {
+    "process_scope", "process_count", "checkpoint", "value",
 }
 RESOURCE_CHECKPOINTS = {
     "idle_cpu_pct": "idle_no_wake",
@@ -45,9 +45,26 @@ def _value(raw):
     return value
 
 
-def summarize(rows, metric, configuration):
-    values, failures = [], 0
-    for row in _matching_rows(rows, metric, configuration, BASE_FIELDS | {"elapsed_ms"}):
+def _check_release_group(row, identity):
+    candidate = row["candidate_sha"].strip().lower()
+    machine = row["machine"].strip()
+    macos = row["macos_version"].strip()
+    if re.fullmatch(r"[0-9a-f]{40}", candidate) is None or not machine or not macos:
+        raise ValueError("需要完整候选提交 SHA、设备代号与 macOS 版本")
+    group = (candidate, machine, macos)
+    if identity is not None and identity != group:
+        raise ValueError("不可混用不同候选、设备或系统版本")
+    return group
+
+
+def summarize(rows, metric, configuration, *, check_group=False):
+    identity, values, failures = None, [], 0
+    required = BASE_FIELDS | {"elapsed_ms"}
+    if check_group:
+        required |= RELEASE_GROUP_FIELDS
+    for row in _matching_rows(rows, metric, configuration, required):
+        if check_group:
+            identity = _check_release_group(row, identity)
         if row["outcome"] == "failed":
             failures += 1
         else:
@@ -65,15 +82,7 @@ def summarize_resource(rows, metric, configuration):
     identity, process_counts, values = None, [], []
     failures = 0
     for row in _matching_rows(rows, metric, configuration, RESOURCE_FIELDS):
-        candidate = row["candidate_sha"].strip().lower()
-        machine = row["machine"].strip()
-        macos = row["macos_version"].strip()
-        if re.fullmatch(r"[0-9a-f]{40}", candidate) is None or not machine or not macos:
-            raise ValueError("需要完整候选提交 SHA、设备代号与 macOS 版本")
-        group = (candidate, machine, macos)
-        if identity is not None and identity != group:
-            raise ValueError("不可混用不同候选、设备或系统版本")
-        identity = group
+        identity = _check_release_group(row, identity)
         if row["process_scope"] != "app_and_own_children":
             raise ValueError("进程分母须包含桌面 App、引擎及自己的运行中子进程")
         count = int(row["process_count"])
@@ -110,7 +119,6 @@ def main():
     args = parser.parse_args()
     is_resource = args.metric in RESOURCE_CHECKPOINTS
     required = RESOURCE_FIELDS if is_resource else BASE_FIELDS | {"elapsed_ms"}
-    check = summarize_resource if is_resource else summarize
     try:
         with args.csv.open(encoding="utf-8-sig", newline="") as f:
             rows = csv.DictReader(f)
@@ -120,7 +128,13 @@ def main():
                 raise ValueError(f"{kind} CSV 表头不能有重复字段")
             if not required <= set(fields):
                 raise ValueError("缺少必填字段")
-            result = check(rows, args.metric, args.configuration)
+            if is_resource:
+                result = summarize_resource(rows, args.metric, args.configuration)
+            else:
+                provided = RELEASE_GROUP_FIELDS.intersection(fields)
+                if provided and provided != RELEASE_GROUP_FIELDS:
+                    raise ValueError("延迟分组字段不完整，须同时提供候选提交 SHA、设备代号与 macOS 版本")
+                result = summarize(rows, args.metric, args.configuration, check_group=bool(provided))
     except (OSError, ValueError, TypeError) as exc:
         print(f"无法核对样本：{exc}", file=sys.stderr)
         return 2
