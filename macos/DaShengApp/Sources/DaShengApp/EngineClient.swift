@@ -770,6 +770,19 @@ final class EngineClient: ObservableObject {
                 primary: event.message ?? "麦克风正在被其他 App 使用，请稍后重试",
                 english: "Another app is using the microphone. Try again."
             )
+        case "microphone_unavailable":
+            guard !microphoneActive else { break }
+            if event.code == "no_device" {
+                notice = EngineNotice(
+                    primary: "找不到默认麦克风，请检查输入设备后重试。",
+                    english: "No default microphone found. Check your input device and try again."
+                )
+            } else {
+                notice = EngineNotice(
+                    primary: "暂时无法确认麦克风可用，请检查输入设备后重试。",
+                    english: "Microphone availability couldn’t be checked. Check your input device and try again."
+                )
+            }
         case "safety_resumed":
             errorMessage = nil
         case "undo_unavailable":

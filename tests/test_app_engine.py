@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from pathlib import Path
@@ -539,6 +540,87 @@ def test_busy_microphone_rejects_queued_start_and_never_opens_input(
         ),
         ("state", {"value": "paused"}),
     ]
+
+
+@pytest.mark.parametrize("cause", ["no_system_default", "bad_probe"])
+def test_failed_microphone_probe_does_not_terminate_app_command_loop(monkeypatch, tmp_path, cause):
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    safety = app_engine.permissions.RuntimeSafetyState(False, False)
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: safety)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine, "configure_resource_paths", lambda: None)
+    monkeypatch.setattr(engine, "_install_adapters", lambda: None)
+    monkeypatch.setattr(engine, "_emit_permission_status", lambda: None)
+    monkeypatch.setattr(engine, "_emit_privacy_stats", lambda: None)
+    monkeypatch.setattr(engine, "_start_asr_prewarm", lambda: None)
+
+    calls = []
+
+    class Worker:
+        def __init__(self, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def join(self, timeout):
+            pass
+
+    class Runner:
+        def run(self, arguments):
+            assert arguments == ["microphone-occupancy"]
+            calls.append(arguments)
+            if len(calls) == 1:
+                if cause == "no_system_default":
+                    raise app_engine.permissions.PermissionUnavailable(
+                        "system", "MICROPHONE_DEVICE_NOT_FOUND", "找不到默认麦克风设备",
+                    )
+                return {"busy": "false", "device_name": "无效夹具"}
+            return {"busy": False, "device_name": "合成麦克风"}
+
+    monkeypatch.setattr(app_engine.threading, "Thread", Worker)
+    monkeypatch.setattr(app_engine.main, "microphone_occupancy",
+                        lambda: app_engine.permissions.microphone_occupancy(Runner()))
+    monkeypatch.setattr(app_engine.main.sd, "InputStream", lambda **kwargs: pytest.fail("禁止打开任何真实音频流"))
+    monkeypatch.setattr(app_engine.sys, "stdin", io.StringIO(
+        '{"type":"start_recording","id":"missing"}\n'
+        '{"type":"set_muted","value":true}\n'
+        '{"type":"start_recording","id":"explicit-retry"}\n'
+    ))
+    assert engine.run() == 0
+    assert len(calls) == 2
+    assert engine._session_state.silent_mode is True
+    assert engine.commands.get_nowait().request_id == "explicit-retry"
+    failure = next(fields for kind, fields in events if kind == "microphone_unavailable")
+    assert failure["code"] == ("no_device" if cause == "no_system_default" else "unknown")
+    assert set(failure) == {"code"}
+    assert ("muted", {"active": True}) in events
+    assert not any(kind == "recording" for kind, _ in events)
+
+
+def test_queued_microphone_probe_failure_consumes_only_failed_start(monkeypatch, tmp_path):
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+
+    def fail_probe():
+        raise RuntimeError("合成探针故障不应送给 HUD")
+
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", fail_probe)
+    monkeypatch.setattr(app_engine.main.sd, "InputStream", lambda **kwargs: pytest.fail("无麦时不能开流"))
+    engine.commands.put(app_engine.EngineCommand("start_recording", "queued", {}))
+    engine.commands.put(app_engine.EngineCommand("submit_text", "text", {"text": "现在几点"}))
+    path = tmp_path / "unused.wav"
+    assert engine._record_audio(path) == path
+    assert engine._transcribe_audio(path) == "现在几点"
+    assert not path.exists()
+    assert ("microphone_unavailable", {"code": "unknown"}) in events
+    assert not any(kind == "recording" for kind, _ in events)
 
 
 def test_engine_passes_gui_confirmation_source_to_current_turn(monkeypatch) -> None:

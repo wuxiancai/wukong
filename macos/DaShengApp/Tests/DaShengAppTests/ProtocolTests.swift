@@ -219,6 +219,32 @@ final class ProtocolTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testUnavailableMicrophoneReportsWithoutEndingEngineOrInventingRecording() throws {
+        let client = EngineClient()
+        client.engineReady = true
+        let decoder = JSONDecoder()
+        func event(_ json: String) throws -> EngineEvent {
+            try decoder.decode(EngineEvent.self, from: Data(json.utf8))
+        }
+        client.handle(try event(#"{"type":"microphone_unavailable","code":"no_device"}"#))
+        XCTAssertTrue(client.engineReady)
+        XCTAssertEqual(client.status, .idle)
+        XCTAssertFalse(client.microphoneActive)
+        XCTAssertEqual(client.errorMessage, "找不到默认麦克风，请检查输入设备后重试。")
+        XCTAssertEqual(client.visibleErrorMessage(language: .english), "No default microphone found. Check your input device and try again.")
+
+        client.handle(try event(#"{"type":"microphone_unavailable","code":"unknown","message":"不应显示的替身细节"}"#))
+        XCTAssertEqual(client.errorMessage, "暂时无法确认麦克风可用，请检查输入设备后重试。")
+        client.startRecording()
+        XCTAssertNil(client.errorMessage)
+        client.handle(try event(#"{"type":"recording","active":true}"#))
+        client.handle(try event(#"{"type":"microphone_unavailable","code":"unknown"}"#))
+        XCTAssertTrue(client.microphoneActive)
+        XCTAssertEqual(client.status, .listening)
+        XCTAssertNil(client.errorMessage)
+    }
+
     func testHUDOrbSettingsLoadLightMistPreset() throws {
         let settings = try HUDOrbSettings.loadBundled()
 

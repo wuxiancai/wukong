@@ -76,6 +76,7 @@ engine 事件：
 - 每行必须是完整 UTF-8 JSON 对象。
 - `id` 只用于请求关联；事件允许没有 `id`。
 - 未知事件由客户端忽略并记录本地诊断，未知命令由 engine 返回错误事件。
+- 单次录音的麦克风预检失败时，引擎仅发出 `microphone_unavailable`（缺默认设备／暂不能确认），不发送设备细节，不启动录音；界面保持真实状态，可检查输入设备后主动重试，不自动更换设备。
 - `confirm_execution` 只接受当前 `confirmation_required` 返回的步骤号和一次性 token；它是 GUI 确认通道。实时麦克风语音可以单独确认 `sys.power` 的 R3 锁屏步骤，不携带 GUI 授权；终端文本和历史重跑不能代替实时语音。
 - `rerun_text` 表示历史重跑开始新的用户回合；engine 先清除上一轮待确认或待澄清编排，再按普通文本来源处理新命令。该命令不携带 GUI 来源、步骤号或 token，不能确认 R3 操作；R3 锁屏仍须来自实时麦克风。
 - engine 在开始录音、文本注入、GUI 确认和录音过程中检查屏幕锁定与 `IsSecureEventInputEnabled()`；任一状态不安全时停止采集并发送 `safety_blocked`。

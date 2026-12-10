@@ -570,6 +570,9 @@ class HeadlessEngine:
                     emit_event("microphone_busy", message=str(exc))
                     emit_event("state", value="paused")
                     return True
+                except RuntimeError as exc:
+                    self._report_unavailable_microphone(exc)
+                    return True
             if command_type == "abort":
                 self._asr_epoch += 1
                 session = self._session_state.pending_orchestration
@@ -912,6 +915,15 @@ class HeadlessEngine:
             emit_event("undo_unavailable")
         main.perform_recent_undo(state, expected_hud_token=record.hud_token)
 
+    @staticmethod
+    def _report_unavailable_microphone(error: RuntimeError) -> None:
+        # 单次启动失败不是录音状态，也不把原生探针的内部细节传给界面。
+        code = "no_device" if (
+            isinstance(error, permissions.PermissionUnavailable)
+            and error.code == "MICROPHONE_DEVICE_NOT_FOUND"
+        ) else "unknown"
+        emit_event("microphone_unavailable", code=code)
+
     def _record_audio(self, output_path: Path) -> Path:
         self._cloud_recording = False
         self._command_audio = False
@@ -975,6 +987,10 @@ class HeadlessEngine:
                             available = False
                             break
                         time.sleep(0.05)
+                    except RuntimeError as exc:
+                        self._report_unavailable_microphone(exc)
+                        available = False
+                        break
                 if not available:
                     continue
                 if after_playback:
