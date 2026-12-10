@@ -281,7 +281,7 @@ private struct ActionRow: View {
                 .foregroundStyle(color)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(action.description)，\(statusTitle)")
+        .accessibilityLabel(action.accessibilitySummary(language: language.language))
     }
 
     private var symbol: String {
@@ -320,6 +320,18 @@ private struct ActionRow: View {
 }
 
 extension HUDAction {
+    func accessibilitySummary(language: AppLanguage) -> String {
+        let title = statusTitle(language: language)
+        let separator = language == .english ? ", " : "，"
+        guard let message, !message.isEmpty, message != title, message != description else {
+            return description + separator + title
+        }
+        if message.hasPrefix(title + separator) {
+            return description + separator + message
+        }
+        return [description, title, message].joined(separator: separator)
+    }
+
     func statusTitle(language: AppLanguage) -> String {
         switch status {
         case "running": return language == .english ? "Running" : "进行中"

@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t368"></a>
+
+### T368 HUD 步骤的 VoiceOver 标签保留操作细节 · 修改时间 2026-12-10 19:47:02（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-10（自动分项，不代替真人 VoiceOver 与覆盖率验收）。
+- 完成时间：2026-12-10 19:47:02（Asia/Shanghai）
+- 直接前置：[T365](#t365)；独立提交 `b5f4edc`。
+- 范围：HUD 步骤的辅助功能标签包含动作、状态和非重复的说明；不改可见状态或动作执行。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter EngineSafetyNoticeTests`，应见动作说明、中英文状态与取消用例通过；系统禁网 Swift 全量 81 项通过，未打开前台或音频。
+- Tag：`task-t368-read-hud-action-details`
+
 <a id="t367"></a>
 
 ### T367 动态同音应用只提示，不误开 · 修改时间 2026-12-10 19:44:26（Asia/Shanghai）

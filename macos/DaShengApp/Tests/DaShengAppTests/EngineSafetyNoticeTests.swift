@@ -79,6 +79,21 @@ final class EngineSafetyNoticeTests: XCTestCase {
         XCTAssertEqual(client.actions.map { $0.statusTitle(language: .simplifiedChinese) },
                        ["成功", "进行中", "已取消", "已取消"])
         XCTAssertEqual(client.actions.last?.statusTitle(language: .english), "Cancelled")
+        XCTAssertEqual(client.actions.last?.accessibilitySummary(language: .simplifiedChinese),
+                       "待开始，已取消，未执行")
+    }
+
+    func testHUDActionAccessibilityIncludesDetailAndDoesNotRepeatStatus() {
+        let failed = HUDAction(id: 1, description: "Open App", risk: "R1", status: "failure",
+                               message: "Target is not installed")
+        XCTAssertEqual(failed.accessibilitySummary(language: .english),
+                       "Open App, Failed, Target is not installed")
+        let waiting = HUDAction(id: 2, description: "Lock screen", risk: "R3",
+                                status: "waiting_confirmation", message: "Needs confirmation")
+        XCTAssertEqual(waiting.accessibilitySummary(language: .english),
+                       "Lock screen, Needs confirmation")
+        let pending = HUDAction(id: 3, description: "报时", risk: "R0", status: "pending", message: nil)
+        XCTAssertEqual(pending.accessibilitySummary(language: .simplifiedChinese), "报时，待执行")
     }
 
     @MainActor
