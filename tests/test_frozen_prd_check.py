@@ -57,8 +57,20 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
             assert row[3] == parameter["冻结值"] == "不适用（不设最低数量）"
             assert row[8] == "产品负责人；具体需求独立验收"
             assert parameter["未关闭项"] == "无（不取消具体需求的独立验收）"
+        elif row[0] == "F-07":
+            assert row[3] == parameter["冻结值"] == "P1/P2 并列主打；P4 次要；P3 无障碍贯穿"
+            assert row[8] == "产品负责人；整版签署仍见 §0.2"
+            assert parameter["未关闭项"] == "无（用户优先级已确认；整版签署另行）"
+            assert parameter["数据文件"] == "docs/TASKS.md#t416"
         else:
             assert row[8] == "待确认；" + parameter["未关闭项"]
+
+    personas = frozen.split("### 2.1 ", 1)[1].split("### 2.2 ", 1)[0]
+    assert "| P1 开发者/技术人 | 并列主打 |" in personas
+    assert "| P2 知识工作者 | 并列主打 |" in personas
+    assert "| P3 无障碍需求用户 | 设计约束贯穿 | 不作为独立功能，但 NFR 无障碍项必达 |" in personas
+    assert "| P4 效率爱好者 | 次要 | 延续现有快捷指令与语音别名，不据此新增通用扩展平台。 |" in personas
+    assert "⟨F-07⟩" not in personas
     assert "ADR-001–008" in rows[-1][5]
     assert "每路径 9（历史，不足 100）" == rows[19][6]
 
