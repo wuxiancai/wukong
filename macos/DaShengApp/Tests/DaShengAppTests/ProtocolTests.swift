@@ -1231,6 +1231,36 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testNewFinalTranscriptDoesNotShowPriorReplyDuringThinking() throws {
+        let client = EngineClient()
+        let decoder = JSONDecoder()
+        func send(_ message: String) throws {
+            client.handle(try decoder.decode(EngineEvent.self, from: Data(message.utf8)))
+        }
+
+        try send(#"{"type":"assistant_reply","text":"上轮合成回答"}"#)
+        client.rerun("新的合成问题")
+        try send(#"{"type":"transcribing","active":true}"#)
+        try send(#"{"type":"transcribing","active":false}"#)
+        try send(#"{"type":"transcript","text":"新的合成问题","final":true,"continues_plan":false}"#)
+        XCTAssertEqual(client.status, .thinking)
+        XCTAssertEqual(client.transcript, "新的合成问题")
+        XCTAssertEqual(client.reply, "")
+        try send(#"{"type":"assistant_reply","text":"新一轮完整答复"}"#)
+        XCTAssertEqual(client.reply, "新一轮完整答复")
+
+        client.abort()
+        try send(#"{"type":"transcript","text":"取消后晚到","final":true,"continues_plan":false}"#)
+        XCTAssertEqual(client.reply, "新一轮完整答复", "已停止的 idle 回合不应把旧内容当新答复清理")
+
+        try send(#"{"type":"confirmation_required","index":2,"risk":"R2","token":"current","timeout_seconds":25}"#)
+        try send(#"{"type":"assistant_reply","text":"本轮待确认说明"}"#)
+        try send(#"{"type":"transcript","text":"确认执行","final":true,"continues_plan":true}"#)
+        XCTAssertEqual(client.reply, "本轮待确认说明")
+        XCTAssertEqual(client.confirmation?.token, "current")
+    }
+
+    @MainActor
     func testRerunClearsPreviousPlanState() throws {
         let client = EngineClient()
         let plan = try JSONDecoder().decode(

@@ -712,6 +712,10 @@ final class EngineClient: ObservableObject {
                 // 优先使用引擎的计划上下文；旧协议才按确认短语兼容。
                 let continues = event.continuesPlan ?? isContinuationTranscript(nextTranscript)
                 if !nextTranscript.isEmpty, !continues {
+                    // 文本重跑不发 recording；只在已进入新一轮思考时清旧回复。
+                    if event.continuesPlan == false, status == .thinking, !isTranscribing {
+                        reply = ""
+                    }
                     actions = []
                     confirmation = nil
                     clearConfirmationTimeout()
