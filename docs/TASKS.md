@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t347"></a>
+
+### T347 构建隔离组合验收包并做本地启动检查 · 修改时间 2026-12-10 18:09:55（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（未发布组合的开发验收准备）。
+- 完成时间：2026-12-10 18:09:55（Asia/Shanghai）
+- 直接前置：[T346](#t346)；组合仅含 T333/T343/T344/T345 的隔离候选，不表明这些代码已合入。
+- 验证：系统禁网构建，`codesign --verify --deep --strict` 通过。仅运行打包引擎，临时数据目录默认离线；文字注入报时得到本地回复，未打开麦克风、未实际朗读、未启动或替换当前 App。
+- 验证入口：需要前台测试时才运行 `bash .build/combined-check.eoUHnE/launch-combined.sh`；先退出旧验收 App。该包不是正式分发包，不替代原生窗口组、隐私现场或真人验证。
+- Tag：`task-t347-build-offline-combined-candidate`
+
 <a id="t346"></a>
 
 ### T346 固定系统禁网的后台回归入口 · 修改时间 2026-12-10 18:08:37（Asia/Shanghai）
