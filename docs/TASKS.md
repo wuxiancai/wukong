@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t407"></a>
+
+### T407 验证网络不可达时停止复识且下一句仍可本地处理 · 修改时间 2026-12-10 22:03:39（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（冻结版 §8 网络断开自动分项；F-27 保留）
+- 完成时间：2026-12-10 22:03:39（Asia/Shanghai）
+- 直接前置：[T112](#t112)、[T168](#t168)、[T333](#t333)、[T400](#t400)、[T403](#t403)、[T404](#t404)。
+- 范围：不修改运行实现。按现有双云显式同意测试加入 HTTP 发送层 ENETUNREACH 替身：明确报时不发云，未知主动语音仅一次复识，网关归类 network 并提示「我没听明白，请重说一遍」，不执行、不打开浏览器、不转问答；随后同引擎报时成功，未再发请求。保留正常 ASR 与独立问答发送正控；不重测已经通过的本地动作或问答降级。
+- 验证入口：隔离无 .env、系统禁网下运行 `.venv/bin/python -m pytest -q tests/test_offline_voice_routing.py tests/test_models_gateway.py tests/test_llm_transport.py tests/test_wifi_status_routing.py tests/test_intent_matcher.py`，196 项／816 子用例通过。既有物理断网真人证据不代表已授权云端复识调用失败的同版候选现场；F-27 正式行为/文案未冻结。本轮只收自动分项，不要求现在启用真实云，不碰网络、权限、前台、用户数据或其他清单条款。文档引用、状态与 Git 差异通过。
+- Tag：`task-t407-verify-unreachable-asr-settles-locally`
+
 <a id="t406"></a>
 
 ### T406 校准独立出站观察器并确认覆盖限制 · 修改时间 2026-12-10 21:57:10（Asia/Shanghai）
