@@ -11,7 +11,7 @@ FR-TRG-04,AC-CAND-TRG-04,Option+Space／Esc 全局事件,docs/UX.md,指定热键
 FR-UI-01,AC-CAND-UI-01,HUD 非抢焦点窗口,reports/hud_spike.md,HUD 显示后目标应用仍保留焦点,实测样本及保持率
 FR-UI-02,AC-CAND-UI-02,transcript／assistant_reply 事件,reports/ui_events.md,状态区、转写区和回复区各显示对应内容,发布版 HUD 设计与现场证据
 FR-UI-03,AC-CAND-UI-03,agent.multi_action／执行卡片,reports/orchestration.md,逐步展示计划、结果和未执行动作,真实任务现场复核
-FR-UI-04,AC-CAND-UI-04,confirm_execution／取消事件,tests/test_app_engine.py,确认前零副作用且过期卡片不可执行,正式高风险现场验收
+FR-UI-04,AC-CAND-UI-04,confirm_execution／取消事件,macos/DaShengApp/Tests/DaShengAppTests/ConfirmationCardBindingTests.swift,确认前零副作用且只接受当前未过期卡片的点击,复用 T91／T227／T316；补 F-15 规格和正式候选的剩余界面证据
 FR-UI-05,AC-CAND-UI-05,撤销提示／agent.undo_last,docs/UX.md,撤销提示展示时间与冻结时长一致,正式时长及实测
 FR-UI-06,AC-CAND-UI-06,录音状态视觉指示,docs/UX.md,录音激活时指示在整个采集期间不可隐藏,真实界面与权限场景
 FR-UI-07,AC-CAND-UI-07,历史记录保留,docs/UX.md,超过冻结容量时按策略淘汰且可清除,正式条数和保留范围

@@ -337,15 +337,24 @@ final class EngineClient: ObservableObject {
         send(type: "set_cloud_consent", value: value)
     }
 
-    func confirmExecution() {
-        guard let current = confirmation else {
-            return
-        }
-        send(
-            type: "confirm_execution",
-            index: current.index,
-            token: current.token
+    func answerConfirmation(
+        index: Int,
+        token: String,
+        confirmed: Bool,
+        sendCommand: ((EngineCommand) -> Void)? = nil
+    ) {
+        // 按钮持有渲染时的目标，不用晚到点击批准当时未展示的新卡。
+        guard !token.isEmpty, let current = confirmation,
+              current.index == index, current.token == token,
+              current.expiresAt > Date() else { return }
+        let command = EngineCommand(
+            type: confirmed ? "confirm_execution" : "cancel_confirmation", index: index, token: token
         )
+        if let sendCommand {
+            sendCommand(command)
+        } else {
+            send(command)
+        }
         clearConfirmationTimeout()
         confirmation = nil
     }
@@ -406,13 +415,6 @@ final class EngineClient: ObservableObject {
     private func clearHUDUndo() {
         undoHideTask?.cancel()
         hudUndoToken = nil
-    }
-
-    func cancelExecution() {
-        guard let current = confirmation else { return }
-        send(type: "cancel_confirmation", index: current.index, token: current.token)
-        clearConfirmationTimeout()
-        confirmation = nil
     }
 
     func undoLast(token: String) {

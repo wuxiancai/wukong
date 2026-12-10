@@ -140,14 +140,18 @@ struct HUDView: View {
                         )
                     }
                     HStack(spacing: 12) {
-                        Button(action: engine.cancelExecution) {
+                        Button {
+                            engine.answerConfirmation(index: confirmation.index, token: confirmation.token, confirmed: false)
+                        } label: {
                             Text(language.text("取消任务", "Cancel task"))
                                 .frame(minWidth: 94, minHeight: 28)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("hud.confirmation.cancel")
-                        Button(action: engine.confirmExecution) {
+                        Button {
+                            engine.answerConfirmation(index: confirmation.index, token: confirmation.token, confirmed: true)
+                        } label: {
                             Text(language.text("确认执行", "Confirm"))
                                 .frame(minWidth: 94, minHeight: 28)
                                 .contentShape(Rectangle())
