@@ -48,6 +48,90 @@ final class HUDStatePresentationTests: XCTestCase {
         XCTAssertEqual(phase(), .thinking)
     }
 
+    @MainActor
+    func testThinkingFeedbackStartsAfterTranscriptionAndClearsOnExit() async throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let history = HistoryStore(
+            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent(domain),
+            userDefaults: defaults
+        )
+        let client = EngineClient(thinkingFeedbackDelaySeconds: 0.03, historyStore: history)
+        func handle(_ json: String) throws {
+            client.handle(try JSONDecoder().decode(EngineEvent.self, from: Data(json.utf8)))
+        }
+        try handle(#"{"type":"transcribing","active":true}"#)
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertFalse(client.thinkingFeedbackVisible, "Recognizing is not elapsed Thinking")
+
+        try handle(#"{"type":"transcribing","active":false}"#)
+        XCTAssertFalse(client.thinkingFeedbackVisible, "Thinking starts a new interval")
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(client.thinkingFeedbackVisible)
+        try handle(#"{"type":"confirmation_required","index":1,"risk":"R3","token":"fixture-wait"}"#)
+        XCTAssertFalse(client.thinkingFeedbackVisible, "Approval waiting is not Thinking")
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+        try handle(#"{"type":"safety_paused","reason":"secure_input"}"#)
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+    }
+
+    @MainActor
+    private final class FeedbackClock {
+        var sleepers: [(Double, CheckedContinuation<Void, Never>)] = []
+
+        func wait(_ seconds: Double) async {
+            await withCheckedContinuation { continuation in
+                sleepers.append((seconds, continuation))
+            }
+        }
+
+        func advanceNext() {
+            if !sleepers.isEmpty {
+                sleepers.removeFirst().1.resume()
+            }
+        }
+    }
+
+    @MainActor
+    func testCanceledThinkingTimerCannotShowForTheNextTurn() async throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let history = HistoryStore(
+            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent(domain),
+            userDefaults: defaults
+        )
+        let clock = FeedbackClock()
+        defer {
+            while !clock.sleepers.isEmpty { clock.advanceNext() }
+        }
+        let client = EngineClient(historyStore: history, waitForThinkingFeedback: clock.wait)
+        func letTasksRun() async {
+            for _ in 0..<40 { await Task.yield() }
+        }
+
+        client.status = .thinking
+        await letTasksRun()
+        XCTAssertEqual(clock.sleepers.map(\.0), [3], "Only the unmodified default delay is scheduled")
+        client.status = .idle
+        client.status = .thinking
+        await letTasksRun()
+        XCTAssertEqual(clock.sleepers.count, 2)
+
+        clock.advanceNext()
+        await letTasksRun()
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+        clock.advanceNext()
+        await letTasksRun()
+        XCTAssertTrue(client.thinkingFeedbackVisible)
+        client.status = .speaking
+        XCTAssertFalse(client.thinkingFeedbackVisible)
+    }
+
     func testProtectionAndPermissionsAreNotIdleEvenWithoutTranscribing() {
         for status in [AgentStatus.paused, .permissionNeeded] {
             let phase = HUDOrbPhase.resolve(status: status, isTranscribing: false)

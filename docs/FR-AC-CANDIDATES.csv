@@ -2,7 +2,7 @@
 FR-STATE-01,AC-CAND-STATE-01,engine state 事件,reports/ui_events.md,HUD 区分本版八种文字状态；旧识别不覆盖主状态,正式签名候选实际权限／暂停界面与设备差额
 FR-STATE-02,AC-CAND-STATE-02,agent.stop／Esc,tests/test_app_engine.py,适用的活动态 Esc 中止且不重放；保持锁屏／安全暂停,同候选实际终点及 F-13 正式时延阈值
 FR-STATE-03,AC-CAND-STATE-03,朗读、麦克风互斥与打断,tests/test_barge_in.py,仅本机停词且停播释放后才录下一轮；不可用的通路可以用Esc或HUD停止,正式同候选外放／耳机设备组合及另行时延
-FR-STATE-04,AC-CAND-STATE-04,thinking 与超时反馈,tests/test_app_engine.py,人工触发超时后按批准阈值显示反馈,确认阈值及实测
+FR-STATE-04,AC-CAND-STATE-04,实际思考及超时反馈,macos/DaShengApp/Tests/DaShengAppTests/HUDStatePresentationTests.swift,仅真正思考期间达获批阈值显示；识别待确认或退出时不显示,正式 F-13 秒数与同签名候选实测
 FR-STATE-05,AC-CAND-STATE-05,session.control,docs/TASKS.md,首版无连续静默计时；正常手动回合完毕回空闲但不覆盖保护,T484 范围不适用；不是秒数或压力测试通过
 FR-TRG-01,AC-CAND-TRG-01,PTT 触发;非语音意图,docs/TASKS.md,首版不纳入长按说话；保留现行按次切换,T478 范围决定；不适用不记为实测通过
 FR-TRG-02,AC-CAND-TRG-02,未来本地唤醒;非语音意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后再独立验收,T439 已确认首版不纳入

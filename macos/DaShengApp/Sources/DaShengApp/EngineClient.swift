@@ -5,9 +5,7 @@ import Foundation
 @MainActor
 final class EngineClient: ObservableObject {
     @Published var status: AgentStatus = .idle {
-        didSet {
-            handleStatusChange(from: oldValue)
-        }
+        didSet { refreshThinkingFeedback() }
     }
     @Published var engineReady = false
     @Published var transcript = ""
@@ -44,6 +42,7 @@ final class EngineClient: ObservableObject {
             if let confirmation, oldValue != confirmation {
                 scheduleConfirmationTimeout(for: confirmation)
             }
+            refreshThinkingFeedback()
         }
     }
     @Published private(set) var hudUndoToken: String?
@@ -54,7 +53,9 @@ final class EngineClient: ObservableObject {
     @Published var audioBass: Double = 0
     @Published var audioMid: Double = 0
     @Published var audioHigh: Double = 0
-    @Published var isTranscribing = false
+    @Published var isTranscribing = false {
+        didSet { refreshThinkingFeedback() }
+    }
     @Published var thinkingFeedbackVisible = false
     @Published var historyRetention: HistoryRetention
     @Published var historyRetentionDays: Int
@@ -98,14 +99,20 @@ final class EngineClient: ObservableObject {
     private var currentTranscript = ""
     private var undoHideTask: Task<Void, Never>?
     private var thinkingFeedbackTask: Task<Void, Never>?
+    private var thinkingFeedbackEligible = false
     private let thinkingFeedbackDelaySeconds: Double
+    private let waitForThinkingFeedback: @MainActor (Double) async throws -> Void
     private static let cloudConsentKey = "DaSheng.cloudConsentEnabled"
 
     @MainActor
     init(
         thinkingFeedbackDelaySeconds: Double = 3,
-        historyStore: HistoryStore? = nil
+        historyStore: HistoryStore? = nil,
+        waitForThinkingFeedback: @escaping @MainActor (Double) async throws -> Void = {
+            try await Task.sleep(for: .seconds($0))
+        }
     ) {
+        self.waitForThinkingFeedback = waitForThinkingFeedback
         self.thinkingFeedbackDelaySeconds = max(
             0,
             thinkingFeedbackDelaySeconds
@@ -931,24 +938,22 @@ final class EngineClient: ObservableObject {
         }
     }
 
-    private func handleStatusChange(from previous: AgentStatus) {
-        guard status == .thinking else {
-            thinkingFeedbackTask?.cancel()
-            thinkingFeedbackTask = nil
-            thinkingFeedbackVisible = false
-            return
-        }
-        guard previous != .thinking else {
-            return
-        }
+    private func refreshThinkingFeedback() {
+        // 仅给真实思考计时，不把识别或等待用户确认计进来。
+        let eligible = status == .thinking && !isTranscribing && confirmation == nil
+        guard eligible != thinkingFeedbackEligible else { return }
+        thinkingFeedbackEligible = eligible
         thinkingFeedbackTask?.cancel()
+        thinkingFeedbackTask = nil
         thinkingFeedbackVisible = false
+        guard eligible else { return }
+
+        let wait = waitForThinkingFeedback
         let delay = thinkingFeedbackDelaySeconds
         thinkingFeedbackTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled, let self, self.status == .thinking else {
-                return
-            }
+            guard !Task.isCancelled else { return }
+            do { try await wait(delay) } catch { return }
+            guard !Task.isCancelled, let self, self.thinkingFeedbackEligible else { return }
             self.thinkingFeedbackVisible = true
         }
     }
