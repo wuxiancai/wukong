@@ -30,6 +30,8 @@ def parse_official_examples(markdown: str) -> dict[str, list[str]]:
     official_examples: dict[str, list[str]] = {}
     for index in range(1, len(sections), 2):
         intent = sections[index]
+        if intent in official_examples:
+            raise ValueError(f"文档意图重复：{intent}")
         body = sections[index + 1].split("\n## ", 1)[0]
         phrases = []
         for line in body.splitlines():
@@ -103,10 +105,12 @@ def slots_match(actual: dict[str, object], expected: dict[str, object]) -> bool:
 
 def main() -> None:
     case_list = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-    cases = {
-        case["intent"]: case
-        for case in case_list
-    }
+    cases = {}
+    for case in case_list:
+        intent = case["intent"]
+        if intent in cases:
+            raise ValueError(f"测试意图重复：{intent}")
+        cases[intent] = case
     total_positive = sum(len(case["positives"]) for case in cases.values())
     total_negative = sum(len(case["negatives"]) for case in cases.values())
     official_examples = parse_official_examples(
