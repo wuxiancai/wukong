@@ -1229,7 +1229,7 @@ def present_orchestration(
     state.pending_orchestration = progress.session
     state.last_undo = (
         UndoRecord(label="最近编排", snapshots=progress.undo_snapshots)
-        if progress.undo_snapshots else None
+        if progress.undo_snapshots and not _lock_was_attempted(progress) else None
     )
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
@@ -1438,7 +1438,7 @@ def run_voice_turn(state: SessionState) -> bool:
                     success=False,
                 )
         present_orchestration(progress, state, label="继续多步编排")
-        return not _lock_was_attempted(progress)
+        return True
 
     if state.dictation_mode and intent_match is None:
         respond(
@@ -2133,7 +2133,7 @@ def run_voice_turn(state: SessionState) -> bool:
             return True
         progress = start_plan_session(plan, runtime_guarded_executor(executor))
         present_orchestration(progress, state, label="命中多步编排")
-        return not _lock_was_attempted(progress)
+        return True
 
     if intent_match is not None and intent_match.intent == "agent.cross_app_transfer":
         try:

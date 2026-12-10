@@ -709,9 +709,12 @@ class HeadlessEngine:
             return None
 
     def _pause_for_safety(self, reason: str) -> None:
-        if self._system_state.stop_reason == "system_session_suspended":
-            reason = "system_session_suspended"
-        if reason == "system_session_suspended":
+        stop_reason = self._system_state.stop_reason
+        if stop_reason in {"system_session_suspended", "lock_resume_required"}:
+            reason = stop_reason
+        if reason == "lock_resume_required":
+            message = "锁屏请求已结束，语音引擎仍在运行；请自行解锁，再从大圣菜单恢复麦克风。"
+        elif reason == "system_session_suspended":
             message = "系统睡眠或会话切出，已暂停。返回后请主动恢复。"
         elif reason == "screen_locked":
             message = "屏幕已锁定，已拒绝新的语音指令"
@@ -721,7 +724,10 @@ class HeadlessEngine:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
         with self._dispatch_lock:
             changed = self._safety_pause_reason != reason
-            if reason in {"screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended"}:
+            if reason in {
+                "screen_locked", "screen_lock_unknown", "state_check_failed",
+                "system_session_suspended", "lock_resume_required",
+            }:
                 self._discard_pending_commands()
             if changed:
                 self._safety_resume.clear()
@@ -731,7 +737,7 @@ class HeadlessEngine:
 
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
-            while self.running and self._system_state.stop_reason != "lock_requested":
+            while self.running:
                 if self._safety_pause_reason is None:
                     emit_event("state", value="idle")
                 try:
@@ -752,14 +758,16 @@ class HeadlessEngine:
                         code="ENGINE_ERROR",
                         message=str(exc),
                     )
-                    emit_event("state", value="idle")
+                    if self._system_state.stop_reason is None:
+                        emit_event("state", value="idle")
                     keep_running = True
+                finally:
+                    with self._dispatch_lock:
+                        if self._system_state.finish_lock_request():
+                            self._pause_for_safety("lock_resume_required")
                 if not keep_running:
                     break
-        if self._system_state.stop_reason == "lock_requested":
-            emit_event("engine_stopped", reason="lock_requested")
-        else:
-            emit_event("engine_stopped")
+        emit_event("engine_stopped")
 
     def _record_audio(self, output_path: Path) -> Path:
         self._turn_started = time.monotonic()
@@ -1060,7 +1068,8 @@ class HeadlessEngine:
                 self._emit_confirmation_required(session, remaining)
         elif not progress.success:
             emit_event("plan_stopped")
-        if progress.undo_snapshots and progress.safety_block_reason is None:
+        if (progress.undo_snapshots and progress.safety_block_reason is None
+                and not main._lock_was_attempted(progress)):
             emit_event(
                 "undo_available",
                 label="最近编排",
@@ -1165,6 +1174,7 @@ class HeadlessEngine:
         self._pending_confirmation_token = None
         self._pending_confirmation_step_index = None
         self._session_state.pending_orchestration = None
+        self._session_state.last_undo = None
         for stop in (self._confirmation_speech_stop, self._playback_stop):
             if stop is not None:
                 stop.set()

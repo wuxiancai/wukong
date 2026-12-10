@@ -4,7 +4,7 @@
 
 ## 当前检查点
 
-- 当前分支：`codex/feat-next-cycle`，终版开发。主动锁屏与其他触发合并到 [T92](TASKS.md#t92)；继续验证系统级观察与未知时拒绝。
+- 当前分支：`codex/feat-next-cycle`，终版开发。主动或外部锁屏均不终止后台进程；真实验收与恢复限制见 [T92](TASKS.md#t92) 和 [WAITING_USER](WAITING_USER.md)。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。键盘背光永久排除；输入法和夜览证据见 T157。
 - `.build/macos-app/DaSheng.app` 已按最新本机代码重建并验签。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 已包含四宫格修复，校验值见 [分发报告](../reports/distribution.md)。
@@ -75,7 +75,7 @@
 - T195 检查点：[验收摘要](../evidence/T195/acceptance-summary.md)。单步快速路径已处理动作只写完成态元数据；未命中不写，审计失败不重跑。
 - T196 检查点：[分发报告](../reports/distribution.md)。T195 代码 ZIP SHA-256 `17da032b005ca8a6dc30b6a3b9c7651cc46242fc996bcb678b1ea25aab3f8162`，包内签名、内容清单和哈希已核验。
 - T197 检查点：[验收摘要](../evidence/T197/acceptance-summary.md)。结构化单步动作已记录成功/失败；审计写失败会降级结果且不重跑。
-- T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。锁屏信号仍 unknown，锁屏分支 blocked。
+- T92 现场检查点：[evidence/T92/20261207-190308/record.json](../evidence/T92/20261207-190308/record.json) 与 [第一轮记录](../evidence/T92/20261207-183317/record.json)。真实安全输入在活动录音期间触发后，Computer Use 观察 HUD 停止录音并显示暂停，公开探针 true、麦克风未占用；取消空白表单后探针 false，负责人从菜单栏恢复，HUD 空闲且提示清除。公开锁态仍为 unknown；不要用旧包核对新锁屏行为。
 - T105 Wi-Fi 写入能力已按明确产品决定排除；只读状态查询仍可用。不得尝试网络切换。
 - T111 本轮记录：[evidence/T111/20261207-191909/record.json](../evidence/T111/20261207-191909/record.json)。负责人确认 `jarvis` 按量付费 Key 映射，并授权本机模型改为 `qwen3.8-flash`；T126 的文本改写 smoke 使用当前 GUI 已开启的云端同意状态发起过一次付费请求，未显示、记录或提交密钥。官方平台不训练说明已核对，但账户合同范围和 Chat Completions 区域未知，T111 保持 `WAITING_USER`。
 - T121 复审修复检查点：引导状态机、完整必验节点封存、统一验收日志 schema、封存后只读和 `pending_writeback` 幂等重试已实现；负责人已确认保留 3 个修复前 pass 轮次并追加 `invalidated: 待复核`。

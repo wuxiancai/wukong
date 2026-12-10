@@ -616,7 +616,7 @@ final class EngineClient: ObservableObject {
             errorMessage = event.message ?? "播报已打断，待确认任务已取消"
         case "safety_blocked", "safety_paused":
             if let reason = event.reason,
-               ["screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended"].contains(reason) {
+               ["screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended", "lock_resume_required"].contains(reason) {
                 clearPendingControls()
             }
             status = .paused
@@ -871,6 +871,9 @@ private struct EngineNotice {
         case "state_check_failed":
             text = ("安全状态检查失败，已暂停语音输入",
                     "Safety check failed. Voice input is paused.")
+        case "lock_resume_required":
+            text = ("锁屏请求已结束，语音引擎仍在运行；请自行解锁，再从大圣菜单恢复麦克风。",
+                    "The engine is still running. Unlock your Mac and resume the microphone from the DaSheng menu.")
         case "system_session_suspended":
             text = ("系统睡眠或会话切出，已暂停。返回后请主动恢复。",
                     "Sleep or session switch. Resume when you return.")

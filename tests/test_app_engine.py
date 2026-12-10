@@ -1086,24 +1086,73 @@ def test_own_lock_rejects_queued_and_non_voice_commands_before_system_call(monke
     assert engine._dispatch(app_engine.EngineCommand("shutdown", None, {})) is False
 
 
-def test_voice_loop_does_not_retry_after_own_lock_even_if_reporting_fails(monkeypatch) -> None:
+@pytest.mark.parametrize("reporting_fails", [False, True])
+def test_voice_loop_keeps_engine_running_after_own_lock(monkeypatch, reporting_fails) -> None:
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     events = []
     turns = []
+    resume_attempts = []
     monkeypatch.setattr(app_engine, "emit_event", lambda event, **kw: events.append((event, kw)))
+
+    screen = app_engine.permissions.RuntimeSafetyState(None, False)
+    engine._system_state = app_engine.permissions.SystemStateManager(lambda: screen)
 
     def run_voice_turn(_):
         turns.append("turn")
         if len(turns) > 1:
+            resume_attempts.append(engine._system_state.stop_reason)
+            engine._dispatch(app_engine.EngineCommand("resume_microphone", None, {}))
+            resume_attempts.append(engine._system_state.stop_reason)
             return False
         engine._quiesce_before_lock(TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R3"))
-        raise RuntimeError("模拟锁屏请求后的结果记录失败")
+        if reporting_fails:
+            raise RuntimeError("模拟锁屏请求后的结果记录失败")
+        return True
 
     monkeypatch.setattr(app_engine.main, "run_voice_turn", run_voice_turn)
     engine._voice_loop()
 
-    assert turns == ["turn"]
-    assert events[-1] == ("engine_stopped", {"reason": "lock_requested"})
+    assert turns == ["turn", "turn"]
+    assert resume_attempts == ["lock_resume_required", "lock_resume_required"]
+    assert engine.commands.empty()
+    assert ("engine_stopped", {"reason": "lock_requested"}) not in events
+    assert any(event == "safety_blocked" and kw["reason"] == "lock_resume_required" for event, kw in events)
+    screen = app_engine.permissions.RuntimeSafetyState(False, True)
+    engine._dispatch(app_engine.EngineCommand("resume_microphone", None, {}))
+    assert engine._system_state.stop_reason == "lock_resume_required"
+    screen = app_engine.permissions.RuntimeSafetyState(False, False)
+    engine._dispatch(app_engine.EngineCommand("resume_microphone", None, {}))
+    assert engine._system_state.stop_reason is None
+    engine._dispatch(app_engine.EngineCommand("submit_text", None, {"text": "新指令"}))
+    assert engine.commands.get_nowait().payload == {"text": "新指令"}
+
+
+def test_external_suspend_allows_started_read_only_action_to_return_but_never_runs_next_step(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._system_state = app_engine.permissions.SystemStateManager(
+        lambda: app_engine.permissions.RuntimeSafetyState(False, False)
+    )
+    monkeypatch.setattr(app_engine.main, "runtime_safety_state", engine._probe_runtime_safety)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda event, **kw: events.append((event, kw)))
+    completed = []
+
+    def read_local(step, _):
+        assert step.intent == "file.find"
+        engine._dispatch(app_engine.EngineCommand("system_suspend", None, {}))
+        completed.append(step.intent)
+        return StepOutcome.success("本地查找已完成")
+
+    plan = TaskPlan((
+        TaskStep(1, "file.find", {"query": "test"}, "查找文件", "R0"),
+        TaskStep(2, "app.open", {"app": "TextEdit"}, "打开文本编辑", "R1"),
+    ))
+    progress = start_plan_session(plan, app_engine.main.runtime_guarded_executor(read_local))
+    assert completed == ["file.find"]
+    assert progress.safety_block_reason == "screen_lock_unknown"
+    assert not progress.success
+    assert engine.running
+    assert not any(event == "engine_stopped" for event, _ in events)
 
 
 @pytest.mark.parametrize("locked", [True, None])

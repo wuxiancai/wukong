@@ -24,6 +24,10 @@
 
 弹窗：[T111-privacy.md](acceptance-prompts/T111-privacy.md)。
 
+## T92 锁屏连续性和交互恢复
+
+发布前，在带新代码的候选构建上验证，不重复以前的密码框试验。先打开应用并记下“活动监视器”中引擎的进程号；分别试大圣主动锁屏和 macOS 的快捷键、系统菜单、自动锁屏。每次自行解锁后核对原引擎进程仍在、已经开始的本地只读工作未被取消、无旧命令执行或重放；系统睡眠与单纯锁屏分开记录。再点菜单栏大圣 →「恢复麦克风」：只有当前会话安全状态明确才应恢复。若显示安全状态未知，记录原提示，不重试凑通过，不用测试替身证明真机。当前尚未换包。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

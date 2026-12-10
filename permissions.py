@@ -114,6 +114,14 @@ class SystemStateManager:
     def request_lock(self) -> None:
         self._stop("lock_requested")
 
+    def finish_lock_request(self) -> bool:
+        with self._guard:
+            if self._stop_reason != "lock_requested":
+                return False
+            self._stop_reason = "lock_resume_required"
+            self._generation += 1
+            return True
+
     def _stop(self, reason: str) -> None:
         with self._guard:
             if self._stop_reason != "lock_requested":

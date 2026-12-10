@@ -1900,7 +1900,7 @@ class PipelineTest(unittest.TestCase):
 
             second_output = io.StringIO()
             with redirect_stdout(second_output):
-                main.run_voice_turn(state)
+                self.assertTrue(main.run_voice_turn(state))
 
         self.assertIsNone(state.pending_orchestration)
         self.assertEqual(executor.call_count, 2)
