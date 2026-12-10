@@ -132,6 +132,66 @@ final class HistoryExpiryTests: XCTestCase {
     }
 
     @MainActor
+    func testReopeningWithNoRetentionRemovesLeftoverWithoutReadingIt() throws {
+        try withHistory { store, file, clock in
+            store.setRetention(.off)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data("synthetic transcript from previous run".utf8).write(to: file)
+
+            let defaults = try XCTUnwrap(
+                UserDefaults(suiteName: file.deletingLastPathComponent().lastPathComponent)
+            )
+            var reads = 0
+            let reopened = HistoryStore(
+                fileURL: file,
+                userDefaults: defaults,
+                now: { clock.now },
+                scheduleExpiry: clock.schedule,
+                readHistory: { url in
+                    reads += 1
+                    return try Data(contentsOf: url)
+                }
+            )
+            XCTAssertEqual(reads, 0, "Disabling history also skips reading old transcripts")
+            XCTAssertTrue(reopened.entries.isEmpty)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+            XCTAssertFalse(reopened.hasDeletionError)
+        }
+    }
+
+    @MainActor
+    func testReopeningWithNoRetentionReportsDeletionFailureWithoutReading() throws {
+        try withHistory { store, file, clock in
+            store.setRetention(.off)
+            let sentinel = file.appendingPathComponent("synthetic-sentinel")
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+            try Data("synthetic".utf8).write(to: sentinel)
+
+            let defaults = try XCTUnwrap(
+                UserDefaults(suiteName: file.deletingLastPathComponent().lastPathComponent)
+            )
+            var reads = 0
+            let reopened = HistoryStore(
+                fileURL: file,
+                userDefaults: defaults,
+                now: { clock.now },
+                scheduleExpiry: clock.schedule,
+                readHistory: { _ in
+                    reads += 1
+                    throw CocoaError(.fileReadUnknown)
+                }
+            )
+            XCTAssertEqual(reads, 0)
+            XCTAssertTrue(reopened.entries.isEmpty)
+            XCTAssertTrue(reopened.hasDeletionError)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: sentinel.path))
+        }
+    }
+
+    @MainActor
     func testSettingsAndRemovalReplaceOrCancelTheOnlyDeadline() throws {
         try withHistory { store, _, clock in
             let start = clock.now

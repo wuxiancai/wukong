@@ -31,7 +31,8 @@ final class HistoryStore: ObservableObject {
         fileURL: URL? = nil,
         userDefaults: UserDefaults = .standard,
         now: @escaping () -> Date = Date.init,
-        scheduleExpiry: ScheduleExpiry? = nil
+        scheduleExpiry: ScheduleExpiry? = nil,
+        readHistory: (URL) throws -> Data = { try Data(contentsOf: $0) }
     ) {
         let baseURL = fileURL ?? Self.defaultFileURL()
         self.fileURL = baseURL
@@ -58,7 +59,7 @@ final class HistoryStore: ObservableObject {
         encoder.dateEncodingStrategy = .millisecondsSince1970
         decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
-        load()
+        load(readHistory)
         refreshStorageSize()
     }
 
@@ -116,9 +117,14 @@ final class HistoryStore: ObservableObject {
         }
     }
 
-    private func load() {
+    private func load(_ readHistory: (URL) throws -> Data) {
+        // 启动时已关闭历史，直接按原规则清除旧文件，不先加载转写。
+        guard retention != .off else {
+            clear()
+            return
+        }
         do {
-            let data = try Data(contentsOf: fileURL)
+            let data = try readHistory(fileURL)
             entries = Array(try decoder.decode([HistoryEntry].self, from: data).prefix(100))
         } catch {
             entries = []
