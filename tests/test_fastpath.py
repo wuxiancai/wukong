@@ -1254,6 +1254,16 @@ class FastpathTest(unittest.TestCase):
         self.assertEqual(reply, "已运行快捷指令：新建快捷指令")
         self.assertEqual(run.call_args.args[0][-1], "新建快捷指令")
 
+    def test_shortcut_run_rejects_duplicate_full_name_without_shorter_fallback(self) -> None:
+        match = SimpleNamespace(intent="shortcut.run", slots={"name": "整理"})
+        with (
+            patch("fastpath.run_readonly_command", return_value="整理快捷指令\n整理\n整理快捷指令\n"),
+            patch("fastpath.subprocess.run") as run,
+        ):
+            reply = fastpath.handle_shortcut_run(match, text="运行整理快捷指令")
+        self.assertEqual(reply, "有多个同名快捷指令：整理快捷指令。请先重命名，再重试。")
+        run.assert_not_called()
+
     def test_shortcut_run_failure_has_explicit_message(self) -> None:
         with (
             patch(

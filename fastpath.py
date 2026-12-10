@@ -1268,6 +1268,8 @@ def handle_shortcut_run(
     name = next((candidate for candidate in candidates if candidate in names), None)
     if name is None:
         return f"没有找到快捷指令 {candidates[0]}"
+    if names.count(name) > 1:
+        return f"有多个同名快捷指令：{name}。请先重命名，再重试。"
     try:
         run_shortcut(name, shortcuts_command=shortcuts_command)
     except RuntimeError:

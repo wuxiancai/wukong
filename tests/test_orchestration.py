@@ -1475,6 +1475,18 @@ class ExistingActionExecutorTest(unittest.TestCase):
         self.assertIn("已运行", outcome.message)
         run.assert_called_once()
 
+    def test_shortcut_run_step_reports_duplicate_as_failure_without_execution(self) -> None:
+        item = TaskStep(index=1, intent="shortcut.run", slots={"name": "整理桌面"},
+                        description="运行快捷指令", risk="R2")
+        with (
+            patch("fastpath.run_readonly_command", return_value="整理桌面\n整理桌面\n"),
+            patch("fastpath.run_shortcut") as run,
+        ):
+            outcome = ExistingActionExecutor()(item, {})
+        self.assertFalse(outcome.ok)
+        self.assertIn("同名快捷指令", outcome.message)
+        run.assert_not_called()
+
     def test_custom_alias_step_reports_overwrite(self) -> None:
         executor = ExistingActionExecutor()
         item = TaskStep(
