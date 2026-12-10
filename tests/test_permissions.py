@@ -1671,3 +1671,18 @@ def test_tab_menu_unavailable_reports_tab_action_not_text_history():
     assert not result.success
     assert "未执行指定菜单项" in result.message and "撤销" not in result.message
     invoker.assert_called_once()
+
+
+def test_permission_diagnostics_do_not_request_or_infer_authorization():
+    runner = FakeRunner(status={"ok": True, "accessibility": False,
+                                "screen_capture": False, "vision_ocr": True})
+    assert permissions.permission_status(runner)["accessibility"] is False
+    assert permissions.permission_status(runner)["screen_capture"] is False
+
+    app_path = Path("/fixture/Running.app")
+    automation = Mock()
+    automation.run.return_value = {"ok": True, "running": True, "permission": "denied"}
+    assert permissions.automation_status(app_path, runner=automation)["permission"] == "denied"
+
+    assert runner.calls == [["status"], ["status"]]
+    automation.run.assert_called_once_with(["automation-status", "--app-path", str(app_path)])
