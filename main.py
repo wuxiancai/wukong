@@ -85,6 +85,8 @@ from orchestration import (
     build_multi_action_plan,
     continue_plan_session,
     describe_plan_preview,
+    is_local_background_step,
+    resume_locked_plan,
     start_plan_session,
 )
 from orchestration_actions import ExistingActionExecutor
@@ -287,6 +289,7 @@ class SessionState:
     last_reply: str | None = None
     pending_read_text: str | None = None
     pending_orchestration: OrchestrationSession | None = None
+    deferred_orchestration: OrchestrationSession | None = None
     last_undo: UndoRecord | None = None
     confirmation_source: str = "voice"
     confirmation_token: str | None = None
@@ -1202,18 +1205,44 @@ def runtime_safety_block_reason() -> str | None:
     return None if safety.safe else safety.pause_reason or "state_check_failed"
 
 
+# 只有打包 App 引擎接管此入口；终端保持原安全行为。
+locked_plan_can_run_locally: Callable[[], bool] | None = None
+
+
 def runtime_guarded_executor(executor: StepExecutor) -> StepExecutor:
-    def execute(step: TaskStep, shared: Mapping[str, object]) -> StepOutcome:
-        # 每次执行（含重试）都用最新读回，不沿用录音结束时的旧状态。
+    can_run = locked_plan_can_run_locally
+
+    def block_reason(step: TaskStep) -> str | None:
         reason = runtime_safety_block_reason()
+        if (can_run is not None and reason in {"screen_locked", "screen_lock_unknown"}
+                and is_local_background_step(step) and can_run()):
+            return None
+        return reason
+
+    def execute(step: TaskStep, shared: Mapping[str, object]) -> StepOutcome:
+        reason = block_reason(step)
         if reason is None:
             return executor(step, shared)
         return StepOutcome.failure(
             "锁屏或安全输入状态不允许继续执行",
-            data={"safety_block_reason": reason},
+            data={"safety_block_reason": reason, "defer_before_execution": can_run is not None},
         )
 
+    if can_run is not None:
+        execute.locked_plan_gate = block_reason
     return execute
+
+
+def store_orchestration_progress(progress: OrchestrationProgress, state: SessionState) -> None:
+    if progress.session is not None and progress.session.pending_kind == "locked":
+        state.deferred_orchestration = progress.session
+        state.pending_orchestration = None
+    else:
+        state.pending_orchestration = progress.session
+    state.last_undo = (
+        UndoRecord(label="最近编排", snapshots=progress.undo_snapshots)
+        if progress.undo_snapshots and not _lock_was_attempted(progress) else None
+    )
 
 
 def present_orchestration(
@@ -1221,20 +1250,20 @@ def present_orchestration(
     state: SessionState,
     *,
     label: str,
+    state_is_current: bool = False,
 ) -> None:
     """显示计划/结果，并保存等待用户确认或澄清的编排。"""
     print(label)
     print(f"助手回复：{progress.message}")
     state.last_reply = progress.message
-    state.pending_orchestration = progress.session
-    state.last_undo = (
-        UndoRecord(label="最近编排", snapshots=progress.undo_snapshots)
-        if progress.undo_snapshots and not _lock_was_attempted(progress) else None
-    )
+    if not state_is_current:
+        store_orchestration_progress(progress, state)
     if state.silent_mode:
         print("[静音模式] 跳过语音朗读")
         return
-    if progress.safety_block_reason is not None:
+    if progress.safety_block_reason is not None or (
+        locked_plan_can_run_locally is not None and runtime_safety_block_reason() is not None
+    ):
         print("[安全暂停] 跳过语音反馈")
         return
     if _lock_was_attempted(progress):
@@ -1371,6 +1400,22 @@ def run_voice_turn(state: SessionState) -> bool:
         and correction.canonical_text != transcript
     ):
         print(f"ASR命令归一：{transcript} -> {correction.canonical_text}")
+
+    if not state.dictation_mode and locked_plan_can_run_locally is not None:
+        resume_request = normalize_asr_text(working_transcript).strip("。！？，.!?, ")
+        if resume_request == "取消暂停任务":
+            state.deferred_orchestration = None
+            respond("已清除暂停的任务", state, speaking_label="正在朗读取消结果...")
+            return True
+        if resume_request == "继续任务" and state.pending_orchestration is None:
+            suspended = state.deferred_orchestration
+            if suspended is None:
+                respond("没有暂停的任务", state, speaking_label="正在朗读任务状态...")
+            else:
+                state.deferred_orchestration = None
+                progress = resume_locked_plan(suspended, runtime_guarded_executor(orchestration_executor(suspended)))
+                present_orchestration(progress, state, label="继续暂停任务")
+            return True
 
     if not state.dictation_mode:
         try:

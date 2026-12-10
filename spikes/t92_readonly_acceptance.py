@@ -13,11 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import app_engine
-from orchestration import StepOutcome, TaskPlan, TaskStep, start_plan_session
+from orchestration import (StepOutcome, TaskPlan, TaskStep, continue_plan_session,
+                           resume_locked_plan, start_plan_session)
 from permissions import NativePermissionRunner, PermissionUnavailable, RuntimeSafetyState, runtime_safety_state
 
 
-def run(helper: Path | None, output: Path) -> None:
+def run(helper: Path | None, output: Path, *, checkpoint: bool = False) -> None:
     mock_state = RuntimeSafetyState(False, False)
     runner = NativePermissionRunner(helper, timeout=2) if helper else None
 
@@ -55,6 +56,8 @@ def run(helper: Path | None, output: Path) -> None:
         log(event, reason=kw.get("reason")) if event in {"safety_blocked", "safety_resumed"} else None
     )
     engine = app_engine.HeadlessEngine(speech_enabled=False)
+    if checkpoint:
+        app_engine.main.locked_plan_can_run_locally = engine._locked_plan_can_run_locally
     log("start", mode="macos-fixture" if runner else "simulated")
 
     with tempfile.TemporaryDirectory(prefix="dasheng-t92-fixture-") as workspace:
@@ -62,7 +65,18 @@ def run(helper: Path | None, output: Path) -> None:
         contents = b"readonly fixture\n" * 64
         sample.write_bytes(contents)
 
+        calls = []
+
         def work(step, _):
+            calls.append(step.index)
+            if checkpoint and step.index == 2:
+                if probe().screen_locked is not True:
+                    raise AssertionError("第二项未在锁屏期间执行")
+                log("second_local_step_finished_while_locked")
+                return StepOutcome.success("测试用本地状态查询完成")
+            if checkpoint and step.index == 3 and probe().safe:
+                log("confirmed_desktop_step_simulated_after_unlock")
+                return StepOutcome.success("测试确认已通过，不打开真实应用")
             if step.index != 1:
                 raise AssertionError("锁屏时不应调用后续桌面动作，测试不会实际执行该动作。")
             with sample.open("rb") as stream:
@@ -78,9 +92,11 @@ def run(helper: Path | None, output: Path) -> None:
                 log("fixture_read_finished_while_locked")
             return StepOutcome.success("测试文件读取完成")
 
+        extra = (TaskStep(2, "sys.status.query", {"target": "time"}, "本地测试查询", "R0"),) if checkpoint else ()
         steps = TaskPlan((
             TaskStep(1, "file.find", {"query": "测试资料"}, "只读测试", "R0"),
-            TaskStep(2, "app.open", {"app": "TextEdit"}, "禁止执行的后续动作", "R1"),
+            *extra,
+            TaskStep(3 if checkpoint else 2, "app.open", {"app": "TextEdit"}, "测试桌面动作", "R1"),
         ))
         engine._dispatch(app_engine.EngineCommand("submit_text", "old", {"text": "旧测试指令"}))
         if engine.commands.empty():
@@ -91,6 +107,8 @@ def run(helper: Path | None, output: Path) -> None:
         if progress.success or progress.safety_block_reason != "screen_locked":
             log("unexpected_plan_result", reason=progress.safety_block_reason)
             raise AssertionError(progress.message)
+        if checkpoint and (calls != [1, 2] or progress.session is None or progress.session.cursor != 2):
+            raise AssertionError("锁屏没有正确保留计划进度")
         engine._present_orchestration(progress, engine._session_state, label="锁屏测试")
         if not engine.commands.empty() or engine._pending_text is not None:
             raise AssertionError("锁屏后旧指令未清理。")
@@ -104,6 +122,18 @@ def run(helper: Path | None, output: Path) -> None:
         if path.exists() or engine._transcribe_audio(path) != "解锁后的新测试指令" or not engine.commands.empty():
             raise AssertionError("解锁后没有只接收新的测试指令。")
         log("only_fresh_command_accepted", pid_same=engine.running)
+        if checkpoint:
+            saved = engine._session_state.deferred_orchestration
+            guarded = app_engine.main.runtime_guarded_executor(work)
+            waiting = resume_locked_plan(saved, guarded)
+            if calls != [1, 2] or not waiting.session.confirmation_token:
+                raise AssertionError("未出现新的桌面步骤确认")
+            final = continue_plan_session(waiting.session, "确认执行", guarded,
+                                          confirmation_source="gui",
+                                          confirmation_token=waiting.session.confirmation_token)
+            if not final.success or calls != [1, 2, 3]:
+                raise AssertionError("计划未从暂停点恢复")
+            log("checkpoint_flow_passed")
         prefix = "通过" if runner else "模拟通过"
         print(f"{prefix}：锁屏时只读测试完成，旧指令未重放，解锁后只接收了新指令。", flush=True)
 
@@ -112,13 +142,14 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--helper", type=Path)
     modes.add_argument("--simulate", action="store_true")
+    parser.add_argument("--checkpoint", action="store_true", help="验证保留计划的新版行为")
     options = parser.parse_args()
     output_dir = Path(tempfile.mkdtemp(prefix="t92-readonly-", dir=ROOT / ".build"))
     os.environ["DASHENG_ACTION_AUDIT_PATH"] = str(output_dir / "fixture-actions.jsonl")
     output = output_dir / "events.jsonl"
     print(f"本轮证据：{output.relative_to(ROOT)}", flush=True)
     try:
-        run(options.helper, output)
+        run(options.helper, output, checkpoint=options.checkpoint)
     except Exception as exc:
         print(f"本轮未通过：{exc}", file=sys.stderr, flush=True)
         sys.exit(1)

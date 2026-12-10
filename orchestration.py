@@ -152,6 +152,7 @@ class OrchestrationSession:
     pending_step_index: int | None = None
     pending_options: tuple[ClarificationOption, ...] = ()
     clarification_used: bool = False
+    review_after_lock: bool = False
     approved_step_index: int | None = None
     confirmation_token: str | None = None
     confirmation_step_index: int | None = None
@@ -618,6 +619,50 @@ def _execute_step_with_retry(
     return last
 
 
+def is_local_background_step(step: TaskStep) -> bool:
+    return step.intent in {"file.find", "sys.status.query"}
+
+
+def _has_recheckable_target(step: TaskStep) -> bool:
+    if step.intent in {"app.open", "app.switch"}:
+        app = step.slots.get("app")
+        return isinstance(app, str) and bool(app.strip()) and app not in {"default_browser", "previous_window"}
+    if step.intent == "tab.manage" and step.slots.get("action") == "close_others":
+        return all(type(step.slots.get(key)) is int and step.slots[key] > 0
+                   for key in ("_target_pid", "_target_window"))
+    if step.intent in {"text.edit.delete", "text.edit.repeat", "text.dictate"}:
+        token = step.slots.get("_context_token")
+        return isinstance(token, str) and bool(token)
+    return step.intent in {"sys.volume.set", "sys.volume.relative", "sys.volume.mute",
+                           "sys.appearance.toggle"} or is_r3_lock(step)
+
+
+def park_locked_plan(session: OrchestrationSession, reason: str | None = None) -> OrchestrationProgress:
+    # 仅保存结构化游标与结果，不继承确认或撤销授权。
+    saved = replace(session, completed=list(session.completed), shared=dict(session.shared),
+                    pending_kind="locked", pending_step_index=None, pending_options=(),
+                    approved_step_index=None, confirmation_token=None,
+                    confirmation_step_index=None, confirmation_deadline=None,
+                    undo_snapshots=[], review_after_lock=True)
+    step = saved.plan.steps[saved.cursor]
+    detail = (
+        "安全状态恢复后，说「继续任务」复核剩余步骤。"
+        if reason else "无法重新核对这个步骤的原目标。可说「取消暂停任务」，再单独发出尚未完成的明确指令。"
+    )
+    return OrchestrationProgress(
+        message=f"任务已保留：已完成 {saved.cursor} 步，停在第 {step.index} 步「{step.description}」。{detail}",
+        speech_text=detail, session=saved, waiting=True, safety_block_reason=reason,
+        completed=tuple(saved.completed),
+    )
+
+
+def resume_locked_plan(session: OrchestrationSession, executor: StepExecutor) -> OrchestrationProgress:
+    if session.pending_kind != "locked":
+        raise ValueError("当前没有暂停的任务")
+    return _advance_session(replace(session, pending_kind=None), executor,
+                            max_retries=0, timeout_seconds=task_timeout_seconds(), clock=time.monotonic)
+
+
 def _advance_session(
     session: OrchestrationSession,
     executor: StepExecutor,
@@ -634,9 +679,13 @@ def _advance_session(
                 session,
                 "锁屏必须是计划最后一步，后续步骤已取消",
             )
-        if _requires_confirmation(step) and (
-            session.approved_step_index != step.index
-        ):
+        lock_gate = vars(executor).get("locked_plan_gate") if hasattr(executor, "__dict__") else None
+        if callable(lock_gate) and (blocked := lock_gate(step)):
+            return park_locked_plan(session, blocked)
+        review = session.review_after_lock and not is_local_background_step(step)
+        if review and not _has_recheckable_target(step):
+            return park_locked_plan(session)
+        if (review or _requires_confirmation(step)) and session.approved_step_index != step.index:
             session.pending_kind = "confirm"
             session.pending_step_index = step.index
             session.confirmation_step_index = step.index
@@ -650,7 +699,9 @@ def _advance_session(
                     clock() + confirmation_timeout_seconds()
                 )
             summary = render_confirmation_summary(step, session.completed)
-            if is_r3_lock(step):
+            if review:
+                instruction = "这是解锁后的新确认。请复核目标和参数，再点击 HUD 的「确认执行」。"
+            elif is_r3_lock(step):
                 instruction = (
                     "R3 锁屏可通过实时语音明确说“确认执行”或点击 HUD 按钮确认；"
                     "终端文本不算语音确认。"
@@ -664,17 +715,21 @@ def _advance_session(
             return _render_waiting(
                 session,
                 (
-                    f"第 {step.index} 步“{step.description}”属于高风险操作，"
-                    f"风险：{step.risk}。"
+                    f"第 {step.index} 步“{step.description}”"
+                    f"{'需要再次确认' if review else '属于高风险操作'}，风险：{step.risk}。"
                     f"关键参数：{summary}。{instruction}"
                 ),
             )
 
+        execution_step = (
+            replace(step, slots={**step.slots, "_resume_exact_app": True})
+            if review and step.intent == "app.open" else step
+        )
         result = _execute_step_with_retry(
-            step,
+            execution_step,
             executor,
             session.shared,
-            max_retries=max_retries,
+            max_retries=0 if session.review_after_lock else max_retries,
             deadline=deadline,
             timeout_seconds=timeout_seconds,
             clock=clock,
@@ -690,6 +745,8 @@ def _advance_session(
             session.pending_options = ()
             blocked = result.outcome.data.get("safety_block_reason")
             safety_reason = blocked if isinstance(blocked, str) else None
+            if safety_reason and result.outcome.data.get("defer_before_execution") is True:
+                return park_locked_plan(session, safety_reason)
             return OrchestrationProgress(
                 message=_render_failure(
                     session.plan,
@@ -929,6 +986,8 @@ def continue_plan_session(
                 or confirmation_step_index == target.index
             )
         )
+        if session.review_after_lock and not is_valid_gui_confirmation:
+            return _render_waiting(session, "请核对当前确认卡上的目标，再点击「确认执行」。")
         if target.risk == "R3" and not (
             is_voice_lock_confirmation or is_valid_gui_confirmation
         ):

@@ -491,7 +491,7 @@ def test_confirmation_event_exposes_risk_summary_and_token(monkeypatch) -> None:
     monkeypatch.setattr(
         app_engine,
         "_original_present_orchestration",
-        lambda progress, state, *, label: None,
+        lambda progress, state, *, label, state_is_current: None,
     )
     waiting = start_plan_session(
         TaskPlan(
@@ -538,7 +538,7 @@ def test_terminal_r3_confirmation_is_audited_but_does_not_execute(monkeypatch) -
     monkeypatch.setattr(
         app_engine,
         "_original_present_orchestration",
-        lambda progress, state, *, label: None,
+        lambda progress, state, *, label, state_is_current: None,
     )
     calls: list[int] = []
     waiting = start_plan_session(
@@ -691,7 +691,7 @@ def test_hud_decision_interrupts_prompt_and_reaches_worker(monkeypatch, command_
 
     monkeypatch.setattr(app_engine, "_original_speak_text", old_prompt)
     monkeypatch.setattr(app_engine, "_original_present_orchestration",
-                        lambda progress, state, *, label: engine._speak_text("确认提示"))
+                        lambda progress, state, *, label, state_is_current: engine._speak_text("确认提示"))
     engine._present_orchestration(waiting, engine._session_state, label="确认")
     assert engine._record_audio(Path("must-not-record.wav")) == Path("must-not-record.wav")
     assert engine._transcribe_audio(Path("must-not-record.wav")) == response

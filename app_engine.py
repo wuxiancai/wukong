@@ -28,7 +28,7 @@ import barge_in
 import fastpath
 import permissions
 import privacy_usage
-from orchestration import is_r3_lock, render_confirmation_summary
+from orchestration import is_r3_lock, park_locked_plan, render_confirmation_summary
 import risk_audit
 
 
@@ -318,6 +318,7 @@ class HeadlessEngine:
 
     def _install_adapters(self) -> None:
         main.runtime_safety_state = self._probe_runtime_safety
+        main.locked_plan_can_run_locally = self._locked_plan_can_run_locally
         main.record_audio = self._record_audio
         main.transcribe_audio = self._transcribe_audio
         main.respond = self._respond
@@ -547,6 +548,7 @@ class HeadlessEngine:
                                 message=str(exc),
                             )
                 self._session_state.pending_orchestration = None
+                self._session_state.deferred_orchestration = None
                 emit_event("state", value="idle")
             stop = self._confirmation_speech_stop
             if command_type == "abort":
@@ -724,6 +726,15 @@ class HeadlessEngine:
             return
         emit_event("permission_status", ok=True, permissions=status)
 
+    def _locked_plan_can_run_locally(self) -> bool:
+        try:
+            state = permissions.runtime_safety_state()
+        except Exception:
+            return False
+        # 休眠或会话切出本身不足以放行，只认可当前明确锁定且不在安全输入。
+        return (self.running and self._system_state.stop_reason != "lock_requested"
+                and state.screen_locked is True and not state.secure_input)
+
     def _probe_runtime_safety(self) -> permissions.RuntimeSafetyState:
         return self._system_state.read()
 
@@ -762,6 +773,9 @@ class HeadlessEngine:
                 "screen_locked", "screen_lock_unknown", "state_check_failed",
                 "system_session_suspended", "lock_resume_required",
             }:
+                waiting = self._session_state.pending_orchestration
+                if waiting is not None and waiting.pending_kind == "confirm":
+                    self._session_state.deferred_orchestration = park_locked_plan(waiting, reason).session
                 self._discard_pending_commands()
             if changed:
                 self._safety_resume.clear()
@@ -1156,6 +1170,7 @@ class HeadlessEngine:
         settings = self._asr_settings
         if (settings.profile and self._asr_connection is None) or not self._cloud_recording or settings.mode == "offline" or (
             self._session_state.dictation_mode or self._session_state.pending_orchestration is not None
+            or self._session_state.deferred_orchestration is not None
         ):
             return local()
         epoch = self._cloud_capture_generation
@@ -1255,65 +1270,70 @@ class HeadlessEngine:
         *,
         label: str,
     ) -> None:
-        self._publish_reply(progress.message)
-        if progress.safety_block_reason is not None:
-            self._pause_for_safety(progress.safety_block_reason)
-        session = progress.session
-        if session is not None and session.pending_kind == "confirm":
-            # 先安装新的会话与停播信号，再让 HUD 展示可点击的卡片。
-            self._confirmation_speech_stop = threading.Event()
-            state.pending_orchestration = session
-        if session is not None:
-            steps = [
-                {
-                    "index": step.index,
-                    "description": step.description,
-                    "risk": step.risk,
-                }
-                for step in session.plan.steps
-            ]
-            emit_event(
-                "plan",
-                label=label,
-                steps=steps,
-                waiting=progress.waiting,
-                pending_kind=session.pending_kind,
-                pending_step_index=session.pending_step_index,
-            )
-            if session.pending_kind == "confirm":
-                if session.pending_step_index is not None:
-                    step = session.plan.steps[session.pending_step_index - 1]
-                    if step.risk in {"R2", "R3"}:
-                        self._risk_audit_ids[step.index] = risk_audit.new_audit_id()
-                        self._risk_audit_contexts.pop(step.index, None)
-                        self._risk_context(step, session)
-                        self._append_risk_audit(
-                            step,
-                            session,
-                            event="confirmation_requested",
-                            source="pending",
-                            status="waiting_confirmation",
-                            result="待产品负责人确认",
-                        )
-                remaining = max(
-                    0.0,
-                    session.confirmation_deadline - time.monotonic()
-                    if session.confirmation_deadline is not None
-                    else 0.0,
+        with self._dispatch_lock:
+            pending = progress.session
+            if (main.locked_plan_can_run_locally is not None
+                    and pending is not None and pending.pending_kind == "confirm"
+                    and (blocked := main.runtime_safety_block_reason())):
+                progress = park_locked_plan(pending, blocked)
+            self._publish_reply(progress.message)
+            if progress.safety_block_reason is not None:
+                self._pause_for_safety(progress.safety_block_reason)
+            main.store_orchestration_progress(progress, state)
+            session = progress.session
+            if session is not None and session.pending_kind == "confirm":
+                self._confirmation_speech_stop = threading.Event()
+            if session is not None:
+                steps = [
+                    {
+                        "index": step.index,
+                        "description": step.description,
+                        "risk": step.risk,
+                    }
+                    for step in session.plan.steps
+                ]
+                emit_event(
+                    "plan",
+                    label=label,
+                    steps=steps,
+                    waiting=progress.waiting,
+                    pending_kind=session.pending_kind,
+                    pending_step_index=session.pending_step_index,
                 )
-                self._emit_confirmation_required(session, remaining)
-        elif not progress.success:
-            emit_event("plan_stopped")
-        if (progress.undo_snapshots and progress.safety_block_reason is None
-                and not main._lock_was_attempted(progress)):
-            emit_event(
-                "undo_available",
-                label="最近编排",
-            )
-        else:
-            emit_event("undo_unavailable")
+                if session.pending_kind == "confirm":
+                    if session.pending_step_index is not None:
+                        step = session.plan.steps[session.pending_step_index - 1]
+                        if step.risk in {"R2", "R3"}:
+                            self._risk_audit_ids[step.index] = risk_audit.new_audit_id()
+                            self._risk_audit_contexts.pop(step.index, None)
+                            self._risk_context(step, session)
+                            self._append_risk_audit(
+                                step,
+                                session,
+                                event="confirmation_requested",
+                                source="pending",
+                                status="waiting_confirmation",
+                                result="待产品负责人确认",
+                            )
+                    remaining = max(
+                        0.0,
+                        session.confirmation_deadline - time.monotonic()
+                        if session.confirmation_deadline is not None
+                        else 0.0,
+                    )
+                    self._emit_confirmation_required(session, remaining)
+            elif not progress.success:
+                emit_event("plan_stopped")
+            if (progress.undo_snapshots and progress.safety_block_reason is None
+                    and not main._lock_was_attempted(progress)):
+                emit_event(
+                    "undo_available",
+                    label="最近编排",
+                )
+            else:
+                emit_event("undo_unavailable")
         try:
-            _original_present_orchestration(progress, state, label=label)
+            _original_present_orchestration(progress, state, label=label, state_is_current=True)
         finally:
             self._confirmation_speech_stop = None
 
@@ -1340,7 +1360,9 @@ class HeadlessEngine:
         if self._quiet_gui_cancel:
             return
         with self._dispatch_lock:
-            if self._system_state.stop_reason is not None:
+            if self._system_state.stop_reason is not None or (
+                main.locked_plan_can_run_locally is not None and main.runtime_safety_block_reason() is not None
+            ):
                 return
             stop = self._confirmation_speech_stop or threading.Event()
             self._playback_stop = stop

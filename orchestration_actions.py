@@ -8,6 +8,8 @@ from alias_store import AliasError, save_alias, save_aliases
 from fastpath import (
     apply_appearance_mode,
     handle_app_open,
+    open_app_path,
+    resolve_app_path,
     handle_file_find,
     handle_shortcut_list,
     handle_shortcut_run,
@@ -248,6 +250,17 @@ class ExistingActionExecutor:
             return StepOutcome.failure("浏览器目标需要澄清")
         if not isinstance(app_name, str) or not app_name:
             return StepOutcome.failure("打开 App 步骤缺少应用名")
+        if step.slots.get("_resume_exact_app") is True:
+            try:
+                resolution = resolve_app_path(app_name)
+                if resolution.match_count != 1 or resolution.path is None:
+                    return StepOutcome.failure("原 App 目标已变或不唯一，未打开任何应用")
+                if self._check_safety and self._check_safety():
+                    return StepOutcome.failure("安全状态发生变化，未打开应用")
+                open_app_path(resolution.path)
+            except RuntimeError:
+                return StepOutcome.failure("未能复核或打开指定 App")
+            return StepOutcome.success(f"已打开 {app_name}")
         reply = handle_app_open(f"打开 {app_name}")
         if not isinstance(reply, str) or not reply.startswith("已打开"):
             return StepOutcome.failure(
