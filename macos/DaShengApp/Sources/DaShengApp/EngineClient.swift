@@ -832,7 +832,12 @@ final class EngineClient: ObservableObject {
             )
         case "microphone_unavailable":
             guard !microphoneActive else { break }
-            if event.code == "no_device" {
+            if event.code == "listener_release_unconfirmed" {
+                notice = EngineNotice(
+                    primary: "上轮停词助手尚未确认退出，录音已暂停。请退出并重开大圣。",
+                    english: "The previous stop-word listener has not exited. Quit and reopen DaSheng."
+                )
+            } else if event.code == "no_device" {
                 notice = EngineNotice(
                     primary: "找不到默认麦克风，请检查输入设备后重试。",
                     english: "No default microphone found. Check your input device and try again."

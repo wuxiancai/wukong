@@ -176,7 +176,7 @@ final class Fixture {
         # Compile the production preflight verbatim, substituting only framework
         # state and the first site that would access the input node.
         source = (Path(__file__).resolve().parents[1] / "native" / "barge_in_helper.swift").read_text()
-        preflight = source.split("    func start() throws {", 1)[1].split(
+        preflight = source.split("    func start() throws -> Bool {", 1)[1].split(
             "        let input = engine.inputNode", 1,
         )[0]
         with tempfile.TemporaryDirectory() as directory:
@@ -202,13 +202,15 @@ struct Request {
 }
 let recognizer = Recognizer(supportsOnDeviceRecognition: CommandLine.arguments[1] == "local")
 var request = Request()
-func start() throws {
+func launchIsActive() -> Bool { true }
+func start() throws -> Bool {
 """
                 + preflight
                 + """
     print("capture;local=" + String(request.requiresOnDeviceRecognition))
+    return true
 }
-try start()
+_ = try start()
 """,
                 encoding="utf-8",
             )
@@ -225,7 +227,6 @@ try start()
 
     def test_close_waits_for_launched_app_even_before_ready(self) -> None:
         from unittest.mock import Mock
-        import signal
 
         with tempfile.TemporaryDirectory() as directory:
             monitor = BargeInMonitor()
@@ -234,10 +235,10 @@ try start()
             launcher = Mock()
             launcher.poll.return_value = None
             monitor.process = launcher
-            with patch("barge_in.os.kill") as kill:
+            with patch.object(monitor, "_stop_and_confirm_helper", return_value=True) as confirm:
                 monitor.close()
 
-            kill.assert_called_once_with(901, signal.SIGTERM)
+            confirm.assert_called_once_with(901)
             launcher.wait.assert_called_once()
             launcher.terminate.assert_not_called()
             self.assertFalse((Path(directory) / "helper.pid").exists())

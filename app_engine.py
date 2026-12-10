@@ -318,6 +318,7 @@ class HeadlessEngine:
         main.set_cloud_consent(False)
         self._confirmation_speech_stop: threading.Event | None = None
         self._playback_stop: threading.Event | None = None
+        self._listener_release_unconfirmed = False
         self._playback_recheck_until = 0.0
         self._quiet_gui_cancel = False
         self._pending_confirmation_source = "voice"
@@ -487,6 +488,10 @@ class HeadlessEngine:
         )
         if stop_reason is not None and not resume_for_recording and command_type not in {"resume_microphone", "shutdown"}:
             self._report_blocked_privacy_clear(command)
+            return True
+        if self._listener_release_unconfirmed and command_type in {"start_recording", "resume_microphone"}:
+            emit_event("microphone_unavailable", code="listener_release_unconfirmed")
+            emit_event("state", value="paused")
             return True
         if command_type == "start_recording" and time.monotonic() < self._paused_until:
             emit_event("microphone_paused", until=self._paused_until)
@@ -958,7 +963,8 @@ class HeadlessEngine:
     def _voice_loop(self) -> None:
         with redirect_stdout(ERROR_STREAM):
             while self.running:
-                if self._safety_pause_reason is None and time.monotonic() >= self._paused_until:
+                if (self._safety_pause_reason is None and not self._listener_release_unconfirmed
+                        and time.monotonic() >= self._paused_until):
                     emit_event("state", value="idle")
                 with self._dispatch_lock:
                     self._active_text_turn_epoch = self._text_abort_epoch
@@ -1067,6 +1073,8 @@ class HeadlessEngine:
                     return output_path
                 continue
             if command.command_type == "start_recording":
+                if self._listener_release_unconfirmed:
+                    continue
                 # 自有监听退出后，Core Audio 的设备状态可能稍晚刷新。
                 after_playback = command.payload.get("_after_playback") is True
                 now = time.monotonic()
@@ -1714,7 +1722,7 @@ class HeadlessEngine:
         if self._quiet_gui_cancel:
             return
         with self._dispatch_lock:
-            if self._system_state.stop_reason is not None or (
+            if self._listener_release_unconfirmed or self._system_state.stop_reason is not None or (
                 main.locked_plan_can_run_locally is not None and main.runtime_safety_block_reason() is not None
             ):
                 return
@@ -1744,12 +1752,21 @@ class HeadlessEngine:
                     **kwargs,
                 ) is True
                 completed = True
+        except barge_in.BargeInError as exc:
+            if exc.code != "RELEASE_UNCONFIRMED":
+                raise
+            with self._dispatch_lock:
+                self._listener_release_unconfirmed = True
+                emit_event("microphone_unavailable", code="listener_release_unconfirmed")
+                emit_event("state", value="paused")
+            return
         finally:
             with self._dispatch_lock:
                 self._playback_stop = None
                 # 播报的旧收尾不能盖掉已经发布的暂停或锁定状态。
                 if (self._system_state.stop_reason is None
                         and self._safety_pause_reason is None
+                        and not self._listener_release_unconfirmed
                         and time.monotonic() >= self._paused_until):
                     if (listener_started and completed and not interrupted and not stop.is_set()
                             and not confirmation_prompt and capture_epoch == self._capture_pause_epoch):

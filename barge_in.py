@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import select
@@ -191,45 +192,93 @@ class BargeInMonitor:
         detected = message.get("detected")
         return detected is True
 
+    def _stop_and_confirm_helper(self, pid: int) -> bool:
+        def alive() -> bool:
+            try:
+                os.kill(pid, 0)
+                return True
+            except ProcessLookupError:
+                return False
+            except OSError:
+                return True  # 无法核对不是已退出。
+
+        expected = (self.helper / "Contents/MacOS/dasheng-barge-in").resolve()
+
+        def is_our_helper() -> bool:
+            try:
+                result = subprocess.run(
+                    ["/bin/ps", "-ww", "-p", str(pid), "-o", "comm="],
+                    capture_output=True, text=True, timeout=0.25, check=False,
+                )
+                actual = result.stdout.strip()
+                return result.returncode == 0 and actual.startswith("/") and Path(actual).resolve() == expected
+            except (OSError, subprocess.SubprocessError):
+                return False
+
+        for stop_signal, wait in ((signal.SIGTERM, 0.8), (signal.SIGKILL, 0.25)):
+            if not alive():
+                return True
+            if not is_our_helper():
+                return not alive()  # 不向不匹配或无法识别的进程发信号。
+            try:
+                os.kill(pid, stop_signal)
+            except ProcessLookupError:
+                return True
+            except OSError:
+                return False
+            deadline = time.monotonic() + wait
+            while alive():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(0.025, remaining))
+        return not alive()
+
     def close(self) -> None:
-        # 未到 ready 也可能已启动。先撤销启动凭据，再从已打开的文件取 PID，
-        # 避免晚到的 LaunchServices 子进程在原回合结束后仍开启监听。
+        revoked = True
         if self._pid_path is not None:
             try:
                 with self._pid_path.open(encoding="utf-8") as handle:
-                    self._pid_path.unlink(missing_ok=True)
-                    if (raw := handle.read().strip()) and (pid := int(raw)) > 1:
+                    # 与助手登记 PID 串行，只锁极短的文件操作，不等声卡。
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    self._pid_path.unlink()
+                    raw = handle.read().strip()
+                    if raw:
+                        pid = int(raw)
+                        if pid <= 1:
+                            raise ValueError("invalid helper PID")
                         self._helper_pid = pid
             except (OSError, ValueError):
-                pass
+                revoked = False
         pid = self._helper_pid
         process = self.process
         self.process = None
-        if pid is not None:
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        if process is not None and process.poll() is None:
-            # 打包模式的 open -W 要等自己启动的监听 App 退出，而非只等启动器退出。
-            if pid is None:
-                process.terminate()
-            try:
-                process.wait(timeout=0.8)
-            except subprocess.TimeoutExpired:
-                if pid is not None:
-                    try:
-                        os.kill(pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                process.kill()
-                process.wait(timeout=2)
-        for path in (self._output_path, self._pid_path):
-            if path is not None:
+        confirmed = revoked
+        try:
+            if pid is not None:
+                confirmed = self._stop_and_confirm_helper(pid) and confirmed
+            if process is not None and process.poll() is None:
+                # open -W 不是独立助手的退出回执；无票的命令行助手则是直接子进程。
                 try:
-                    path.unlink()
-                except FileNotFoundError:
+                    if pid is None or not confirmed:
+                        process.terminate()
+                    process.wait(timeout=0.8)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=0.25)
+                except ProcessLookupError:
                     pass
-        self._output_path = None
-        self._pid_path = None
-        self._helper_pid = None
+        except (OSError, subprocess.SubprocessError):
+            confirmed = False
+        finally:
+            for path in (self._pid_path, self._output_path):
+                if path is not None:
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        confirmed = False
+            self._output_path = None
+            self._pid_path = None
+            self._helper_pid = None
+        if not confirmed:
+            raise BargeInError("RELEASE_UNCONFIRMED", "停词助手尚未确认退出，已暂停录音，请退出并重开大圣。")

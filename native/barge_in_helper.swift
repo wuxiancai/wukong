@@ -1,4 +1,5 @@
 import AVFoundation
+import Darwin
 import Foundation
 import Speech
 
@@ -76,20 +77,22 @@ func requestMicrophoneAuthorization() async -> Bool {
 final class BargeInSession {
     private let recognizer: SFSpeechRecognizer
     private let timeout: TimeInterval
-    private let engine = AVAudioEngine()
+    private let launchIsActive: () -> Bool
+    private lazy var engine = AVAudioEngine()
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private var task: SFSpeechRecognitionTask?
     private var finished = false
 
-    init(timeout: TimeInterval) {
+    init(timeout: TimeInterval, launchIsActive: @escaping () -> Bool) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
             fail("SPEECH_RECOGNIZER_UNAVAILABLE", "中文语音识别不可用")
         }
         self.recognizer = recognizer
         self.timeout = timeout
+        self.launchIsActive = launchIsActive
     }
 
-    func start() throws {
+    func start() throws -> Bool {
         guard recognizer.isAvailable else {
             throw NSError(
                 domain: "dasheng.bargein",
@@ -107,6 +110,7 @@ final class BargeInSession {
         request.contextualStrings = ["停", "停下", "停止", "取消", "别说了", "不用做了"]
         request.taskHint = .dictation
 
+        guard launchIsActive() else { return false }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0 else {
@@ -116,11 +120,23 @@ final class BargeInSession {
                 userInfo: [NSLocalizedDescriptionKey: "没有可用麦克风"]
             )
         }
+        guard launchIsActive() else { return false }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             self.request.append(buffer)
         }
         engine.prepare()
+        // prepare 可能跨过播报结束，先验证这次的票再开启输入。
+        guard launchIsActive() else {
+            engine.stop()
+            input.removeTap(onBus: 0)
+            return false
+        }
         try engine.start()
+        guard launchIsActive() else {
+            engine.stop()
+            input.removeTap(onBus: 0)
+            return false
+        }
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self, !self.finished else {
@@ -138,6 +154,7 @@ final class BargeInSession {
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
             self.finish(detected: false)
         }
+        return true
     }
 
     func finish(detected: Bool) {
@@ -165,6 +182,9 @@ struct BargeInHelper {
             // 父进程预建文件。若本回合已结束，晚启动的监听进程不得重建它、不得打开麦克风。
             guard let handle = FileHandle(forWritingAtPath: pidPath) else { return }
             defer { try? handle.close() }
+            // 开始准备前，把同一轮 PID 登记与父端撤票串行化。
+            guard flock(handle.fileDescriptor, LOCK_EX) == 0,
+                  FileManager.default.fileExists(atPath: pidPath) else { return }
             let pid = "\(ProcessInfo.processInfo.processIdentifier)\n"
             do { try handle.write(contentsOf: Data(pid.utf8)) } catch { return }
             guard FileManager.default.fileExists(atPath: pidPath) else { return }
@@ -202,9 +222,12 @@ struct BargeInHelper {
         if let pidPath, !FileManager.default.fileExists(atPath: pidPath) { return }
 
         let timeout = Double(argumentValue("--timeout", in: arguments) ?? "15") ?? 15
-        let session = BargeInSession(timeout: max(1, timeout))
+        let session = BargeInSession(timeout: max(1, timeout)) {
+            guard let pidPath else { return true }
+            return FileManager.default.fileExists(atPath: pidPath)
+        }
         do {
-            try session.start()
+            guard try session.start() else { return }
         } catch {
             fail("BARGE_IN_START_FAILED", "无法启动实时监听")
         }
