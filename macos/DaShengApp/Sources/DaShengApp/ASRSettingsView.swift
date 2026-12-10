@@ -94,7 +94,10 @@ struct ASRSettingsView: View {
             )).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button(language.text("取消", "Cancel")) { showModelPicker = false }
+                Button(language.text("取消", "Cancel")) {
+                    engine.invalidateASRCatalog()
+                    showModelPicker = false
+                }
                     .keyboardShortcut(.cancelAction)
                 Button(language.text("同意并测试启用云端复识", "Agree, test and enable cloud retry")) {
                     engine.configureASR(mode: .localRepair, model: model)

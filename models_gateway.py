@@ -218,7 +218,8 @@ def valid_connection(endpoint: str, key: str) -> bool:
     return connection_error(endpoint, key) is None
 
 
-def list_models(endpoint: str, key: str, *, request: Callable = _request) -> list[str]:
+def list_models(endpoint: str, key: str, *, request: Callable = _request,
+                may_request: Callable[[], bool] | None = None) -> list[str]:
     """查询用户指定的目录，不按供应商、模型名或模态筛选。"""
     base = provider_base_url(endpoint)
     error = connection_error(endpoint, key)
@@ -227,6 +228,8 @@ def list_models(endpoint: str, key: str, *, request: Callable = _request) -> lis
     key = normalized_key(key)
     models: dict[str, None] = {}
     for page in range(1, 51):
+        if may_request is not None and not may_request():
+            raise CloudASRError("unavailable")
         suffix = "" if page == 1 else f"?page_no={page}&page_size={page_size}"
         data = request(Request(base + "/models" + suffix,
                                headers={"Authorization": "Bearer " + key}, method="GET"), TIMEOUT)
@@ -261,10 +264,11 @@ def list_models(endpoint: str, key: str, *, request: Callable = _request) -> lis
     raise CloudASRError("catalog_incomplete")
 
 
-def discover_models(endpoint: str, key: str) -> tuple[list[str], str]:
+def discover_models(endpoint: str, key: str, *,
+                    may_request: Callable[[], bool] | None = None) -> tuple[list[str], str]:
     # 千问中国按量兼容入口没有 GET /models；仅对这个官方域名取同域原生目录。
     base = QIANWEN_NATIVE_BASE if provider_base_url(endpoint) == QIANWEN_COMPATIBLE_BASE else endpoint
-    models = list_models(base, key)
+    models = list_models(base, key, may_request=may_request) if may_request is not None else list_models(base, key)
     return models, "listed" if models else "models_empty"
 
 

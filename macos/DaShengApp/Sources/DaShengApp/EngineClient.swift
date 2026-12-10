@@ -415,10 +415,14 @@ final class EngineClient: ObservableObject {
     }
 
     func invalidateASRCatalog() {
+        let catalog = asrCatalogID
         asrCatalogID = nil
         asrDraftConnection = nil
         asrModels = []
         asrDiscovering = false
+        if let catalog {
+            send(type: "discard_asr_catalog", token: catalog)
+        }
     }
 
     func restoreASRConnectionIfNeeded() {
@@ -476,6 +480,7 @@ final class EngineClient: ObservableObject {
     func configureASR(mode: ASRMode, model: String) {
         guard engineReady, !asrTesting || mode == .offline else { return }
         if mode == .offline {
+            invalidateASRCatalog()
             send(type: "configure_asr", text: mode.rawValue, token: asrModel)
             return
         }

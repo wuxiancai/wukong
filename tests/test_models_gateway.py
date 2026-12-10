@@ -256,7 +256,7 @@ def test_discovery_produces_list_without_selecting_or_enabling(monkeypatch, tmp_
     monkeypatch.setattr(engine, "_read_runtime_safety",
                         lambda: app_engine.permissions.RuntimeSafetyState(False, False))
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
-    monkeypatch.setattr(gateway, "discover_models", lambda e, k: ([gateway.MODELS[0]], "listed") if (e, k) == (endpoint, key) else ([], "models_empty"))
+    monkeypatch.setattr(gateway, "discover_models", lambda e, k, **kw: ([gateway.MODELS[0]], "listed") if (e, k) == (endpoint, key) else ([], "models_empty"))
     engine._asr_catalog_id = "current-request"
     engine._finish_asr_discovery("stale-request", (endpoint, key))
     assert events == []
@@ -434,7 +434,7 @@ def test_manual_asr_catalog_is_not_audio_capture(monkeypatch, tmp_path, locked, 
                         lambda: app_engine.permissions.RuntimeSafetyState(locked, secure))
     events, calls = [], []
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
-    def discover(*connection):
+    def discover(*connection, **kw):
         calls.append(connection)
         return ["sample/text", "sample/asr"], "listed"
     monkeypatch.setattr(gateway, "discover_models", discover)
@@ -685,3 +685,79 @@ def test_old_protocol_cannot_start_test_even_with_a_valid_selection(voice_engine
             "text": old, "token": "mock-asr", "catalog": "fixture",
             "profile": "19a72269-0638-46bb-9663-fda83b808ba4"}))
     assert engine._asr_settings.mode == "offline"
+
+
+@pytest.mark.parametrize("cancel", ["offline", "discard"])
+@pytest.mark.parametrize("already_sent", [False, True])
+def test_revoked_asr_catalog_cannot_send_late_or_restore_draft(monkeypatch, tmp_path, cancel, already_sent):
+    import app_engine
+
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(engine, "_asr_settings_block", lambda **kwargs: None)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    connection = ("https://example.test/v1", "synthetic-key")
+    current = gateway.Settings("local_repair", gateway.MODELS[0], "00000000-0000-0000-0000-000000000001")
+    engine._asr_settings = current
+    engine._asr_catalog_id = "abandoned"
+
+    def revoke():
+        if cancel == "offline":
+            command = app_engine.EngineCommand("configure_asr", None, {"text": "offline", "token": current.model})
+        else:
+            command = app_engine.EngineCommand("discard_asr_catalog", None, {"token": "abandoned"})
+        engine._dispatch(command)
+
+    sent = []
+
+    def discover(*args, **kwargs):
+        sent.append(args)
+        if already_sent:
+            revoke()
+        return [gateway.MODELS[0]], "listed"
+
+    monkeypatch.setattr(gateway, "discover_models", discover)
+    if not already_sent:
+        revoke()
+    engine._finish_asr_discovery("abandoned", connection)
+    assert sent == ([connection] if already_sent else [])
+    assert not any(kind == "asr_catalog" for kind, _ in events)
+    assert engine._asr_catalog is None
+    assert engine._asr_settings.mode == ("offline" if cancel == "offline" else current.mode)
+    engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
+        "text": "local_repair", "token": current.model, "catalog": "abandoned", "profile": current.profile,
+    }))
+    assert events[-1][1]["code"] == "configuration"
+
+
+def test_revoking_draft_during_synthetic_probe_preserves_live_configuration(monkeypatch, tmp_path):
+    import app_engine
+
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *a, **kw: None)
+    current = gateway.Settings("local_repair", gateway.MODELS[0])
+    engine._asr_settings = current
+    engine._asr_probe_running = True
+    engine._asr_catalog_id = "abandoned"
+    def probe(*args):
+        engine._dispatch(app_engine.EngineCommand("discard_asr_catalog", None, {"token": "abandoned"}))
+        return True
+    monkeypatch.setattr(engine, "_test_cloud_asr", probe)
+    engine._finish_asr_probe(gateway.Settings("local_repair", gateway.MODELS[1]), 0)
+    assert engine._asr_settings == current
+    assert not engine._asr_probe_running
+    assert not (tmp_path / "asr.json").exists()
+
+
+def test_revoked_native_catalog_stops_before_requesting_next_page():
+    calls = []
+    def send(req, timeout):
+        calls.append(req.get_method())
+        return {"output": {"models": [{"model": "synthetic-asr"}], "total": 2, "page_size": 1}}
+
+    with pytest.raises(gateway.CloudASRError, match="unavailable"):
+        gateway.list_models("https://vendor.test/v1", "synthetic-key",
+                            request=send, may_request=lambda: not calls)
+    assert calls == ["GET"]

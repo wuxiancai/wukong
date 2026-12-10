@@ -415,7 +415,8 @@ class HeadlessEngine:
                                     "system_suspend", "shutdown", "pause_microphone", "abort"}:
             self._cancel_asr_prewarm()
         with self._dispatch_lock:
-            if command.command_type in {"get_asr_settings", "configure_asr", "discover_asr_models", "restore_asr_connection"}:
+            if command.command_type in {"get_asr_settings", "configure_asr", "discover_asr_models",
+                                        "restore_asr_connection", "discard_asr_catalog"}:
                 return self._dispatch_asr_settings(command)
             if command.command_type == "start_recording":
                 command = EngineCommand(command.command_type, command.request_id,
@@ -1088,6 +1089,14 @@ class HeadlessEngine:
                 threading.Thread(target=self._finish_asr_discovery,
                     args=(command.request_id, (endpoint, key)), daemon=True).start()
             return True
+        if command.command_type == "discard_asr_catalog":
+            catalog = command.payload.get("token")
+            if catalog and catalog == self._asr_catalog_id:
+                self._asr_catalog_id = None
+                self._asr_catalog = None
+                if self._asr_probe_running:
+                    self._asr_epoch += 1
+            return True
         if command.command_type == "restore_asr_connection":
             profile = command.payload.get("token")
             endpoint, key = command.payload.get("endpoint"), command.payload.get("apiKey")
@@ -1108,6 +1117,8 @@ class HeadlessEngine:
         settings = models_gateway.Settings(mode, model, profile)
         if mode == "offline":
             self._asr_epoch += 1
+            self._asr_catalog_id = None
+            self._asr_catalog = None
             self._asr_settings = settings  # 即使落盘失败，本进程也立即停止上传。
             try:
                 models_gateway.write_settings(self._asr_settings_path, settings)
@@ -1137,10 +1148,17 @@ class HeadlessEngine:
         return True
 
     def _finish_asr_discovery(self, request_id: str, connection: tuple[str, str]) -> None:
+        def current() -> bool:
+            return request_id == self._asr_catalog_id
+
+        if not current():
+            return
         try:
             if blocked := self._asr_settings_block(catalog=True):
                 raise models_gateway.CloudASRError(blocked)
-            models, code = models_gateway.discover_models(*connection)
+            if not current():
+                return
+            models, code = models_gateway.discover_models(*connection, may_request=current)
         except models_gateway.CloudASRError as exc:
             models, code = [], str(exc)
         with self._dispatch_lock:
@@ -1184,6 +1202,8 @@ class HeadlessEngine:
 
     def _test_cloud_asr(self, model: str, epoch: int, connection: tuple[str, str] | None = None) -> bool:
         # 不录麦克风；只上传固定的本机合成短句，且测试结果不进入指令系统。
+        if epoch != self._asr_epoch:
+            return False
         with tempfile.TemporaryDirectory(prefix="dasheng-asr-demo-") as directory:
             source = Path(directory) / "sample.aiff"
             audio = Path(directory) / "sample.wav"
@@ -1199,6 +1219,8 @@ class HeadlessEngine:
                 return False
             if blocked := self._asr_settings_block():
                 raise models_gateway.CloudASRError(blocked)
+            if epoch != self._asr_epoch:
+                return False
             if connection is not None:
                 return bool(models_gateway.transcribe_cloud(audio, model, *connection, synthetic=True).strip())
             return bool(self._cloud_transcribe(audio, model, synthetic=True).strip())
