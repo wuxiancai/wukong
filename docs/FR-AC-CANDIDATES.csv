@@ -24,6 +24,7 @@ FR-VOICE-03,AC-CAND-VOICE-03,session.control／结构化回执,tests/test_pipeli
 FR-VOICE-04,AC-CAND-VOICE-04,agent.stop,tests/test_barge_in.py,冻结打断词均能停止且负例不停止,真实外放及耳机场景
 FR-VOICE-05,AC-CAND-VOICE-05,text.dictate,tests/test_pipeline.py,口述标点命令按批准规则插入且不误改正文,正式输入矩阵
 FR-VOICE-06,AC-CAND-VOICE-06,text.dictate／session.control,tests/test_pipeline.py,相同语句按显式模式只走对应分支,真实场景及模式签字
+FR-SYS-01,AC-SYS-01,sys.volume.set／R001／SP-11,docs/FR-SYS-01-CANDIDATE.md,明确百分比按本机接口设置;越界或执行失败如实提示;未写入不报成功,正式用例集待确认；不要求模拟按键或单步撤销；不纳入旧样例性能值
 FR-PRIV-01,AC-CAND-PRIV-01,录音临时文件清理,tests/test_pipeline.py,正常、异常及取消路径均不保留原始音频,核对原生路径与默认设置现场
 FR-PRIV-02,AC-CAND-PRIV-02,未来唤醒音频缓冲;非意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后应核验唤醒前音频仅存本机内存且不上云,T439 已确认不启用首版唤醒；未来用途另定缓冲上限
 FR-PRIV-03,AC-CAND-PRIV-03,历史留存与清除,docs/UX.md,到期可自动淘汰且关闭后不新增转写历史,正式保留天数
