@@ -12,7 +12,7 @@ FR-UI-01,AC-CAND-UI-01,HUD 非抢焦点窗口,reports/gui_acceptance.md,仅被�
 FR-UI-02,AC-CAND-UI-02,状态／transcript／assistant_reply 真实事件,reports/ui_events.md,状态与转写回复分区显示；进度和波形不充作转写,T77 本机 HUD 人验及 T480／T488 事件证据；不计流式或性能
 FR-UI-03,AC-CAND-UI-03,agent.multi_action／执行卡片,reports/orchestration.md,逐步展示计划、结果和未执行动作,真实任务现场复核
 FR-UI-04,AC-CAND-UI-04,confirm_execution／取消事件,macos/DaShengApp/Tests/DaShengAppTests/ConfirmationCardBindingTests.swift,确认前零副作用且只接受当前未过期卡片的点击,复用 T91／T227／T316；补 F-15 规格和正式候选的剩余界面证据
-FR-UI-05,AC-CAND-UI-05,撤销提示／agent.undo_last,docs/UX.md,撤销提示展示时间与冻结时长一致,正式时长及实测
+FR-UI-05,AC-CAND-UI-05,撤销提示／agent.undo_last,docs/TASKS.md,HUD 任务完成撤销按钮 10 秒；语音撤销不变,T514 已批准按钮时限并有同源合成；正式支持动作与同版按钮实际显示和到期仍待
 FR-UI-06,AC-CAND-UI-06,录音状态视觉指示,docs/UX.md,录音激活时指示在整个采集期间不可隐藏,真实界面与权限场景
 FR-UI-07,AC-CAND-UI-07,历史记录保留,docs/UX.md,本机最多最近 100 条合格大圣回合；超限淘汰且可清除；外部App对话和屏幕或听写正文不纳入,F-25 正式天数另验；不代替整包验收
 FR-UI-08,AC-CAND-UI-08,session.control,tests/test_offline_voice_routing.py,仅关闭大圣后续朗读且可恢复；保留 HUD 回执和确认；系统音量不变,T337 本机静音报时现场；T336/T502 分离系统静音和跨入口恢复与确认的自动证据；不计声学与时延
@@ -28,7 +28,7 @@ FR-SYS-01,AC-SYS-01,sys.volume.set／R001／SP-11,docs/FR-SYS-01-CANDIDATE.md,�
 FR-PRIV-01,AC-CAND-PRIV-01,录音临时文件清理,tests/test_pipeline.py,正常、异常及取消路径均不保留原始音频,核对原生路径与默认设置现场
 FR-PRIV-02,AC-CAND-PRIV-02,未来唤醒音频缓冲;非意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后应核验唤醒前音频仅存本机内存且不上云,T439 已确认不启用首版唤醒；未来用途另定缓冲上限
 FR-PRIV-03,AC-CAND-PRIV-03,历史留存与清除,docs/UX.md,到期可自动淘汰且关闭后不新增转写历史,正式保留天数
-FR-PRIV-04,AC-CAND-PRIV-04,云端同意门禁,tests/test_pipeline.py,未同意与撤回后未发云请求且本地命令可用,正式隐私口径与用户场景
+FR-PRIV-04,AC-CAND-PRIV-04,云端首次告知与独立同意／全本地模式,docs/TASKS.md,先告知再选择；不开启或撤回时不发送且本地功能可用,T401 本功能范围已完成；正式适用证据仍按同版核对；出站／保护／账户差额只归 AC-02／AC-04／FR-PRIV-07／T111
 FR-PRIV-05,AC-CAND-PRIV-05,屏幕脱敏,tests/test_screen_context.py,规定敏感字段不进入云请求且规则集达到门槛,正式红线全集和样本
 FR-PRIV-06,AC-CAND-PRIV-06,录音状态视觉指示,docs/UX.md,全过程显示不可隐藏的录音指示,真实 UI 与权限环境矩阵
 FR-PRIV-07,AC-CAND-PRIV-07,本地隐私用量与遥测边界,tests/test_privacy_usage.py,核查默认配置与实际出站记录不含正文,全渠道出站核验与正式策略
