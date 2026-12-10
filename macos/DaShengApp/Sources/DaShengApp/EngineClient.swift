@@ -422,42 +422,60 @@ final class EngineClient: ObservableObject {
                            endpoint: saved.endpoint, apiKey: saved.apiKey))
     }
 
-    func discoverASR(endpoint: String, key: String) {
-        guard engineReady, !asrTesting, !asrDiscovering else { return }
+    private func resolveASRConnection(endpoint: String, key: String) -> ASRConnection? {
         let address = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         let explicitKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = explicitKey.isEmpty && !asrProfile.isEmpty ? ASRConnectionStore.read(asrProfile) : nil
         let credential = explicitKey.isEmpty && saved?.endpoint == address ? saved?.apiKey ?? "" : explicitKey
+        guard !address.isEmpty, !credential.isEmpty else { return nil }
+        return ASRConnection(endpoint: address, apiKey: credential)
+    }
+
+    func discoverASR(endpoint: String, key: String) {
+        guard engineReady, !asrTesting, !asrDiscovering else { return }
         invalidateASRCatalog()
-        guard !address.isEmpty, !credential.isEmpty else {
+        guard let connection = resolveASRConnection(endpoint: endpoint, key: key) else {
             asrStatus = "configuration"
             return
         }
-        let command = EngineCommand(type: "discover_asr_models", endpoint: address, apiKey: credential)
+        let command = EngineCommand(type: "discover_asr_models", endpoint: connection.endpoint, apiKey: connection.apiKey)
         asrCatalogID = command.id
-        asrDraftConnection = ASRConnection(endpoint: address, apiKey: credential)
+        asrDraftConnection = connection
         asrDiscovering = true
         asrStatus = "listing"
         send(command)
     }
 
-    func configureASR(mode: ASRMode, model: String) {
+    func configureASR(mode: ASRMode, model: String, manual: Bool = false, endpoint: String = "", key: String = "") {
         guard engineReady, !asrTesting || mode == .offline else { return }
         if mode == .offline {
             send(type: "configure_asr", text: mode.rawValue, token: asrModel)
             return
         }
-        guard !asrDiscovering, let draft = asrDraftConnection, let catalog = asrCatalogID,
-              asrModels.contains(model), !model.isEmpty else { return }
+        let chosen = manual ? model.trimmingCharacters(in: .whitespacesAndNewlines) : model
+        guard !asrDiscovering, !chosen.isEmpty else { return }
+        let draft: ASRConnection
+        if manual {
+            guard let entered = resolveASRConnection(endpoint: endpoint, key: key) else {
+                asrStatus = "configuration"
+                return
+            }
+            draft = entered
+        } else {
+            guard let discovered = asrDraftConnection, asrCatalogID != nil, asrModels.contains(chosen) else { return }
+            draft = discovered
+        }
         let profile = UUID().uuidString
         guard ASRConnectionStore.save(draft, profile: profile) else {
             asrStatus = "keychain"
             return
         }
+        asrDraftConnection = draft
         asrPendingProfile = profile
         asrTesting = true
-        send(EngineCommand(type: "configure_asr", text: mode.rawValue, token: model,
-                           profile: profile, catalog: catalog))
+        send(EngineCommand(type: "configure_asr", text: mode.rawValue, value: manual, token: chosen,
+                           endpoint: manual ? draft.endpoint : nil, apiKey: manual ? draft.apiKey : nil,
+                           profile: profile, catalog: asrCatalogID))
     }
 
     private func send(
@@ -741,14 +759,14 @@ final class EngineClient: ObservableObject {
         case "asr_catalog":
             guard let asrCatalogID, event.id == asrCatalogID else { return }
             asrDiscovering = false
-            asrModels = (event.models ?? []).filter { ASRMode.cloudModels.contains($0) }
+            asrModels = event.models ?? []
             if asrModels.isEmpty { asrDraftConnection = nil }
             asrStatus = event.code
         case "asr_settings":
             if let mode = event.value.flatMap(ASRMode.init(rawValue:)) {
                 asrMode = mode
             }
-            if let model = event.text, model.isEmpty || ASRMode.cloudModels.contains(model) {
+            if let model = event.text {
                 asrModel = model
             }
             asrStatus = event.code

@@ -118,6 +118,15 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(client.asrStatus, "quota")
     }
 
+    @MainActor
+    func testASRSettingsAcceptModelIDsOutsideProviderPresets() throws {
+        let client = EngineClient()
+        let data = #"{"type":"asr_settings","value":"cloud_first","text":"vendor/custom-asr","code":"applied"}"#
+        client.handle(try JSONDecoder().decode(EngineEvent.self, from: Data(data.utf8)))
+        XCTAssertEqual(client.asrModel, "vendor/custom-asr")
+        XCTAssertEqual(client.asrMode, .cloudFirst)
+    }
+
     func testCommandEncodingIncludesGuiConfirmationProof() throws {
         let command = EngineCommand(
             type: "confirm_execution",

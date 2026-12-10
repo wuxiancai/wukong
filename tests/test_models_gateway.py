@@ -228,25 +228,17 @@ def test_packaged_run_persists_configuration_outside_the_bundle(monkeypatch, tmp
     assert gateway.read_settings(data_env.with_name("asr.json")).model == gateway.MODELS[1]
 
 
-def test_list_models_queries_provider_and_keeps_only_supported_sync_asr():
-    requests = []
+def test_native_catalog_paginates_and_keeps_non_asr_models():
+    calls = []
     def request(req, timeout):
-        requests.append(req.full_url)
-        assert req.method == "GET"
-        assert req.data is None
-        assert req.get_header("Authorization") == "Bearer simulated-key"
-        if gateway.MODELS[0] in req.full_url:
-            return {"output": {"models": [{"model": gateway.MODELS[0]}, {"model": "qwen-plus"}]}}
-        return {"output": {"models": []}}
-    assert gateway.list_qwen_models("https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1",
-                                    "simulated-key", request=request) == [gateway.MODELS[0]]
-    assert len(requests) == len(gateway.MODELS)
-
-
-def test_list_models_rejects_other_hosts_before_sending():
-    with pytest.raises(gateway.CloudASRError, match="configuration"):
-        gateway.list_qwen_models("https://example.com/api/v1", "simulated-key",
-                                 request=lambda *_: pytest.fail("must not send key"))
+        calls.append(req.full_url)
+        assert req.data is None and req.method == "GET"
+        return {"output": {"page_size": 1, "total": 2, "models": [
+            {"model": "text-model" if len(calls) == 1 else gateway.MODELS[0]},
+        ]}}
+    base = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
+    assert gateway.list_models(base, "mock-key", request=request) == ["text-model", gateway.MODELS[0]]
+    assert calls == [base + "/models", base + "/models?page_no=2&page_size=1"]
 
 
 def test_discovery_produces_list_without_selecting_or_enabling(monkeypatch, tmp_path):
@@ -259,7 +251,7 @@ def test_discovery_produces_list_without_selecting_or_enabling(monkeypatch, tmp_
     endpoint = "https://ws-fixture.cn-beijing.maas.aliyuncs.com/api/v1"
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
-    monkeypatch.setattr(gateway, "list_qwen_models", lambda e, k: [gateway.MODELS[0]] if (e, k) == (endpoint, key) else [])
+    monkeypatch.setattr(gateway, "discover_models", lambda e, k: ([gateway.MODELS[0]], "listed") if (e, k) == (endpoint, key) else ([], "models_empty"))
     engine._asr_catalog_id = "current-request"
     engine._finish_asr_discovery("stale-request", (endpoint, key))
     assert events == []
@@ -293,26 +285,13 @@ def test_confirmed_connection_persists_id_but_never_key_or_url(monkeypatch, tmp_
 
 
 @pytest.mark.parametrize("suffix", ["/compatible-mode/v1", "/api/v1/"])
-def test_qianwen_platform_uses_native_catalog_and_asr_on_same_host(clip, suffix):
+def test_qianwen_asr_keeps_same_host_and_native_protocol(clip, suffix):
     endpoint = "https://maas.qianwenaiapi.com" + suffix
-    base = "https://maas.qianwenaiapi.com/api/v1"
-    calls = []
-
     def request(req, timeout):
-        calls.append((req.method, req.full_url))
         assert req.get_header("Authorization") == "Bearer mock-key"
-        if req.method == "GET":
-            assert req.data is None
-            return {"output": {"models": [{"model": gateway.MODELS[0]}]}}
+        assert req.full_url == "https://maas.qianwenaiapi.com/api/v1" + gateway.ASR_PATH
         return {"output": {"text": "现在几点"}}
-
-    assert gateway.list_qwen_models(endpoint, "mock-key", request=request) == [gateway.MODELS[0]]
-    assert gateway.transcribe_qwen(clip, gateway.MODELS[0], endpoint, "mock-key", request=request) == "现在几点"
-    assert calls == [
-        ("GET", base + "/models?model=" + gateway.MODELS[0]),
-        ("GET", base + "/models?model=" + gateway.MODELS[1]),
-        ("POST", base + gateway.ASR_PATH),
-    ]
+    assert gateway.transcribe_cloud(clip, gateway.MODELS[0], endpoint, "mock-key", request=request) == "现在几点"
 
 
 @pytest.mark.parametrize("endpoint", [
@@ -327,16 +306,79 @@ def test_qianwen_alias_never_expands_to_unapproved_hosts(endpoint, clip):
                                request=lambda *_: pytest.fail("must not send"))
 
 
-def test_qianwen_catalog_fallback_is_distinguished_from_verified_listing(monkeypatch):
-    def unavailable(*_):
-        raise gateway.CloudASRError("catalog_unsupported")
-
-    monkeypatch.setattr(gateway, "list_qwen_models", unavailable)
-    assert gateway.discover_qwen_models(
+def test_qianwen_catalog_tries_documented_same_host_native_endpoint(monkeypatch):
+    calls = []
+    def catalog(address, key):
+        calls.append(address)
+        if len(calls) == 1:
+            raise gateway.CloudASRError("catalog_unsupported")
+        return ["unfiltered-text", gateway.MODELS[0]]
+    monkeypatch.setattr(gateway, "list_models", catalog)
+    assert gateway.discover_models(
         "https://maas.qianwenaiapi.com/compatible-mode/v1", "mock-key"
-    ) == (list(gateway.MODELS), "catalog_reference")
+    ) == (["unfiltered-text", gateway.MODELS[0]], "listed")
+    assert calls == [gateway.QIANWEN_COMPATIBLE_BASE, gateway.QIANWEN_NATIVE_BASE]
 
-    monkeypatch.setattr(gateway, "list_qwen_models",
-                        lambda *_: (_ for _ in ()).throw(gateway.CloudASRError("authentication")))
-    with pytest.raises(gateway.CloudASRError, match="authentication"):
-        gateway.discover_qwen_models("https://maas.qianwenaiapi.com/compatible-mode/v1", "mock-key")
+
+def test_openai_catalog_keeps_all_model_types_and_exact_supplied_path():
+    def request(req, timeout):
+        assert req.full_url == "https://vendor.example/custom/v1/models"
+        assert req.method == "GET" and req.data is None
+        return {"data": [{"id": "vision:any"}, {"id": "text/any"}, {"id": "audio/new"}]}
+    assert gateway.list_models("https://vendor.example/custom/v1", "mock", request=request) == [
+        "vision:any", "text/any", "audio/new",
+    ]
+
+
+def test_generic_asr_uses_selected_model_and_multipart_not_chat(clip):
+    def request(req, timeout):
+        assert req.full_url == "https://vendor.example/custom/v1/audio/transcriptions"
+        assert req.method == "POST"
+        assert req.get_header("Authorization") == "Bearer mock"
+        assert req.get_header("Content-type").startswith("multipart/form-data; boundary=")
+        assert b'name="model"\r\n\r\naudio/new\r\n' in req.data
+        assert clip.read_bytes() in req.data
+        return {"text": "现在几点"}
+    assert gateway.transcribe_cloud(clip, "audio/new", "https://vendor.example/custom/v1", "mock", request=request) == "现在几点"
+
+
+@pytest.mark.parametrize("address", ["http://vendor.example/v1", "https://user@vendor.example/v1", "https://vendor.example/v1?key=bad", "https://vendor.example/v1#frag"])
+def test_generic_catalog_rejects_unsafe_or_ambiguous_addresses(address):
+    with pytest.raises(gateway.CloudASRError, match="configuration"):
+        gateway.list_models(address, "mock", request=lambda *_: pytest.fail("must not send"))
+
+
+def test_manual_selection_tests_generic_model_without_model_directory(monkeypatch, tmp_path):
+    import app_engine
+    monkeypatch.setattr(app_engine.main, "ENV_PATH", tmp_path / ".env")
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    calls = []
+    def thread(*, target, args, daemon):
+        class Immediate:
+            def start(self):
+                target(*args)
+        return Immediate()
+    monkeypatch.setattr(app_engine.threading, "Thread", thread)
+    def test_connection(model, epoch, connection):
+        calls.append((model, connection))
+        if model != "custom/asr-2026":
+            raise gateway.CloudASRError("invalid_response")
+        return True
+    monkeypatch.setattr(engine, "_test_cloud_asr", test_connection)
+    profile = "19a72269-0638-46bb-9663-fda83b808ba4"
+    endpoint, key = "https://vendor.example/v1", "mock-key"
+    def configure(model):
+        engine._dispatch(app_engine.EngineCommand("configure_asr", None, {
+            "text": "cloud_first", "value": True, "token": model,
+            "endpoint": endpoint, "apiKey": key, "profile": profile,
+        }))
+    configure("general-text")
+    assert engine._asr_settings.mode == "offline"
+    assert not (tmp_path / "asr.json").exists()
+    configure("custom/asr-2026")
+    assert calls[-1] == ("custom/asr-2026", (endpoint, key))
+    assert engine._asr_settings.model == "custom/asr-2026"
+    assert key not in str(events) and key not in (tmp_path / "asr.json").read_text()

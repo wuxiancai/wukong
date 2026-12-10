@@ -7,8 +7,10 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from uuid import uuid4
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.parse import urlsplit
 import wave
 
 from asr_normalize import correct_command_text, normalize_asr_text, phonetic_key
@@ -24,6 +26,7 @@ QIANWEN_COMPATIBLE_BASE = "https://maas.qianwenaiapi.com/compatible-mode/v1"
 ASR_PATH = "/services/aigc/multimodal-generation/generation"
 MAX_AUDIO_SECONDS = 30
 MAX_RESPONSE = 256 * 1024
+MAX_CATALOG_RESPONSE = 4 * 1024 * 1024
 TIMEOUT = 5.0
 
 
@@ -59,8 +62,12 @@ def valid_profile(profile: str) -> bool:
     return isinstance(profile, str) and bool(re.fullmatch(r"[0-9a-fA-F-]{36}", profile))
 
 
+def valid_model_id(model: str) -> bool:
+    return isinstance(model, str) and 0 < len(model) <= 512 and all(c.isprintable() for c in model)
+
+
 def valid_settings(mode: str, model: str, profile: str = "") -> bool:
-    return (mode in MODES and (model in MODELS or (mode == "offline" and model == ""))
+    return (mode in MODES and (valid_model_id(model) or (mode == "offline" and model == ""))
             and (profile == "" or valid_profile(profile)))
 
 
@@ -138,7 +145,14 @@ def _provider_status(status: int, code: str) -> str:
 def _request(req: Request, timeout: float) -> dict:
     try:
         with build_opener(_NoRedirect()).open(req, timeout=timeout) as response:
-            return json.loads(response.read(MAX_RESPONSE))
+            limit = MAX_CATALOG_RESPONSE if req.get_method() == "GET" else MAX_RESPONSE
+            body = response.read(limit + 1)
+            if len(body) > limit:
+                raise CloudASRError("response_limit")
+            try:
+                return json.loads(body)
+            except (ValueError, UnicodeError):
+                raise CloudASRError("invalid_response") from None
     except HTTPError as exc:
         try:
             body = json.loads(exc.read(MAX_RESPONSE))
@@ -149,7 +163,8 @@ def _request(req: Request, timeout: float) -> dict:
             exc.close()
         if req.get_method() == "GET" and exc.code in (404, 405):
             raise CloudASRError("catalog_unsupported") from None
-        raise CloudASRError(_provider_status(exc.code, str(code))) from None
+        status = _provider_status(exc.code, str(code))
+        raise CloudASRError(f"http_{exc.code}" if status == "service" else status) from None
     except TimeoutError:
         raise CloudASRError("timeout") from None
     except URLError as exc:
@@ -169,47 +184,77 @@ def native_base_url(endpoint: str) -> str | None:
     return endpoint.rstrip("/") if ASR_ENDPOINT.fullmatch(endpoint) else None
 
 
+def provider_base_url(endpoint: str) -> str | None:
+    if not isinstance(endpoint, str) or len(endpoint) > 2048 or any(
+        c.isspace() or ord(c) < 32 or c in r"\?#" for c in endpoint
+    ):
+        return None
+    try:
+        parsed = urlsplit(endpoint)
+        if (parsed.scheme == "https" and parsed.hostname and parsed.username is None
+                and parsed.password is None and parsed.port != 0):
+            return endpoint.rstrip("/")
+    except ValueError:
+        pass
+    return None
+
+
 def valid_connection(endpoint: str, key: str) -> bool:
-    return (native_base_url(endpoint) is not None
+    return (provider_base_url(endpoint) is not None
             and isinstance(key, str) and len(key) <= 512 and bool(re.fullmatch(r"[!-~]+", key)))
 
 
-def list_qwen_models(endpoint: str, key: str, *, request: Callable = _request) -> list[str]:
-    """实查此工作空间的模型目录，仅交付现有同步 ASR 适配器能处理的模型。"""
-    if not valid_connection(endpoint, key):
+def list_models(endpoint: str, key: str, *, request: Callable = _request) -> list[str]:
+    """查询用户指定的目录，不按供应商、模型名或模态筛选。"""
+    base = provider_base_url(endpoint)
+    if base is None or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
-    result = []
-    for model in MODELS:
-        data = request(Request(native_base_url(endpoint) + "/models?model=" + model,
+    models: dict[str, None] = {}
+    for page in range(1, 51):
+        suffix = "" if page == 1 else f"?page_no={page}&page_size={page_size}"
+        data = request(Request(base + "/models" + suffix,
                                headers={"Authorization": "Bearer " + key}, method="GET"), TIMEOUT)
-        if isinstance(data, dict) and data.get("code"):
+        if not isinstance(data, dict):
+            raise CloudASRError("invalid_response")
+        if data.get("code"):
             raise CloudASRError(_provider_status(0, str(data["code"])))
-        try:
-            items = data["output"]["models"]
-            if not isinstance(items, list):
-                raise TypeError
-        except (KeyError, TypeError):
-            raise CloudASRError("service") from None
-        if any(isinstance(x, dict) and x.get("model") == model for x in items):
-            result.append(model)
-    return result
+        if isinstance(data.get("data"), list):
+            items, native = data["data"], False
+        elif isinstance(data.get("output"), dict) and isinstance(data["output"].get("models"), list):
+            items, native = data["output"]["models"], True
+        else:
+            raise CloudASRError("invalid_response")
+        for item in items:
+            model = item.get("id", item.get("model")) if isinstance(item, dict) else item
+            if valid_model_id(model):
+                models[model] = None
+        if not native:
+            if data.get("has_more"):
+                raise CloudASRError("catalog_incomplete")
+            return list(models)
+        total = data["output"].get("total")
+        page_size = data["output"].get("page_size", len(items))
+        if type(total) is not int or total <= page * (page_size if type(page_size) is int else 0):
+            return list(models)
+        if not items or type(page_size) is not int or page_size < 1:
+            break
+    raise CloudASRError("catalog_incomplete")
 
 
-def discover_qwen_models(endpoint: str, key: str) -> tuple[list[str], str]:
+def discover_models(endpoint: str, key: str) -> tuple[list[str], str]:
+    # 按用户填写的接口请求；千问两种已确认的同域协议才允许原生目录补查。
     try:
-        models = list_qwen_models(endpoint, key)
+        models = list_models(endpoint, key)
     except CloudASRError as exc:
-        if str(exc) == "catalog_unsupported" and native_base_url(endpoint) == QIANWEN_NATIVE_BASE:
-            # 官方文档列出的候选，不代表账户可用性。不能把鉴权错误当成目录缺失。
-            return list(MODELS), "catalog_reference"
-        raise
+        if (str(exc) in {"catalog_unsupported", "authentication"}
+                and provider_base_url(endpoint) == QIANWEN_COMPATIBLE_BASE):
+            models = list_models(QIANWEN_NATIVE_BASE, key)
+        else:
+            raise
     return models, "listed" if models else "models_empty"
 
 
-def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
-                    *, request: Callable = _request) -> str:
-    if model not in MODELS or not valid_connection(endpoint, key):
-        raise CloudASRError("configuration")
+def _read_clip(audio_path: Path) -> bytes:
     try:
         if audio_path.stat().st_size > MAX_AUDIO_SECONDS * 32000 + 4096:
             raise CloudASRError("audio_limit")
@@ -218,9 +263,38 @@ def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
                 raise CloudASRError("audio_limit")
             if not 0 < wav.getnframes() <= MAX_AUDIO_SECONDS * 16000:
                 raise CloudASRError("audio_limit")
-        audio = base64.b64encode(audio_path.read_bytes()).decode("ascii")
+        return audio_path.read_bytes()
     except (OSError, wave.Error, EOFError):
         raise CloudASRError("audio_limit") from None
+
+
+def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
+                     *, request: Callable = _request) -> str:
+    base = provider_base_url(endpoint)
+    if base is None or not valid_model_id(model) or not valid_connection(endpoint, key):
+        raise CloudASRError("configuration")
+    if model in MODELS and native_base_url(endpoint):
+        return transcribe_qwen(audio_path, model, endpoint, key, request=request)
+    boundary = "dasheng-" + uuid4().hex
+    body = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{model}\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.wav"\r\n'
+        f'Content-Type: audio/wav\r\n\r\n'
+    ).encode() + _read_clip(audio_path) + f"\r\n--{boundary}--\r\n".encode()
+    data = request(Request(base + "/audio/transcriptions", data=body, method="POST",
+        headers={"Authorization": "Bearer " + key,
+                 "Content-Type": "multipart/form-data; boundary=" + boundary}), TIMEOUT)
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        raise CloudASRError("invalid_response")
+    return text.strip()
+
+
+def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
+                    *, request: Callable = _request) -> str:
+    if model not in MODELS or not native_base_url(endpoint) or not valid_connection(endpoint, key):
+        raise CloudASRError("configuration")
+    audio = base64.b64encode(_read_clip(audio_path)).decode("ascii")
     body = {
         "model": model,
         "input": {"messages": [{"role": "user", "content": [

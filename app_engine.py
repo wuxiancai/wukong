@@ -1023,14 +1023,21 @@ class HeadlessEngine:
         if self._asr_probe_running or not self._cloud_asr_safe():
             self._emit_asr_settings("unavailable")
             return True
+        connection = None
         catalog = self._asr_catalog
-        if not profile or not catalog or command.payload.get("catalog") != self._asr_catalog_id or model not in catalog[1]:
+        if command.payload.get("value") is True:
+            manual = (command.payload.get("endpoint"), command.payload.get("apiKey"))
+            if models_gateway.valid_connection(*manual):
+                connection = manual
+        elif catalog and command.payload.get("catalog") == self._asr_catalog_id and model in catalog[1]:
+            connection = catalog[0]
+        if not profile or connection is None:
             self._emit_asr_settings("configuration")
             return True
         self._asr_epoch += 1
         self._asr_probe_running = True
         self._emit_asr_settings("testing")
-        threading.Thread(target=self._finish_asr_probe, args=(settings, self._asr_epoch, catalog[0]),
+        threading.Thread(target=self._finish_asr_probe, args=(settings, self._asr_epoch, connection),
                          daemon=True).start()
         return True
 
@@ -1038,7 +1045,7 @@ class HeadlessEngine:
         try:
             if not self._cloud_asr_safe():
                 raise models_gateway.CloudASRError("unavailable")
-            models, code = models_gateway.discover_qwen_models(*connection)
+            models, code = models_gateway.discover_models(*connection)
         except models_gateway.CloudASRError as exc:
             models, code = [], str(exc)
         with self._dispatch_lock:
@@ -1056,12 +1063,12 @@ class HeadlessEngine:
         if self._asr_settings.profile:
             if not self._asr_connection or self._asr_connection[0] != self._asr_settings.profile:
                 raise models_gateway.CloudASRError("keychain")
-            return models_gateway.transcribe_qwen(path, model, *self._asr_connection[1])
+            return models_gateway.transcribe_cloud(path, model, *self._asr_connection[1])
         try:
             values = models_gateway.credentials(main.ENV_PATH)
         except (OSError, UnicodeError):
             raise models_gateway.CloudASRError("configuration") from None
-        return models_gateway.transcribe_qwen(path, model, *values)
+        return models_gateway.transcribe_cloud(path, model, *values)
 
     def _test_cloud_asr(self, model: str, epoch: int, connection: tuple[str, str] | None = None) -> bool:
         # 不录麦克风；只上传固定的本机合成短句，且测试结果不进入指令系统。
@@ -1079,7 +1086,7 @@ class HeadlessEngine:
             if not self._cloud_asr_safe() or epoch != self._asr_epoch:
                 return False
             if connection is not None:
-                return bool(models_gateway.transcribe_qwen(audio, model, *connection).strip())
+                return bool(models_gateway.transcribe_cloud(audio, model, *connection).strip())
             return bool(self._cloud_transcribe(audio, model).strip())
 
     def _finish_asr_probe(self, settings: models_gateway.Settings, epoch: int,
