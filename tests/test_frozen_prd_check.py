@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import csv
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +53,46 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
         assert row[5] == parameter["数据文件"]
         assert row[6] == parameter["样本数"]
         assert row[7] == parameter["采集时间（Asia/Shanghai）"]
-        assert row[8] == "待确认；" + parameter["未关闭项"]
+        if row[0] == "F-03":
+            assert row[3] == parameter["冻结值"] == "不适用（不设最低数量）"
+            assert row[8] == "产品负责人；具体需求独立验收"
+            assert parameter["未关闭项"] == "无（不取消具体需求的独立验收）"
+        else:
+            assert row[8] == "待确认；" + parameter["未关闭项"]
     assert "ADR-001–008" in rows[-1][5]
     assert "每路径 9（历史，不足 100）" == rows[19][6]
+
+
+@pytest.mark.parametrize(
+    ("support", "expected", "field_status", "closure_status", "s9_passes"),
+    [
+        ("支持：已配置的本机夜览", "断网时夜览开／关实际生效；依赖网络的操作明确提示不可用，不得报告成功。", "PASSED", "PASSED", True),
+        ("⟨F-08⟩", "⟨F-08⟩", "PASSED", "PASSED", False),
+        ("支持：已配置的本机夜览", "⟨F-08⟩", "PASSED", "PASSED", False),
+        ("支持：Safari 启动", "打开 Safari。", "PASSED", "PASSED", False),
+        ("支持：已配置的本机夜览", "断网时夜览开／关实际生效；依赖网络的操作明确提示不可用，不得报告成功。", "WAITING_USER", "PASSED", False),
+        ("支持：已配置的本机夜览", "断网时夜览开／关实际生效；依赖网络的操作明确提示不可用，不得报告成功。", "PASSED", "MISSING", False),
+    ],
+)
+def test_frozen_prd_s9_requires_matching_scope_and_field_evidence(
+    tmp_path, monkeypatch, support, expected, field_status, closure_status, s9_passes
+) -> None:
+    spec = importlib.util.spec_from_file_location("check_frozen_prd", ROOT / "scripts/check_frozen_prd.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+
+    frozen = tmp_path / "frozen.md"
+    original = checker.FROZEN_PRD.read_text()
+    s9_row = next(line for line in original.splitlines() if line.startswith("| S9 |"))
+    frozen.write_text(original.replace(s9_row, f"| S9 | 离线基础操作 | {support} | {expected} | AC-S9 |"))
+    monkeypatch.setattr(checker, "FROZEN_PRD", frozen)
+    statuses = [("T404", field_status), ("T413", closure_status)]
+    tasks = tmp_path / "tasks.md"
+    tasks.write_text("".join(f"### {key} fixture\n- 状态：{status}\n" for key, status in statuses if status != "MISSING"))
+    monkeypatch.setattr(checker, "TASKS", tasks)
+
+    lines, released = checker.check()
+    s9 = next(line for line in lines if "S9 离线基础操作｜" in line)
+    assert s9.startswith("🟩" if s9_passes else "🟥")
+    assert any(line.startswith("🟥 S2 ") for line in lines)
+    assert not released

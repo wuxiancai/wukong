@@ -127,7 +127,20 @@ def check() -> tuple[list[str], bool]:
     output.append(f"\nS 场景验收：{'S1–S10 均有登记' if scenario_complete else '登记不完整'}")
     for row in scenarios:
         sid, name = row[0], row[1]
-        if sid == "S10":
+        if sid == "S9":
+            # These records only cover the approved, configured Night Shift case.
+            approved = row[2:] == [
+                "支持：已配置的本机夜览",
+                "断网时夜览开／关实际生效；依赖网络的操作明确提示不可用，不得报告成功。",
+                "AC-S9",
+            ]
+            verified = all(statuses.get(task) == "PASSED" for task in ("T404", "T413"))
+            if approved and verified:
+                output.append(f"🟩 {sid} {name}｜仅已配置本机夜览代表；断网真人与降级证据见 T404、T413。")
+            else:
+                output.append(f"🟥 {sid} {name}｜尚缺匹配的批准范围或验收证据，见 T404、T413。")
+                passed = False
+        elif sid == "S10":
             status = statuses.get("T92", "MISSING")
             output.append(
                 f"🟥 {sid} {name}｜T92={status}；正式验收仍待闭合；已取得的分项证据见 TASKS.md。"
