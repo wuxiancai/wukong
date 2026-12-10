@@ -115,8 +115,9 @@ def main():
         with args.csv.open(encoding="utf-8-sig", newline="") as f:
             rows = csv.DictReader(f)
             fields = rows.fieldnames or []
-            if is_resource and len(fields) != len(set(fields)):
-                raise ValueError("资源 CSV 表头不能有重复字段")
+            if len(fields) != len(set(fields)):
+                kind = "资源" if is_resource else "延迟"
+                raise ValueError(f"{kind} CSV 表头不能有重复字段")
             if not required <= set(fields):
                 raise ValueError("缺少必填字段")
             result = check(rows, args.metric, args.configuration)

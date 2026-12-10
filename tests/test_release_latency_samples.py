@@ -109,3 +109,30 @@ def test_resource_cli_reads_csv_does_not_write_or_pass_a_release_gate(tmp_path, 
             assert "sample_gate_met" not in checked
         else:
             assert "重复字段" in captured.err
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_latency_cli_does_not_silently_choose_duplicate_elapsed_column(tmp_path, monkeypatch, capsys, duplicate):
+    import csv
+    import json
+    import sys
+    from tools.check_release_latency_samples import main
+
+    source = tmp_path / "latency.csv"
+    monkeypatch.setattr(sys, "argv", [
+        "check", str(source), "--metric", "first_sound", "--configuration", "local-fast",
+    ])
+    with source.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(list(row(1)) + (["elapsed_ms"] if duplicate else []))
+        for index in range(1, 101):
+            writer.writerow(list(row(index).values()) + (["0"] if duplicate else []))
+    before = source.read_bytes()
+    assert main() == (2 if duplicate else 0)
+    captured = capsys.readouterr()
+    assert source.read_bytes() == before
+    if duplicate:
+        assert "重复字段" in captured.err
+        assert captured.out == ""
+    else:
+        assert json.loads(captured.out)["p50_ms"] == 50.5

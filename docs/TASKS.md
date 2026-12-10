@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t523"></a>
+
+### T523 核对 OBJ-01 实际首声口径并拒绝歧义延迟 CSV · 修改时间 2026-12-11 05:20:52（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（OBJ-01／F-01／F-19 发布证据准备；资源与准确率不代验）
+- 完成时间：2026-12-11 05:20:52（Asia/Shanghai）
+- 直接前置：[T35](#t35)、[T360](#t360)、[T375](#t375)、[T476](#t476)、[T487](#t487)
+- 范围：F-19 对外 E2E 固定用户真实句末→扬声器实际首声，ASR final、进程启动、HUD 文本或思考、手动键不可替代；旧数据仅诊断，各同口径组 ≥100 有效样本且独立记录失败。F-20 准确率及 F-21 资源（含 §9.3 72 小时无崩溃）保持独立，不拿阶段代理、语音字词混计或 CPU/RSS 校验冒充。只令现有延迟与资源校验一致拒绝重复表头、不改变统计和资源范围；同签名实际首声/设备及数值仍等批准，不动冻结文件。
+- 验证入口：旧 CLI 合成 100 行带重复 elapsed_ms 被后列全零覆盖，错误输出 P50/P95 为 0 和样本门槛成功；修后退出 2、不输出百分位、不修改文件；正常列仍得 50.5 示例中位数，资源模式行为保持。禁网 `.venv/bin/python -m pytest -q tests/test_release_latency_samples.py tests/test_turn_timing_summary.py tests/test_app_engine.py -k "release_latency_samples or turn_timing_summary or turn_timing_measures_real_stage_boundaries"` 24 项通过；只读 CSV 样本与合成时钟，不运行真实 App、音频、计量设备或外网。
+- Tag：`task-t523-guard-first-sound-sample-schema`
+
 <a id="t522"></a>
 
 ### T522 核对 S1 真人证据并补混合风险编排的阶段验证 · 修改时间 2026-12-11 05:19:32（Asia/Shanghai）
