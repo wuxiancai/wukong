@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t525"></a>
+
+### T525 核对 ASR final 成功阶段、复识耗时和空值证据 · 修改时间 2026-12-11 05:23:30（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：无直接对应（F-19 ASR final 证据准备，不填正式时延）
+- 完成时间：2026-12-11 05:23:30（Asia/Shanghai）
+- 直接前置：[T328](#t328)、[T329](#t329)、[T476](#t476)、[T523](#t523)
+- 范围：源级确认 asr_ms 从已备好的音频进入 ASR 路由到获得最终文本。仅本机与获授权云复识的耗时分组；后者包含本机和网络等待。文本绕过 ASR，没有成功耗时；失败／取消不可计零，已有日志部分无 timing 行不能给正式尝试分母。录音结束、手动键、ASR final、HUD 和实际首声分别定义；历史数据与缓存诊断不抵正式样本。不改任何运行代码、配置、采音授权或阈值。
+- 验证入口：禁网运行 `.venv/bin/python -m pytest -q tests/test_app_engine.py tests/test_profile_local_asr.py tests/test_turn_timing_summary.py -k "asr_final_timing or turn_timing or text_injection_has_no_recording or profile_local_asr"` 10 项通过；生产 App ASR 路由外层通过假时钟证本机 250ms、替身复识合计1000ms、替身超时无成功值，录音／WAV 准备耗时未混入，验收日志的计时与路由字段不含正文；既有文本注入空值与计时汇总复用。数字纯测试，不拉真实模型、服务、音频或用户日志；正式同版/设备、阈值仍待。
+- Tag：`task-t525-verify-asr-final-stage-boundary`
+
 <a id="t524"></a>
 
 ### T524 保护意图覆盖报告一致计数并厘清真实可靠性差额 · 修改时间 2026-12-11 05:22:10（Asia/Shanghai）

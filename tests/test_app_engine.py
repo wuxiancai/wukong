@@ -1951,6 +1951,59 @@ def test_text_injection_has_no_recording_or_asr_measurement(monkeypatch, tmp_pat
     assert timing == {"recording_ms": None, "asr_ms": None, "reply_ready_ms": None}
 
 
+@pytest.mark.parametrize(("mode", "routing", "asr_ms"), [
+    ("local", "local", 250.0),
+    ("repair", "cloud", 1000.0),
+    ("failed", "failed", None),
+])
+def test_asr_final_timing_distinguishes_local_repair_and_missing_success(tmp_path, monkeypatch, mode, routing, asr_ms):
+    from types import SimpleNamespace
+
+    log = tmp_path / "engine-events.jsonl"
+    log.touch()
+    wire = io.StringIO()
+    clock = [100.0]
+    monkeypatch.setenv("DASHENG_ACCEPTANCE_LOG", str(log))
+    monkeypatch.setattr(app_engine, "EVENT_STREAM", wire)
+    monkeypatch.setattr(app_engine, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    client = app_engine.HeadlessEngine(speech_enabled=False)
+    client._asr_settings = app_engine.models_gateway.Settings("local_repair", "synthetic", "")
+    client._cloud_recording = True
+    monkeypatch.setattr(client, "_cloud_asr_safe", lambda: True)
+    monkeypatch.setattr(app_engine.main, "resolve_alias", lambda *_a, **_k: None)
+    cloud_calls = []
+
+    def transcribe_local(*_a, **_k):
+        clock[0] += 0.25
+        return "现在几点" if mode == "local" else "合成非命令片段"
+
+    def fake_repair(_path, _model, *, may_send):
+        assert may_send()
+        cloud_calls.append("synthetic")
+        clock[0] += 0.75
+        if mode == "failed":
+            raise app_engine.models_gateway.CloudASRError("timeout")
+        return "现在几点"
+
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", transcribe_local)
+    monkeypatch.setattr(client, "_cloud_transcribe", fake_repair)
+    client._turn_started = clock[0]
+    clock[0] += 10.0  # 模拟手动采音/WAV 准备，不属于 ASR 阶段。
+    if mode == "failed":
+        with pytest.raises(app_engine.main.UnclearSpeech):
+            client._transcribe_audio(tmp_path / "synthetic-not-opened.wav")
+    else:
+        assert client._transcribe_audio(tmp_path / "synthetic-not-opened.wav") == "现在几点"
+    client._publish_reply("仅用于测试的结果")
+    client._emit_turn_completed()
+
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [event["route"] for event in events if event["type"] == "asr_route"] == [routing]
+    assert [event["asr_ms"] for event in events if event["type"] == "turn_timing"] == [asr_ms]
+    assert len(cloud_calls) == (mode != "local")
+    assert all("text" not in event and "transcript" not in event and "reply" not in event for event in events)
+
+
 def test_transcript_describes_actual_plan_continuation(tmp_path, monkeypatch):
     events = []
     engine = app_engine.HeadlessEngine(speech_enabled=False)
