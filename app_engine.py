@@ -260,7 +260,9 @@ class HeadlessEngine:
         self._capture_pause_epoch = 0
         self._paused_until = 0.0
         self._worker: threading.Thread | None = None
-        self._session_state = main.SessionState()
+        self._session_state = main.SessionState(
+            on_undo_unavailable=lambda: emit_event("undo_unavailable"),
+        )
         self._turn_started = 0.0
         self._recording_ms: float | None = None
         self._asr_ms: float | None = None

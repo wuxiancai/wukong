@@ -1440,6 +1440,26 @@ def test_orchestration_end_emits_stop_only_for_unsuccessful_terminal_result(monk
     assert [kind for kind, _ in events if kind == "plan_stopped"] == ["plan_stopped"]
 
 
+def test_discarding_stale_volume_undo_notifies_native_hud_only_when_empty(monkeypatch):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    state = engine._session_state
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    appearance = {"kind": "appearance", "mode": "dark"}
+    volume = {"kind": "volume", "volume": 25}
+
+    state.last_undo = app_engine.main.UndoRecord("旧计划", (appearance, volume))
+    state.discard_volume_undo()
+    assert state.last_undo.snapshots == (appearance,)
+    assert not events
+
+    state.last_undo = app_engine.main.UndoRecord("旧计划", (volume,))
+    state.discard_volume_undo()
+    state.discard_volume_undo()
+    assert state.last_undo is None
+    assert events == [("undo_unavailable", {})]
+
+
 def test_new_plan_without_undo_snapshot_clears_previous_undo(monkeypatch):
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     state = engine._session_state

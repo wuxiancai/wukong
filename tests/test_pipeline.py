@@ -2296,6 +2296,59 @@ class PipelineTest(unittest.TestCase):
         speak.assert_called_once_with("现在是 10:00")
         self.assertIn("命中语音别名：时间口令 -> 现在几点", output.getvalue())
 
+    def test_new_direct_volume_drops_only_stale_volume_undo_even_on_error(self) -> None:
+        volume = {"kind": "volume", "volume": 25, "muted": False}
+        appearance = {"kind": "appearance", "mode": "dark"}
+        for phrase, dispatch_fails, mixed in (
+            ("音量调到60%", False, False),
+            ("音量调到60%", False, True),
+            ("音量调小5%", True, True),
+        ):
+            with self.subTest(phrase=phrase, dispatch_fails=dispatch_fails, mixed=mixed):
+                state = main.SessionState(silent_mode=True)
+                state.last_undo = main.UndoRecord("旧编排", (volume, appearance) if mixed else (volume,))
+                notices = []
+                state.on_undo_unavailable = lambda: notices.append("undo_unavailable")
+                restored = Mock()
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", side_effect=[phrase, "撤销刚才的操作"]),
+                    patch("fastpath.run_osascript", return_value="") as write,
+                    patch("fastpath.read_current_volume", return_value=35),
+                    patch("undo._restore_snapshot", restored),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    if dispatch_fails:
+                        write.side_effect = RuntimeError("无法确认音量操作结果")
+                        with self.assertRaisesRegex(RuntimeError, "无法确认音量操作结果"):
+                            main.run_voice_turn(state)
+                    else:
+                        self.assertTrue(main.run_voice_turn(state))
+                    write.assert_called_once()
+                    self.assertEqual(
+                        state.last_undo.snapshots if state.last_undo else (),
+                        (appearance,) if mixed else (),
+                    )
+                    self.assertEqual(notices, [] if mixed else ["undo_unavailable"])
+                    self.assertTrue(main.run_voice_turn(state))
+                if mixed:
+                    restored.assert_called_once_with(appearance)
+                else:
+                    restored.assert_not_called()
+
+    def test_query_does_not_drop_existing_volume_undo(self) -> None:
+        state = main.SessionState(silent_mode=True)
+        record = main.UndoRecord("旧编排", ({"kind": "volume", "volume": 25, "muted": False},))
+        state.last_undo = record
+        with (
+            patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+            patch.object(main, "transcribe_audio", return_value="现在几点"),
+            patch.object(main, "handle_status_query", return_value="现在是 10:00"),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertTrue(main.run_voice_turn(state))
+        self.assertIs(state.last_undo, record)
+
     def test_multi_action_persists_undo_snapshots_in_session(self) -> None:
         executor = Mock(
             side_effect=lambda step, shared: StepOutcome.success(

@@ -71,6 +71,7 @@ from fastpath import (
     handle_volume_command,
     WIFI_CONTROL_DISABLED_MESSAGE,
     is_probable_volume_command,
+    match_volume_command,
 )
 from intent_matcher import IntentMatch, match_intent, missing_relative_volume_target, normalize_intent_text, recognized_intent_notice
 from orchestration import (
@@ -299,6 +300,18 @@ class SessionState:
     last_rewrite: TextRewriteSnapshot | None = None
     dictation_mode: bool = False
     consecutive_llm_failures: int = 0
+    on_undo_unavailable: Callable[[], None] | None = None
+
+    def discard_volume_undo(self) -> None:
+        record = self.last_undo
+        if record is None:
+            return
+        snapshots = tuple(snapshot for snapshot in record.snapshots if snapshot.get("kind") != "volume")
+        if snapshots == record.snapshots:
+            return
+        self.last_undo = replace(record, snapshots=snapshots) if snapshots else None
+        if self.last_undo is None and self.on_undo_unavailable is not None:
+            self.on_undo_unavailable()
 
 
 def llm_failure_guidance_threshold() -> int:
@@ -2392,10 +2405,14 @@ def run_voice_turn(state: SessionState) -> bool:
             direction=intent_match.slots.get("direction"),
             step=intent_match.slots.get("step"),
         )
+        # 写出失败也可能已改变音量，先丢弃旧编排的同资源撤销快照。
+        state.discard_volume_undo()
         volume_reply = _audit_fastpath_action(
             volume_intent, volume_risk, lambda: execute_volume_command(relative),
         )
     else:
+        if state.last_undo is not None and match_volume_command(working_transcript) is not None:
+            state.discard_volume_undo()
         volume_reply = _audit_fastpath_action(
             volume_intent, volume_risk, lambda: handle_volume_command(working_transcript),
         )
