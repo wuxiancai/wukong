@@ -125,7 +125,7 @@ def test_headless_voice_turn_removes_temporary_audio(monkeypatch, tmp_path, outc
     replies = []
 
     def respond(reply, *_args, **_kwargs):
-        assert list(tmp_path.iterdir()) == []
+        assert list((tmp_path / "dasheng-audio-v1").iterdir()) == []
         replies.append(reply)
 
     monkeypatch.setattr(main, "respond", respond)
@@ -153,7 +153,7 @@ def test_headless_voice_turn_removes_temporary_audio(monkeypatch, tmp_path, outc
     seen = []
 
     def local_asr(path):
-        assert path.parent.parent == tmp_path
+        assert path.parent.parent == tmp_path / "dasheng-audio-v1"
         with wave.open(str(path), "rb") as audio:
             assert audio.getnframes() == 4
         seen.append(path)
@@ -174,4 +174,218 @@ def test_headless_voice_turn_removes_temporary_audio(monkeypatch, tmp_path, outc
             main.run_voice_turn(engine._session_state)
 
     assert len(seen) == (1 if outcome in {"normal", "asr_error"} else 0)
-    assert list(tmp_path.iterdir()) == []
+    assert list((tmp_path / "dasheng-audio-v1").iterdir()) == []
+
+
+_CAPTURE_OWNER = r"""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import wave
+import main
+from permissions import RuntimeSafetyState
+
+root, mode, ready, release, finished = sys.argv[1:]
+root = Path(root)
+ready, release, finished = int(ready), int(release), int(finished)
+main.PROJECT_ROOT = root
+main.ENV_PATH = root / "fixture-no-env"
+main.runtime_safety_state = lambda: RuntimeSafetyState(False, False)
+main.respond = lambda *args, **kwargs: None
+
+def record(path):
+    with wave.open(str(path), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        audio.writeframes(bytes(64))
+    return path
+
+main.record_audio = record
+
+if mode == "child":
+    worker = '''
+import os,sys
+from pathlib import Path
+audio,ready,release,finished=sys.argv[1:]
+ready,release,finished=int(ready),int(release),int(finished)
+assert Path(audio).is_file()
+os.write(ready, os.fsencode(audio))
+assert os.read(release,1)==b'q'
+assert Path(audio).is_file()
+os.write(finished,b'done')
+'''
+    run_child = subprocess.run
+    def run_with_fixture_fds(*args, **kwargs):
+        kwargs["pass_fds"] = (*kwargs.get("pass_fds", ()), ready, release, finished)
+        return run_child(*args, **kwargs)
+    main.subprocess.run = run_with_fixture_fds
+    main.build_whisper_command = lambda audio, *_a: [
+        sys.executable,"-c",worker,str(audio),str(ready),str(release),str(finished),
+    ]
+    main.transcribe_audio = lambda audio: main._run_whisper_cli(audio, root)
+else:
+    def transcribe(path):
+        os.write(ready, os.fsencode(path))
+        os.read(release, 1)
+        raise main.UnclearSpeech("合成回合")
+    main.transcribe_audio = transcribe
+
+main.run_voice_turn(main.SessionState(silent_mode=True))
+"""
+
+
+def _fixture_read(fd, timeout=8):
+    import os
+    import selectors
+
+    with selectors.DefaultSelector() as selector:
+        selector.register(fd, selectors.EVENT_READ)
+        assert selector.select(timeout), "合成进程未抵达约定时点"
+    return os.read(fd, 8192)
+
+
+def _owned_capture_fixture(root, *, mode):
+    import os
+    import subprocess
+    import sys
+    from contextlib import contextmanager
+    from pathlib import Path
+
+    @contextmanager
+    def fixture():
+        ready_r, ready_w = os.pipe()
+        release_r, release_w = os.pipe()
+        finished_r, finished_w = os.pipe()
+        worker = subprocess.Popen(
+            [sys.executable, "-c", _CAPTURE_OWNER, str(root), mode,
+             str(ready_w), str(release_r), str(finished_w)],
+            pass_fds=(ready_w, release_r, finished_w),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        for fd in (ready_w, release_r, finished_w):
+            os.close(fd)
+        released = False
+        try:
+            raw = _fixture_read(ready_r)
+            assert raw
+            target = Path(os.fsdecode(raw))
+            assert target.is_relative_to(root) and target.name == "recording.wav"
+            assert target.parent.parent.name == "dasheng-audio-v1"
+
+            def release():
+                nonlocal released
+                os.write(release_w, b"q")
+                released = True
+                if mode == "child":
+                    assert _fixture_read(finished_r) == b"done"
+                    # EOF means the synthetic worker has closed every inherited FD.
+                    assert _fixture_read(finished_r) == b""
+
+            yield worker, target, release
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+            worker.wait(timeout=5)
+            if not released and mode == "child":
+                try:
+                    os.write(release_w, b"q")
+                    _fixture_read(finished_r)
+                    _fixture_read(finished_r)
+                except (OSError, AssertionError):
+                    pass
+            for fd in (ready_r, release_w, finished_r):
+                os.close(fd)
+
+    return fixture()
+
+
+@pytest.mark.parametrize("use_kill", [False, True])
+def test_next_run_reclaims_owned_interrupted_audio_only(tmp_path, use_kill):
+    old = tmp_path / "dasheng-legacy-fixture"
+    old.mkdir()
+    outside = old / "recording.wav"
+    outside.write_bytes(b"not owned by new runtime")
+    with _owned_capture_fixture(tmp_path, mode="parent") as (owner, target, _release):
+        import audio_temp
+
+        (owner.kill if use_kill else owner.terminate)()
+        assert owner.wait(timeout=5) == (-9 if use_kill else -15)
+        assert target.exists()
+        # The next real recording workspace performs the bounded, one-time recovery.
+        with audio_temp.recording_workspace(tmp_path) as new_recording:
+            assert not target.parent.exists()
+            assert outside.read_bytes() == b"not owned by new runtime"
+            assert new_recording.parent.parent == target.parent.parent
+        assert not new_recording.parent.exists()
+
+
+def test_recovery_waits_for_live_whisper_lease_after_its_parent_is_killed(tmp_path):
+    with _owned_capture_fixture(tmp_path, mode="child") as (owner, target, release):
+        import audio_temp
+
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.exists()
+        owner.kill()
+        assert owner.wait(timeout=5) == -9
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.exists()
+        release()
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert not target.parent.exists()
+
+
+def test_recovery_does_not_follow_symlinks_or_touch_unknown_entries(tmp_path):
+    import os
+
+    external = tmp_path / "outside"
+    external.mkdir()
+    sentinel = external / "recording.wav"
+    sentinel.write_bytes(b"not owned")
+    with _owned_capture_fixture(tmp_path, mode="parent") as (owner, target, _release):
+        import audio_temp
+
+        owner.kill()
+        owner.wait(timeout=5)
+        private_root = target.parent.parent
+        # Never traverse a symlinked take, or operate on any unrecognized payload.
+        (private_root / ("take-" + "a" * 32)).symlink_to(external, target_is_directory=True)
+        unknown = target.parent / "private-notes.txt"
+        unknown.write_bytes(b"not app audio")
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.exists() and unknown.read_bytes() == b"not app audio"
+        unknown.unlink()
+
+        target.unlink()
+        target.symlink_to(sentinel)
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.is_symlink() and sentinel.read_bytes() == b"not owned"
+        target.unlink()
+
+        os.link(sentinel, target)
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert target.is_file() and sentinel.read_bytes() == b"not owned"
+        target.unlink()
+
+        lease = target.parent / ".lease"
+        lease.unlink()
+        lease.symlink_to(sentinel)
+        audio_temp.recover_abandoned_recordings(tmp_path)
+        assert lease.is_symlink()
+
+
+def test_recovery_will_not_use_a_symlinked_private_root(tmp_path):
+    import audio_temp
+
+    elsewhere = tmp_path / "fixture-elsewhere"
+    elsewhere.mkdir()
+    protected = elsewhere / "keep.wav"
+    protected.write_bytes(b"belongs to another directory")
+    private_root = tmp_path / audio_temp.ROOT_NAME
+    private_root.symlink_to(elsewhere, target_is_directory=True)
+
+    audio_temp.recover_abandoned_recordings(tmp_path)
+    with pytest.raises(OSError):
+        with audio_temp.recording_workspace(tmp_path):
+            pytest.fail("不能在未知目录中开始录音")
+    assert list(elsewhere.iterdir()) == [protected]
+    assert protected.read_bytes() == b"belongs to another directory"

@@ -20,6 +20,7 @@ from alias_store import (
     resolve_alias,
 )
 from audio_input import list_input_devices, resolve_input_device
+from audio_temp import recording_workspace, whisper_recording_lease
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
 from llm_transport import CloudConsentRequired, TextEgressBlocked, request_llm_json
 import action_audit
@@ -528,6 +529,7 @@ def _run_whisper_cli(audio_path: Path, model_path: Path) -> str:
                 capture_output=True,
                 text=True,
                 check=False,
+                **whisper_recording_lease(audio_path),
             )
         except OSError as exc:
             raise RuntimeError("whisper.cpp 转写失败") from exc
@@ -1451,8 +1453,8 @@ def run_voice_turn(state: SessionState) -> bool:
             dictation_context = read_text_context()
         except PermissionUnavailable as exc:
             dictation_context_error = exc
-    with TemporaryDirectory(prefix="dasheng-", dir=PROJECT_ROOT) as temp_dir:
-        audio_path = record_audio(Path(temp_dir) / "recording.wav")
+    with recording_workspace(PROJECT_ROOT) as recording_path:
+        audio_path = record_audio(recording_path)
         print("正在使用本地 Whisper small 转写...")
         try:
             transcript = transcribe_audio(audio_path)

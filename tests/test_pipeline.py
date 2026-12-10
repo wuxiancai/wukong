@@ -3938,12 +3938,14 @@ class PipelineTest(unittest.TestCase):
 
     def test_voice_turn_runs_all_stages_in_order(self) -> None:
         calls: list[str] = []
-        audio_path = Path("reports/recording.wav")
+        project = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(main, "PROJECT_ROOT", project))
+        audio_path = project / "synthetic.wav"
 
         def fake_record(path: Path) -> Path:
             calls.append("record")
             self.assertEqual(path.name, "recording.wav")
-            self.assertEqual(path.parent.parent, main.PROJECT_ROOT)
+            self.assertEqual(path.parent.parent, project / "dasheng-audio-v1")
             return audio_path
 
         def fake_transcribe(path: Path) -> str:
