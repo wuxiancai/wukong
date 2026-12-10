@@ -3476,6 +3476,44 @@ class PipelineTest(unittest.TestCase):
         )
         self.assertIn("[静音模式] 已关闭", output.getvalue())
 
+    def test_dangerous_confirmation_uses_complete_transcript_not_alias_or_fragment(self) -> None:
+        from orchestration import TaskPlan, TaskStep, start_plan_session
+
+        plan = TaskPlan((
+            TaskStep(1, "sys.status.query", {"target": "time"}, "查询时间", "R0"),
+            TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R3"),
+        ))
+        for phrase, alias, should_execute in (
+            ("不要确认执行", None, False),
+            ("1", None, False),
+            ("执行", None, False),
+            ("确认执行？", None, False),
+            ("旧口令", "确认执行", False),
+            ("确认执行", None, True),
+            ("确认执行。", None, True),
+        ):
+            with self.subTest(phrase=phrase, alias=alias):
+                calls = []
+
+                def executor(step, shared):
+                    calls.append(step.index)
+                    return StepOutcome.success("替身完成")
+
+                waiting = start_plan_session(plan, executor)
+                state = main.SessionState(pending_orchestration=waiting.session, silent_mode=True)
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=phrase),
+                    patch.object(main, "resolve_alias", return_value=alias),
+                    patch.object(main, "orchestration_executor", return_value=executor),
+                    patch.object(main, "speak_text"),
+                    patch.object(main, "chat_completion") as chat,
+                    redirect_stdout(io.StringIO()),
+                ):
+                    main.run_voice_turn(state)
+                self.assertEqual(calls, [1, 2] if should_execute else [1])
+                chat.assert_not_called()
+
     def test_volume_command_skips_llm_and_speaks_confirmation(self) -> None:
         audio_path = Path("reports/recording.wav")
         calls: list[str] = []

@@ -1473,7 +1473,11 @@ def run_voice_turn(state: SessionState) -> bool:
                 present_orchestration(progress, state, label="继续暂停任务")
             return True
 
-    if not state.dictation_mode:
+    pending_confirmation = (
+        state.pending_orchestration is not None
+        and state.pending_orchestration.pending_kind == "confirm"
+    )
+    if not state.dictation_mode and not pending_confirmation:
         try:
             alias_target = resolve_alias(working_transcript)
         except AliasError:
@@ -1519,7 +1523,7 @@ def run_voice_turn(state: SessionState) -> bool:
         state.confirmation_step_index = None
         progress = continue_plan_session(
             state.pending_orchestration,
-            working_transcript,
+            transcript if pending_confirmation else working_transcript,
             runtime_guarded_executor(orchestration_executor(state.pending_orchestration)),
             confirmation_source=confirmation_source,
             confirmation_token=confirmation_token,

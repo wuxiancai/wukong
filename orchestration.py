@@ -953,6 +953,9 @@ def continue_plan_session(
     ):
         return _stop_session(session, "确认已超时，任务已自动取消，未执行待确认步骤")
     normalized = text.strip().casefold()
+    if session.pending_kind == "confirm":
+        # 只忽略句末的陈述标点；确认不能借用序号、部分字符串或疑问。
+        normalized = normalized.rstrip("。.!！").rstrip()
     if normalized in {
         "停",
         "停下",
@@ -964,14 +967,11 @@ def continue_plan_session(
         "cancel",
     }:
         return _stop_session(session, "已停止任务，未执行后续步骤")
-    option = _match_option(text, session.pending_options)
-    if option is None:
-        return _stop_session(session, "没有获得有效选择，任务已停止")
-
-    if option.value == "cancel":
-        return _stop_session(session, "任务已取消")
-
     if session.pending_kind == "confirm":
+        if normalized == "取消任务":
+            return _stop_session(session, "任务已取消")
+        if normalized != "确认执行":
+            return _stop_session(session, "没有获得有效选择，任务已停止")
         if session.pending_step_index is None:
             return _stop_session(session, "高风险步骤状态无效，任务已停止")
         target = session.plan.steps[session.pending_step_index - 1]
@@ -980,13 +980,14 @@ def continue_plan_session(
         )
         is_valid_gui_confirmation = (
             confirmation_source == "gui"
+            and bool(confirmation_token)
             and confirmation_token == session.confirmation_token
             and (
                 confirmation_step_index is None
                 or confirmation_step_index == target.index
             )
         )
-        if session.review_after_lock and not is_valid_gui_confirmation:
+        if (session.review_after_lock or confirmation_source == "gui") and not is_valid_gui_confirmation:
             return _render_waiting(session, "请核对当前确认卡上的目标，再点击「确认执行」。")
         if target.risk == "R3" and not (
             is_voice_lock_confirmation or is_valid_gui_confirmation
@@ -1026,6 +1027,11 @@ def continue_plan_session(
         )
 
     if session.pending_kind == "clarify":
+        option = _match_option(text, session.pending_options)
+        if option is None:
+            return _stop_session(session, "没有获得有效选择，任务已停止")
+        if option.value == "cancel":
+            return _stop_session(session, "任务已取消")
         if session.clarification_used or session.pending_step_index is None:
             return _stop_session(session, "澄清次数已达上限，任务已停止")
         step_index = session.pending_step_index

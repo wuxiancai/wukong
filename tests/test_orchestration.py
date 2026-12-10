@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import orchestration
 from orchestration import (
@@ -450,6 +450,41 @@ class MultiActionPlanTest(unittest.TestCase):
                 self.assertEqual(calls, [])
                 self.assertIn("锁屏 R3 只接受实时语音", rejected.message)
 
+    def test_dangerous_confirmation_rejects_ordinals_fragments_negations_and_mixed_replies(self) -> None:
+        for step in (
+            TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R3"),
+            TaskStep(2, "shortcut.run", {"name": "合成捷径"}, "运行捷径", "R2"),
+        ):
+            for answer in ("", "好", "嗯", "随便", "1", "2", "执行", "确认",
+                           "不要确认执行", "取消任务，不要确认执行", "确认执行？", "取消任务"):
+                with self.subTest(risk=step.risk, answer=answer):
+                    calls: list[int] = []
+
+                    def executor(item, shared):
+                        calls.append(item.index)
+                        return StepOutcome.success("替身完成")
+
+                    plan = TaskPlan((TaskStep(1, "sys.status.query", {"target": "time"}, "查询时间", "R0"), step))
+                    waiting = start_plan_session(plan, executor, clock=lambda: 10)
+                    result = continue_plan_session(waiting.session, answer, executor,
+                                                   confirmation_source="voice", clock=lambda: 11)
+                    self.assertEqual(calls, [1])
+                    self.assertFalse(result.success)
+
+    def test_r2_gui_needs_current_confirmation_credentials(self) -> None:
+        executor = Mock(return_value=StepOutcome.success("替身完成"))
+        plan = TaskPlan((TaskStep(1, "shortcut.run", {"name": "合成捷径"}, "运行捷径", "R2"),))
+        session = start_plan_session(plan, executor).session
+        for token,index in (("old",1),(None,1),(session.confirmation_token,2)):
+            result = continue_plan_session(session, "确认执行", executor, confirmation_source="gui",
+                                           confirmation_token=token, confirmation_step_index=index)
+            self.assertTrue(result.waiting)
+            executor.assert_not_called()
+        result = continue_plan_session(session, "确认执行", executor, confirmation_source="gui",
+                                       confirmation_token=session.confirmation_token, confirmation_step_index=1)
+        self.assertTrue(result.success)
+        executor.assert_called_once()
+
     def test_r3_lock_approximate_confirmation_variants_do_not_authorize(self) -> None:
         for text in ("确认自信", "确认自行"):
             with self.subTest(text=text):
@@ -771,7 +806,7 @@ class MultiActionPlanTest(unittest.TestCase):
             lambda item, shared: StepOutcome.success("不应执行"),
         )
 
-        cancelled = continue_plan_session(progress.session, "2", lambda item, shared: StepOutcome.success("不应执行"))
+        cancelled = continue_plan_session(progress.session, "取消任务", lambda item, shared: StepOutcome.success("不应执行"))
 
         self.assertFalse(cancelled.waiting)
         self.assertIn("任务已取消", cancelled.message)
@@ -796,7 +831,7 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertIn("Google Chrome", waiting.message)
         self.assertIn("Safari", waiting.message)
 
-        done = continue_plan_session(waiting.session, "Safari", executor)
+        done = continue_plan_session(waiting.session, "2", executor)
 
         self.assertTrue(done.success)
         self.assertEqual(calls, ["Safari", "Terminal"])
@@ -903,7 +938,7 @@ class MultiActionPlanTest(unittest.TestCase):
         self.assertEqual(calls, ["cross_app.read_source"])
         self.assertIn("高风险", waiting.message)
 
-        done = continue_plan_session(waiting.session, "1", executor)
+        done = continue_plan_session(waiting.session, "确认执行", executor)
         self.assertTrue(done.success)
         self.assertEqual(
             calls,
