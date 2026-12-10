@@ -1408,3 +1408,58 @@ def test_new_plan_without_undo_snapshot_clears_previous_undo(monkeypatch):
 
     assert state.last_undo is None
     assert [kind for kind, _ in events if kind.startswith("undo_")] == ["undo_unavailable"]
+
+
+@pytest.mark.parametrize("stop_reason", ["system_session_suspended", "lock_resume_required"])
+def test_first_fresh_recording_after_unlock_resumes_same_engine(monkeypatch, stop_reason):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    events, microphone_checks = [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **info: events.append((kind, info)))
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: microphone_checks.append(True))
+    state = [app_engine.permissions.RuntimeSafetyState(True, False)]
+    monkeypatch.setattr(app_engine.permissions, "runtime_safety_state", lambda: state[0])
+    engine.commands.put(app_engine.EngineCommand("submit_text", "old", {"text": "旧指令"}))
+    if stop_reason == "system_session_suspended":
+        engine._dispatch(app_engine.EngineCommand("system_suspend", None, {}))
+    else:
+        engine._quiesce_before_lock(TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"))
+        engine._dispatch(app_engine.EngineCommand("start_recording", "during-lock", {}), user_recording=True)
+        assert engine.commands.empty()
+        assert engine._system_state.finish_lock_request()
+        engine._pause_for_safety(stop_reason)
+
+    def start(id, trusted=True):
+        engine._dispatch(app_engine.EngineCommand("start_recording", id, {"_user_recording": True}),
+                         user_recording=trusted)
+
+    for protected in (app_engine.permissions.RuntimeSafetyState(True, False),
+                      app_engine.permissions.RuntimeSafetyState(None, False),
+                      app_engine.permissions.RuntimeSafetyState(False, True)):
+        state[0] = protected
+        start("blocked")
+        assert engine._system_state.stop_reason == stop_reason
+        assert engine.commands.empty()
+    state[0] = app_engine.permissions.RuntimeSafetyState(False, False)
+    start("untrusted", trusted=False)
+    assert engine._system_state.stop_reason == stop_reason
+    assert engine.commands.empty() and not microphone_checks
+    start("fresh")
+    assert engine.running and engine._system_state.stop_reason is None
+    assert engine._safety_pause_reason is None
+    assert engine.commands.get_nowait().request_id == "fresh"
+    assert engine.commands.empty() and len(microphone_checks) == 1
+    assert [kind for kind, _ in events].count("safety_resumed") == 1
+
+
+def test_recording_after_unlock_does_not_override_manual_pause(monkeypatch):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_, **__: None)
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: pytest.fail("must not use mic"))
+    monkeypatch.setattr(app_engine.permissions, "runtime_safety_state",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    engine._dispatch(app_engine.EngineCommand("pause_microphone", None, {"seconds": 900}))
+    pause = engine._paused_until
+    engine._dispatch(app_engine.EngineCommand("system_suspend", None, {}))
+    engine._dispatch(app_engine.EngineCommand("start_recording", "fresh", {}), user_recording=True)
+    assert engine._paused_until == pause
+    assert engine.commands.empty()

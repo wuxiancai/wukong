@@ -851,7 +851,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertFalse(client.undoAvailable)
         XCTAssertNil(client.confirmation)
         XCTAssertEqual(client.status, .paused)
-        XCTAssertTrue(client.errorMessage?.contains("恢复麦克风") == true)
+        XCTAssertTrue(client.errorMessage?.contains("Option + 空格") == true)
     }
 
     @MainActor

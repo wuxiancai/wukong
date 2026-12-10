@@ -27,7 +27,7 @@ final class EngineSafetyNoticeTests: XCTestCase {
         for (reason, expected) in [
             ("secure_input", "Secure input detected. Microphone and dictation paused."),
             ("state_check_failed", "Safety check failed. Voice input is paused."),
-            ("system_session_suspended", "Sleep or session switch. Resume when you return."),
+            ("system_session_suspended", "Voice input paused while the Mac was asleep or switched sessions. Back at your desktop, press Option + Space."),
         ] {
             client.handle(try event("{\"type\":\"safety_paused\",\"reason\":\"\(reason)\"}"))
             XCTAssertEqual(client.visibleErrorMessage(language: .english), expected)

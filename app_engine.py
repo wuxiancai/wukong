@@ -374,7 +374,17 @@ class HeadlessEngine:
             self._system_state.suspend()
             self._pause_for_safety("system_session_suspended")
             return True
-        if self._system_state.stop_reason is not None and command_type not in {"resume_microphone", "shutdown"}:
+        stop_reason = self._system_state.stop_reason
+        # 解锁后的新录音按键可请求恢复；唤醒事件、旧队列和文字命令都不能代替本人操作。
+        resume_for_recording = (
+            stop_reason in {"system_session_suspended", "lock_resume_required"}
+            and command_type == "start_recording"
+            and command.payload.get("_user_recording") is True
+        )
+        if stop_reason is not None and not resume_for_recording and command_type not in {"resume_microphone", "shutdown"}:
+            return True
+        if command_type == "start_recording" and time.monotonic() < self._paused_until:
+            emit_event("microphone_paused", until=self._paused_until)
             return True
         if command_type in {"set_volume", "clear_privacy_usage"}:
             safety = self._read_runtime_safety()
@@ -450,7 +460,10 @@ class HeadlessEngine:
                 "rerun_text",
                 "confirm_execution",
             }:
-                safety = self._read_runtime_safety()
+                safety = (
+                    self._read_runtime_safety(for_resume=True)
+                    if resume_for_recording else self._read_runtime_safety()
+                )
                 if safety is None or not safety.safe:
                     reason = (
                         safety.pause_reason
@@ -734,9 +747,9 @@ class HeadlessEngine:
         if stop_reason in {"system_session_suspended", "lock_resume_required"}:
             reason = stop_reason
         if reason == "lock_resume_required":
-            message = "锁屏请求已结束，语音引擎仍在运行；请自行解锁，再从大圣菜单恢复麦克风。"
+            message = "语音引擎仍在运行。解锁后按 Option + 空格即可开始新的录音。"
         elif reason == "system_session_suspended":
-            message = "系统睡眠或会话切出，已暂停。返回后请主动恢复。"
+            message = "系统睡眠或会话切出，语音输入已暂停。返回桌面后按 Option + 空格继续。"
         elif reason == "screen_locked":
             message = "屏幕已锁定，已拒绝新的语音指令"
         elif reason == "secure_input":

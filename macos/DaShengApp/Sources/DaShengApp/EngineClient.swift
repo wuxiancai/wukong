@@ -996,11 +996,11 @@ private struct EngineNotice {
             text = ("安全状态检查失败，已暂停语音输入",
                     "Safety check failed. Voice input is paused.")
         case "lock_resume_required":
-            text = ("锁屏请求已结束，语音引擎仍在运行；请自行解锁，再从大圣菜单恢复麦克风。",
-                    "The engine is still running. Unlock your Mac and resume the microphone from the DaSheng menu.")
+            text = ("语音引擎仍在运行。解锁后按 Option + 空格即可开始新的录音。",
+                    "The engine is still running. Unlock your Mac, then press Option + Space to start a new recording.")
         case "system_session_suspended":
-            text = ("系统睡眠或会话切出，已暂停。返回后请主动恢复。",
-                    "Sleep or session switch. Resume when you return.")
+            text = ("系统睡眠或会话切出，语音输入已暂停。返回桌面后按 Option + 空格继续。",
+                    "Voice input paused while the Mac was asleep or switched sessions. Back at your desktop, press Option + Space.")
         default:
             return fallback.map { Self(primary: $0) }
         }
