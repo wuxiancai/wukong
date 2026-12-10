@@ -78,6 +78,10 @@
 
 待负责人主动：正式同签名候选、适用输出设备和采样口径确认后，只测未覆盖设备的实际止播、旧监听释放及新一轮拾音，同时取得短促「停」和自然延伸句的正负对照。按 [S7 采样说明](RELEASE-BACKFILL.md#s7-半双工交接与实际止播)分别保存功能、词表及时延证据。复用 T84/T216/T227/T338 已验范围；不要求买硬件、开新权限或提交任何音频。
 
+## FR-VOICE-01 语言和声学分组（WAITING_USER）
+
+等正式 F-16 语种范围、F-20 评分单位和候选确定，由负责人主动补真正缺少的英语、中英混说或不同声学组合。同组尽量复用本地授权样本，不复录中文已过口令、不补物理断网；真实云对照只按原 T217 单独授权，当前不发任何录音。参见[采集边界](RELEASE-BACKFILL.md#fr-voice-01-中文主路径与语言验收)。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。
