@@ -1390,12 +1390,15 @@ class HeadlessEngine:
         self._command_audio = True
         settings = self._asr_settings
         state = self._session_state
-        # 听写和计划的待答文本必须原样交回各自的本地处理器，不走命令复识。
+        epoch = self._cloud_capture_generation
+        # 听写和待确认本地处理，但也必须遵守该次采集的取消代际。
         if state.dictation_mode or state.pending_orchestration is not None:
             text = local()
-            emit_event("asr_route", mode=settings.mode, route="local" if text else "failed")
+            with self._dispatch_lock:
+                if epoch != self._asr_epoch:
+                    raise EngineAbort("语音转写已取消")
+                emit_event("asr_route", mode=settings.mode, route="local" if text else "failed")
             return text
-        epoch = self._cloud_capture_generation
         connection = self._asr_connection
         attempted = False
 

@@ -1295,6 +1295,76 @@ def test_playback_completion_cannot_overwrite_an_active_microphone_pause(monkeyp
         assert any(kind == "safety_blocked" for kind, _ in events)
 
 
+@pytest.mark.parametrize("kind", ["dictation", "confirmation"])
+@pytest.mark.parametrize("aborted", [False, True])
+def test_abort_discards_late_local_dictation_or_confirmation_before_delivery(monkeypatch, tmp_path, kind, aborted):
+    main = app_engine.main
+    safe = app_engine.permissions.RuntimeSafetyState(False, False)
+    events, writes, executed = [], [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: safe)
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "fixture-no-env")
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "respond", lambda *_a, **_k: None)
+    monkeypatch.setattr(main, "resolve_alias", lambda _text: None)
+    monkeypatch.setattr(main, "_audit_structured_action", lambda *_a, **_k: None)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_a: False)
+    monkeypatch.setattr(main, "read_text_context", lambda: app_engine.permissions.TextSelectionContext(
+        role="AXTextArea", text="synthetic target", selection_start=0,
+        selection_length=0, context_token="fixture",
+    ))
+
+    def write(_text, match, **_options):
+        if match is None or match.intent != "text.dictate":
+            return app_engine.permissions.PermissionCommandResult(handled=False)
+        writes.append(match.slots["content"])
+        return app_engine.permissions.PermissionCommandResult(True, "合成写入", None, kind="accessibility")
+
+    def execute(step, _shared):
+        executed.append(step.intent)
+        return StepOutcome.success("合成执行")
+
+    monkeypatch.setattr(main, "handle_accessibility_command", write)
+    monkeypatch.setattr(main, "orchestration_executor", lambda _session: execute)
+    monkeypatch.setattr(main, "present_orchestration", lambda *_a, **_k: None)
+    monkeypatch.setattr(main, "handle_volume_command", lambda _text: executed.append("volume") or "合成音量")
+    client = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(main, "transcribe_audio", client._transcribe_audio)
+    monkeypatch.setattr(client, "_cloud_transcribe", lambda *_a, **_k: pytest.fail("不得上云"))
+    state = client._session_state
+    state.silent_mode = True
+    state.dictation_mode = kind == "dictation"
+    if kind == "confirmation":
+        state.pending_orchestration = start_plan_session(
+            TaskPlan((TaskStep(1, "shortcut.run", {"name": "合成"}, "测试确认", "R2"),)),
+            lambda *_a: pytest.fail("未确认不得执行"),
+        ).session
+        assert state.pending_orchestration is not None
+
+    def local_transcribe(*_a, **_options):
+        if aborted:
+            assert client._dispatch(app_engine.EngineCommand("abort", None, {}))
+        if kind == "dictation":
+            return "合成听写正文"
+        return "音量调到30%" if aborted else "确认执行"
+
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", local_transcribe)
+    if aborted:
+        cancel = None
+        try:
+            main.run_voice_turn(state)
+        except app_engine.EngineAbort as exc:
+            cancel = exc
+        assert (writes, executed) == ([], [])
+        assert not any(name == "transcript" for name, _ in events)
+        assert cancel is not None and "转写已取消" in str(cancel)
+    else:
+        assert main.run_voice_turn(state)
+        assert writes == (["合成听写正文"] if kind == "dictation" else [])
+        assert executed == ([] if kind == "dictation" else ["shortcut.run"])
+
+
 def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(
