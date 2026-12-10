@@ -104,6 +104,45 @@ def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(
     assert "private utterance" not in logged
 
 
+def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatch, tmp_path) -> None:
+    import orchestration_actions
+
+    main = app_engine.main
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    for name, value in (
+        ("PROJECT_ROOT", tmp_path),
+        ("runtime_safety_state", lambda: app_engine.permissions.RuntimeSafetyState(False, False)),
+        ("record_audio", lambda path: path),
+        ("transcribe_audio", lambda _path: "现在几点，然后锁屏"),
+        ("ExistingActionExecutor", engine._existing_action_executor),
+        ("speak_text", lambda *_args, **_kwargs: None),
+        ("append_asr_observation", lambda *_args, **_kwargs: False),
+        ("present_orchestration", engine._present_orchestration),
+    ):
+        monkeypatch.setattr(main, name, value)
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(tmp_path / "action.jsonl"))
+    monkeypatch.setattr(orchestration_actions, "lock_screen", lambda: pytest.fail("不可在确认前锁屏"))
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+
+    assert main.run_voice_turn(engine._session_state)
+    assert any(kind == "confirmation_required" and fields["index"] == 2 and fields["risk"] == "R3"
+               for kind, fields in events)
+    assert engine._session_state.pending_orchestration is not None
+
+
+def test_app_continue_plan_wraps_existing_executor_only_once(monkeypatch) -> None:
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(app_engine.main, "ExistingActionExecutor", engine._existing_action_executor)
+    plan = TaskPlan((TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),))
+    waiting = start_plan_session(plan, lambda *_: pytest.fail("不可在确认前锁屏"))
+    assert waiting.session is not None
+
+    executor = engine._orchestration_executor(waiting.session)
+    assert isinstance(executor, app_engine.EventingExecutor)
+    assert not isinstance(executor.inner, app_engine.EventingExecutor)
+
+
 def test_r3_lock_confirmation_event_includes_completed_volume_context(monkeypatch) -> None:
     progress = start_plan_session(
         TaskPlan(

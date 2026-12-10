@@ -15,6 +15,23 @@ class IntentMatcherTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.cases = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
+    def test_single_lock_notice_explains_supported_confirmation_path(self) -> None:
+        match = intent_matcher.match_intent("锁屏")
+        assert match is not None
+        self.assertEqual(match.intent, "sys.power")
+        self.assertEqual(match.slots["action"], "lock")
+        notice = intent_matcher.recognized_intent_notice(match)
+        self.assertIn("现在几点，然后锁屏", notice)
+        self.assertIn("确认", notice)
+        self.assertIn("未锁屏", notice)
+
+    def test_sleep_and_display_off_do_not_suggest_lock_confirmation(self) -> None:
+        for text in ("睡眠", "关闭显示器"):
+            with self.subTest(text=text):
+                match = intent_matcher.match_intent(text)
+                assert match is not None
+                self.assertIn("尚未接入执行", intent_matcher.recognized_intent_notice(match))
+
     def test_positive_cases_match_expected_intent_and_slots(self) -> None:
         for case in self.cases:
             for positive in case["positives"]:

@@ -17,7 +17,7 @@ import queue
 import sys
 import threading
 import time
-from typing import Any, TextIO
+from typing import Any, Callable, TextIO
 from zoneinfo import ZoneInfo
 
 import main
@@ -1184,16 +1184,22 @@ class HeadlessEngine:
             except queue.Empty:
                 break
 
-    def _existing_action_executor(self) -> Any:
+    def _existing_action_executor(
+        self, *, check_safety: Callable[[], str | None] | None = None,
+    ) -> Any:
         return EventingExecutor(
-            _original_existing_action_executor(),
+            _original_existing_action_executor(check_safety=check_safety),
             audit_context=lambda step: self._risk_context(step),
             before_action=self._quiesce_before_lock,
         )
 
     def _orchestration_executor(self, session: Any) -> Any:
+        executor = _original_orchestration_executor(session)
+        # 主流程的工厂已被适配；续跑换用会话审计上下文，而不是叠两层。
+        if isinstance(executor, EventingExecutor):
+            executor = executor.inner
         return EventingExecutor(
-            _original_orchestration_executor(session),
+            executor,
             audit_context=lambda step: self._risk_context(step, session),
             before_action=self._quiesce_before_lock,
         )

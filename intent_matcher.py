@@ -2625,5 +2625,7 @@ def recognized_intent_notice(match: IntentMatch) -> str:
     """未接入执行时给出明确、简短且不假装执行成功的提示。"""
     if match.intent == "blocked":
         return "这条指令触发安全红线，已拒绝执行"
+    if match.intent == "sys.power" and match.slots.get("action") == "lock":
+        return "未锁屏。请一次说完整的「现在几点，然后锁屏」，等出现锁屏确认卡后再确认。"
     meta = INTENT_CATALOG[match.intent]
     return f"已识别意图：{meta.name}；该能力当前只完成识别，尚未接入执行"
