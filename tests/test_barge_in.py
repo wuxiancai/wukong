@@ -79,6 +79,46 @@ class BargeInProtocolTest(unittest.TestCase):
             parse_message('{"ok":true,"detected":true}')["detected"]
         )
 
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "needs macOS Swift")
+    def test_native_result_never_serializes_recognized_body(self) -> None:
+        # Run the production finalizer and writer with stub audio objects only.
+        source = (Path(__file__).resolve().parents[1] / "native" / "barge_in_helper.swift").read_text()
+        emitter = "func emit(" + source.split("func emit(", 1)[1].split("\n\nfunc fail(", 1)[0]
+        finalizer = "    func finish(" + source.split("    func finish(", 1)[1].split("\n}\n", 1)[0]
+        # Accept the old signature in the fixture so red evidence is the JSON body, not a compile error.
+        previous_parameter = ', phrase: "synthetic content unrelated to stop"' if "phrase:" in finalizer.split("{", 1)[0] else ""
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "finalizer.swift"
+            executable = Path(directory) / "barge-finalizer-fixture"
+            fixture.write_text(
+                """import Foundation
+var outputHandle = FileHandle.standardOutput
+struct Input { func removeTap(onBus: Int) {} }
+struct Engine {
+    let inputNode = Input()
+    func stop() {}
+}
+struct Request { func endAudio() {} }
+struct Task { func cancel() {} }
+final class Fixture {
+    let engine = Engine()
+    let request = Request()
+    let task: Task? = Task()
+    var finished = false
+"""
+                + finalizer
+                + "\n}\n"
+                + emitter
+                + f'\nFixture().finish(detected: CommandLine.arguments[1] == "hit"{previous_parameter})\n',
+                encoding="utf-8",
+            )
+            subprocess.run(["swiftc", str(fixture), "-o", str(executable)], check=True, timeout=60)
+            for argument, expected in (("hit", True), ("no-hit", False)):
+                with self.subTest(argument=argument):
+                    result = subprocess.run([str(executable), argument], check=True,
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(json.loads(result.stdout), {"ok": True, "detected": expected})
+
     def test_permission_error_is_stable(self) -> None:
         with self.assertRaises(BargeInError) as raised:
             parse_message(

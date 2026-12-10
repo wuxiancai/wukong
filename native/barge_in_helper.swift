@@ -80,7 +80,6 @@ final class BargeInSession {
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private var task: SFSpeechRecognitionTask?
     private var finished = false
-    private var lastPhrase = ""
 
     init(timeout: TimeInterval) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
@@ -127,24 +126,21 @@ final class BargeInSession {
             guard let self, !self.finished else {
                 return
             }
-            if let text = result?.bestTranscription.formattedString {
-                self.lastPhrase = text
-                if requestedStop(text) {
-                    self.finish(detected: true, phrase: text)
-                    return
-                }
+            if let text = result?.bestTranscription.formattedString, requestedStop(text) {
+                self.finish(detected: true)
+                return
             }
             if error != nil, result == nil {
-                self.finish(detected: false, phrase: self.lastPhrase)
+                self.finish(detected: false)
             }
         }
         emit(["ok": true, "status": "ready", "on_device": request.requiresOnDeviceRecognition])
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
-            self.finish(detected: false, phrase: self.lastPhrase)
+            self.finish(detected: false)
         }
     }
 
-    func finish(detected: Bool, phrase: String) {
+    func finish(detected: Bool) {
         guard !finished else {
             return
         }
@@ -154,7 +150,7 @@ final class BargeInSession {
         request.endAudio()
         task?.cancel()
         emit(
-            ["ok": true, "detected": detected, "phrase": phrase],
+            ["ok": true, "detected": detected],
             exitCode: 0
         )
     }
