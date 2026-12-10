@@ -1807,3 +1807,84 @@ def test_settings_system_volume_persists_r1_audit_without_repeating_write(monkey
         errors = [fields for kind, fields in events if kind == "error"]
         assert len(errors) == 1 and "审计" in errors[0]["message"]
         assert ("未执行" if scenario == "audit_start" else "可能已执行") in errors[0]["message"]
+
+
+@pytest.mark.parametrize("phase", ["after_device_selection", "at_stop"])
+@pytest.mark.parametrize("session_state", ["safe", "locked", "secure", "unknown"])
+def test_recording_rechecks_session_before_open_and_before_wav_delivery(
+    monkeypatch, tmp_path, phase, session_state,
+):
+    import numpy as np
+    from types import SimpleNamespace
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    state_type = app_engine.permissions.RuntimeSafetyState
+    safe = state_type(False, False)
+    changed = {
+        "safe": safe,
+        "locked": state_type(True, False),
+        "secure": state_type(False, True),
+        "unknown": state_type(None, False),
+    }[session_state]
+    sampled_state = safe
+    switch_at_boundary = True
+    events, audio_stream = [], []
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: sampled_state)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine.time, "monotonic", lambda: 1.0)
+    monkeypatch.setattr(app_engine.main, "ensure_microphone_available", lambda: None)
+
+    def resolve(**_):
+        nonlocal sampled_state
+        if switch_at_boundary and phase == "after_device_selection":
+            sampled_state = changed
+        return SimpleNamespace(index=None)
+
+    class SyntheticStream:
+        def __init__(self, *, callback, **_):
+            audio_stream.append("constructed")
+            self.callback = callback
+
+        def __enter__(self):
+            nonlocal sampled_state
+            audio_stream.append("started")
+            self.callback(np.zeros((100, 1), dtype=np.int16), 100, None, None)
+            if switch_at_boundary and phase == "at_stop":
+                sampled_state = changed
+            engine.commands.put(app_engine.EngineCommand("stop_recording", None, {}))
+            return self
+
+        def __exit__(self, *_):
+            audio_stream.append("closed")
+
+    monkeypatch.setattr(app_engine.main, "resolve_input_device", resolve)
+    monkeypatch.setattr(app_engine.main.sd, "InputStream", SyntheticStream)
+    assert engine._dispatch(app_engine.EngineCommand("start_recording", "fixture", {}), user_recording=True)
+    output = tmp_path / "synthetic-audio.wav"
+
+    if session_state == "safe":
+        assert engine._record_audio(output) == output
+        assert output.read_bytes().startswith(b"RIFF")
+        assert any(kind == "recording_complete" for kind, _ in events)
+    else:
+        with pytest.raises(app_engine.RuntimeSafetyPause) as blocked:
+            engine._record_audio(output)
+        assert blocked.value.reason == changed.pause_reason
+        assert not output.exists()
+        assert not any(kind == "recording_complete" for kind, _ in events)
+    if phase == "after_device_selection" and session_state != "safe":
+        assert not audio_stream
+        assert not any(kind == "recording" for kind, _ in events)
+    else:
+        assert audio_stream == ["constructed", "started", "closed"]
+        assert any(kind == "recording" and not fields["active"] for kind, fields in events)
+
+    if phase == "after_device_selection" and session_state == "secure":
+        engine._pause_for_safety("secure_input")
+        sampled_state = safe
+        switch_at_boundary = False
+        assert engine._dispatch(app_engine.EngineCommand("start_recording", "explicit-retry", {}), user_recording=True)
+        assert engine._record_audio(output) == output
+        assert output.read_bytes().startswith(b"RIFF")
+        assert audio_stream == ["constructed", "started", "closed"]
+        assert any(kind == "safety_resumed" for kind, _ in events)

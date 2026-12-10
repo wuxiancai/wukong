@@ -1078,7 +1078,16 @@ class HeadlessEngine:
             if capture_pause_epoch != self._capture_pause_epoch:
                 raise EngineAbort("麦克风已暂停，本段录音已丢弃")
 
-        require_current_capture()
+        def require_safe_capture() -> None:
+            require_current_capture()
+            safety = self._read_runtime_safety()
+            if safety is None or not safety.safe:
+                reason = safety.pause_reason if safety is not None else "state_check_failed"
+                raise RuntimeSafetyPause(reason)
+            require_current_capture()
+
+        # 设备解析和队列等待可能跨越锁屏或安全输入，开流前再查。
+        require_safe_capture()
         capture_started = False
         try:
             with main.sd.InputStream(**stream_options):
@@ -1135,7 +1144,8 @@ class HeadlessEngine:
 
         audio = np.concatenate(chunks, axis=0)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        require_current_capture()
+        # 快速停止可能早于首次录音轮询；不把已受保护的片段写给转写。
+        require_safe_capture()
         with wave.open(str(output_path), "wb") as wav_file:
             wav_file.setnchannels(main.CHANNELS)
             wav_file.setsampwidth(2)
