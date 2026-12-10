@@ -78,6 +78,15 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
     assert "| L6 | 多步编排 | ⟨F-17⟩ | 5 | 步数上限 ⟨F-17⟩ |" in layers
     assert workbook["F-17"]["冻结值"] == "部分：L8 首版不支持，仅文档注明未来可另行评估；L1–L7 及编排步数上限待正式确认"
     assert workbook["F-17"]["未关闭项"] == "缺 L1–L7 正式范围及编排步数上限"
+
+    system = frozen.split("### 3.2 ", 1)[1].split("### 3.3 ", 1)[0]
+    paths = {row.split("|")[1].strip(): row for row in system.splitlines() if row.startswith("| ")}
+    assert {name for name, row in paths.items() if "⟨F-10⟩" in row} == {"锁屏/睡眠", "媒体控制"}
+    assert "关闭超时不宣称成功" in paths["专注模式"]
+    assert "读不到网络名称或无法确认状态时如实提示" in paths["Wi-Fi"]
+    assert "不支持（永久排除）" in paths["键盘背光"]
+    assert "不执行蓝牙写入控制" in paths["蓝牙"]
+    assert "本机 IP 取决于可用接口和地址" in paths["状态查询"]
     assert "ADR-001–008" in rows[-1][5]
     assert "每路径 9（历史，不足 100）" == rows[19][6]
 
