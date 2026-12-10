@@ -1214,21 +1214,22 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("没有可写入的文字")
 
-    def test_mode_command_precedes_pending_orchestration(self) -> None:
+    def test_mode_command_precedes_ordinary_pending_clarification(self) -> None:
         waiting = main.start_plan_session(
             main.TaskPlan(
                 (
                     main.TaskStep(
                         1,
-                        "sys.power",
-                        {"action": "lock"},
-                        "锁屏",
-                        "R3",
+                        "app.open",
+                        {"app": "default_browser"},
+                        "打开浏览器",
+                        "R1",
                     ),
                 )
             ),
             lambda step, shared: StepOutcome.success("不应执行"),
         )
+        self.assertEqual(waiting.session.pending_kind, "clarify")
         state = main.SessionState(pending_orchestration=waiting.session)
         with (
             patch.object(
@@ -3512,6 +3513,48 @@ class PipelineTest(unittest.TestCase):
                 ):
                     main.run_voice_turn(state)
                 self.assertEqual(calls, [1, 2] if should_execute else [1])
+                chat.assert_not_called()
+
+    def test_unclear_confirmation_ends_pending_action_before_normal_text_routing(self) -> None:
+        from orchestration import TaskPlan, TaskStep, start_plan_session
+
+        plan = TaskPlan((
+            TaskStep(1, "sys.status.query", {"target": "time"}, "查询时间", "R0"),
+            TaskStep(2, "sys.power", {"action": "lock"}, "锁屏", "R3"),
+        ))
+        for answer in ("", None, "打开生声模式", "进入口述模式", "取消暂停任务"):
+            with self.subTest(answer=answer):
+                calls = []
+
+                def executor(step, shared):
+                    calls.append(step.index)
+                    return StepOutcome.success("替身完成")
+
+                waiting = start_plan_session(plan, executor)
+                parked = object()
+                state = main.SessionState(pending_orchestration=waiting.session,
+                                          deferred_orchestration=parked, silent_mode=True)
+                before = state.pending_orchestration
+                output = io.StringIO()
+                with (
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=answer,
+                                 side_effect=main.UnclearSpeech("合成无结果") if answer is None else None),
+                    patch.object(main, "locked_plan_can_run_locally", return_value=False),
+                    patch.object(main, "orchestration_executor", return_value=executor),
+                    patch.object(main, "speak_text"),
+                    patch.object(main, "chat_completion") as chat,
+                    redirect_stdout(output),
+                ):
+                    main.run_voice_turn(state)
+                self.assertIsNone(state.pending_orchestration)
+                self.assertIsNone(before.confirmation_token)
+                self.assertIsNone(before.confirmation_deadline)
+                self.assertIs(state.deferred_orchestration, parked)
+                self.assertFalse(state.dictation_mode)
+                self.assertEqual(calls, [1])
+                self.assertIn("请重新发起", output.getvalue())
+                self.assertNotIn("请再重复一次完整指令", output.getvalue())
                 chat.assert_not_called()
 
     def test_volume_command_skips_llm_and_speaks_confirmation(self) -> None:

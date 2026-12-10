@@ -1415,7 +1415,13 @@ def run_voice_turn(state: SessionState) -> bool:
         wait_for_runtime_safety()
         print("运行时安全状态发生变化，本轮转写已丢弃")
         return True
-    if not transcript and not state.dictation_mode:
+    pending_confirmation = (
+        state.pending_orchestration is not None
+        and state.pending_orchestration.pending_kind == "confirm"
+    )
+    # 确认回合一律交回当前卡片判定，不能走普通重说或换模式而保留旧卡。
+    ordinary_command = not state.dictation_mode and not pending_confirmation
+    if not transcript and ordinary_command:
         respond(REPEAT_COMMAND_PROMPT, state, speaking_label="正在朗读重说提示...", remember=False)
         return True
     print(f"识别结果：{transcript}")
@@ -1440,7 +1446,7 @@ def run_voice_turn(state: SessionState) -> bool:
         except OSError:
             print("ASR 观测日志写入失败，不影响本轮")
 
-    if not state.dictation_mode and correction.confidence == "low":
+    if ordinary_command and correction.confidence == "low":
         print(
             f"ASR候选纠正：{correction.canonical_text}（低置信）"
         )
@@ -1451,13 +1457,13 @@ def run_voice_turn(state: SessionState) -> bool:
         respond(prompt, state, speaking_label="正在朗读确认提示...")
         return True
     if (
-        not state.dictation_mode
+        ordinary_command
         and correction.confidence == "high"
         and correction.canonical_text != transcript
     ):
         print(f"ASR命令归一：{transcript} -> {correction.canonical_text}")
 
-    if not state.dictation_mode and locked_plan_can_run_locally is not None:
+    if ordinary_command and locked_plan_can_run_locally is not None:
         resume_request = normalize_asr_text(working_transcript).strip("。！？，.!?, ")
         if resume_request == "取消暂停任务":
             state.deferred_orchestration = None
@@ -1473,11 +1479,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 present_orchestration(progress, state, label="继续暂停任务")
             return True
 
-    pending_confirmation = (
-        state.pending_orchestration is not None
-        and state.pending_orchestration.pending_kind == "confirm"
-    )
-    if not state.dictation_mode and not pending_confirmation:
+    if ordinary_command:
         try:
             alias_target = resolve_alias(working_transcript)
         except AliasError:
@@ -1488,7 +1490,7 @@ def run_voice_turn(state: SessionState) -> bool:
             working_transcript = alias_target
             intent_match = match_intent(working_transcript)
 
-    if intent_match is not None and intent_match.intent == "text.dictate":
+    if not pending_confirmation and intent_match is not None and intent_match.intent == "text.dictate":
         mode = intent_match.slots.get("mode")
         if mode in {"on", "off"}:
             state.dictation_mode = mode == "on"

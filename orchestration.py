@@ -971,7 +971,7 @@ def continue_plan_session(
         if normalized == "取消任务":
             return _stop_session(session, "任务已取消")
         if normalized != "确认执行":
-            return _stop_session(session, "没有获得有效选择，任务已停止")
+            return _stop_session(session, "确认不明确，未执行待确认步骤。如仍需要，请重新发起任务")
         if session.pending_step_index is None:
             return _stop_session(session, "高风险步骤状态无效，任务已停止")
         target = session.plan.steps[session.pending_step_index - 1]
