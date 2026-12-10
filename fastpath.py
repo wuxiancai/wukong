@@ -1485,11 +1485,14 @@ def handle_extended_system_shortcut(
         return "快捷指令查询失败"
     if name not in names:
         return f"没有找到快捷指令 {name}"
+    # 夜览开关不接收输入，不继承仍开着的 Swift→引擎命令管道。
+    night_shift_options = {"ignore_stdin": True} if intent == "sys.nightshift.set" else {}
     try:
         run_shortcut(
             name,
             shortcuts_command=shortcuts_command,
             input_text=input_text,
+            **night_shift_options,
         )
     except RuntimeError:
         return "运行系统控制快捷指令失败"

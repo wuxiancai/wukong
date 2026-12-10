@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import io
 import os
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import fastpath
 import main
+import permissions
+import pytest
 from fastpath import handle_extended_system_shortcut
 
 
@@ -91,6 +95,7 @@ class ExtendedSystemShortcutTest(TestCase):
                     name,
                     shortcuts_command=Path("/usr/bin/shortcuts"),
                     input_text=None,
+                    ignore_stdin=True,
                 )
 
     def test_keyboard_brightness_accepts_value_and_action(self) -> None:
@@ -322,3 +327,44 @@ class ExtendedSystemShortcutTest(TestCase):
             ), "输入法不唯一，未切换")
         switch.assert_called_once_with("英文")
         run.assert_not_called()
+
+
+@pytest.mark.parametrize(("utterance", "name"), [
+    ("打开屏幕护眼", "开启夜览"), ("关闭屏幕护眼", "关闭夜览"),
+])
+@pytest.mark.parametrize("scenario", ["success", "timeout", "nonzero"])
+def test_night_shift_voice_does_not_inherit_engine_stdin(
+    monkeypatch, tmp_path, capsys, utterance, name, scenario,
+):
+    turns = []
+
+    def run(args, *, timeout, **options):
+        turns.append((args, timeout))
+        if args == ["/usr/bin/shortcuts", "list"]:
+            assert "stdin" not in options
+            return subprocess.CompletedProcess(args, 0, "开启夜览\n关闭夜览", "")
+        assert args == ["/usr/bin/shortcuts", "run", name]
+        if options.get("stdin") != subprocess.DEVNULL or scenario == "timeout":
+            raise subprocess.TimeoutExpired(args, timeout)
+        return subprocess.CompletedProcess(args, 1 if scenario == "nonzero" else 0, "", "")
+
+    monkeypatch.setenv("DASHENG_NIGHT_SHIFT_ON_SHORTCUT", "开启夜览")
+    monkeypatch.setenv("DASHENG_NIGHT_SHIFT_OFF_SHORTCUT", "关闭夜览")
+    monkeypatch.setattr(fastpath.subprocess, "run", run)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "fixture.env")
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "record_audio", lambda _: tmp_path / "unused-audio")
+    monkeypatch.setattr(main, "transcribe_audio", lambda _: utterance)
+    monkeypatch.setattr(main, "append_asr_observation", Mock())
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    cloud = Mock(side_effect=AssertionError("不应进入云端问答"))
+    browser = Mock(side_effect=AssertionError("不应打开网页"))
+    monkeypatch.setattr(main, "chat_completion", cloud)
+    monkeypatch.setattr(fastpath, "open_browser_url", browser)
+    assert main.run_voice_turn(main.SessionState(silent_mode=True))
+    expected = f"已通过快捷指令{name}" if scenario == "success" else "运行系统控制快捷指令失败"
+    assert f"助手回复：{expected}" in capsys.readouterr().out
+    assert turns == [(["/usr/bin/shortcuts", "list"], 5.0), (["/usr/bin/shortcuts", "run", name], 60.0)]
+    cloud.assert_not_called()
+    browser.assert_not_called()

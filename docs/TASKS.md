@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t403"></a>
+
+### T403 AC-02 断网现场及夜览指令脱离引擎输入管道 · 修改时间 2026-12-10 21:42:47（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-09（AC-02 夜览热修；签名候选真人复测及独立出站仍开）
+- 完成时间：2026-12-10 21:42:47（Asia/Shanghai）
+- 直接前置：[T157](#t157)、[T395](#t395)、[T397](#t397)、[T402](#t402)。
+- 范围：同一 T395 签名候选的断网现场，负责人回报所测其他项目正常，仅夜览开、关两条卡在处理；回执未逐项枚举，不补写其他项的具体读数、例外或全量通过。两条 HUD 内容准确，脱敏项均为本地离线转写，至动作返回 60.073／60.082 秒，与既有快捷指令运行超时吻合。两条无输入快捷指令仍继承开着的引擎 stdin，机制与 T395 勿扰对照一致；仅夜览开关使用 DEVNULL，其他指令、参数、等待上限、失败和权限不变。
+- 验证入口：无真实快捷指令的禁网隔离树，定向 `.venv/bin/python -m pytest -q tests/test_focus_shortcut.py tests/test_brightness_shortcut.py tests/test_system_shortcuts.py tests/test_offline_voice_routing.py tests/test_asr_normalize.py -k "not main_routes and not voice_night_shift"`：夜览开／关两项先红，替身超时和非零不报成功，修后 57 项、81 子例通过（4 原有入口未跑）；合成进程双方向收到 EOF、父管道保持开。严格后台白名单 1036 通过／1135 子例，3 项真实会话跳过；与同隔离策略下 T395 的 33 个已知夹具失败完全一致（含子例，非全绿）。未直接读取真实快捷指令或证明其系统实现；修正后真机只复测两条，独立出站、其他未具证据的范围不得视为通过。
+- Tag：`task-t403-detach-night-shift-stdin`
+
 <a id="t402"></a>
 
 ### T402 确认 A1 AC-02 的六组离线验收范围 · 修改时间 2026-12-10 21:30:04（Asia/Shanghai）
