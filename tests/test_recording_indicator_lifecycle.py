@@ -104,3 +104,74 @@ def test_pause_during_stream_close_discards_buffered_audio(monkeypatch, tmp_path
         engine._record_audio(output_path)
     assert not output_path.exists()
     assert recording_events == [("recording", True), ("recording", False)]
+
+
+@pytest.mark.parametrize("outcome", ["normal", "asr_error", "cancel", "pause"])
+def test_headless_voice_turn_removes_temporary_audio(monkeypatch, tmp_path, outcome):
+    import wave
+
+    import numpy as np
+
+    main = app_engine.main
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / ".env")
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(tmp_path.with_name(tmp_path.name + "-events.jsonl")))
+
+    monkeypatch.setattr(main, "_cloud_consent_override", False)
+    safe = app_engine.permissions.RuntimeSafetyState(False, False)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: safe)
+    monkeypatch.setattr(main, "ensure_microphone_available", lambda: None)
+    monkeypatch.setattr(main, "resolve_input_device", lambda **_: SimpleNamespace(index=None))
+    replies = []
+
+    def respond(reply, *_args, **_kwargs):
+        assert list(tmp_path.iterdir()) == []
+        replies.append(reply)
+
+    monkeypatch.setattr(main, "respond", respond)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_: False)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_args, **_kwargs: None)
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: safe)
+    monkeypatch.setattr(main, "record_audio", engine._record_audio)
+    engine.commands.put(app_engine.EngineCommand("start_recording", None, {}))
+    terminal_command = "abort" if outcome == "cancel" else "stop_recording"
+    engine.commands.put(app_engine.EngineCommand(terminal_command, None, {}))
+
+    class SyntheticStream:
+        def __init__(self, *, callback, **_):
+            self.callback = callback
+
+        def __enter__(self):
+            self.callback(np.zeros((4, main.CHANNELS), dtype=np.int16), 4, None, None)
+
+        def __exit__(self, *_):
+            if outcome == "pause":
+                engine._dispatch(app_engine.EngineCommand("pause_microphone", None, {"seconds": 900}))
+
+    seen = []
+
+    def local_asr(path):
+        assert path.parent.parent == tmp_path
+        with wave.open(str(path), "rb") as audio:
+            assert audio.getnframes() == 4
+        seen.append(path)
+        if outcome == "asr_error":
+            raise RuntimeError("synthetic ASR failure")
+        return "现在几点"
+
+    monkeypatch.setattr(main.sd, "InputStream", SyntheticStream)
+    monkeypatch.setattr(main, "transcribe_audio", local_asr)
+    if outcome == "normal":
+        assert main.run_voice_turn(engine._session_state)
+        assert len(replies) == 1 and replies[0].startswith("现在是")
+    elif outcome == "asr_error":
+        with pytest.raises(RuntimeError, match="synthetic ASR failure"):
+            main.run_voice_turn(engine._session_state)
+    else:
+        with pytest.raises(app_engine.EngineAbort):
+            main.run_voice_turn(engine._session_state)
+
+    assert len(seen) == (1 if outcome in {"normal", "asr_error"} else 0)
+    assert list(tmp_path.iterdir()) == []
