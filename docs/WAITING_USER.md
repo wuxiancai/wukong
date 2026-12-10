@@ -110,6 +110,10 @@
 
 待负责人主动且正式替代范围、提示和同签名候选获批后，只核[原 App 手动路径与未覆盖的安全拒绝](RELEASE-BACKFILL.md#f-27-ax-失败与手动路径)。选择无私人内容、可恢复的测试菜单，不需要改实际权限、不做高风险菜单或重复既有关闭标签，不发截图或日志；能用自动替身核对的边界不重做真人。
 
+## S6 正式快捷指令场景（WAITING_USER）
+
+复用 [T48](TASKS.md#t48) 的本机精确名称确认后运行及 [T363](TASKS.md#t363) 的取消后不分派当前和后续步骤，不重测。§2.2/F-08 尚未定案；正式范围如果纳入实际目录返回同名而拒执行、确认过期而不分派当前及余步，仅在同一签名候选补缺；[T353](TASKS.md#t353)、[T354](TASKS.md#t354) 目前只证明替身。暂不安排现场、不创建或运行真实快捷指令、不扩展可执行范围。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

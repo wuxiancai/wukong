@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t510"></a>
+
+### T510 复用 S6 真人证据并保留正式待验差额 · 修改时间 2026-12-11 04:00:40（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-EXT-01、FR-UI-04（S6 场景证据对账，非整项验收）。
+- 完成时间：2026-12-11 04:00:40（Asia/Shanghai）
+- 直接前置：[T509](#t509)；另复用 [T48](#t48)、[T353](#t353)、[T354](#t354)、[T363](#t363)、[T417](#t417)。
+- 范围：T48 真实精确指名并确认后单步通过；T363 三步中途取消后未分派当前及剩余动作。真实目录同名拒执行、过期不分派仅替身，按 §2.2/F-08 定案后只补实际要求的同签名差额。L4 仅删未获承诺编辑器的开发待办；T417 只管 L8，L4 正式范围随 F-17 保留。未启动 App 或真实快捷指令，不读取用户目录/配置，不改源码、权限或冻结原文。
+- 验证入口：隔离系统禁网定向 tests/test_fastpath.py、tests/test_orchestration.py、tests/test_focus_shortcut.py、tests/test_system_shortcuts.py -k "shortcut_run or cancel_or_expire_shortcut"：12 项、2 子例通过。打开终版剩余清单的 S6 等待指针，只应见未验正式差额，不要求重做已验。
+- Tag：`task-t510-reuse-shortcut-acceptance`
+
 <a id="t509"></a>
 
 ### T509 别名导出不改已有目录权限，原子替换后不误报失败 · 修改时间 2026-12-11 03:58:15（Asia/Shanghai）
