@@ -31,7 +31,7 @@
 
 ## 03 当前状态
 
-- 当前任务：T92 沿用自用版在本机登录会话的兼容判定，不引入额外身份认证。终版 App 语音恢复见 [T301](TASKS.md#t301)，系统菜单与自动锁屏连续性见 [T302](TASKS.md#t302)、[T303](TASKS.md#t303)；其余现场场景查 [WAITING_USER.md](WAITING_USER.md)。T92 整体仍是正式发布门槛。发布证据见 [发布证据工作单](RELEASE-BACKFILL.md)，未获正式验收，不发布。
+- 当前任务：T92 沿用自用版在本机登录会话的兼容判定，不引入额外身份认证。终版 App 语音恢复见 [T301](TASKS.md#t301)，系统菜单与自动锁屏连续性见 [T302](TASKS.md#t302)、[T303](TASKS.md#t303)；App 主动锁屏及手动恢复见 [T316](TASKS.md#t316)，其余现场场景查 [WAITING_USER.md](WAITING_USER.md)。T92 整体仍是正式发布门槛。发布证据见 [发布证据工作单](RELEASE-BACKFILL.md)，未获正式验收，不发布。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
 - 当前源码回归见 [TEST-REPORT.md](TEST-REPORT.md)。当前开发候选构建见 [T315](TASKS.md#t315)，此前锁屏同音回归见 [T308](TASKS.md#t308)；不将历史构建视为当前分支的验收包。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
