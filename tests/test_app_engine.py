@@ -490,7 +490,7 @@ def test_dispatch_rejects_start_recording_when_microphone_is_busy(
     engine = app_engine.HeadlessEngine(speech_enabled=False)
 
     assert engine._dispatch(app_engine.parse_command(
-        '{"type":"start_recording"}'
+        '{"type":"start_recording","_after_playback":true}'
     ))
 
     assert engine.commands.empty()
@@ -885,21 +885,30 @@ def test_hud_decision_interrupts_prompt_and_reaches_worker(monkeypatch, command_
 
 
 @pytest.mark.parametrize("occupancy_case", ["free", "settling", "external"])
-def test_hotkey_during_result_speech_hands_off_before_microphone_probe(
-    monkeypatch, tmp_path, occupancy_case,
+@pytest.mark.parametrize("trigger", ["hotkey", "stop_word"])
+def test_result_speech_hands_off_before_microphone_probe(
+    monkeypatch, tmp_path, occupancy_case, trigger,
 ):
     engine = app_engine.HeadlessEngine()
     calls = []
+    now = [0.0]
     occupied_by_us = False
     monkeypatch.setattr(engine, "_read_runtime_safety",
                         lambda: app_engine.permissions.RuntimeSafetyState(False, False))
-    monkeypatch.setattr(app_engine, "emit_event", lambda *args, **kwargs: None)
+    monkeypatch.setattr(app_engine.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(app_engine.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+
+    def emit(kind, **_data):
+        if kind == "microphone_busy":
+            engine.running = False
+
+    monkeypatch.setattr(app_engine, "emit_event", emit)
 
     def occupancy():
         calls.append("probe")
         assert not occupied_by_us, "不要把本应用自己的监听误报为其他应用"
         if occupancy_case == "external":
-            engine.running = False
+            assert calls.count("probe") <= 6, "不能在交接刷新窗口过期后继续重试"
             raise app_engine.permissions.MicrophoneBusy("外部录音 App")
         if occupancy_case == "settling" and calls.count("probe") == 1:
             raise app_engine.permissions.MicrophoneBusy("Core Audio 状态尚未更新")
@@ -907,12 +916,13 @@ def test_hotkey_during_result_speech_hands_off_before_microphone_probe(
     def speak(text, *, stop_requested, **kwargs):
         nonlocal occupied_by_us
         occupied_by_us = True
-        engine._dispatch(app_engine.EngineCommand("start_recording", None, {}))
-        assert stop_requested()
+        if trigger == "hotkey":
+            engine._dispatch(app_engine.EngineCommand("start_recording", None, {}), user_recording=True)
+            assert stop_requested()
         assert not calls
         occupied_by_us = False
         calls.append("released")
-        return False
+        return trigger == "stop_word"
 
     class InputReached(Exception):
         pass
@@ -926,14 +936,20 @@ def test_hotkey_during_result_speech_hands_off_before_microphone_probe(
     monkeypatch.setattr(app_engine.main.sd, "InputStream", open_input)
     monkeypatch.setattr(app_engine, "_original_speak_text", speak)
     engine._speak_text("确认执行后的结果播报")
+    assert not engine.commands.empty(), "先完成交接，再在录音 worker 检查占用"
     with pytest.raises(RuntimeError if occupancy_case == "external" else InputReached):
         engine._record_audio(tmp_path / "unused.wav")
     expected = ["released", "probe"]
     if occupancy_case == "settling":
         expected.append("probe")
+    if occupancy_case == "external":
+        expected.extend(["probe"] * 5)
+        assert now[0] == pytest.approx(0.25)
     if occupancy_case != "external":
         expected.append("open")
     assert calls == expected
+    if occupancy_case != "external":
+        assert engine._cloud_recording is (trigger == "hotkey")
 
 
 def test_engine_passes_speech_rate_to_say_backend(monkeypatch) -> None:

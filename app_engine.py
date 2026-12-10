@@ -417,7 +417,10 @@ class HeadlessEngine:
         self._pending_confirmation_step_index = command.payload["index"]
         return True
 
-    def _dispatch(self, command: EngineCommand, *, user_recording: bool = False) -> bool:
+    def _dispatch(
+        self, command: EngineCommand, *, user_recording: bool = False,
+        after_playback: bool = False,
+    ) -> bool:
         if command.command_type in {"start_recording", "submit_text", "rerun_text", "configure_asr",
                                     "system_suspend", "shutdown", "pause_microphone", "abort"}:
             self._cancel_asr_prewarm()
@@ -426,8 +429,10 @@ class HeadlessEngine:
                                         "restore_asr_connection", "discard_asr_catalog"}:
                 return self._dispatch_asr_settings(command)
             if command.command_type == "start_recording":
-                command = EngineCommand(command.command_type, command.request_id,
-                                        {**command.payload, "_user_recording": user_recording})
+                command = EngineCommand(
+                    command.command_type, command.request_id,
+                    {**command.payload, "_user_recording": user_recording, "_after_playback": after_playback},
+                )
             if self._system_state.stop_reason == "lock_requested" and command.command_type != "shutdown":
                 self._report_blocked_privacy_clear(command)
                 return True
@@ -561,13 +566,15 @@ class HeadlessEngine:
                 self._pending_text = text.strip()
                 self._pending_confirmation_source = "terminal"
             if command_type == "start_recording":
-                # 只有引擎确认正在播放时才进入交接，不信任客户端传入的标志。
+                # 播报已被本机停词打断时也要给设备状态留原有的刷新窗口，不信任客户端标志。
                 stop_playback = self._playback_stop
-                payload = dict(command.payload, _after_playback=stop_playback is not None)
+                handoff = stop_playback is not None or command.payload.get("_after_playback") is True
+                payload = dict(command.payload, _after_playback=handoff)
                 command = EngineCommand(command.command_type, command.request_id, payload)
-                if stop_playback is not None:
+                if handoff:
                     self.commands.put(command)
-                    stop_playback.set()
+                    if stop_playback is not None:
+                        stop_playback.set()
                     return True
             if command_type == "start_recording":
                 try:
@@ -1647,8 +1654,8 @@ class HeadlessEngine:
                 message="播报已打断，待确认任务和原倒计时已取消",
             )
             self._session_state.pending_orchestration = None
-        # “停”只结束朗读；随后继续监听，不把该词当成确认或新指令。
-        self._dispatch(EngineCommand("start_recording", None, {}))
+        # “停”只结束朗读；随后走本机麦克风交接，不把该词当成确认或授权。
+        self._dispatch(EngineCommand("start_recording", None, {}), after_playback=True)
 
     def _match_intent(
         self,
