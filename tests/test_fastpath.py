@@ -194,8 +194,8 @@ class FastpathTest(unittest.TestCase):
         cases = {
             "play": "已发送媒体播放/暂停键",
             "pause": "已发送媒体播放/暂停键",
-            "next": "已切换到下一首",
-            "prev": "已切换到上一首",
+            "next": "已发送下一首指令",
+            "prev": "已发送上一首指令",
         }
         for action, expected in cases.items():
             with (

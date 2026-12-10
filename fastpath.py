@@ -802,8 +802,8 @@ def handle_media_control(intent_match: object) -> str | None:
     if action in {"play", "pause"}:
         return "已发送媒体播放/暂停键"
     if action == "next":
-        return "已切换到下一首"
-    return "已切换到上一首"
+        return "已发送下一首指令"
+    return "已发送上一首指令"
 
 
 def read_current_volume() -> int:

@@ -1412,25 +1412,38 @@ class PipelineTest(unittest.TestCase):
                 return_value=Path("reports/recording.wav"),
             ),
             patch.object(main, "transcribe_audio", return_value="下一首"),
-            patch.object(
-                main,
-                "handle_media_control",
-                return_value="已切换到下一首",
-            ) as media,
+            patch("fastpath.send_media_control") as media,
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
         ):
             with redirect_stdout(io.StringIO()):
                 main.run_voice_turn(main.SessionState())
 
-        media.assert_called_once()
+        media.assert_called_once_with("next")
         chat.assert_not_called()
-        speak.assert_called_once_with("已切换到下一首")
+        speak.assert_called_once_with("已发送下一首指令")
         audit_path = Path(os.environ["DASHENG_ACTION_AUDIT_PATH"])
         audit = json.loads(audit_path.read_text(encoding="utf-8"))
         self.assertEqual(audit["intent"], "sys.media.control")
         self.assertEqual(audit["status"], "completed")
         self.assertNotIn("下一首", audit_path.read_text(encoding="utf-8"))
+
+    def test_media_dispatch_failure_is_spoken_and_consumed_locally(self) -> None:
+        with (
+            patch.object(
+                main, "record_audio", return_value=Path("reports/recording.wav")
+            ),
+            patch.object(main, "transcribe_audio", return_value="上一首"),
+            patch("fastpath.send_media_control", side_effect=RuntimeError("helper failed")) as send,
+            patch.object(main, "chat_completion") as chat,
+            patch.object(main, "speak_text") as speak,
+        ):
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(main.run_voice_turn(main.SessionState()))
+
+        send.assert_called_once_with("prev")
+        chat.assert_not_called()
+        speak.assert_called_once_with("媒体控制失败，请检查辅助功能权限后重试")
 
     def test_screenshot_command_executes_without_llm(self) -> None:
         self.screen_capture_command.return_value = main.PermissionCommandResult(
