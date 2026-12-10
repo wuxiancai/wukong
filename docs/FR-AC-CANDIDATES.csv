@@ -4,7 +4,7 @@ FR-STATE-02,AC-CAND-STATE-02,agent.stop／Esc,tests/test_app_engine.py,所有活
 FR-STATE-03,AC-CAND-STATE-03,朗读、麦克风互斥与打断,tests/test_barge_in.py,各场景同时满足录音和停止策略,双工策略和真实设备组合
 FR-STATE-04,AC-CAND-STATE-04,thinking 与超时反馈,tests/test_app_engine.py,人工触发超时后按批准阈值显示反馈,确认阈值及实测
 FR-STATE-05,AC-CAND-STATE-05,session.control,docs/prd_v1.0.md,连续对话达到无声阈值后回 Idle,关闭条件和能力未完整核对
-FR-TRG-01,AC-CAND-TRG-01,PTT 触发;非语音意图,docs/TASKS.md,按下开始且按批准的释放策略结束,T57 暂缓；未获正式触发参数
+FR-TRG-01,AC-CAND-TRG-01,PTT 触发;非语音意图,docs/TASKS.md,首版不纳入长按说话；保留现行按次切换,T478 范围决定；不适用不记为实测通过
 FR-TRG-02,AC-CAND-TRG-02,未来本地唤醒;非语音意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后再独立验收,T439 已确认首版不纳入
 FR-TRG-03,AC-CAND-TRG-03,HUD 点击／录音按钮,docs/UX.md,点击可开始或停止且 HUD 与引擎状态一致,正式场景签字
 FR-TRG-04,AC-CAND-TRG-04,Option+Space／Esc 全局事件,docs/UX.md,指定热键触发并对系统冲突给出明确提示,正式热键与兼容范围
