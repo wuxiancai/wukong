@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t327"></a>
+
+### T327 Wi-Fi 本地状态查询真人验收 · 修改时间 2026-12-10 14:44:33（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-04（只读）、FR-NLU-03。
+- 完成时间：2026-12-10 14:44:33（Asia/Shanghai）
+- 直接前置：[T326](#t326)。
+- 现场：当前候选 b4272a2。负责人真人说「查询 Wi-Fi 状态」，HUD 显示「Wi-Fi 已连接，但无法读取网络名称」。纯离线日志路由为本机，转写耗时 1.385 秒；14:43:41 动作审计确认 `sys.status.query` 完成，未走浏览器。
+- 证据：`.build/wifi-status-dev.Vs7aGr/wifi-status.X0CkrU/events.jsonl`、隔离动作审计及负责人截图。本项不需要再验；未增加网络控制、位置权限或云端调用。
+- Tag：`task-t327-accept-spoken-wifi-status-offline`
+
 <a id="t326"></a>
 
 ### T326 修复 Wi-Fi 状态口令误走网页搜索 · 修改时间 2026-12-10 14:42:43（Asia/Shanghai）
