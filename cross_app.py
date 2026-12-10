@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Callable, Mapping
 
 from fastpath import AppResolution, resolve_app_path
-from llm_transport import CloudConsentRequired, TextEgressBlocked
+from llm_transport import CloudConsentRequired, TextEgressBlocked, TextRedactionBlocked
 from orchestration import StepOutcome, TaskStep
 from permissions import (
     PermissionUnavailable,
@@ -143,6 +143,8 @@ class CrossAppActionExecutor:
                 system,
                 f"任务：{instruction}\n\n原文：\n{source}",
             ).strip()
+        except TextRedactionBlocked:
+            return StepOutcome.failure("来源内容无法安全脱敏，未发送")
         except TextEgressBlocked as exc:
             return StepOutcome.failure(
                 "已停止跨 App 文本变换，未发送来源内容",

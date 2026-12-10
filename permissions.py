@@ -1531,14 +1531,28 @@ def handle_vision_command(
     )
 
 
+class AmbiguousSensitiveText(RuntimeError):
+    """明确的引号密码字段缺少结束符，无法安全发出。"""
+
+
+_PASSWORD_LABEL = r"(?:password|passwd|pwd|密码|口令)"
+_PASSWORD_FIELD = re.compile(
+    rf"""
+    (?P<prefix>(?: "{_PASSWORD_LABEL}" | '{_PASSWORD_LABEL}' | {_PASSWORD_LABEL})\s*[:=：]\s*)
+    (?:
+        (?P<straight>["'])
+        (?: \\[^\r\n] | (?! (?P=straight)) [^\\\r\n] | \\(?=\r?$))*
+        (?:(?P<straight_end>(?P=straight))|(?=\r?$))
+        | (?P<curly_double>“) [^”\r\n]* (?:(?P<curly_double_end>”) | (?=\r?$))
+        | (?P<curly_single>‘) [^’\r\n]* (?:(?P<curly_single_end>’) | (?=\r?$))
+        | [^"'“‘\s,，;；][^\s,，;；]{{0,127}}
+    )
+    """,
+    re.IGNORECASE | re.MULTILINE | re.VERBOSE,
+)
+
+
 REDACTIONS = (
-    (
-        re.compile(
-            r"(?im)(?P<prefix>(?:password|passwd|pwd|密码|口令)\s*[:=：]\s*)"
-            r"(?P<value>[^\s,，;；]{1,128})"
-        ),
-        r"\g<prefix>[已脱敏]",
-    ),
     (
         re.compile(
             r"(?<!\d)[1-8]\d{5}(?:19|20)\d{2}"
@@ -1569,9 +1583,19 @@ REDACTIONS = (
 )
 
 
-def redact_sensitive_text(text: str) -> str:
+def redact_sensitive_text(text: str, *, reject_ambiguous: bool = False) -> str:
     """供终端或云端使用前脱敏密码、卡号、身份证和密钥。"""
-    redacted = text
+    def replace_password(match: re.Match[str]) -> str:
+        for quote in ("straight", "curly_double", "curly_single"):
+            if opening := match[quote]:
+                closing = match[f"{quote}_end"] or ""
+                if not closing and reject_ambiguous:
+                    raise AmbiguousSensitiveText
+                # 未闭合仍保留这一事实，让 OCR 首轮遮盖后到云端也能拒绝。
+                return f"{match['prefix']}{opening}[已脱敏]{closing}"
+        return f"{match['prefix']}[已脱敏]"
+
+    redacted = _PASSWORD_FIELD.sub(replace_password, text)
     for pattern, replacement in REDACTIONS:
         redacted = pattern.sub(replacement, redacted)
     return redacted

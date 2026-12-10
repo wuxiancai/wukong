@@ -2083,11 +2083,15 @@ class PipelineTest(unittest.TestCase):
                 "secure": RuntimeSafetyState(False, True),
                 "unknown": RuntimeSafetyState(None, False),
                 "revoked": safe,
+                "ambiguous": safe,
             }
             for scenario, next_state in outcomes.items():
                 with self.subTest(category=category, scenario=scenario):
                     self.runtime_safety.return_value = safe
-                    source = "synthetic selected text"
+                    source = (
+                        'password: "synthetic fixture without closing'
+                        if scenario == "ambiguous" else "synthetic selected text"
+                    )
                     self.text_context.return_value = TextSelectionContext(
                         role="AXTextArea", text=source, selection_start=0,
                         selection_length=len(source), context_token="fixture",
@@ -2127,7 +2131,10 @@ class PipelineTest(unittest.TestCase):
                     ):
                         self.assertTrue(main.run_voice_turn(state))
 
-                    prepared.assert_called_once()
+                    if scenario == "ambiguous":
+                        prepared.assert_not_called()
+                    else:
+                        prepared.assert_called_once()
                     failed.assert_not_called()
                     speak.assert_not_called()
                     self.assertNotIn(source, output.getvalue())
@@ -2154,6 +2161,8 @@ class PipelineTest(unittest.TestCase):
                         self.assertIsNone(state.pending_orchestration)
                         if scenario == "revoked":
                             self.assertIn("云端问答未开启", output.getvalue())
+                        elif scenario == "ambiguous":
+                            self.assertIn("无法安全脱敏，未发送", output.getvalue())
                         else:
                             self.assertIn("未发送", output.getvalue())
 

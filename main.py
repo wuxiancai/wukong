@@ -22,7 +22,7 @@ from alias_store import (
 from audio_input import list_input_devices, resolve_input_device
 from audio_temp import recording_workspace, whisper_recording_lease
 from barge_in import BARGE_IN_HELPER, BargeInError, BargeInMonitor
-from llm_transport import CloudConsentRequired, TextEgressBlocked, request_llm_json
+from llm_transport import CloudConsentRequired, TextEgressBlocked, TextRedactionBlocked, request_llm_json
 import action_audit
 import risk_audit
 
@@ -109,6 +109,7 @@ from permissions import (
     microphone_occupancy,
     permission_status,
     read_text_context,
+    AmbiguousSensitiveText,
     redact_sensitive_text,
     runtime_safety_state,
 )
@@ -778,7 +779,10 @@ def request_json(
 
 def _redact_payload(value: object) -> object:
     if isinstance(value, str):
-        return redact_sensitive_text(value)
+        try:
+            return redact_sensitive_text(value, reject_ambiguous=True)
+        except AmbiguousSensitiveText:
+            raise TextRedactionBlocked() from None
     if isinstance(value, dict):
         return {
             key: _redact_payload(item)
@@ -841,8 +845,8 @@ def chat_completion(
     except (KeyError, IndexError, TypeError) as exc:
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回中缺少 choices.message.content") from exc
-    except CloudConsentRequired:
-        # 请求在本机被拦截，不能把用户的同意设置算成服务故障。
+    except (CloudConsentRequired, TextEgressBlocked):
+        # 请求在本机被拦截，不能算作服务故障。
         raise
     except RuntimeError:
         _mark_llm_request_failed()
@@ -2060,6 +2064,8 @@ def run_voice_turn(state: SessionState) -> bool:
                 context_reader=read_text_context,
                 check_safety=runtime_safety_block_reason,
             )
+        except TextRedactionBlocked:
+            outcome = TextRewriteOutcome(False, "选区无法安全脱敏，未发送内容")
         except TextEgressBlocked as exc:
             outcome = TextRewriteOutcome(
                 False, "已停止文本改写，未发送选区", safety_block_reason=exc.reason,
@@ -2593,6 +2599,9 @@ def run_voice_turn(state: SessionState) -> bool:
     state.last_user_text = working_transcript
     try:
         reply = chat_completion(working_transcript)
+    except TextRedactionBlocked:
+        respond("内容无法安全脱敏，未发送到云端", state, speaking_label="正在朗读本机隐私提示...", remember=False)
+        return True
     except CloudConsentRequired as exc:
         respond(
             str(exc),

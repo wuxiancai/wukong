@@ -280,6 +280,55 @@ class LLMTest(unittest.TestCase):
         self.assertIn("请总结以下内容", raw_payload)
         self.assertIn("不要遗漏普通说明", raw_payload)
 
+    def test_quoted_password_value_is_fully_redacted_before_cloud_request(self) -> None:
+        config = main.LLMConfig(
+            provider="qwen",
+            base_url="https://example.invalid/v1",
+            model="qwen-plus",
+            api_key="test-key",
+        )
+        examples = (
+            ('password = "fixture-first fixture-tail" 正常正文', ("fixture-first", "fixture-tail")),
+            ('{"password":"fixture-first fixture-tail","topic":"正常正文"}', ("fixture-first", "fixture-tail")),
+            ('口令：“fixture-first fixture-tail” 正常正文', ("fixture-first", "fixture-tail")),
+            (r'pwd: "fixture-first fixture\"tail fixture-last" 正常正文', ("fixture-first", "fixture-last")),
+        )
+        for source, sensitive_parts in examples:
+            with self.subTest(source=source), patch.object(
+                self.opener, "open",
+                return_value=FakeResponse({"choices": [{"message": {"content": "已处理"}}]}),
+            ) as transport:
+                self.assertEqual(main.chat_from_system_prompt("只依据材料", source, config), "已处理")
+                request = transport.call_args.args[0]
+                content = json.loads(request.data)["messages"][-1]["content"]
+                for part in sensitive_parts:
+                    self.assertNotIn(part, content)
+                self.assertIn("正常正文", content)
+                self.assertIn("[已脱敏]", content)
+                if source.startswith("{"):
+                    self.assertEqual(json.loads(content)["password"], "[已脱敏]")
+
+    def test_unterminated_quoted_password_stops_before_transport_and_accounting(self) -> None:
+        config = main.LLMConfig("qwen", "https://example.invalid/v1", "qwen-plus", "test-key")
+        sources = ('password = "fixture fragmented tail', '密码：“fixture\n普通下一行')
+        for source in sources:
+            # OCR can call the same sanitizer once before the final text request.
+            for candidate in (source, main.redact_sensitive_text(source)):
+                for send in (
+                    lambda: main.chat_completion(candidate, config),
+                    lambda: main.chat_from_system_prompt("只依据材料", candidate, config),
+                ):
+                    with self.subTest(candidate=candidate), patch.object(
+                        self.opener, "open"
+                    ) as transport, patch.object(
+                        main.privacy_usage, "record_cloud_request"
+                    ) as account, patch.object(main, "_mark_llm_request_failed") as fail:
+                        with self.assertRaises(llm_transport.TextEgressBlocked):
+                            send()
+                        transport.assert_not_called()
+                        account.assert_not_called()
+                        fail.assert_not_called()
+
     def test_context_payload_redacts_system_and_user_text(self) -> None:
         config = main.LLMConfig(
             provider="qwen",
