@@ -1460,6 +1460,84 @@ def test_discarding_stale_volume_undo_notifies_native_hud_only_when_empty(monkey
     assert events == [("undo_unavailable", {})]
 
 
+def test_hud_undo_is_bound_to_rendered_record_at_queue_consumption(monkeypatch, tmp_path):
+    import undo
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    main = app_engine.main
+    state = engine._session_state
+    state.silent_mode = True
+    engine.running = True
+    safe = app_engine.permissions.RuntimeSafetyState(False, False)
+    events, restored = [], []
+    clock = [100.0]
+    monkeypatch.setattr(app_engine.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(engine, "_read_runtime_safety", lambda: safe)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: safe)
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "append_asr_observation", lambda *_: None)
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(undo, "_restore_snapshot", restored.append)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+
+    def offer(snapshot):
+        engine._present_orchestration(
+            main.OrchestrationProgress("合成", "", None, undo_snapshots=(snapshot,)),
+            state, label="合成",
+        )
+        kind, event = events[-1]
+        assert kind == "undo_available"
+        return event["token"]
+
+    def click(token=None):
+        payload = {"text": "撤销刚才的操作"}  # Must not be used as a fallback.
+        if token is not None:
+            payload["token"] = token
+        assert engine._dispatch(app_engine.EngineCommand("undo_execution", None, payload))
+
+    def consume():
+        engine.commands.put(app_engine.EngineCommand("abort", None, {}))
+        with pytest.raises(app_engine.EngineAbort):
+            engine._record_audio(tmp_path / "unused.wav")
+
+    def rejections():
+        return [
+            fields["text"] for kind, fields in events
+            if kind == "assistant_reply" and "未执行撤销" in fields["text"]
+        ]
+
+    a = {"kind": "volume", "volume": 10, "muted": False}
+    b = {"kind": "volume", "volume": 20, "muted": False}
+    token_a = offer(a)
+    click(token_a)
+    token_b = offer(b)
+    assert token_a != token_b
+    consume()
+    assert restored == [] and state.last_undo.snapshots == (b,)
+    assert len(rejections()) == 1
+
+    click()
+    click("not-issued-by-this-engine")
+    click(token_b)
+    click(token_b)
+    consume()
+    assert restored == [b] and state.last_undo is None
+    assert len(rejections()) == 4
+
+    token_a = offer(a)
+    clock[0] += 5.0
+    click(token_a)
+    consume()
+    assert restored == [b] and state.last_undo.snapshots == (a,)
+    assert len(rejections()) == 5
+
+    # A fresh spoken instruction is not the expiring HUD button.
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", lambda _: "撤销刚才的操作")
+    assert main.run_voice_turn(state)
+    assert restored == [b, a] and state.last_undo is None
+
+
 def test_new_plan_without_undo_snapshot_clears_previous_undo(monkeypatch):
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     state = engine._session_state

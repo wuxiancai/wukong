@@ -257,6 +257,7 @@ class HeadlessEngine:
         )
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
+        self._hud_undo_deadline = 0.0
         self._capture_pause_epoch = 0
         self._paused_until = 0.0
         self._worker: threading.Thread | None = None
@@ -506,6 +507,7 @@ class HeadlessEngine:
             "rerun_text",
             "confirm_execution",
             "cancel_confirmation",
+            "undo_execution",
             "abort",
         }:
             if command_type in {"confirm_execution", "cancel_confirmation"}:
@@ -517,6 +519,7 @@ class HeadlessEngine:
                 "submit_text",
                 "rerun_text",
                 "confirm_execution",
+                "undo_execution",
             }:
                 safety = (
                     self._read_runtime_safety(for_resume=True)
@@ -879,6 +882,22 @@ class HeadlessEngine:
                     break
         emit_event("engine_stopped")
 
+    def _use_hud_undo(self, command: EngineCommand) -> None:
+        # Validate/consume on the action worker so a queued click can't select a newer record.
+        state = self._session_state
+        with self._dispatch_lock:
+            record = state.last_undo
+            if (record is None or command.payload.get("token") != record.hud_token
+                    or time.monotonic() >= self._hud_undo_deadline):
+                self._publish_reply("撤销入口已过期或变更，未执行撤销。")
+                return
+            if state.pending_orchestration is not None:
+                self._publish_reply("请先结束当前确认或选择，再撤销。")
+                return
+            self._hud_undo_deadline = 0.0
+            emit_event("undo_unavailable")
+        main.perform_recent_undo(state, expected_hud_token=record.hud_token)
+
     def _record_audio(self, output_path: Path) -> Path:
         self._cloud_recording = False
         self._command_audio = False
@@ -918,6 +937,9 @@ class HeadlessEngine:
                     self._pending_text = text.strip()
                     self._pending_confirmation_source = "terminal"
                     return output_path
+                continue
+            if command.command_type == "undo_execution":
+                self._use_hud_undo(command)
                 continue
             if command.command_type in {"confirm_execution", "cancel_confirmation"}:
                 if self._use_gui_confirmation(command):
@@ -1451,13 +1473,12 @@ class HeadlessEngine:
                     self._emit_confirmation_required(session, remaining)
             elif not progress.success:
                 emit_event("plan_stopped")
-            if (progress.undo_snapshots and progress.safety_block_reason is None
-                    and not main._lock_was_attempted(progress)):
-                emit_event(
-                    "undo_available",
-                    label="最近编排",
-                )
+            record = state.last_undo
+            if record is not None and progress.safety_block_reason is None:
+                self._hud_undo_deadline = time.monotonic() + 5.0
+                emit_event("undo_available", label=record.label, token=record.hud_token)
             else:
+                self._hud_undo_deadline = 0.0
                 emit_event("undo_unavailable")
         try:
             _original_present_orchestration(progress, state, label=label, state_is_current=True)

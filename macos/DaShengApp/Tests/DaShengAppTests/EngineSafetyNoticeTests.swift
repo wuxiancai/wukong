@@ -148,7 +148,7 @@ final class EngineSafetyNoticeTests: XCTestCase {
         client.handle(try event(#"{"type":"action_finished","index":1,"status":"success"}"#))
         client.handle(try event(#"{"type":"action_finished","index":2,"status":"failure"}"#))
         client.handle(try event(#"{"type":"confirmation_required","index":3,"risk":"R2","token":"expired"}"#))
-        client.handle(try event(#"{"type":"undo_available"}"#))
+        client.handle(try event(#"{"type":"undo_available","token":"fixture"}"#))
         client.handle(try event(#"{"type":"plan_stopped"}"#))
 
         XCTAssertNil(client.confirmation)
@@ -157,10 +157,23 @@ final class EngineSafetyNoticeTests: XCTestCase {
     }
 
     @MainActor
+    func testHUDUndoRequiresCurrentTokenAndIgnoresMissingToken() throws {
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"undo_available"}"#))
+        XCTAssertFalse(client.undoAvailable)
+        client.handle(try event(#"{"type":"undo_available","token":"old"}"#))
+        client.handle(try event(#"{"type":"undo_available","token":"current"}"#))
+        client.undoLast(token: "old")
+        XCTAssertEqual(client.hudUndoToken, "current")
+        client.undoLast(token: "current")
+        XCTAssertFalse(client.undoAvailable)
+    }
+
+    @MainActor
     func testUndoUnavailableClearsOldButtonWithoutTouchingPlan() throws {
         let client = EngineClient()
         client.handle(try event(#"{"type":"plan","steps":[{"index":1,"description":"查询时间","risk":"R0"}]}"#))
-        client.handle(try event(#"{"type":"undo_available"}"#))
+        client.handle(try event(#"{"type":"undo_available","token":"fixture"}"#))
         XCTAssertTrue(client.undoAvailable)
 
         client.handle(try event(#"{"type":"undo_unavailable"}"#))

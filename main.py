@@ -1345,6 +1345,44 @@ def _audit_structured_action(
     return None
 
 
+def perform_recent_undo(state: SessionState, *, expected_hud_token: str | None = None) -> None:
+    record = state.last_undo
+    if expected_hud_token is not None and (record is None or record.hud_token != expected_hud_token):
+        respond("撤销入口已变更，未执行撤销。", state, speaking_label="正在朗读撤销提示...")
+        return
+    result = undo_last(record, before_restore=runtime_safety_block_reason)
+    if state.last_undo is record:
+        if result.success:
+            state.last_undo = None
+        elif record is not None and result.restored:
+            # 撤销按逆序执行，只留下尚未确认恢复的快照。
+            remaining = record.snapshots[:-len(result.restored)]
+            state.last_undo = replace(record, snapshots=remaining) if remaining else None
+    if result.safety_block_reason is not None:
+        present_orchestration(
+            OrchestrationProgress(
+                message=result.message,
+                speech_text="",
+                session=None,
+                undo_snapshots=state.last_undo.snapshots if state.last_undo is not None else (),
+                safety_block_reason=result.safety_block_reason,
+            ),
+            state,
+            label="安全暂停",
+        )
+        return
+    audit_warning = _audit_structured_action(
+        "agent.undo_last",
+        "R1",
+        result.success,
+    )
+    respond(
+        audit_warning or result.message,
+        state,
+        speaking_label="正在朗读撤销结果...",
+    )
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     wait_for_runtime_safety()
@@ -2298,37 +2336,7 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
 
     if intent_match is not None and intent_match.intent == "agent.undo_last":
-        record = state.last_undo
-        result = undo_last(record, before_restore=runtime_safety_block_reason)
-        if result.success:
-            state.last_undo = None
-        elif record is not None and result.restored:
-            # 撤销按逆序执行，只留下尚未确认恢复的快照。
-            remaining = record.snapshots[:-len(result.restored)]
-            state.last_undo = replace(record, snapshots=remaining) if remaining else None
-        if result.safety_block_reason is not None:
-            present_orchestration(
-                OrchestrationProgress(
-                    message=result.message,
-                    speech_text="",
-                    session=None,
-                    undo_snapshots=state.last_undo.snapshots if state.last_undo is not None else (),
-                    safety_block_reason=result.safety_block_reason,
-                ),
-                state,
-                label="安全暂停",
-            )
-            return True
-        audit_warning = _audit_structured_action(
-            intent_match.intent,
-            intent_match.risk,
-            result.success,
-        )
-        respond(
-            audit_warning or result.message,
-            state,
-            speaking_label="正在朗读撤销结果...",
-        )
+        perform_recent_undo(state)
         return True
 
     if intent_match is not None and intent_match.intent == "agent.stop":

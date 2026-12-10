@@ -884,7 +884,7 @@ final class ProtocolTests: XCTestCase {
                 try decoder.decode(EngineEvent.self, from: Data(json.utf8))
             }
             client.handle(try event(#"{"type":"confirmation_required","index":1,"risk":"R3","token":"old","message":"确认执行"}"#))
-            client.handle(try event(#"{"type":"undo_available"}"#))
+            client.handle(try event(#"{"type":"undo_available","token":"fixture"}"#))
             XCTAssertNotNil(client.confirmation)
             XCTAssertTrue(client.undoAvailable)
             client.handle(try event("{\"type\":\"safety_blocked\",\"reason\":\"\(reason)\"}"))
@@ -903,7 +903,7 @@ final class ProtocolTests: XCTestCase {
             try decoder.decode(EngineEvent.self, from: Data(json.utf8))
         }
         client.handle(try event(#"{"type":"engine_ready"}"#))
-        client.handle(try event(#"{"type":"undo_available"}"#))
+        client.handle(try event(#"{"type":"undo_available","token":"fixture"}"#))
         client.handle(try event(#"{"type":"safety_blocked","reason":"lock_resume_required"}"#))
 
         XCTAssertTrue(client.engineReady)

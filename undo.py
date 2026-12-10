@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Mapping
+from uuid import uuid4
 
 from fastpath import apply_appearance_mode, read_output_audio_state, restore_output_audio_state
 from permissions import set_window_frame
@@ -13,6 +14,7 @@ from permissions import set_window_frame
 class UndoRecord:
     label: str
     snapshots: tuple[Mapping[str, object], ...]
+    hud_token: str = field(default_factory=lambda: uuid4().hex, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

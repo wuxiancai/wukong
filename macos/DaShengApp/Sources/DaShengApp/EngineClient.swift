@@ -46,7 +46,8 @@ final class EngineClient: ObservableObject {
             }
         }
     }
-    @Published var undoAvailable = false
+    @Published private(set) var hudUndoToken: String?
+    var undoAvailable: Bool { hudUndoToken != nil }
     @Published var volume: Double = 50
     @Published var speechRate: Double = 1.0
     @Published var audioLevel: Double = 0
@@ -390,8 +391,12 @@ final class EngineClient: ObservableObject {
         clearConfirmationTimeout()
         confirmation = nil
         cancelUnstartedActions()
+        clearHUDUndo()
+    }
+
+    private func clearHUDUndo() {
         undoHideTask?.cancel()
-        undoAvailable = false
+        hudUndoToken = nil
     }
 
     func cancelExecution() {
@@ -401,16 +406,17 @@ final class EngineClient: ObservableObject {
         confirmation = nil
     }
 
-    func undoLast() {
-        submit("撤销刚才的操作")
-        undoAvailable = false
+    func undoLast(token: String) {
+        guard hudUndoToken == token else { return }
+        clearHUDUndo()
+        send(type: "undo_execution", token: token)
     }
 
     func rerun(_ transcript: String) {
         clearConfirmationTimeout()
         actions = []
         confirmation = nil
-        undoAvailable = false
+        clearHUDUndo()
         send(type: "rerun_text", text: transcript)
     }
 
@@ -746,17 +752,15 @@ final class EngineClient: ObservableObject {
         case "safety_resumed":
             errorMessage = nil
         case "undo_unavailable":
-            undoHideTask?.cancel()
-            undoAvailable = false
+            clearHUDUndo()
         case "undo_available":
-            undoAvailable = true
-            undoHideTask?.cancel()
+            clearHUDUndo()
+            guard let token = event.token, !token.isEmpty else { break }
+            hudUndoToken = token
             undoHideTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
-                guard !Task.isCancelled else {
-                    return
-                }
-                self?.undoAvailable = false
+                guard !Task.isCancelled, self?.hudUndoToken == token else { return }
+                self?.hudUndoToken = nil
             }
         case "turn_completed":
             if event.historyEligible == false {

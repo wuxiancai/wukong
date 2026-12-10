@@ -161,7 +161,7 @@ struct HUDView: View {
                 .frame(maxWidth: 330)
             }
 
-            if engine.undoAvailable {
+            if let undoToken = engine.hudUndoToken {
                 HStack {
                     Label(
                         language.text("已执行，可撤销", "Completed · Undo"),
@@ -172,7 +172,7 @@ struct HUDView: View {
                     .shadow(color: appearance.shadowColor, radius: 1.2)
                     Spacer()
                     Button(language.text("撤销", "Undo")) {
-                        engine.undoLast()
+                        engine.undoLast(token: undoToken)
                     }
                     .buttonStyle(.link)
                 }
