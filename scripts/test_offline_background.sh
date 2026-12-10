@@ -19,7 +19,7 @@ modules=(
   distribution_scripts fastpath file_trash focus_shortcut frozen_parameter_prompt frozen_prd_check
   intent_coverage_report intent_matcher launcher llm local_asr_evaluation lock_plan_checkpoint offline_voice_routing
   long_dictation models_gateway offline_asr_prewarm orchestration permissions pipeline plan_preview
-  portaudio_dependency privacy_usage profile_local_asr release_backfill release_gap_references
+  portaudio_dependency privacy_usage profile_local_asr release_backfill release_gap_references recording_indicator_lifecycle asr_privacy_usage llm_transport
   release_latency_samples risk_audit screen_context speech streaming_asr system_shortcuts
   t92_session_probe tab_control text_editing text_rewriting top20_probe transcription
   turn_timing_summary undo waiting_user_inventory wifi_status_routing window_layout

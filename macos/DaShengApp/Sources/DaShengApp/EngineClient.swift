@@ -811,9 +811,9 @@ final class EngineClient: ObservableObject {
             errorMessage = event.message ?? event.code ?? "语音引擎错误"
         case "engine_stopped":
             engineReady = false
+            microphoneActive = false
             if event.reason == "lock_requested" {
                 clearPendingControls()
-                microphoneActive = false
                 isTranscribing = false
                 audioLevel = 0
                 audioBass = 0

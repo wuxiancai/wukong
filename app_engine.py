@@ -954,13 +954,6 @@ class HeadlessEngine:
         if not self.running:
             raise RuntimeError("引擎已停止")
 
-        emit_event(
-            "recording", active=True,
-            continues_plan=self._session_state.pending_orchestration is not None,
-        )
-        emit_event("state", value="listening")
-        emit_event("audio_level", level=0.0)
-        emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
         audio_chunks: queue.Queue[Any] = queue.Queue()
         import numpy as np
 
@@ -995,41 +988,46 @@ class HeadlessEngine:
         if device.index is not None:
             stream_options["device"] = device.index
 
-        with main.sd.InputStream(**stream_options):
-            next_safety_check = time.monotonic() + 0.25
-            while self.running:
-                if time.monotonic() >= next_safety_check:
-                    safety = self._read_runtime_safety()
-                    if safety is None or not safety.safe:
-                        reason = (
-                            safety.pause_reason
-                            if safety is not None
-                            else "state_check_failed"
-                        )
-                        emit_event("recording", active=False)
-                        emit_event("audio_level", level=0.0)
-                        emit_event(
-                            "audio_spectrum",
-                            bass=0.0,
-                            mid=0.0,
-                            high=0.0,
-                        )
-                        raise RuntimeSafetyPause(reason)
-                    next_safety_check = time.monotonic() + 0.25
-                try:
-                    command = self.commands.get(timeout=0.1)
-                except queue.Empty:
-                    continue
-                if command.command_type in {"confirm_execution", "cancel_confirmation"}:
-                    if self._use_gui_confirmation(command):
-                        emit_event("recording", active=False)
-                        return output_path
-                    continue
-                if command.command_type in {"stop_recording", "shutdown"}:
-                    break
-                if command.command_type == "abort":
-                    emit_event("recording", active=False)
-                    raise EngineAbort("录音已取消")
+        capture_started = False
+        try:
+            with main.sd.InputStream(**stream_options):
+                capture_started = True
+                emit_event(
+                    "recording", active=True,
+                    continues_plan=self._session_state.pending_orchestration is not None,
+                )
+                emit_event("state", value="listening")
+                emit_event("audio_level", level=0.0)
+                emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
+                next_safety_check = time.monotonic() + 0.25
+                while self.running:
+                    if time.monotonic() >= next_safety_check:
+                        safety = self._read_runtime_safety()
+                        if safety is None or not safety.safe:
+                            reason = (
+                                safety.pause_reason
+                                if safety is not None
+                                else "state_check_failed"
+                            )
+                            raise RuntimeSafetyPause(reason)
+                        next_safety_check = time.monotonic() + 0.25
+                    try:
+                        command = self.commands.get(timeout=0.1)
+                    except queue.Empty:
+                        continue
+                    if command.command_type in {"confirm_execution", "cancel_confirmation"}:
+                        if self._use_gui_confirmation(command):
+                            return output_path
+                        continue
+                    if command.command_type in {"stop_recording", "shutdown"}:
+                        break
+                    if command.command_type == "abort":
+                        raise EngineAbort("录音已取消")
+        finally:
+            if capture_started:
+                emit_event("recording", active=False)
+                emit_event("audio_level", level=0.0)
+                emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
 
         chunks: list[Any] = []
         while True:
@@ -1037,9 +1035,6 @@ class HeadlessEngine:
                 chunks.append(audio_chunks.get_nowait())
             except queue.Empty:
                 break
-        emit_event("recording", active=False)
-        emit_event("audio_level", level=0.0)
-        emit_event("audio_spectrum", bass=0.0, mid=0.0, high=0.0)
         if not chunks:
             raise RuntimeError("没有收到麦克风音频数据")
 
