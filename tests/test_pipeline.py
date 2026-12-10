@@ -1214,7 +1214,7 @@ class PipelineTest(unittest.TestCase):
         chat.assert_not_called()
         speak.assert_called_once_with("没有可写入的文字")
 
-    def test_mode_command_precedes_ordinary_pending_clarification(self) -> None:
+    def test_dictation_entry_ends_ordinary_pending_clarification(self) -> None:
         waiting = main.start_plan_session(
             main.TaskPlan(
                 (
@@ -1245,8 +1245,43 @@ class PipelineTest(unittest.TestCase):
                 main.run_voice_turn(state)
 
         self.assertTrue(state.dictation_mode)
-        self.assertIsNotNone(state.pending_orchestration)
+        self.assertIsNone(state.pending_orchestration)
+        self.assertIn("上一计划的选择已结束，继续请重新发起", state.last_reply)
         continue_plan.assert_not_called()
+
+    def test_dictation_does_not_route_old_choice_to_plan_executor(self) -> None:
+        for body in ("1", "Safari"):
+            with self.subTest(body=body):
+                plan = main.TaskPlan((
+                    main.TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器", "R1"),
+                ))
+                execute = Mock(return_value=StepOutcome.success("合成执行"))
+                waiting = main.start_plan_session(plan, execute)
+                self.assertEqual(waiting.session.pending_kind, "clarify")
+                state = main.SessionState(pending_orchestration=waiting.session, silent_mode=True)
+                self.permission_command.return_value = main.PermissionCommandResult(
+                    handled=True, message="已写入", speech_text=None, kind="accessibility",
+                )
+                self.permission_command.reset_mock()
+                with (
+                    patch.object(main, "record_audio", return_value=Path("reports/recording.wav")),
+                    patch.object(main, "transcribe_audio", side_effect=["口述模式", body, "退出口述"]),
+                    patch.object(main, "orchestration_executor", return_value=execute),
+                    patch.object(main, "chat_completion") as chat,
+                    redirect_stdout(io.StringIO()),
+                ):
+                    self.assertTrue(main.run_voice_turn(state))
+                    self.assertTrue(state.dictation_mode)
+                    self.assertTrue(main.run_voice_turn(state))
+                    self.assertTrue(main.run_voice_turn(state))
+                execute.assert_not_called()
+                chat.assert_not_called()
+                self.assertIsNone(state.pending_orchestration)
+                self.assertFalse(state.dictation_mode)
+                self.assertEqual(self.permission_command.call_count, 1)
+                intent = self.permission_command.call_args.args[1]
+                self.assertEqual(intent.intent, "text.dictate")
+                self.assertEqual(intent.slots["content"], body)
 
     def test_dictation_mode_exit_restores_command_routing(self) -> None:
         state = main.SessionState(dictation_mode=True)

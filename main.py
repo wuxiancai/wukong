@@ -1569,11 +1569,26 @@ def run_voice_turn(state: SessionState) -> bool:
                 intent_match.risk,
                 True,
             )
-            respond(
-                audit_warning or message,
-                state,
-                speaking_label="正在朗读口述模式提示...",
-            )
+            pending = state.pending_orchestration
+            if state.dictation_mode and pending is not None and pending.pending_kind == "clarify":
+                # 口述正文不得落入旧计划的选项匹配；只结束尚待选择的编排。
+                notice = f"{audit_warning or message}。上一计划的选择已结束，继续请重新发起。"
+                present_orchestration(
+                    OrchestrationProgress(
+                        message=notice,
+                        speech_text=notice,
+                        session=None,
+                        undo_snapshots=tuple(pending.undo_snapshots),
+                    ),
+                    state,
+                    label="结束旧计划选择并进入口述",
+                )
+            else:
+                respond(
+                    audit_warning or message,
+                    state,
+                    speaking_label="正在朗读口述模式提示...",
+                )
             return True
 
     if state.audit_standalone_risk and ordinary_command and state.pending_orchestration is None:

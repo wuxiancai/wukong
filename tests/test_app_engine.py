@@ -1381,6 +1381,39 @@ def test_abort_discards_late_local_dictation_or_confirmation_before_delivery(mon
         assert executed == ([] if kind == "dictation" else ["shortcut.run"])
 
 
+def test_dictation_mode_entry_closes_old_clarification_in_hud_only(monkeypatch) -> None:
+    main = app_engine.main
+    client = app_engine.HeadlessEngine(speech_enabled=False)
+    ready = start_plan_session(
+        TaskPlan((TaskStep(1, "app.open", {"app": "default_browser"}, "打开浏览器", "R1"),)),
+        lambda *_args: pytest.fail("不得执行旧计划"),
+    )
+    state = client._session_state
+    state.silent_mode = True
+    state.pending_orchestration = ready.session
+    state.deferred_orchestration = deferred = object()
+    monkeypatch.setattr(main, "wait_for_runtime_safety", lambda: None)
+    monkeypatch.setattr(main, "runtime_safety_state",
+                        lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", lambda _path: "口述模式")
+    monkeypatch.setattr(main, "resolve_alias", lambda _text: None)
+    monkeypatch.setattr(main, "_audit_structured_action", lambda *_args: None)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_a: False)
+    monkeypatch.setattr(main, "present_orchestration", client._present_orchestration)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+
+    assert main.run_voice_turn(state)
+    assert state.dictation_mode and state.pending_orchestration is None
+    assert state.deferred_orchestration is deferred
+    assert [name for name, _ in events if name in {
+        "plan_stopped", "plan", "action_started", "confirmation_required",
+    }] == ["plan_stopped"]
+    assert any(name == "assistant_reply" and "继续请重新发起" in fields["text"]
+               for name, fields in events)
+
+
 def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(
