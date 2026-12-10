@@ -11,6 +11,7 @@ import unicodedata
 
 from alias_store import AliasError, validate_alias
 from asr_normalize import WIFI_STATUS_QUERY_PATTERN, normalize_asr_text
+from fastpath import parse_file_find
 
 
 @dataclass(frozen=True)
@@ -1147,6 +1148,39 @@ def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec
     return SlotSpec(group, slot, converter)
 
 
+_LEGACY_LOCAL_SEARCH = re.compile(r"文件|文件夹|pdf|截图|图片|文档|表格|在桌面|在下载")
+_LEGACY_FILE_FIND = re.compile(
+    r"文件|文件夹|pdf|截图|图片|文档|表格|桌面|下载|文稿|报价单|发票|简历|readme|resume|excel|code"
+)
+_NAMED_WEB_SEARCH = re.compile(r"^(?:在|用)?(?:必应|百度|谷歌|google)(?:搜索|搜|查询|查)")
+_SPECIFIC_LOCAL_SEARCH = re.compile(
+    r"^(?:找一下|找找|找|搜一下|搜索|搜|find)\s*"
+    r"(?:"
+    r"(?:我的|(?:今天|昨天|昨晚|上周|最近\d{1,3}天)的?)\s*"
+    r"(?:简历|代码|发票|报价单|截图|图片|照片|文档|表格|pdf|word|excel)"
+    r"|(?:我的\s*)?readme(?:\.md)?"
+    r"|(?:我的\s*)?[\w.-]+\.(?:pdf|docx|xlsx|pptx)"
+    r")\s*[。.!！~～,，]*$"
+)
+
+
+def _specific_local_file_search(raw: str) -> bool:
+    # 原 Spotlight 解析器只负责本地执行，不能用它对宽泛网页词直接判路由。
+    utterance = unicodedata.normalize("NFKC", raw).strip().lower()
+    return bool(_SPECIFIC_LOCAL_SEARCH.fullmatch(utterance) and parse_file_find(raw) is not None)
+
+
+def _can_use_browser_search(raw: str) -> bool:
+    normalized = normalize_intent_text(raw)
+    if _NAMED_WEB_SEARCH.match(normalized):
+        return True
+    # 有分隔符的「搜索网页 PDF」是指定渠道；连写的「搜索网页设计文件」保持本地。
+    utterance = unicodedata.normalize("NFKC", raw).strip().lower()
+    if re.match(r"^(?:搜索|搜)\s*网页[\s:,]", utterance):
+        return True
+    return not _LEGACY_LOCAL_SEARCH.search(normalized) and not _specific_local_file_search(raw)
+
+
 RULES: list[RuleSpec] = [
     RuleSpec(
         "R009",
@@ -1963,8 +1997,7 @@ RULES: list[RuleSpec] = [
         "A031",
         "browser.search",
         191,
-        r"^(?!(?:.*(?:文件|文件夹|pdf|截图|图片|文档|表格|在桌面|在下载)))"
-        r"(?:(?:在|用)?(?P<engine>必应|百度|谷歌|google)(?>搜索|搜|查询|查)"
+        r"^(?:(?:在|用)?(?P<engine>必应|百度|谷歌|google)(?>搜索|搜|查询|查)"
         r"|(?>搜索网页|搜网页|搜索|搜))(?P<query>.+)$",
         path="escalate",
         source="Top50补充",
@@ -1977,6 +2010,7 @@ RULES: list[RuleSpec] = [
             "engine": slots.get("engine", "google"),
             "new_tab": True,
         },
+        validate=lambda _slots, raw: _can_use_browser_search(raw),
     ),
     RuleSpec(
         "R056",
@@ -2249,8 +2283,6 @@ RULES: list[RuleSpec] = [
         "file.find",
         500,
         r"^(?:找一下|找找|找|搜一下|搜索|搜|find)"
-        r"(?=[^\n]*(?:文件|文件夹|pdf|截图|图片|文档|表格|桌面|下载|文稿|"
-        r"报价单|发票|简历|readme|resume|excel|code))"
         r"(?P<query>.{1,60})$"
         r"|^(?P<yesterday_file>我昨天存的那个截图在哪)$"
         r"|^桌面上有哪些(?P<desktop_kind>excel)$",
@@ -2269,6 +2301,10 @@ RULES: list[RuleSpec] = [
                 else {}
             ),
         },
+        validate=lambda slots, raw: (
+            "location" in slots or bool(_LEGACY_FILE_FIND.search(normalize_intent_text(raw)))
+            or _specific_local_file_search(raw)
+        ),
     ),
     RuleSpec(
         "R071",
@@ -2629,5 +2665,7 @@ def recognized_intent_notice(match: IntentMatch) -> str:
         return "这条指令触发安全红线，已拒绝执行"
     if match.intent == "sys.power" and match.slots.get("action") == "lock":
         return "未锁屏。请一次说完整的「现在几点，然后锁屏」，等出现锁屏确认卡后再确认。"
+    if match.intent == "file.find":
+        return "请说清要找的文件，例如「搜索下载的 PDF」。"
     meta = INTENT_CATALOG[match.intent]
     return f"已识别意图：{meta.name}；该能力当前只完成识别，尚未接入执行"
