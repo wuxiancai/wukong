@@ -98,6 +98,10 @@
 
 待负责人主动，且同签名候选、正式控件范围及可读率口径获批后，只补[实际 VoiceOver 遍历](RELEASE-BACKFILL.md#fr-ui-10-voiceover-关键控件)的未覆盖证据。特别观察权限种类和状态是否可读、「申请」及「系统设置」能否分别由旁白导航或选择并到达正确入口；无需真授予权限，不能验证的就记缺证据。和实际操作、越权安全、界面布局各自区分，不重做已验的基础朗读，不在当前阶段开旁白、权限或补物理断网。
 
+## F-09 标签导航变更范围（WAITING_USER）
+
+由负责人主动且同签名候选、支持名单获批后，只核 [T506](TASKS.md#t506) 改动的目标窗口和标签复核在拟承诺浏览器上的实际兼容性；以临时窗口和无私人内容标签判断变更时未按错、不提交实际标题或画面。复用 T165 的既有功能和 T174 的确认、取消、超时，不重做普通使用，不要求真实权限变化。发布范围仍以 [适配矩阵](APP-ADAPTER-MATRIX.md) 为准。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

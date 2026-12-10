@@ -471,6 +471,21 @@ def select_tab(
     return runner.run(arguments)
 
 
+def navigate_tab(
+    *,
+    pid: int,
+    index: int | None = None,
+    title: str | None = None,
+    runner: CommandRunner | None = None,
+) -> dict[str, object]:
+    """读取、匹配和点击留在同一个原生进程，避免把旧位置交给新窗口。"""
+    runner = runner or NativePermissionRunner()
+    return runner.run(
+        ["ax-navigate-tab", "--pid", str(pid)],
+        input_text=json.dumps({"index": index, "title": title}, ensure_ascii=False),
+    )
+
+
 def write_selected_text(
     text: str,
     *,

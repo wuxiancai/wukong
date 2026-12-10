@@ -815,6 +815,15 @@ class AccessibilityPermissionTest(unittest.TestCase):
             ],
         )
 
+    def test_navigation_resolves_title_in_one_native_call_with_stdin(self) -> None:
+        runner = Mock()
+        runner.run.return_value = {"ok": True, "index": 2, "title": "合成标签", "already_selected": False}
+        result = permissions.navigate_tab(pid=42, title="合成标签", runner=runner)
+        self.assertEqual(result["index"], 2)
+        runner.run.assert_called_once_with(
+            ["ax-navigate-tab", "--pid", "42"], input_text='{"index": null, "title": "合成标签"}',
+        )
+
     def test_trash_path_uses_fixed_native_command(self) -> None:
         runner = Mock()
         runner.run.return_value = {"ok": True}

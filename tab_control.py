@@ -13,9 +13,8 @@ from permissions import (
     accessibility_message,
     frontmost_window_info,
     invoke_menu,
-    list_tabs,
+    navigate_tab,
     list_menu_titles,
-    select_tab,
     tab_close_target,
 )
 
@@ -28,8 +27,7 @@ FrontmostReader = Callable[[], dict[str, object]]
 BrowserActivator = Callable[[], dict[str, object]]
 MenuReader = Callable[..., tuple[str, ...]]
 MenuInvoker = Callable[..., object]
-TabReader = Callable[..., tuple[dict[str, object], ...]]
-TabSelector = Callable[..., object]
+TabNavigator = Callable[..., dict[str, object]]
 
 
 @dataclass(frozen=True)
@@ -112,8 +110,7 @@ def handle_tab_command(
     menu_reader: MenuReader = list_menu_titles,
     invoker: MenuInvoker = invoke_menu,
     tab_target_reader: FrontmostReader = tab_close_target,
-    tab_reader: TabReader = list_tabs,
-    tab_selector: TabSelector = select_tab,
+    tab_navigator: TabNavigator = navigate_tab,
 ) -> TabOutcome:
     action_pair = _tab_action(match)
     if action_pair is None:
@@ -168,7 +165,9 @@ def handle_tab_command(
             return TabOutcome(False, "确认默认浏览器前台状态失败")
         app = current.get("app")
         pid = current.get("pid")
-        if not isinstance(app, str) or app not in SUPPORTED_BROWSER_TAB_APPS:
+        expected_pid = activation.get("pid")
+        if (not isinstance(app, str) or app not in SUPPORTED_BROWSER_TAB_APPS
+                or type(expected_pid) is not int or expected_pid <= 0 or pid != expected_pid):
             return TabOutcome(False, "默认浏览器未成为当前 App，未选择标签页")
     elif not isinstance(app, str) or app not in SUPPORTED_TAB_APPS:
         return TabOutcome(False, "当前 App 暂不支持标签页操作")
@@ -176,70 +175,39 @@ def handle_tab_command(
         return TabOutcome(False, "当前 App 没有有效 PID")
 
     if action == "select":
-        try:
-            tabs = tab_reader(pid=pid)
-        except PermissionUnavailable as exc:
-            return TabOutcome(False, accessibility_message(exc))
-        except (OSError, RuntimeError):
-            return TabOutcome(False, "读取当前 App 标签页失败")
-        if not tabs:
-            return TabOutcome(False, "当前 App 没有可访问标签页")
-
-        target_tab: dict[str, object] | None = None
-        if "index" in (getattr(match, "slots", {}) or {}):
-            index = (getattr(match, "slots", {}) or {}).get("index")
-            if (
-                not isinstance(index, int)
-                or isinstance(index, bool)
-                or index < 1
-            ):
+        slots = match.slots
+        selector = {}
+        if "index" in slots:
+            index = slots["index"]
+            if type(index) is not int or index < 1:
                 return TabOutcome(False, "标签页序号无效")
-            target_tab = next(
-                (tab for tab in tabs if tab.get("index") == index),
-                None,
-            )
-            if target_tab is None:
-                return TabOutcome(False, "标签页序号超出范围")
+            selector["index"] = index
         else:
-            title = (getattr(match, "slots", {}) or {}).get("title")
+            title = slots.get("title")
             if not isinstance(title, str) or not title.strip():
                 return TabOutcome(False, "标签页标题无效")
-            wanted_title = _normalize_menu_label(title)
-            matches = [
-                tab
-                for tab in tabs
-                if _normalize_menu_label(str(tab.get("title", ""))) == wanted_title
-            ]
-            if not matches:
-                return TabOutcome(False, "没有找到匹配的标签页")
-            if len(matches) > 1:
-                return TabOutcome(False, "找到多个同名标签页，未执行")
-            target_tab = matches[0]
-
-        target_index = target_tab.get("index")
-        target_title = target_tab.get("title")
-        if (
-            not isinstance(target_index, int)
-            or isinstance(target_index, bool)
-            or target_index < 1
-            or not isinstance(target_title, str)
-        ):
-            return TabOutcome(False, "标签页信息无效")
-        if target_tab.get("selected") is True:
-            return TabOutcome(
-                True,
-                f"已在第 {target_index} 个标签页：{target_title}",
-            )
+            selector["title"] = title
         try:
-            tab_selector(target_index, pid=pid)
+            result = tab_navigator(pid=pid, **selector)
         except PermissionUnavailable as exc:
-            return TabOutcome(False, accessibility_message(exc))
+            return TabOutcome(
+                False,
+                exc.message if exc.code in {
+                    "TAB_TARGET_CHANGED", "TAB_INDEX_OUT_OF_RANGE", "TAB_TITLE_NOT_FOUND",
+                    "TAB_TITLE_AMBIGUOUS", "TAB_TITLE_INVALID", "TAB_DISABLED",
+                } else accessibility_message(exc),
+            )
         except (OSError, RuntimeError):
             return TabOutcome(False, "标签页切换失败")
-        return TabOutcome(
-            True,
-            f"已切换到第 {target_index} 个标签页：{target_title}",
-        )
+        index, title, selected = (result.get(k) for k in ("index", "title", "already_selected"))
+        if type(index) is not int or index < 1 or not isinstance(title, str) or type(selected) is not bool:
+            return TabOutcome(False, "标签页信息无效")
+        if "index" in selector and index != selector["index"]:
+            return TabOutcome(False, "标签页信息无效")
+        if "title" in selector and _normalize_menu_label(title) != _normalize_menu_label(selector["title"]):
+            return TabOutcome(False, "标签页信息无效")
+        verb = "已在" if selected else "已切换到"
+        return TabOutcome(True, f"{verb}第 {index} 个标签页：{title}")
 
     try:
         menu_paths = menu_reader(pid=pid)

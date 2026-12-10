@@ -2084,6 +2084,10 @@ func tabElements(pid: pid_t) throws -> [AXUIElement] {
         targetWindows = windows(pid: pid)
     }
 
+    return try tabElements(inWindows: targetWindows)
+}
+
+func tabElements(inWindows targetWindows: [AXUIElement]) throws -> [AXUIElement] {
     var collections: [[AXUIElement]] = []
     for window in targetWindows {
         var groups: [AXUIElement] = []
@@ -2154,6 +2158,87 @@ func commandSelectTab(_ arguments: [String]) throws -> [String: Any] {
     }
     return ["ok": true, "pid": Int(pid), "index": index, "already_selected": false]
 }
+
+private struct TabNavigationSelector: Decodable {
+    let index: Int?
+    let title: String?
+}
+
+private func normalizedTabTitle(_ title: String) -> String {
+    title.precomposedStringWithCompatibilityMapping
+        .folding(options: .caseInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+        .replacingOccurrences(of: "[\\s…&]+", with: "", options: .regularExpression)
+}
+
+private func tabNavigationIndex(_ selector: TabNavigationSelector, titles: [String]) throws -> Int {
+    if let index = selector.index, selector.title == nil, index > 0 {
+        guard index <= titles.count else {
+            throw JSONError(code: "TAB_INDEX_OUT_OF_RANGE", message: "标签页序号超出范围")
+        }
+        return index - 1
+    }
+    guard selector.index == nil, let title = selector.title, !normalizedTabTitle(title).isEmpty else {
+        throw JSONError(code: "TAB_TITLE_INVALID", message: "标签页标题或序号无效")
+    }
+    let wanted = normalizedTabTitle(title)
+    let matches = titles.indices.filter { normalizedTabTitle(titles[$0]) == wanted }
+    guard let offset = matches.first else {
+        throw JSONError(code: "TAB_TITLE_NOT_FOUND", message: "没有找到匹配的标签页")
+    }
+    guard matches.count == 1 else {
+        throw JSONError(code: "TAB_TITLE_AMBIGUOUS", message: "找到多个同名标签页，未执行")
+    }
+    return offset
+}
+
+private func navigationWindow(pid: pid_t) -> AXUIElement? {
+    guard let front = NSWorkspace.shared.frontmostApplication,
+          front.processIdentifier == pid, let bundle = front.bundleIdentifier,
+          ["com.apple.Safari", "com.google.Chrome"].contains(bundle) else { return nil }
+    let app = applicationElement(pid: pid)
+    guard
+        let main = attribute(app, kAXMainWindowAttribute as String),
+        let focus = attribute(app, kAXFocusedWindowAttribute as String),
+        CFGetTypeID(main) == AXUIElementGetTypeID(), CFGetTypeID(focus) == AXUIElementGetTypeID(),
+        CFEqual(main, focus), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+    else { return nil }
+    return unsafeBitCast(focus, to: AXUIElement.self)
+}
+
+func commandNavigateTab(_ arguments: [String]) throws -> [String: Any] {
+    requireAccessibility(prompt: true)
+    let changed = JSONError(code: "TAB_TARGET_CHANGED", message: "原窗口或标签已变化，未选择，请重新发起")
+    guard
+        let rawPID = argumentValue("--pid", in: arguments), let pid = Int32(rawPID), pid > 0,
+        let window = navigationWindow(pid: pid)
+    else { throw changed }
+    let data = FileHandle.standardInput.readDataToEndOfFile()
+    guard let selector = try? JSONDecoder().decode(TabNavigationSelector.self, from: data) else {
+        throw JSONError(code: "TAB_TITLE_INVALID", message: "标签页标题或序号无效")
+    }
+    let tabs = try tabElements(inWindows: [window])
+    let offset = try tabNavigationIndex(selector, titles: tabs.map(tabTitle))
+    let target = tabs[offset]
+    // 两次查询都绑定原前台窗口，比较实际 AX 对象，不把标题、顺序或同大小窗口当作身份。
+    guard let refreshed = try? tabElements(inWindows: [window]) else { throw changed }
+    let titles = refreshed.map(tabTitle)
+    guard
+        let recheckedOffset = try? tabNavigationIndex(selector, titles: titles),
+        offset == recheckedOffset,
+        CFEqual(refreshed[recheckedOffset], target)
+    else { throw changed }
+    let selected = tabSelected(target)
+    if !selected && attributeBool(target, kAXEnabledAttribute as String) == false {
+        throw JSONError(code: "TAB_DISABLED", message: "目标标签页当前不可用")
+    }
+    guard let stillFocused = navigationWindow(pid: pid), CFEqual(stillFocused, window) else { throw changed }
+    let title = titles[offset]
+    if !selected && AXUIElementPerformAction(target, kAXPressAction as CFString) != .success {
+        throw JSONError(code: "TAB_PRESS_FAILED", message: "标签页切换失败")
+    }
+    return ["ok": true, "pid": Int(pid), "index": offset + 1, "title": title, "already_selected": selected]
+}
+
 
 struct TabCloseTarget: Equatable {
     let pid: pid_t
@@ -2374,6 +2459,8 @@ struct PermissionHelper {
                 response = try commandTabs(arguments)
             case "ax-select-tab":
                 response = try commandSelectTab(arguments)
+            case "ax-navigate-tab":
+                response = try commandNavigateTab(arguments)
             case "ax-tab-close-target":
                 response = try commandTabCloseTarget()
             case "ax-invoke-menu":
