@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t384"></a>
+
+### T384 历史一键复制按系统写入结果提示失败 · 修改时间 2026-12-10 20:12:31（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-07、NFR-12（仅失败提示，系统级恢复仍开放）。
+- 完成时间：2026-12-10 20:12:31（Asia/Shanghai）
+- 直接前置：[T369](#t369)；独立提交 `ddf4798`。
+- 范围：保持用户主动历史复制的清空→写入顺序，系统返回 false 时显示「未能复制历史记录」，不报成功、不声称原剪贴板仍在；不读原内容、不增加存储路径或权限。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter HistoryCopyFeedbackTests`，模拟写入 false 先红后绿，成功和失败均保持原顺序。系统禁网 Swift 全量 90 项，未调用真实剪贴板或起 App。
+- Tag：`task-t384-report-history-copy-write-failure`
+
 <a id="t383"></a>
 
 ### T383 设置页分别报告本机历史与上云统计清理结果 · 修改时间 2026-12-10 20:09:01（Asia/Shanghai）

@@ -5,6 +5,7 @@ struct HistoryView: View {
     @ObservedObject var store: HistoryStore
     let rerun: (String) -> Void
     @EnvironmentObject private var language: AppLanguageStore
+    @State private var copyFailed = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,6 +37,14 @@ struct HistoryView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HistoryDeletionNotice(store: store)
+            if copyFailed {
+                Label(
+                    language.text("未能复制历史记录。", "Could not copy the history entry."),
+                    systemImage: "exclamationmark.triangle"
+                )
+                .foregroundStyle(.red)
+                .padding(.vertical, 4)
+            }
             if store.hasWriteError {
                 Label(
                     language.text("最新记录未保存，原有历史未更改。", "The latest entry could not be saved. Existing history is unchanged."),
@@ -69,9 +78,17 @@ struct HistoryView: View {
     }
 
     private func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        let board = NSPasteboard.general
+        copyFailed = !writeHistoryCopy(
+            text, clear: { _ = board.clearContents() },
+            write: { board.setString($0, forType: .string) }
+        )
     }
+}
+
+func writeHistoryCopy(_ text: String, clear: () -> Void, write: (String) -> Bool) -> Bool {
+    clear()
+    return write(text)
 }
 
 private struct HistoryRow: View {
