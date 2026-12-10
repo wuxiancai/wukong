@@ -4,6 +4,8 @@
 
 本文只定义验收关系和所需证据，不保存任务状态。任务状态、完成时间和 tag 只查 [TASKS.md](TASKS.md)；现场待办只查 [WAITING_USER.md](WAITING_USER.md)；冻结值只查冻结版 PRD 与 [FROZEN-PARAMETERS.csv](FROZEN-PARAMETERS.csv)。自检命令为 `python3 scripts/check_frozen_prd.py`；任何红项都不能宣称冻结或 Release Gate 通过。
 
+当前剩余证据及准备顺序见 [发布证据工作单](RELEASE-BACKFILL.md)。候选 AC、ADR、ECR 不构成发布放行。
+
 ## 冻结版安全与范围阻塞
 
 | 阻塞 | 关联范围 | 放行所需事实 | 当前唯一状态源 |
