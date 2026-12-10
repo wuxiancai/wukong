@@ -1746,3 +1746,64 @@ def test_recording_after_unlock_does_not_override_manual_pause(monkeypatch):
     engine._dispatch(app_engine.EngineCommand("start_recording", "fresh", {}), user_recording=True)
     assert engine._paused_until == pause
     assert engine.commands.empty()
+
+
+@pytest.mark.parametrize("scenario", ["success", "write_error", "read_error", "audit_start", "audit_finish", "locked"])
+def test_settings_system_volume_persists_r1_audit_without_repeating_write(monkeypatch, tmp_path, scenario):
+    import action_audit
+
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    monkeypatch.setattr(engine, "_read_runtime_safety",
+                        lambda: app_engine.permissions.RuntimeSafetyState(scenario == "locked", False))
+    monkeypatch.setattr(engine, "_pause_for_safety", lambda *_: None)
+    events, writes, attempts = [], [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+
+    def read():
+        if scenario == "read_error":
+            raise RuntimeError("fixture read failed")
+        return 31, True
+
+    def write(volume, muted):
+        writes.append((volume, muted))
+        assert [item["event"] for item in attempts] == ["action_started"]
+        if scenario == "write_error":
+            raise RuntimeError("fixture write failed")
+
+    path = tmp_path / "synthetic-action-audit.jsonl"
+    append = action_audit.append_event
+
+    def audit(**record):
+        attempts.append(record)
+        if ((scenario == "audit_start" and record["event"] == "action_started")
+                or (scenario == "audit_finish" and record["event"] == "action_finished")):
+            raise action_audit.ActionAuditError("fixture audit failed")
+        append(**record, path=path)
+
+    monkeypatch.setattr(app_engine.fastpath, "read_output_audio_state", read)
+    monkeypatch.setattr(app_engine.fastpath, "restore_output_audio_state", write)
+    monkeypatch.setattr(action_audit, "append_event", audit)
+    command = app_engine.EngineCommand("set_volume", "fixture-slider", {"volume": 64})
+    assert engine._dispatch(command)
+    writes_expected = scenario in {"success", "write_error", "audit_finish"}
+    assert writes == ([(64, True)] if writes_expected else [])
+    records = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    if scenario in {"success", "write_error", "audit_finish"}:
+        expected = ["action_started"] if scenario == "audit_finish" else ["action_started", "action_finished"]
+        assert [item["event"] for item in records] == expected
+        assert len({item["action_id"] for item in records}) == 1
+        assert all((item["intent"], item["risk"], item["source"]) ==
+                   ("sys.volume.set", "R1", "settings_slider") for item in records)
+        assert all(not ({"transcript", "volume", "muted"} & item.keys()) for item in records)
+    else:
+        assert records == []
+    if scenario in {"success", "write_error"}:
+        assert records[-1]["status"] == ("succeeded" if scenario == "success" else "failed")
+    if scenario == "success":
+        assert ("audio_state", {"volume": 64, "muted": True}) in events
+    else:
+        assert all(kind != "audio_state" for kind, _ in events)
+    if scenario in {"audit_start", "audit_finish"}:
+        errors = [fields for kind, fields in events if kind == "error"]
+        assert len(errors) == 1 and "审计" in errors[0]["message"]
+        assert ("未执行" if scenario == "audit_start" else "可能已执行") in errors[0]["message"]

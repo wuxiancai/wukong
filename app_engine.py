@@ -22,6 +22,7 @@ import time
 from typing import Any, Callable, TextIO
 from zoneinfo import ZoneInfo
 
+import action_audit
 import main
 import models_gateway
 from offline_asr_prewarm import OfflineASRPrewarm
@@ -725,14 +726,40 @@ class HeadlessEngine:
                 return True
             try:
                 _, muted = fastpath.read_output_audio_state()
-                fastpath.restore_output_audio_state(volume, muted)
-                emit_event("audio_state", volume=volume, muted=muted)
             except Exception as exc:
-                emit_event(
-                    "error",
-                    code="SET_VOLUME_FAILED",
-                    message=str(exc),
+                emit_event("error", code="SET_VOLUME_FAILED", message=str(exc))
+                return True
+
+            action_id = action_audit.new_action_id()
+
+            def audit(event: str, status: str, result_code: str) -> None:
+                action_audit.append_event(
+                    action_id=action_id, step_index=1, attempt=1, intent="sys.volume.set",
+                    risk="R1", event=event, status=status, result_code=result_code, source="settings_slider",
                 )
+
+            try:
+                audit("action_started", "dispatched", "pending")
+            except action_audit.ActionAuditError:
+                emit_event("error", code="SET_VOLUME_AUDIT_FAILED", message="音量审计记录失败，未执行")
+                return True
+            error: Exception | None = None
+            try:
+                fastpath.restore_output_audio_state(volume, muted)
+            except Exception as exc:
+                error = exc
+            try:
+                status, result = ("failed", "failed") if error is not None else ("succeeded", "ok")
+                audit("action_finished", status, result)
+            except action_audit.ActionAuditError:
+                emit_event("error", code="SET_VOLUME_AUDIT_FAILED",
+                           message="音量操作可能已执行，但审计结果写入失败")
+                return True
+
+            if error is not None:
+                emit_event("error", code="SET_VOLUME_FAILED", message=str(error))
+            else:
+                emit_event("audio_state", volume=volume, muted=muted)
             return True
 
         if command_type == "set_speech_rate":
