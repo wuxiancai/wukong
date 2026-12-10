@@ -33,6 +33,7 @@ import permissions
 import privacy_usage
 from orchestration import StepOutcome, is_r3_lock, park_locked_plan, render_confirmation_summary
 import risk_audit
+from screen_context import uses_explicit_screen_selection
 
 
 EVENT_STREAM: TextIO = sys.stdout
@@ -1703,6 +1704,8 @@ class HeadlessEngine:
     ) -> Any:
         match = _original_match_intent(text, context)
         if match is not None:
+            if uses_explicit_screen_selection(match):
+                self._current_history_eligible = False
             self._current_intent = {
                 "intent": match.intent,
                 "rid": match.rid,

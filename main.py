@@ -1482,6 +1482,21 @@ def perform_recent_undo(state: SessionState, *, expected_hud_token: str | None =
     )
 
 
+def _answer_screen_context(
+    system_prompt: str, user_text: str, *, recheck_source: Callable[[], None] | None = None,
+) -> str:
+    def before_send() -> None:
+        require_text_egress_safe()
+        if recheck_source is not None:
+            recheck_source()
+            require_text_egress_safe()
+
+    return chat_from_system_prompt(
+        system_prompt, user_text, usage_category="screen_context",
+        before_send_check=before_send if recheck_source is not None else require_text_egress_safe,
+    )
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     wait_for_runtime_safety()
@@ -2276,14 +2291,7 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
 
     screen_context_result = handle_screen_context_command(
-        intent_match,
-        lambda system_prompt, user_text: chat_from_system_prompt(
-            system_prompt,
-            user_text,
-            usage_category="screen_context",
-            before_send_check=require_text_egress_safe,
-        ),
-        before_answer=runtime_safety_block_reason,
+        intent_match, _answer_screen_context, before_answer=runtime_safety_block_reason,
     )
     if screen_context_result.handled:
         audit_warning = _audit_structured_action(

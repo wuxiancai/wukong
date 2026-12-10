@@ -10,14 +10,16 @@ from llm_transport import TextEgressBlocked
 from permissions import (
     PermissionUnavailable,
     ScreenText,
+    read_bound_selected_text,
     read_current_window_text,
+    redact_sensitive_text,
     screen_capture_message,
     vision_message,
 )
 
 
 ScreenReader = Callable[[], ScreenText]
-LLMAnswerer = Callable[[str, str], str]
+LLMAnswerer = Callable[..., str]
 
 MAX_CONTEXT_CHARS = 12_000
 SYSTEM_PROMPT = (
@@ -43,6 +45,13 @@ def _intent_value(match: object, name: str) -> object | None:
 def _slots(match: object) -> dict[str, object]:
     slots = _intent_value(match, "slots")
     return dict(slots) if isinstance(slots, dict) else {}
+
+
+def uses_explicit_screen_selection(intent_match: object) -> bool:
+    slots = _slots(intent_match)
+    return _intent_value(intent_match, "intent") in {
+        "screen.summarize", "screen.explain", "screen.qa",
+    } and (slots.get("scope") == "selection" or slots.get("focus") == "selection")
 
 
 def _question(intent: str, slots: dict[str, object]) -> str | None:
@@ -95,11 +104,20 @@ def handle_screen_context_command(
             kind="screen_context",
         )
 
+    selection_requested = uses_explicit_screen_selection(intent_match)
+    selection_token = None
     reader = screen_reader or read_current_window_text
     try:
-        screen = reader()
+        if selection_requested:
+            print("正在读取 选中文本")
+            selected, selection_token = read_bound_selected_text()
+            screen = ScreenText("选中文本", redact_sensitive_text(selected).strip())
+            if intent == "screen.explain":
+                question = "请解释选中文本；如果没有足够信息，只回答“没找到”。"
+        else:
+            screen = reader()
     except PermissionUnavailable as exc:
-        message = (
+        message = "无法核对选中文本，请回到原应用重新选中后重试" if selection_requested else (
             vision_message(exc)
             if exc.permission == "vision"
             else screen_capture_message(exc)
@@ -112,7 +130,8 @@ def handle_screen_context_command(
             kind="screen_context",
         )
     except (OSError, RuntimeError):
-        message = "读取当前窗口文字失败，请稍后重试"
+        message = ("无法核对选中文本，请回到原应用重新选中后重试" if selection_requested
+                   else "读取当前窗口文字失败，请稍后重试")
         return ScreenContextResult(
             handled=True,
             message=message,
@@ -140,15 +159,25 @@ def handle_screen_context_command(
             kind="screen_context",
         )
 
+    def require_same_selection() -> None:
+        try:
+            _, current_token = read_bound_selected_text()
+        except (OSError, RuntimeError):
+            raise TextEgressBlocked("selection_changed") from None
+        if current_token != selection_token:
+            raise TextEgressBlocked("selection_changed")
+
     try:
-        answer = llm_answer(
-            SYSTEM_PROMPT,
-            _render_user_prompt(screen.text, question),
-        ).strip()
-    except TextEgressBlocked:
+        user_prompt = _render_user_prompt(screen.text, question)
+        if selection_token is not None:
+            answer = llm_answer(SYSTEM_PROMPT, user_prompt, recheck_source=require_same_selection).strip()
+        else:
+            answer = llm_answer(SYSTEM_PROMPT, user_prompt).strip()
+    except TextEgressBlocked as exc:
         return ScreenContextResult(
             handled=True,
-            message="已停止屏幕理解，未发送屏幕内容",
+            message=("选区已变化或无法核对，未发送内容" if exc.reason == "selection_changed"
+                     else "已停止屏幕理解，未发送屏幕内容"),
             succeeded=False,
             kind="screen_context",
         )

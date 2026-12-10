@@ -2246,6 +2246,78 @@ class PipelineTest(unittest.TestCase):
                         else:
                             self.assertIn("未发送", output.getvalue())
 
+    def test_explicit_screen_selection_does_not_capture_or_send_the_window(self) -> None:
+        for phrase in ("总结选中内容", "解释选中的这段"):
+            for scenario in ("safe", "changed", "unavailable", "unsafe", "revoked", "cancelled"):
+                self.runtime_safety.return_value = RuntimeSafetyState(False, False)
+                opener = MagicMock()
+                opener.open.return_value.__enter__.return_value.read.return_value = (
+                    b'{"choices":[{"message":{"content":"fixture answer"}}]}'
+                )
+                order = []
+
+                def read_selection():
+                    order.append("read")
+                    if scenario == "unavailable":
+                        raise PermissionUnavailable("accessibility", "AX_TEXT_CONTEXT_UNAVAILABLE", "fixture")
+                    if len(order) == 1:
+                        return "合成选区 密码：test-secret", "fixture-A"
+                    if scenario == "unsafe":
+                        self.runtime_safety.return_value = RuntimeSafetyState(True, False)
+                    if scenario == "revoked":
+                        main.set_cloud_consent(False)
+                    return "合成选区 密码：test-secret", "fixture-B" if scenario == "changed" else "fixture-A"
+
+                def prepare(*_):
+                    order.append("prepare")
+                    return opener
+
+                def check_turn():
+                    if scenario == "cancelled" and order == ["read", "prepare", "read"]:
+                        raise main.TextTurnCancelled()
+
+                with (
+                    self.subTest(phrase=phrase, scenario=scenario),
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=phrase),
+                    patch.object(main, "handle_screen_context_command", new=handle_screen_context_command),
+                    patch("screen_context.read_bound_selected_text", side_effect=read_selection),
+                    patch("screen_context.read_current_window_text",
+                          return_value=ScreenText("合成窗口", "UNSELECTED-FIXTURE")) as screenshot,
+                    patch.object(main, "get_llm_config", return_value=main.LLMConfig(
+                        provider="fixture", base_url="https://example.invalid", api_key="fixture", model="fixture",
+                    )),
+                    patch.object(main, "_ensure_llm_circuit_closed"),
+                    patch.object(main, "_mark_llm_request_failed") as failed,
+                    patch.object(main, "_mark_llm_request_succeeded"),
+                    patch.object(main.privacy_usage, "record_cloud_request") as usage,
+                    patch.object(main, "_cloud_consent_override", True),
+                    patch.object(main, "check_text_turn_current", side_effect=check_turn),
+                    patch("llm_transport.build_opener", side_effect=prepare),
+                    patch.object(main, "speak_text"),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    if scenario == "cancelled":
+                        with self.assertRaises(main.TextTurnCancelled):
+                            main.run_voice_turn(main.SessionState(silent_mode=True))
+                    else:
+                        main.run_voice_turn(main.SessionState(silent_mode=True))
+                    screenshot.assert_not_called()
+                    failed.assert_not_called()
+                    self.assertNotIn("test-secret", output.getvalue())
+                    self.assertEqual(order, ["read"] if scenario == "unavailable" else ["read", "prepare", "read"])
+                    if scenario == "safe":
+                        opener.open.assert_called_once()
+                        payload = opener.open.call_args.args[0].data.decode()
+                        self.assertIn("合成选区", payload)
+                        self.assertIn("[已脱敏]", payload)
+                        self.assertNotIn("test-secret", payload)
+                        self.assertNotIn("UNSELECTED-FIXTURE", payload)
+                        usage.assert_called_once_with("screen_context")
+                    else:
+                        opener.open.assert_not_called()
+                        usage.assert_not_called()
+
     def test_screen_qa_honors_consent_revoked_during_ocr(self) -> None:
         with (
             patch.object(main, "record_audio", return_value=Path("fixture.wav")),

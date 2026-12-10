@@ -1181,18 +1181,47 @@ func commandAXCapabilities(_ arguments: [String]) -> [String: Any] {
 }
 
 func commandReadSelected(_ arguments: [String]) throws -> [String: Any] {
-    requireAccessibility(prompt: true)
+    let bound = arguments.contains("--bound")
+    requireAccessibility(prompt: !bound)
     try requireSafeEventInput()
     let pid = targetPID(arguments)
     let element = try focusedElement(pid: pid)
     guard !secureField(element) else {
         throw JSONError(code: "SECURE_FIELD", message: "安全输入框中的内容不读取")
     }
+    let role = attributeString(element, kAXRoleAttribute as String) ?? ""
+    if bound {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              let range = rangeValue(element, kAXSelectedTextRangeAttribute as String),
+              range.location >= 0, range.location != NSNotFound, range.length > 0,
+              let selection = attributeString(element, kAXSelectedTextAttribute as String),
+              selection.utf16.count == range.length,
+              let fingerprint = elementFingerprint(pid: pid, element: element)
+        else {
+            throw JSONError(code: "AX_TEXT_CONTEXT_UNAVAILABLE", message: "无法核对当前选区")
+        }
+        try requireSafeEventInput()
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              (try? focusedElement(pid: pid)).map({ CFEqual($0, element) }) == true,
+              let currentRange = rangeValue(element, kAXSelectedTextRangeAttribute as String),
+              currentRange.location == range.location, currentRange.length == range.length,
+              attributeString(element, kAXSelectedTextAttribute as String) == selection
+        else {
+            throw JSONError(code: "AX_TEXT_CONTEXT_CHANGED", message: "选区或焦点已变化")
+        }
+        return [
+            "ok": true, "text": selection,
+            "selection_token": textContextToken(
+                pid: pid, elementFingerprint: fingerprint, role: role, text: selection,
+                selectionStart: range.location, selectionLength: range.length
+            )
+        ]
+    }
     let text = attributeString(element, kAXSelectedTextAttribute as String) ?? ""
     return [
         "ok": true,
         "pid": Int(pid),
-        "role": attributeString(element, kAXRoleAttribute as String) ?? "",
+        "role": role,
         "text": text
     ]
 }

@@ -143,6 +143,18 @@ def match(intent: str, **slots: object) -> IntentMatch:
 
 
 class AccessibilityPermissionTest(unittest.TestCase):
+    def test_bound_selection_requires_nonempty_text_and_native_binding(self) -> None:
+        runner = Mock()
+        for reply in ({"text": "合成无令牌"}, {"text": "", "selection_token": "fake"}, {}):
+            with self.subTest(reply=reply):
+                runner.run.reset_mock()
+                runner.run.return_value = reply
+                with self.assertRaises(PermissionUnavailable):
+                    permissions.read_bound_selected_text(runner=runner)
+                runner.run.assert_called_once_with(["ax-read-selected", "--bound"])
+        runner.run.return_value = {"text": "合成选区", "selection_token": "focus-a"}
+        self.assertEqual(permissions.read_bound_selected_text(runner=runner), ("合成选区", "focus-a"))
+
     def test_text_context_reads_selection_and_passes_optional_pid(self) -> None:
         runner = Mock()
         runner.run.return_value = {

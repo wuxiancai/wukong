@@ -404,6 +404,18 @@ def read_selected_text(
     return text
 
 
+def read_bound_selected_text(*, runner: CommandRunner | None = None) -> tuple[str, str]:
+    """只读取所选文字与当次绑定，缺少绑定时不退回旧接口。"""
+    runner = runner or NativePermissionRunner()
+    result = runner.run(["ax-read-selected", "--bound"])
+    text, token = result.get("text"), result.get("selection_token")
+    if not isinstance(text, str) or not text.strip() or not isinstance(token, str) or not token:
+        raise PermissionUnavailable(
+            "accessibility", "AX_TEXT_CONTEXT_UNAVAILABLE", "无法核对当前选区",
+        )
+    return text, token
+
+
 def focused_element_info(
     *,
     runner: CommandRunner | None = None,

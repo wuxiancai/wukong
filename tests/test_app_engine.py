@@ -2220,3 +2220,19 @@ def test_recording_rechecks_session_before_open_and_before_wav_delivery(
         assert output.read_bytes().startswith(b"RIFF")
         assert audio_stream == ["constructed", "started", "closed"]
         assert any(kind == "safety_resumed" for kind, _ in events)
+
+
+@pytest.mark.parametrize("phrase,eligible", [
+    ("总结选中内容", False), ("解释选中的这段", False),
+    ("这页里提到的截止时间是哪天", True),
+])
+def test_explicit_screen_selection_does_not_store_reply_in_history(monkeypatch, phrase, eligible):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    assert engine._match_intent(phrase) is not None
+    for reply in ("合成回答可能复述选区", "已经停止，未发送"):
+        engine._current_reply = reply
+        engine._emit_turn_completed()
+        event = [fields for kind, fields in events if kind == "turn_completed"][-1]
+        assert event["history_eligible"] is eligible
