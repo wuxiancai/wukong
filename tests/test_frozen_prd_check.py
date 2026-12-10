@@ -62,6 +62,10 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
             assert row[8] == "产品负责人；整版签署仍见 §0.2"
             assert parameter["未关闭项"] == "无（用户优先级已确认；整版签署另行）"
             assert parameter["数据文件"] == "docs/TASKS.md#t416"
+        elif row[0] == "F-11":
+            assert row[3] == parameter["冻结值"] == "沿用 §3.3 既有不承诺范围，不新增排除；未列能力不自动支持"
+            assert row[8] == "产品负责人；整版签署仍见 §0.2"
+            assert parameter["未关闭项"] == "无（不承诺范围已确认；整版签署另行）"
         else:
             assert row[8] == "待确认；" + parameter["未关闭项"]
 
@@ -87,6 +91,13 @@ def test_section_13_traceability_matches_workbook_without_fabricating_evidence()
     assert "不支持（永久排除）" in paths["键盘背光"]
     assert "不执行蓝牙写入控制" in paths["蓝牙"]
     assert "本机 IP 取决于可用接口和地址" in paths["状态查询"]
+
+    exclusions = frozen.split("### 3.3 ", 1)[1].split("### 3.4 ", 1)[0]
+    assert "首版沿用本节既有不承诺范围，不新增排除。未列出的能力不因此获得支持；正式承诺以 §3.1、§3.2 与 §5 为准，§7 安全要求保持。" in exclusions
+    assert [line.split("|")[1].strip() for line in exclusions.splitlines() if line.startswith("| NS-")] == ["NS-01", "NS-02"]
+    assert len([line for line in exclusions.splitlines() if line.startswith("- ")]) == 7
+    channels = frozen.split("### 3.4 ", 1)[1].split("## 4.", 1)[0]
+    assert channels.count("⟨F-12⟩") == 4
     assert "ADR-001–008" in rows[-1][5]
     assert "每路径 9（历史，不足 100）" == rows[19][6]
 
