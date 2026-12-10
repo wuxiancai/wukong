@@ -90,6 +90,10 @@
 
 等负责人主动及正式候选、适用场景和统计口径获批后，只补[焦点保持](RELEASE-BACKFILL.md#fr-ui-01-hud-焦点保持)的未覆盖量测；复用已验 TextEdit 被动点击和热键可用证据，不重测同样演示，不补物理断网。只用无私人内容的临时输入面，记录场景和保持／失焦结果，不采正文、不新增权限。
 
+## FR-UI-09 正式投屏与显示例外（WAITING_USER）
+
+仅在正式 F-15 投屏方式、例外及候选获批后，由负责人主动补[实际投屏证据](RELEASE-BACKFILL.md#fr-ui-09-全屏与投屏)：用无私人内容的场景观察获批目标显示中的 HUD 是否按开关隐藏、结束后是否恢复，只回结果。不重做已验本机全屏、FaceTime 进程和双屏拖放，不新增权限或提交画面；实际共享中的录音指示可同场按 FR-UI-06／FR-PRIV-06 独立核对，不复验已有 T338。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

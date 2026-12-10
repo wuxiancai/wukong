@@ -127,8 +127,13 @@ final class HUDController {
     }
 
     private func refreshVisibility() {
+        // 面板隐藏后仍按保存的窗口位置选屏，不跟随其他 App 的焦点屏。
+        let screens = NSScreen.screens
+        let index = HUDVisibilityDetector.hudScreenIndex(for: panel.frame, frames: screens.map(\.frame))
+        let target = index.map { screens[$0] } ?? panel.screen ?? NSScreen.main
         let shouldHide = HUDVisibilityDetector.shouldHide(
-            autoHideDuringScreenShare: engine.autoHideDuringScreenShare
+            autoHideDuringScreenShare: engine.autoHideDuringScreenShare,
+            screen: target
         )
         if shouldHide {
             if isVisible {
