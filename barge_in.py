@@ -218,6 +218,16 @@ class BargeInMonitor:
             except (AttributeError, OSError):
                 return False
 
+        # 撤票后让已授权的同一助手先正常关闭输入流，再兜底发信号。
+        grace = time.monotonic() + 0.35
+        while alive():
+            remaining = grace - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.025, remaining))
+        else:
+            return True
+
         for stop_signal, wait in ((signal.SIGTERM, 0.8), (signal.SIGKILL, 0.25)):
             if not alive():
                 return True

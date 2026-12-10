@@ -99,3 +99,62 @@ def test_unknown_helper_exit_blocks_queued_and_new_capture(monkeypatch, tmp_path
     engine.commands.put(command)
     with pytest.raises(app_engine.EngineAbort):
         engine._record_audio(tmp_path / "must-not-open.wav")
+
+
+def test_parent_allows_current_listener_to_release_input_before_forced_exit(tmp_path, monkeypatch):
+    import barge_in
+    from types import SimpleNamespace
+
+    bundle = tmp_path / "known.app"
+    helper = bundle / "Contents/MacOS/dasheng-barge-in"
+    helper.parent.mkdir(parents=True)
+    helper.touch()
+    signals = []
+    clock = [1.0]
+
+    class PidPath:
+        def __call__(self, pid, buf, size):
+            buf.value = str(helper).encode()
+            return len(buf.value)
+
+    monkeypatch.setattr(barge_in.ctypes, "CDLL", lambda *_: SimpleNamespace(proc_pidpath=PidPath()))
+    monkeypatch.setattr(barge_in.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(barge_in.time, "sleep", lambda n: clock.__setitem__(0, clock[0] + n))
+
+    def send(pid, signal):
+        assert pid == 12345
+        if signal:
+            signals.append(signal)
+        if clock[0] >= 1.08:
+            raise ProcessLookupError()
+
+    monkeypatch.setattr(barge_in.os, "kill", send)
+    assert barge_in.BargeInMonitor(bundle)._stop_and_confirm_helper(12345)
+    assert not signals, "the matching listener should be allowed to stop audio and exit on revoked ticket"
+
+
+@pytest.mark.skipif(shutil.which("swift") is None, reason="needs Swift")
+def test_native_ticket_cancellation_runs_graceful_cleanup_once(tmp_path):
+    text = (Path(__file__).resolve().parents[1] / "native" / "barge_in_helper.swift").read_text()
+    start = text.index("    func watchLaunchTicket()")
+    end = text.index("    func finish(", start)
+    fixture = tmp_path / "watch.swift"
+    fixture.write_text("""
+    import Foundation
+    final class Stub {
+        var finished = false
+        func launchIsActive() -> Bool { false }
+        func finish(detected: Bool) {
+            precondition(!finished && !detected)
+            finished = true
+            print("closed through normal path")
+        }
+    """ + text[start:end] + """
+    }
+    let stub = Stub()
+    stub.watchLaunchTicket()
+    stub.watchLaunchTicket()
+    """)
+    result = subprocess.run(["swift", str(fixture)], check=True, capture_output=True,
+                            text=True, timeout=30)
+    assert result.stdout.splitlines() == ["closed through normal path"]

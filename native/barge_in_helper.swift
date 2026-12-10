@@ -74,6 +74,7 @@ func requestMicrophoneAuthorization() async -> Bool {
     }
 }
 
+@MainActor
 final class BargeInSession {
     private let recognizer: SFSpeechRecognizer
     private let timeout: TimeInterval
@@ -139,22 +140,32 @@ final class BargeInSession {
         }
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            guard let self, !self.finished else {
-                return
-            }
-            if let text = result?.bestTranscription.formattedString, requestedStop(text) {
-                self.finish(detected: true)
-                return
-            }
-            if error != nil, result == nil {
-                self.finish(detected: false)
+            let detected = result.map { requestedStop($0.bestTranscription.formattedString) } ?? false
+            let failed = error != nil && result == nil
+            DispatchQueue.main.async { [weak self] in
+                if detected || failed {
+                    self?.finish(detected: detected)
+                }
             }
         }
         emit(["ok": true, "status": "ready", "on_device": request.requiresOnDeviceRecognition])
+        watchLaunchTicket()
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
             self.finish(detected: false)
         }
         return true
+    }
+
+    func watchLaunchTicket() {
+        guard !finished else { return }
+        if !launchIsActive() {
+            // 正常释放输入设备并结束识别，不能只等父端强制终止进程。
+            finish(detected: false)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) { [weak self] in
+            self?.watchLaunchTicket()
+        }
     }
 
     func finish(detected: Bool) {
@@ -175,6 +186,7 @@ final class BargeInSession {
 
 @main
 struct BargeInHelper {
+    @MainActor
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
         let pidPath = argumentValue("--pid-file", in: arguments)
