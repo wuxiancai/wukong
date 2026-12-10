@@ -1912,6 +1912,7 @@ def test_hud_undo_is_bound_to_rendered_record_at_queue_consumption(monkeypatch, 
     events, restored = [], []
     clock = [100.0]
     monkeypatch.setattr(app_engine.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(app_engine, "_hud_undo_uptime_ns", lambda: round(clock[0] * 1_000_000_000), raising=False)
     monkeypatch.setattr(engine, "_read_runtime_safety", lambda: safe)
     monkeypatch.setattr(main, "runtime_safety_state", lambda: safe)
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
@@ -1927,6 +1928,7 @@ def test_hud_undo_is_bound_to_rendered_record_at_queue_consumption(monkeypatch, 
         )
         kind, event = events[-1]
         assert kind == "undo_available"
+        assert event["undo_deadline_uptime_ns"] == round((clock[0] + 10) * 1_000_000_000)
         return event["token"]
 
     def click(token=None):
@@ -1958,6 +1960,7 @@ def test_hud_undo_is_bound_to_rendered_record_at_queue_consumption(monkeypatch, 
 
     click()
     click("not-issued-by-this-engine")
+    clock[0] += 9.99
     click(token_b)
     click(token_b)
     consume()
@@ -1965,17 +1968,44 @@ def test_hud_undo_is_bound_to_rendered_record_at_queue_consumption(monkeypatch, 
     assert len(rejections()) == 4
 
     token_a = offer(a)
-    clock[0] += 5.0
+    clock[0] += 10.0
     click(token_a)
     consume()
     assert restored == [b] and state.last_undo.snapshots == (a,)
     assert len(rejections()) == 5
 
     # A fresh spoken instruction is not the expiring HUD button.
+    clock[0] += 60.0
     monkeypatch.setattr(main, "record_audio", lambda path: path)
     monkeypatch.setattr(main, "transcribe_audio", lambda _: "撤销刚才的操作")
     assert main.run_voice_turn(state)
     assert restored == [b, a] and state.last_undo is None
+
+
+def test_hud_undo_without_shared_clock_does_not_offer_or_redeem(monkeypatch):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    main = app_engine.main
+    state = engine._session_state
+    events = []
+    clock = [1]
+    monkeypatch.setattr(app_engine, "_hud_undo_uptime_ns", lambda: clock[0])
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine, "_original_present_orchestration", lambda *_a, **_kw: None)
+    monkeypatch.setattr(main, "perform_recent_undo", lambda *_a, **_kw: pytest.fail("不得撤销"))
+    progress = main.OrchestrationProgress(
+        "合成", "", None, undo_snapshots=({"kind": "volume", "volume": 10},),
+    )
+    engine._present_orchestration(progress, state, label="合成")
+    token = events[-1][1]["token"]
+    clock[0] = None
+    engine._use_hud_undo(app_engine.EngineCommand("undo_execution", None, {"token": token}))
+    assert state.last_undo is not None
+    assert events[-1][0] == "assistant_reply"
+    assert "未执行撤销" in events[-1][1]["text"]
+
+    engine._present_orchestration(progress, state, label="合成")
+    assert events[-1] == ("undo_unavailable", {})
+    assert state.last_undo is not None  # Still available to the unchanged voice route.
 
 
 def test_new_plan_without_undo_snapshot_clears_previous_undo(monkeypatch):

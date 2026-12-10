@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Darwin
 import Foundation
 
 @MainActor
@@ -98,6 +99,8 @@ final class EngineClient: ObservableObject {
     private var currentIntent = "未识别"
     private var currentTranscript = ""
     private var undoHideTask: Task<Void, Never>?
+    private var hudUndoDeadlineNS: UInt64?
+    private let hudUndoUptimeNS: () -> UInt64?
     private var thinkingFeedbackTask: Task<Void, Never>?
     private var thinkingFeedbackEligible = false
     private let thinkingFeedbackDelaySeconds: Double
@@ -108,10 +111,12 @@ final class EngineClient: ObservableObject {
     init(
         thinkingFeedbackDelaySeconds: Double = 3,
         historyStore: HistoryStore? = nil,
+        hudUndoUptimeNS: @escaping () -> UInt64? = EngineClient.systemHUDUndoUptimeNS,
         waitForThinkingFeedback: @escaping @MainActor (Double) async throws -> Void = {
             try await Task.sleep(for: .seconds($0))
         }
     ) {
+        self.hudUndoUptimeNS = hudUndoUptimeNS
         self.waitForThinkingFeedback = waitForThinkingFeedback
         self.thinkingFeedbackDelaySeconds = max(
             0,
@@ -447,15 +452,29 @@ final class EngineClient: ObservableObject {
         clearHUDUndo()
     }
 
+    nonisolated static func systemHUDUndoUptimeNS() -> UInt64? {
+        // 与 Python time.clock_gettime_ns(time.CLOCK_UPTIME_RAW) 相同的 Darwin 时钟。
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        return now == 0 ? nil : now
+    }
+
+    func hudUndoRemainingNS(until deadlineNS: UInt64?) -> UInt64? {
+        guard let deadlineNS else { return 5_000_000_000 } // 旧引擎没有绝对截止。
+        guard let now = hudUndoUptimeNS(), now < deadlineNS else { return nil }
+        return deadlineNS - now
+    }
+
     private func clearHUDUndo() {
         undoHideTask?.cancel()
+        hudUndoDeadlineNS = nil
         hudUndoToken = nil
     }
 
     func undoLast(token: String) {
         guard hudUndoToken == token else { return }
+        let eligible = hudUndoRemainingNS(until: hudUndoDeadlineNS) != nil
         clearHUDUndo()
-        send(type: "undo_execution", token: token)
+        if eligible { send(type: "undo_execution", token: token) }
     }
 
     func rerun(_ transcript: String) {
@@ -826,12 +845,18 @@ final class EngineClient: ObservableObject {
             clearHUDUndo()
         case "undo_available":
             clearHUDUndo()
-            guard let token = event.token, !token.isEmpty else { break }
+            let deadline = event.undoDeadlineUptimeNS
+            guard let token = event.token, !token.isEmpty,
+                  hudUndoRemainingNS(until: deadline) != nil else { break }
+            hudUndoDeadlineNS = deadline
             hudUndoToken = token
             undoHideTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled, self?.hudUndoToken == token else { return }
-                self?.hudUndoToken = nil
+                if let remaining = self?.hudUndoRemainingNS(until: deadline) {
+                    try? await Task.sleep(nanoseconds: remaining)
+                }
+                guard !Task.isCancelled, self?.hudUndoToken == token else { return }
+                self?.clearHUDUndo()
             }
         case "turn_completed":
             if event.historyEligible == false {

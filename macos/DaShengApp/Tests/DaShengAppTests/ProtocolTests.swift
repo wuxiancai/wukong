@@ -928,6 +928,44 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testHUDUndoUsesOnlyTheRemainingTimeOfTheEngineDeadline() throws {
+        let decoder = JSONDecoder()
+        let offer = try decoder.decode(EngineEvent.self, from: Data(
+            #"{"type":"undo_available","token":"fixture","undo_deadline_uptime_ns":110000000000}"#.utf8
+        ))
+        var now: UInt64? = 107_000_000_000 // 模拟 IPC 迟到七秒。
+        let client = EngineClient(hudUndoUptimeNS: { now })
+        XCTAssertEqual(client.hudUndoRemainingNS(until: offer.undoDeadlineUptimeNS), 3_000_000_000)
+        client.handle(offer)
+        XCTAssertEqual(client.hudUndoToken, "fixture")
+        client.undoLast(token: "different")
+        XCTAssertEqual(client.hudUndoToken, "fixture")
+
+        now = 110_000_000_000
+        client.undoLast(token: "fixture")
+        XCTAssertFalse(client.undoAvailable)
+        client.handle(offer)
+        XCTAssertFalse(client.undoAvailable)
+        now = 110_000_000_001
+        client.handle(offer)
+        XCTAssertFalse(client.undoAvailable)
+        now = nil
+        client.handle(offer)
+        XCTAssertFalse(client.undoAvailable)
+    }
+
+    @MainActor
+    func testLegacyHUDUndoOfferHasFiveSecondsWithoutTheSharedClock() throws {
+        let legacy = try JSONDecoder().decode(EngineEvent.self, from: Data(
+            #"{"type":"undo_available","token":"fixture"}"#.utf8
+        ))
+        let client = EngineClient(hudUndoUptimeNS: { nil })
+        XCTAssertEqual(client.hudUndoRemainingNS(until: legacy.undoDeadlineUptimeNS), 5_000_000_000)
+        client.handle(legacy)
+        XCTAssertTrue(client.undoAvailable)
+    }
+
+    @MainActor
     func testExternalLockOrUnknownClearsConfirmationAndUndo() throws {
         for reason in ["screen_locked", "screen_lock_unknown", "state_check_failed", "system_session_suspended"] {
             let client = EngineClient()

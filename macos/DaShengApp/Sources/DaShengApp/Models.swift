@@ -143,6 +143,7 @@ struct EngineEvent: Decodable, Equatable {
     let code: String?
     let message: String?
     let duration: Double?
+    let undoDeadlineUptimeNS: UInt64?
     let index: Int?
     let status: String?
     let description: String?
@@ -186,6 +187,7 @@ struct EngineEvent: Decodable, Equatable {
         case code
         case message
         case duration
+        case undoDeadlineUptimeNS = "undo_deadline_uptime_ns"
         case index
         case status
         case description

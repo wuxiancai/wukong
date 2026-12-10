@@ -37,6 +37,7 @@ import risk_audit
 
 EVENT_STREAM: TextIO = sys.stdout
 ERROR_STREAM: TextIO = sys.stderr
+HUD_UNDO_WINDOW_NS = 10_000_000_000
 _event_lock = threading.Lock()
 _real_print = builtins.print
 _original_record_audio = main.record_audio
@@ -66,6 +67,14 @@ ACCEPTANCE_EVENT_FIELDS = {
     "asr_route": ("mode", "route"),
     "asr_prewarm": ("phase", "elapsed_ms"),
 }
+
+
+def _hud_undo_uptime_ns() -> int | None:
+    # 与 Swift 的 Darwin CLOCK_UPTIME_RAW 共用系统时钟和纳秒单位，跨进程可比较。
+    try:
+        return time.clock_gettime_ns(time.CLOCK_UPTIME_RAW)
+    except (AttributeError, OSError, ValueError):
+        return None
 
 
 @dataclass(frozen=True)
@@ -263,7 +272,7 @@ class HeadlessEngine:
         )
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
-        self._hud_undo_deadline = 0.0
+        self._hud_undo_deadline_ns: int | None = None
         self._capture_pause_epoch = 0
         self._paused_until = 0.0
         self._worker: threading.Thread | None = None
@@ -955,14 +964,16 @@ class HeadlessEngine:
         state = self._session_state
         with self._dispatch_lock:
             record = state.last_undo
+            now_ns = _hud_undo_uptime_ns()
+            deadline_ns = self._hud_undo_deadline_ns
             if (record is None or command.payload.get("token") != record.hud_token
-                    or time.monotonic() >= self._hud_undo_deadline):
+                    or now_ns is None or deadline_ns is None or now_ns >= deadline_ns):
                 self._publish_reply("撤销入口已过期或变更，未执行撤销。")
                 return
             if state.pending_orchestration is not None:
                 self._publish_reply("请先结束当前确认或选择，再撤销。")
                 return
-            self._hud_undo_deadline = 0.0
+            self._hud_undo_deadline_ns = None
             emit_event("undo_unavailable")
         main.perform_recent_undo(state, expected_hud_token=record.hud_token)
 
@@ -1599,11 +1610,16 @@ class HeadlessEngine:
             elif not progress.success:
                 emit_event("plan_stopped")
             record = state.last_undo
-            if record is not None and progress.safety_block_reason is None:
-                self._hud_undo_deadline = time.monotonic() + 5.0
-                emit_event("undo_available", label=record.label, token=record.hud_token)
+            now_ns = (_hud_undo_uptime_ns()
+                      if record is not None and progress.safety_block_reason is None else None)
+            if record is not None and now_ns is not None:
+                self._hud_undo_deadline_ns = now_ns + HUD_UNDO_WINDOW_NS
+                emit_event(
+                    "undo_available", label=record.label, token=record.hud_token,
+                    undo_deadline_uptime_ns=self._hud_undo_deadline_ns,
+                )
             else:
-                self._hud_undo_deadline = 0.0
+                self._hud_undo_deadline_ns = None
                 emit_event("undo_unavailable")
         try:
             _original_present_orchestration(progress, state, label=label, state_is_current=True)
