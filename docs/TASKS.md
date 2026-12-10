@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t519"></a>
+
+### T519 文件清空请求不误转为单目标移入废纸篓 · 修改时间 2026-12-11 05:12:13（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-07、FR-NLU-02（L7 安全分项；不冻结正式范围）
+- 完成时间：2026-12-11 05:12:13（Asia/Shanghai）
+- 直接前置：[T134](#t134)、[T378](#t378)、[T385](#t385)
+- 范围：保留废纸篓原风险分类；明确清空目录在原本机废纸篓解析口拒绝，尚未查验任何文件或生成确认卡；允许显式单目标移入，包括名字含「清空」的目标；GUI 令牌、绑定对象、拒绝路径、失败回执与审计不改。T22/T25 真实只读查询及 T134 项目临时文件实测直接复用，未重复，正式 F-17 及同版缺证场景仍待且末步非原子。
+- 验证入口：对合成目录直接用 run_voice_turn 复现一个旧红：清空生成整目录 R3 卡；修后无卡、无身份读取、无 mover，明确移入仍生成同一目标的待确认卡且未执行。隔离模拟 HOME 执行 `.venv/bin/python -m pytest -q tests/test_file_trash.py tests/test_file_find_routing.py -k "not validation_accepts_project_file_and_rejects_unsafe_targets"` 得 37 项、14 子例通过（单个固定路径的旧用例在此定向不跑）。许可隔离的后台白名单与上版同一守卫差分：1237 项、1335 子例通过、27 个既有失败清单完全一致、3 条真实会话隔离跳过；未运行真索引、Finder、权限、网络或废纸篓。
+- Tag：`task-t519-reject-clear-instead-of-trash`
+
 <a id="t518"></a>
 
 ### T518 限制跨 App 明确来源、目的及有效激活回执 · 修改时间 2026-12-11 05:09:22（Asia/Shanghai）

@@ -216,6 +216,51 @@ class FileTrashTest(unittest.TestCase):
                     self.assertFalse(result.success, result.message)
                     mover.assert_not_called()
 
+    def test_explicit_clear_contents_does_not_offer_to_trash_directory(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="clear-is-not-trash-") as temp_dir:
+            home = Path(temp_dir).resolve()
+            folder = home / "folder"
+            folder.mkdir()
+            child = folder / "fixture.txt"
+            child.write_text("synthetic fixture", encoding="utf-8")
+            for transcript, want_pending in (
+                (f"把 {folder} 清空", False),
+                (f"把 {folder} 移入废纸篓", True),
+            ):
+                output = io.StringIO()
+                state = main.SessionState(silent_mode=True)
+                with (
+                    self.subTest(want_pending=want_pending),
+                    patch.object(Path, "home", return_value=home),
+                    patch.object(main, "runtime_safety_state", return_value=SimpleNamespace(safe=True)),
+                    patch.object(main, "runtime_safety_block_reason", return_value=None),
+                    patch.object(main, "resolve_alias", return_value=None),
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=transcript),
+                    patch.object(main, "append_asr_observation"),
+                    patch.object(main, "identify_trash_target", wraps=identify_trash_target) as lookup,
+                    patch("orchestration_actions.trash_target") as mover,
+                    redirect_stdout(output),
+                ):
+                    self.assertTrue(main.run_voice_turn(state))
+                    if want_pending:
+                        self.assertEqual(state.pending_orchestration.pending_kind, "confirm")
+                        self.assertEqual(
+                            state.pending_orchestration.plan.steps[0].slots["target"],
+                            str(folder),
+                        )
+                        lookup.assert_called_once_with(str(folder))
+                    else:
+                        self.assertIsNone(state.pending_orchestration)
+                        self.assertIn("不支持清空目录内容", output.getvalue())
+                        lookup.assert_not_called()
+                    mover.assert_not_called()
+                    self.assertTrue(child.is_file())
+
+    def test_explicit_move_accepts_clear_as_literal_filename_text(self) -> None:
+        path = "/Users/example/计划清空"
+        self.assertEqual(parse_trash_target(f"把 {path} 移入废纸篓"), path)
+
     def test_file_trash_voice_confirmation_cannot_execute_r3(self) -> None:
         calls: list[str] = []
         executor = Mock(

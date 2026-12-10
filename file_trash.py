@@ -56,7 +56,6 @@ def parse_trash_target(text: str) -> str:
     patterns = (
         r"^(?:把)?\s*(?P<target>.+?)\s*(?:扔进|扔到|扔|移入)\s*(?:废纸篓|垃圾桶)$",
         r"^(?:删掉|删除|清理)\s*(?P<target>.+)$",
-        r"^(?:把)?\s*(?P<target>.+?)\s*清空$",
         r"^delete\s+(?P<target>.+)$",
     )
     for pattern in patterns:
@@ -65,6 +64,8 @@ def parse_trash_target(text: str) -> str:
             target = match.group("target").strip().strip("“”‘’「」『』\"' ")
             if target:
                 return target
+    if re.fullmatch(r"(?:把)?\s*.+?\s*清空", normalized):
+        raise TrashTargetError("不支持清空目录内容；可明确指定一个目标移到废纸篓")
     raise TrashTargetError("请说出一个明确、完整的文件路径")
 
 
