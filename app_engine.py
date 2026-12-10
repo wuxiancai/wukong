@@ -1619,8 +1619,13 @@ class HeadlessEngine:
                     **kwargs,
                 ) is True
         finally:
-            self._playback_stop = None
-            emit_event("state", value="idle")
+            with self._dispatch_lock:
+                self._playback_stop = None
+                # 播报的旧收尾不能盖掉已经发布的暂停或锁定状态。
+                if (self._system_state.stop_reason is None
+                        and self._safety_pause_reason is None
+                        and time.monotonic() >= self._paused_until):
+                    emit_event("state", value="idle")
 
         if not interrupted or stop.is_set():
             return

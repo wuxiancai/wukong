@@ -1259,6 +1259,42 @@ def test_headless_reply_uses_either_injected_speech_backend_without_bypassing_sa
         assert client._playback_stop is None
 
 
+@pytest.mark.parametrize("end", ["ordinary", "error", "manual_pause", "screen_locked", "secure_input", "system_suspend"])
+def test_playback_completion_cannot_overwrite_an_active_microphone_pause(monkeypatch, end):
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **values: events.append((kind, values)))
+    monkeypatch.setattr(app_engine.main, "locked_plan_can_run_locally", lambda *_a: False)
+    monkeypatch.setattr(app_engine.main, "runtime_safety_block_reason", lambda: None)
+
+    def fake_playback(_text, **_runtime):
+        if end == "error":
+            raise RuntimeError("synthetic playback failure")
+        if end == "manual_pause":
+            assert client._dispatch(app_engine.EngineCommand("pause_microphone", None, {"seconds": 900}))
+        elif end == "system_suspend":
+            assert client._dispatch(app_engine.EngineCommand("system_suspend", None, {}))
+        elif end != "ordinary":
+            client._pause_for_safety(end)
+        return False
+
+    client = app_engine.HeadlessEngine(speech_backend=fake_playback)
+    if end == "error":
+        with pytest.raises(RuntimeError, match="synthetic playback failure"):
+            client._speak_text("合成播报")
+    else:
+        client._speak_text("合成播报")
+    assert client._playback_stop is None
+    states = [values["value"] for kind, values in events if kind == "state"]
+    if end in {"ordinary", "error"}:
+        assert states == ["speaking", "idle"]
+    elif end == "manual_pause":
+        assert states == ["speaking"]
+        assert any(kind == "microphone_paused" for kind, _ in events)
+    else:
+        assert states == ["speaking", "paused"]
+        assert any(kind == "safety_blocked" for kind, _ in events)
+
+
 def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(
