@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t501"></a>
+
+### T501 归档 HUD 焦点保持的既有现场和正式统计边界 · 修改时间 2026-12-11 02:16:12（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-01；F-15 焦点保持子范围
+- 完成时间：2026-12-11 02:16:12（Asia/Shanghai）
+- 直接前置：T65、T73、T79
+- 范围：复用 TextEdit 非按钮区点按后光标和原输入控件保持的人验，区分真实跨 App 热键有效与焦点比例；对照现行非激活窗口、显示／恢复与普通控件入口。准备候选分母及预期切换／设置排除样本，不定 F-15 值、不启动 App 或追加现场。
+- 验证入口：从提交提取 HUDController/HUDView/MenuBarView/DaShengApp/EngineClient，禁网 swiftc -frontend -parse 通过；静态核对无激活与菜单显式窗口分流。正式候选分母、阈值及未覆盖现场仍待，源码不作为物理焦点实测。文档 22 项、残余引用与差分通过。
+- Tag：`task-t501-catalogue-hud-focus-retention-evidence`
+
 <a id="t500"></a>
 
 ### T500 区分本机配置拒绝与普通问答连续失败 · 修改时间 2026-12-11 02:12:51（Asia/Shanghai）
