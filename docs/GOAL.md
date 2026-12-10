@@ -33,7 +33,7 @@
 
 - 当前任务：T92 沿用自用版在本机登录会话的兼容判定，不引入额外身份认证。终版 App 语音恢复见 [T301](TASKS.md#t301)，系统菜单与自动锁屏连续性见 [T302](TASKS.md#t302)、[T303](TASKS.md#t303)；其余现场场景查 [WAITING_USER.md](WAITING_USER.md)。T92 整体仍是正式发布门槛。发布证据见 [发布证据工作单](RELEASE-BACKFILL.md)，未获正式验收，不发布。
 - 已完成任务状态与证据只查 [TASKS.md](TASKS.md)。
-- 当前源码回归见 [TEST-REPORT.md](TEST-REPORT.md)。当前锁屏候选构建及验证入口见 [T306](TASKS.md#t306)；不将历史构建视为当前分支的验收包。
+- 当前源码回归见 [TEST-REPORT.md](TEST-REPORT.md)。当前锁屏候选构建及验证入口见 [T307](TASKS.md#t307)；不将历史构建视为当前分支的验收包。
 - 已完成：任务完成历史只记录在 [TASKS.md](TASKS.md)，本文件只保留当前状态。
 - 前置：当前完整回归和构建核验见 [TEST-REPORT.md](TEST-REPORT.md)；产品负责人待处理节点只查 [WAITING_USER.md](WAITING_USER.md)。
 - T126 的文本改写已通过自动回归、真实云端 smoke test、App 重建和签名核验；当前真实语音现场未取得有效证据，不把它记成现场通过，证据只查 [TASKS.md](TASKS.md)。
@@ -45,7 +45,7 @@
 - 产品负责人于 2026-12-08 23:58:35 授权：A/B/C 型裁决默认采用推荐项并记录，不再弹窗；只有必须本人完成的真实设备、账户、语音、现场操作或签字才弹窗等待。
 - 产品负责人于 2026-12-09 00:28:00 更新等待方式：本人验证项保存为 `WAITING_USER`，等有空处理，不打断开发回合。
 - Developer ID/公证路线已由产品负责人明确排除，不再作为当前等待项。
-- 修改时间：2026-12-10 11:48:46（Asia/Shanghai）
+- 修改时间：2026-12-10 11:52:54（Asia/Shanghai）
 
 开放等待项只记录在 [WAITING_USER.md](WAITING_USER.md)。
 

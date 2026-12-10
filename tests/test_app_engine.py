@@ -104,7 +104,8 @@ def test_acceptance_event_log_excludes_transcripts_parameters_and_tokens(
     assert "private utterance" not in logged
 
 
-def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize("transcript", ["现在几点，然后锁屏", "现在几点,人后锁屏"])
+def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatch, tmp_path, transcript) -> None:
     import orchestration_actions
 
     main = app_engine.main
@@ -113,7 +114,8 @@ def test_app_voice_turn_reaches_r3_card_through_real_executor_adapter(monkeypatc
         ("PROJECT_ROOT", tmp_path),
         ("runtime_safety_state", lambda: app_engine.permissions.RuntimeSafetyState(False, False)),
         ("record_audio", lambda path: path),
-        ("transcribe_audio", lambda _path: "现在几点，然后锁屏"),
+        ("transcribe_audio", lambda _path: transcript),
+        ("chat_completion", lambda *_args, **_kwargs: pytest.fail("本地锁屏命令不能上云")),
         ("ExistingActionExecutor", engine._existing_action_executor),
         ("speak_text", lambda *_args, **_kwargs: None),
         ("append_asr_observation", lambda *_args, **_kwargs: False),

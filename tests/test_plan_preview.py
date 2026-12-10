@@ -93,3 +93,18 @@ def test_preview_refuses_steps_missing_from_active_executor(monkeypatch, capsys)
     assert "第 2 步" in result["reason"]
     assert "尚未接入" in result["reason"]
     assert result["steps"] == []
+
+
+@pytest.mark.parametrize("text", ["现在几点,人后锁屏", "现在几点人后锁屏"])
+def test_preview_repairs_known_lock_connector_without_granting_confirmation(monkeypatch, capsys, text):
+    result = preview(monkeypatch, capsys, text)
+    assert result["status"] == "preview"
+    assert result["executed"] is False
+    assert [(s["intent"], s["risk"], s["requires_confirmation"]) for s in result["steps"]] == [
+        ("sys.status.query", "R0", False), ("sys.power", "R3", True),
+    ]
+
+
+@pytest.mark.parametrize("text", ["为什么说现在几点,人后锁屏", "别执行现在几点,人后锁屏", "现在几点,人后锁屏？", "现在几点,人后睡眠", "现在几点,人后锁屏再打开访达"])
+def test_lock_connector_repair_does_not_expand_to_other_utterances(text):
+    assert main.correct_command_text(text).reason != "known-time-lock-connector"

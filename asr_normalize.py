@@ -319,6 +319,11 @@ def correct_command_text(text: str) -> CommandCorrection:
     if COMMAND_GUARD_PATTERN.search(normalized):
         return CommandCorrection(text, text, None, "none", "guard")
 
+    # 只修正真机出现的整句；末步锁屏仍须走 R3 确认。
+    if normalized in {"现在几点,人后锁屏", "现在几点人后锁屏"} and not text.rstrip().endswith(("?", "？")):
+        canonical = "现在几点,然后锁屏"
+        return CommandCorrection(text, canonical, canonical, "high", "known-time-lock-connector")
+
     night_shift_command = NIGHT_SHIFT_COMMAND_CORRECTIONS.get(normalized)
     if night_shift_command is not None and not text.rstrip().endswith(("?", "？")):
         return CommandCorrection(
