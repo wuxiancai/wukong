@@ -167,6 +167,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t296"></a>
+
+### T296 核对主动锁屏与语音恢复的真机前置 · 修改时间 2026-12-10 09:42:53（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SYS-07、FR-RISK-06
+- 完成时间：2026-12-10 09:42:53（Asia/Shanghai）
+- 直接前置：T294、T295。通过的是前置核验，不是 T92 整体验收。
+- 验证：MacBook Air 已在桌面，隔离严格 helper 实测 `screen_locked:null, secure_input:false`，公开探针为 `unknown`。向隔离启动的新引擎发送恢复麦克风请求和只读文字“现在几点”：收到 `screen_lock_unknown`，新指令未获准，无录音、转写或动作事件，引擎仍在。没有发送锁屏请求、实际系统动作或更改自用版。本机主动锁屏完整链路和解锁恢复均因缺乏可信的可交互状态而无法进入验收。
+- 回归：运行 `./.venv/bin/python -m pytest -q tests/test_app_engine.py tests/test_pipeline.py -k 'own_lock or system_suspend or waits_for_unlock or lock_state_changes or r3_lock_voice_confirmation'`，预期 9 项通过（2 个子用例）；Swift 安全提示和主动锁屏现有 HUD 回归 11 项通过，不代替真机动作。
+- Tag：`task-t296-check-live-lock-recovery-prerequisites`
+
 <a id="t295"></a>
 
 ### T295 真机快捷键锁屏持续运行验证 · 修改时间 2026-12-10 09:40:41（Asia/Shanghai）
