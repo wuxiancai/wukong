@@ -14,7 +14,7 @@ FR-UI-03,AC-CAND-UI-03,agent.multi_action／执行卡片,reports/orchestration.m
 FR-UI-04,AC-CAND-UI-04,confirm_execution／取消事件,macos/DaShengApp/Tests/DaShengAppTests/ConfirmationCardBindingTests.swift,确认前零副作用且只接受当前未过期卡片的点击,复用 T91／T227／T316；补 F-15 规格和正式候选的剩余界面证据
 FR-UI-05,AC-CAND-UI-05,撤销提示／agent.undo_last,docs/UX.md,撤销提示展示时间与冻结时长一致,正式时长及实测
 FR-UI-06,AC-CAND-UI-06,录音状态视觉指示,docs/UX.md,录音激活时指示在整个采集期间不可隐藏,真实界面与权限场景
-FR-UI-07,AC-CAND-UI-07,历史记录保留,docs/UX.md,超过冻结容量时按策略淘汰且可清除,正式条数和保留范围
+FR-UI-07,AC-CAND-UI-07,历史记录保留,docs/UX.md,本机最多最近 100 条合格大圣回合；超限淘汰且可清除；外部App对话和屏幕或听写正文不纳入,F-25 正式天数另验；不代替整包验收
 FR-UI-08,AC-CAND-UI-08,session.control,tests/test_pipeline.py,静默后不播报且按规则保留可见回执,正式模式与现场验收
 FR-UI-09,AC-CAND-UI-09,屏幕与展示状态监测,docs/prd_v1.0.md,逐一进入正式清单中的全屏或投屏场景后行为符合规定,正式展示行为和场景实测
 FR-UI-10,AC-CAND-UI-10,VoiceOver／Accessibility,reports/accessibility_i18n.md,关键控件可读可操作且可读率达到门槛,VoiceOver 统计和阈值
