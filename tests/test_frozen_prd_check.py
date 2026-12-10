@@ -96,3 +96,43 @@ def test_frozen_prd_s9_requires_matching_scope_and_field_evidence(
     assert s9.startswith("🟩" if s9_passes else "🟥")
     assert any(line.startswith("🟥 S2 ") for line in lines)
     assert not released
+
+
+@pytest.mark.parametrize(
+    ("scope", "expectation", "status", "accepted"),
+    [
+        ("支持：同一显示器上两个已运行 App，各仅一个可操作普通窗口",
+         "两个点名窗口分别位于同一显示器的左右区域且不重叠；失败如实提示，部分成功时说明已完成部分。",
+         "PASSED", True),
+        ("支持：跨显示器窗口", "两个窗口左右并排。", "PASSED", False),
+        ("支持：同一显示器上两个已运行 App，各仅一个可操作普通窗口",
+         "⟨F-08⟩", "PASSED", False),
+        ("支持：同一显示器上两个已运行 App，各仅一个可操作普通窗口",
+         "两个点名窗口分别位于同一显示器的左右区域且不重叠；失败如实提示，部分成功时说明已完成部分。",
+         "WAITING_USER", False),
+        ("支持：同一显示器上两个已运行 App，各仅一个可操作普通窗口",
+         "两个点名窗口分别位于同一显示器的左右区域且不重叠；失败如实提示，部分成功时说明已完成部分。",
+         None, False),
+    ],
+    ids=["accepted", "broader-scope", "unapproved-expectation", "waiting", "missing"],
+)
+def test_frozen_prd_s2_requires_exact_scope_and_field_acceptance(
+    tmp_path, monkeypatch, scope, expectation, status, accepted
+) -> None:
+    spec = importlib.util.spec_from_file_location("check_frozen_prd", ROOT / "scripts/check_frozen_prd.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+
+    frozen = tmp_path / "frozen.md"
+    original = checker.FROZEN_PRD.read_text()
+    s2_row = next(line for line in original.splitlines() if line.startswith("| S2 |"))
+    frozen.write_text(original.replace(s2_row, f"| S2 | 窗口左右分屏 | {scope} | {expectation} | AC-S2 |"))
+    monkeypatch.setattr(checker, "FROZEN_PRD", frozen)
+    tasks = tmp_path / "tasks.md"
+    tasks.write_text(f"### T414 fixture\n- 状态：{status}\n" if status is not None else "")
+    monkeypatch.setattr(checker, "TASKS", tasks)
+
+    lines, released = checker.check()
+    s2 = next(line for line in lines if "S2 窗口左右分屏｜" in line)
+    assert s2.startswith("🟩" if accepted else "🟥")
+    assert not released

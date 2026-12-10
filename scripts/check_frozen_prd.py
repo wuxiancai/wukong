@@ -127,7 +127,18 @@ def check() -> tuple[list[str], bool]:
     output.append(f"\nS 场景验收：{'S1–S10 均有登记' if scenario_complete else '登记不完整'}")
     for row in scenarios:
         sid, name = row[0], row[1]
-        if sid == "S9":
+        if sid == "S2":
+            approved = row[2:] == [
+                "支持：同一显示器上两个已运行 App，各仅一个可操作普通窗口",
+                "两个点名窗口分别位于同一显示器的左右区域且不重叠；失败如实提示，部分成功时说明已完成部分。",
+                "AC-S2",
+            ]
+            if approved and statuses.get("T414") == "PASSED":
+                output.append(f"🟩 {sid} {name}｜仅两个已运行普通窗口同屏并排；真人与失败回执证据见 T414。")
+            else:
+                output.append(f"🟥 {sid} {name}｜尚缺匹配的批准范围或验收证据，见 T414。")
+                passed = False
+        elif sid == "S9":
             # These records only cover the approved, configured Night Shift case.
             approved = row[2:] == [
                 "支持：已配置的本机夜览",
