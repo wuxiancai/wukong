@@ -114,6 +114,10 @@
 
 复用 [T48](TASKS.md#t48) 的本机精确名称确认后运行及 [T363](TASKS.md#t363) 的取消后不分派当前和后续步骤，不重测。§2.2/F-08 尚未定案；正式范围如果纳入实际目录返回同名而拒执行、确认过期而不分派当前及余步，仅在同一签名候选补缺；[T353](TASKS.md#t353)、[T354](TASKS.md#t354) 目前只证明替身。暂不安排现场、不创建或运行真实快捷指令、不扩展可执行范围。
 
+## L2 正式文字输入与编辑（WAITING_USER）
+
+正式范围与长口述时长尚未定案。发布前按 F-09/F-17 同一矩阵只补承诺且无适用证据的 App／可编辑控件、插入／拒绝与恢复场景；当前只有受保护 AX 路径，不默认启用按键模拟、剪贴板降级。复用 [T123](TASKS.md#t123)、[T124](TASKS.md#t124)、[T125](TASKS.md#t125) 的 TextEdit 已过操作；[T128](TASKS.md#t128) 约 105.058 秒的真人口述已接受，不重做同范围。若正式要求超出现有真人证据，届时只补正式时长；[T127](TASKS.md#t127) 的 180 秒合成录音不能证明真人口述同长通过。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

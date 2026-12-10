@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t511"></a>
+
+### T511 口述只插入可信光标，不覆盖选中文字 · 修改时间 2026-12-11 04:02:42（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TXT-01、FR-TXT-02、FR-TXT-07（非改写写入的防覆盖范围）。
+- 完成时间：2026-12-11 04:02:42（Asia/Shanghai）
+- 直接前置：[T510](#t510)；[T123](#t123)、[T125](#t125)、[T128](#t128)、[T130](#t130)。
+- 范围：普通、显式口述和重复入口共用原 AX 执行器：已绑定上下文重新校验令牌，非空选区拒绝；没有令牌时只走既有原生插入路径，验证前台、控件及空选区，读回不确告知检查，不二次写。保留明确删除、受控改写和跨 App，未引入按键、剪贴板或新权限；不承诺系统 AX 检查与写入为单个原子动作。T123/124/125 和 T128 本机真人不重测，180 秒为 T127 机器证据，正式矩阵及其它输入路径不代签。
+- 验证入口：合成替身首轮红 8 子例；隔离禁网 tests/test_permissions.py、tests/test_pipeline.py、tests/test_app_engine.py、tests/test_cross_app.py、tests/test_text_editing.py -k "dictation or repeat or selection or rewrite or secure_field" 通过 71 项、25 子例。完整受守卫清单 1218 项、1273 子例通过，3 实际会话跳过，27 旧隔离失败与 T509 逐项同集合，并非全绿。以后在签名候选把光标放到非选中安全文本控件后再说“帮我写”，预计插入；若已选中文字，应只提示先放置光标且不覆写。本轮没有操作窗口、麦克风或权限。
+- Tag：`task-t511-protect-dictation-insertion`
+
 <a id="t510"></a>
 
 ### T510 复用 S6 真人证据并保留正式待验差额 · 修改时间 2026-12-11 04:00:40（Asia/Shanghai）

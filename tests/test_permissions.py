@@ -87,6 +87,8 @@ class FakeRunner:
             )
         if list(arguments) == ["status"]:
             return self.status
+        if list(arguments) == ["ax-insert-text", "--stdin"]:
+            return {"ok": True, "verified": True}
         if list(arguments) == ["ax-read-selected"]:
             return {"ok": True, "text": self.selected_text}
         if list(arguments)[:1] == ["screen-capture-info"]:
@@ -450,11 +452,11 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertNotIn(secret, result.message or "")
         self.assertNotIn(secret, result.speech_text or "")
         self.assertIn(
-            ["ax-write-selected", "--stdin"],
+            ["ax-insert-text", "--stdin"],
             runner.calls,
         )
         self.assertIn(
-            (["ax-write-selected", "--stdin"], secret),
+            (["ax-insert-text", "--stdin"], secret),
             runner.inputs,
         )
 
@@ -489,9 +491,52 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner=ANY,
         )
 
+    def test_dictation_and_repeat_never_replace_existing_selection(self) -> None:
+        for intent in ("text.dictate", "text.edit.repeat"):
+            with self.subTest(intent=intent):
+                runner = Mock()
+                runner.run.return_value = {
+                    "role": "AXTextArea", "text": "原文夹具", "selection_start": 1,
+                    "selection_length": 2, "context_token": "bound",
+                }
+                result = handle_accessibility_command(
+                    "", match(intent, content="新文字"), context_token="bound", runner=runner,
+                )
+                self.assertFalse(result.succeeded)
+                self.assertIn("光标", result.message or "")
+                self.assertEqual([c.args[0][0] for c in runner.run.call_args_list], ["ax-text-context"])
+
+    def test_no_context_dictation_and_repeat_use_only_verified_insertion(self) -> None:
+        for intent in ("text.dictate", "text.edit.repeat"):
+            for case in ("nonempty_or_unknown", "unverified", "verified"):
+                with self.subTest(intent=intent, case=case):
+                    runner = Mock()
+
+                    def fake_native(args, **_kwargs):
+                        if args[0] == "ax-insert-text" and case == "nonempty_or_unknown":
+                            raise PermissionUnavailable(
+                                "accessibility", "AX_TEXT_INSERTION_REQUIRED", "fixture",
+                            )
+                        if args[0] == "ax-text-context":
+                            raise PermissionUnavailable(
+                                "accessibility", "AX_TEXT_CONTEXT_UNAVAILABLE", "fixture",
+                            )
+                        return {"ok": True, "verified": case == "verified"}
+
+                    runner.run.side_effect = fake_native
+                    result = handle_accessibility_command(
+                        "", match(intent, content="新文字"), runner=runner,
+                    )
+                    self.assertEqual(result.succeeded, case == "verified")
+                    self.assertEqual(runner.run.call_args_list[0].args[0][0], "ax-insert-text")
+                    if case != "verified":
+                        self.assertEqual(runner.run.call_count, 1)
+                        self.assertNotIn("已写入", result.message or "")
+                        self.assertNotIn("已重复", result.message or "")
+
     def test_failed_or_stale_ax_dictation_does_not_fall_back_to_clipboard(self) -> None:
         for token, returned_token, expected_calls in (
-            (None, None, ["ax-write-selected"]),
+            (None, None, ["ax-insert-text"]),
             ("before", "before", ["ax-text-context", "ax-replace-value"]),
             ("before", "different", ["ax-text-context"]),
         ):

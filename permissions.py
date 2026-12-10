@@ -294,6 +294,12 @@ def accessibility_message(error: PermissionUnavailable, *, text_history: bool = 
         return "检测到安全输入框，已停止读取或写入"
     if error.code == "AX_TEXT_CONTEXT_CHANGED":
         return "光标或文本已变化，已取消写入，请重试"
+    if error.code == "AX_TEXT_INSERTION_REQUIRED":
+        return "未写入：请把光标放到插入位置，不要选中文字"
+    if error.code == "AX_TEXT_FOCUS_CHANGED":
+        return "目标 App 或光标已变化，未写入"
+    if error.code == "AX_TEXT_INSERTION_UNVERIFIED":
+        return "无法确认写入结果，未重试；请检查当前文本"
     if error.code in {
         "AX_TEXT_CONTEXT_UNAVAILABLE",
         "FOCUSED_ELEMENT_NOT_FOUND",
@@ -949,6 +955,10 @@ def _insert_text_at_context(
             "AX_TEXT_CONTEXT_CHANGED",
             "光标或文本已变化，请重试",
         )
+    if current.selection_length != 0:
+        raise PermissionUnavailable(
+            "accessibility", "AX_TEXT_INSERTION_REQUIRED", "已有文字处于选中状态",
+        )
     edited = insert_text(
         TextEditContext(
             text=current.text,
@@ -966,6 +976,14 @@ def _insert_text_at_context(
         runner=runner,
     )
     return result, edited.selection_start - len(content)
+
+
+def _write_at_verified_cursor(content: str, runner: CommandRunner) -> None:
+    # 无上下文令牌时复用原生仅插入路径，不调用会替换选区的接口。
+    if write_selected_text(content, runner=runner, insertion_only=True).get("verified") is not True:
+        raise PermissionUnavailable(
+            "accessibility", "AX_TEXT_INSERTION_UNVERIFIED", "未确认写入结果",
+        )
 
 
 def _capture_text_insertion(
@@ -1043,7 +1061,7 @@ def handle_accessibility_command(
                     runner,
                 )
             else:
-                write_selected_text(content, runner=runner)
+                _write_at_verified_cursor(content, runner)
             insertion = _capture_text_insertion(
                 content,
                 insertion_start,
@@ -1079,7 +1097,7 @@ def handle_accessibility_command(
                     runner,
                 )
             else:
-                write_selected_text(content, runner=runner)
+                _write_at_verified_cursor(content, runner)
             insertion = _capture_text_insertion(
                 content,
                 insertion_start,
