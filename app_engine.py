@@ -249,8 +249,12 @@ def configure_resource_paths() -> None:
 class HeadlessEngine:
     """把现有终端语音回合包装成可由 Swift 控制的协议进程。"""
 
-    def __init__(self, *, speech_enabled: bool = True) -> None:
+    def __init__(
+        self, *, speech_enabled: bool = True, speech_backend: Callable[..., bool] | None = None,
+    ) -> None:
         self.speech_enabled = speech_enabled
+        # 引擎负责保护和停播；后端只接收本机朗读请求。默认仍是 macOS say。
+        self._speech_backend = speech_backend
         self.running = True
         self._dispatch_lock = threading.RLock()
         self._system_state = permissions.SystemStateManager(
@@ -1607,7 +1611,8 @@ class HeadlessEngine:
         interrupted = False
         try:
             if self.speech_enabled:
-                interrupted = _original_speak_text(
+                speak = self._speech_backend if self._speech_backend is not None else _original_speak_text
+                interrupted = speak(
                     text,
                     barge_in_helper=barge_in.BARGE_IN_HELPER,
                     rate=self._speech_rate,

@@ -384,6 +384,35 @@ class LLMTest(unittest.TestCase):
         self.assertEqual(request.full_url, "https://example.invalid/v1/models")
         record.assert_not_called()
 
+    def test_two_configured_chat_endpoints_keep_the_same_consent_boundary(self) -> None:
+        for provider, name in (("qwen", "preset"), ("custom", "custom")):
+            base = f"https://{name}.example.invalid/v1"
+            model = f"fixture-model-{name}"
+            for allowed in (False, True):
+                with (
+                    self.subTest(provider=provider, allowed=allowed),
+                    patch.dict(os.environ, {
+                        "LLM_PROVIDER": provider, "LLM_BASE_URL": base,
+                        "LLM_API_KEY": f"fixture-{name}", "LLM_MODEL": model,
+                    }, clear=True),
+                    patch.object(main, "load_env_file"),
+                    patch.object(main, "_cloud_consent_override", allowed),
+                    patch.object(self.opener, "open", return_value=FakeResponse(
+                        {"choices": [{"message": {"content": "合成回复"}}]}
+                    )) as transport,
+                ):
+                    if not allowed:
+                        with self.assertRaises(llm_transport.CloudConsentRequired):
+                            main.chat_completion("合成问题")
+                        transport.assert_not_called()
+                        continue
+                    self.assertEqual(main.chat_completion("合成问题"), "合成回复")
+                    self.assertEqual(transport.call_count, 1)
+                    request = transport.call_args.args[0]
+                    self.assertEqual(request.full_url, base + "/chat/completions")
+                    self.assertEqual(request.get_header("Authorization"), f"Bearer fixture-{name}")
+                    self.assertEqual(json.loads(request.data)["model"], model)
+
     def test_cloud_consent_disabled_blocks_network_before_request(self) -> None:
         config = main.LLMConfig(
             provider="qwen",

@@ -1222,6 +1222,43 @@ def test_match_intent_event_uses_nested_payload(monkeypatch) -> None:
     ]
 
 
+def test_headless_reply_uses_either_injected_speech_backend_without_bypassing_safety(monkeypatch):
+    monkeypatch.setattr(app_engine, "_original_speak_text", lambda *_a, **_kw: pytest.fail("must not use system say"))
+    monkeypatch.setattr(app_engine.main, "locked_plan_can_run_locally", lambda *_a: False)
+    monkeypatch.setattr(app_engine.main, "runtime_safety_block_reason", lambda: None)
+    captured = []
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **data: events.append((kind, data)))
+
+    def expect_common(name, text, *, rate, stop_requested, **_options):
+        assert callable(stop_requested) and stop_requested() is False
+        captured.append((name, text, rate))
+        return False
+
+    def function_stub(text, **options):
+        return expect_common("fixture-function", text, **options)
+
+    class ObjectStub:
+        def __call__(self, text, **options):
+            return expect_common("fixture-object", text, **options)
+
+    for count, (name, backend) in enumerate(
+        (("fixture-function", function_stub), ("fixture-object", ObjectStub())), start=1,
+    ):
+        events.clear()
+        client = app_engine.HeadlessEngine(speech_backend=backend)
+        client._speech_rate = 1.2
+        monkeypatch.setattr(app_engine.main, "speak_text", client._speak_text)
+        client._respond("合成回复", client._session_state, speaking_label="")
+        assert ("assistant_reply", {"text": "合成回复"}) in events
+        assert captured[-1] == (name, "合成回复", 1.2)
+
+        client._system_state.request_lock()
+        client._speak_text("不得送到朗读后端")
+        assert len(captured) == count
+        assert client._playback_stop is None
+
+
 def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
     events = []
     monkeypatch.setattr(
