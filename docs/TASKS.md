@@ -165,6 +165,30 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t333"></a>
+
+### T333 实现本地优先的一次语音复识与安全收尾 · 修改时间 2026-12-10 15:08:25（Asia/Shanghai）
+
+- 状态：PENDING
+- PRD 需求：FR-NLU-03、FR-PRIV-08。
+- 直接前置：[T332](#t332)；不依赖真实供应商账号即可用模拟接口完成代码回归。
+- 范围与验收：[ASR 网关的已确认变更](ASR-GATEWAY.md#local-first-repair)，先修路由与用户提示，再收敛设置与授权迁移。不请求真实供应商、启用录音上传或变更已安装 App 的设置。
+- 写入范围：转写网关、原生 App 引擎与设置、相应协议／路由回归；如果触达公共语音执行入口，保护已有文本注入与快捷指令流程。
+- 验证入口：`./.venv/bin/python -m pytest -q tests/test_models_gateway.py tests/test_wifi_status_routing.py`，另补 App 路由／设置回归并运行完整 `make test`。
+- Tag：完成后创建。
+
+<a id="t332"></a>
+
+### T332 记录本地优先与复识失败的产品规则 · 修改时间 2026-12-10 15:08:25（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-NLU-03、FR-PRIV-08（工程增量设计，不更改冻结版）。
+- 完成时间：2026-12-10 15:08:25（Asia/Shanghai）
+- 直接前置：[T330](#t330) 的同音误路由证据；产品负责人同意本地优先的设计及复识仍不明时的提示原话。
+- 范围：记录规则、明确原授权不可自动扩大、给出 T333 实施顺序和回归条件；不修改运行代码。
+- 验证入口：打开 [ASR-GATEWAY.md](ASR-GATEWAY.md) 的「已确认变更」，应能看到提示原话及旧授权不自动升级；运行 `python3 tools/check_release_gap_references.py`，预期引用检查通过。
+- Tag：`task-t332-define-local-first-asr-repair`
+
 <a id="t331"></a>
 
 ### T331 对齐发布自检提示与现有 T92 证据 · 修改时间 2026-12-10 14:59:40（Asia/Shanghai）
