@@ -16,6 +16,12 @@ metric,configuration,sample_id,outcome,candidate_sha,machine,macos_version,proce
 | `resident_rss_mib` | `resident_stable` | 固定稳定区间内每个时点汇总上述进程 RSS，以字节÷1,048,576；这是汇总 RSS，不是去重后的物理内存。区间长度和采样间隔写在该配置说明，峰值仅指实际观测。 |
 | `gui_cold_start_ms` | `launch_to_gui_ready_and_first_local_reply` | 从确认上次 App 和其子进程已退出后的启动发起时刻算起，用同一单调时钟，到 GUI 可操作且合成文本「现在几点」已得到本地回复为止。无需麦克风、不调用云端。只见 `engine_ready`、只测 CLI 版本或 Whisper 首句都不能填此行。 |
 
+## 空闲 CPU（NFR-14）
+
+记录候选、设备／系统、HUD 可见状态、预热配置和固定稳定区间；无唤醒词、不录音、不转写、不播报、不处理任务。按同一计时窗口核对 App、实际引擎及自有子进程的归属与 CPU 时间。如果引擎未运行、进程重启或区间内子进程无法可靠归集，记异常／失败，不用 App 单进程、仅瞬间列表或补零代替。这里是采样建议，CSV 只验证提交的字段，不能证明运行态、进程身份、覆盖完整性或签名真实性。
+
+[T85](TASKS.md#t85) 的旧版 HUD 空闲约 9.0% 是不同候选的观察，未证明同窗完整进程和稳定区间。SP-20 的历史试验值也不能替代 F-21。
+
 以已有预脱敏 CSV 离线核对：
 
 ```sh
