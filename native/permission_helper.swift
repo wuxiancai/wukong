@@ -1889,37 +1889,30 @@ func findMenuItem(
     components: [String],
     componentIndex: Int,
     depth: Int
-) -> AXUIElement? {
-    guard componentIndex < components.count, depth <= 10 else {
-        return nil
-    }
-    let expected = normalizedMenuTitle(components[componentIndex])
-    for child in attributeElements(element, kAXChildrenAttribute as String) {
-        let title = attributeString(child, kAXTitleAttribute as String) ?? ""
-        if normalizedMenuTitle(title) != expected {
-            if title.isEmpty, let found = findMenuItem(
-                child,
-                components: components,
-                componentIndex: componentIndex,
-                depth: depth + 1
-            ) {
-                return found
+) throws -> AXUIElement? {
+    var matches: [AXUIElement] = []
+    func collect(_ parent: AXUIElement, index: Int, level: Int) {
+        guard index < components.count, level <= 10, matches.count < 2 else { return }
+        let expected = normalizedMenuTitle(components[index])
+        for child in attributeElements(parent, kAXChildrenAttribute as String) {
+            let title = attributeString(child, kAXTitleAttribute as String) ?? ""
+            if normalizedMenuTitle(title) != expected {
+                if title.isEmpty { collect(child, index: index, level: level + 1) }
+            } else if index + 1 == components.count {
+                // 同一个对象可能经包装节点重复出现；只把不同对象当作多个目标。
+                if !matches.contains(where: { CFEqual($0, child) }) { matches.append(child) }
+            } else {
+                collect(child, index: index + 1, level: level + 1)
             }
-            continue
-        }
-        if componentIndex == components.count - 1 {
-            return child
-        }
-        if let found = findMenuItem(
-            child,
-            components: components,
-            componentIndex: componentIndex + 1,
-            depth: depth + 1
-        ) {
-            return found
+            if matches.count > 1 { return }
         }
     }
-    return nil
+
+    collect(element, index: componentIndex, level: depth)
+    guard matches.count <= 1 else {
+        throw JSONError(code: "MENU_ITEM_AMBIGUOUS", message: "指定菜单路径有多个目标，未执行")
+    }
+    return matches.first
 }
 
 func unsafeMenuPath(_ path: String) -> Bool {
@@ -2331,7 +2324,7 @@ func commandInvokeMenu(_ arguments: [String]) throws -> [String: Any] {
         }
     }
     guard
-        let item = findMenuItem(
+        let item = try findMenuItem(
             menuBar,
             components: components,
             componentIndex: 0,

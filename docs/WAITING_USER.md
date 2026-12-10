@@ -106,6 +106,10 @@
 
 仅在正式支持范围、替代措辞和同签名候选获批后，由负责人主动补[尚未覆盖的 App 不可用现场](RELEASE-BACKFILL.md#f-27-app-未安装与不支持)；可用无私人内容场景观察不会误切或假报成功。已有正向四宫格和真实打开路线不重做，不需要安装新应用、修改系统权限、开启云端或发真实日志。
 
+## F-27 正式 AX 失败（WAITING_USER）
+
+待负责人主动且正式替代范围、提示和同签名候选获批后，只核[原 App 手动路径与未覆盖的安全拒绝](RELEASE-BACKFILL.md#f-27-ax-失败与手动路径)。选择无私人内容、可恢复的测试菜单，不需要改实际权限、不做高风险菜单或重复既有关闭标签，不发截图或日志；能用自动替身核对的边界不重做真人。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。

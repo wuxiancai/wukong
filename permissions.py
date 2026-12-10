@@ -284,7 +284,7 @@ def microphone_occupancy(
     )
 
 
-def accessibility_message(error: PermissionUnavailable) -> str:
+def accessibility_message(error: PermissionUnavailable, *, text_history: bool = False) -> str:
     if error.code == "ACCESSIBILITY_PERMISSION_MISSING":
         return (
             "需要辅助功能权限才能执行这个操作。"
@@ -302,7 +302,11 @@ def accessibility_message(error: PermissionUnavailable) -> str:
     if error.code == "AX_TEXT_WRITE_FAILED":
         return "文本写回失败，原文未改变"
     if error.code in {"MENU_ITEM_NOT_FOUND", "MENU_ITEM_DISABLED"}:
-        return "当前 App 的编辑菜单不可用，未执行撤销或重做"
+        if text_history:
+            return "当前 App 的编辑菜单不可用，未执行撤销或重做"
+        return "当前 App 的菜单项不可用，未执行指定菜单项；请在原 App 手动检查菜单"
+    if error.code == "MENU_ITEM_AMBIGUOUS":
+        return "找到多个菜单目标，未执行指定菜单项；请在原 App 手动检查菜单"
     if error.code in {"TAB_GROUP_NOT_FOUND", "TAB_GROUP_AMBIGUOUS"}:
         return "当前 App 的标签页结构不明确，未执行切换"
     if error.code == "TAB_PRESS_FAILED":
@@ -1258,7 +1262,7 @@ def handle_accessibility_command(
                 kind="accessibility",
             )
     except PermissionUnavailable as exc:
-        message = accessibility_message(exc)
+        message = accessibility_message(exc, text_history=(intent == "text.edit.undo"))
         return PermissionCommandResult(
             handled=True,
             message=message,

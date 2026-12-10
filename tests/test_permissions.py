@@ -1557,3 +1557,60 @@ class RedactionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_native_ax_does_not_choose_first_of_two_distinct_complete_menu_paths(tmp_path):
+    import sys
+
+    import pytest
+
+    if sys.platform != "darwin":
+        pytest.skip("测试原生菜单匹配源码需要 macOS SDK")
+    root = Path(__file__).resolve().parents[1]
+    raw = (root / "native/permission_helper.swift").read_text()
+    start = raw.index("func normalizedMenuTitle(")
+    end = raw.index("func unsafeMenuPath(", start)
+    template = (root / "tests/fixtures/ax_unique_menu.swift").read_text()
+    source = tmp_path / "test_ax_menu.swift"
+    source.write_text(template.replace("// PRODUCTION", raw[start:end]))
+    result = subprocess.run(["/usr/bin/swift", str(source)], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+
+
+def test_menu_failure_guidance_describes_requested_action_and_never_retries():
+    from unittest.mock import Mock, patch
+
+    expected = "未执行指定菜单项"
+    for code in ("MENU_ITEM_NOT_FOUND", "MENU_ITEM_DISABLED", "MENU_ITEM_AMBIGUOUS"):
+        error = PermissionUnavailable("accessibility", code, "synthetic")
+        runner = Mock()
+        runner.run.side_effect = error
+        result = handle_accessibility_command(
+            "", match("app.menu_invoke", menu_path="编辑/全选"), runner=runner,
+        )
+        assert result.handled and not result.succeeded
+        assert result.message is not None and expected in result.message
+        assert "撤销" not in result.message and "手动" in result.message
+        runner.run.assert_called_once()
+
+        if code != "MENU_ITEM_AMBIGUOUS":
+            with patch("permissions.text_history", side_effect=error) as history:
+                undo = handle_accessibility_command("", match("text.edit.undo", action="undo"))
+            assert undo.message is not None and "撤销或重做" in undo.message
+            assert not undo.succeeded
+            history.assert_called_once()
+
+
+def test_tab_menu_unavailable_reports_tab_action_not_text_history():
+    from tab_control import handle_tab_command
+
+    invoker = unittest.mock.Mock(side_effect=PermissionUnavailable("accessibility", "MENU_ITEM_DISABLED", "synthetic"))
+    result = handle_tab_command(
+        match("tab.manage", action="new"),
+        frontmost=lambda: {"app": "Safari", "pid": 7},
+        menu_reader=lambda **_: ("File/New Tab",),
+        invoker=invoker,
+    )
+    assert not result.success
+    assert "未执行指定菜单项" in result.message and "撤销" not in result.message
+    invoker.assert_called_once()
