@@ -75,3 +75,33 @@ def test_low_risk_does_not_create_an_audit_file(tmp_path, monkeypatch):
     )
 
     assert not path.exists()
+
+
+@pytest.mark.parametrize("template", [
+    "Authorization: Bearer {}",
+    '"authorization": "Bearer {}"',
+    'API Key = "{}"',
+    "DASHENG_ASR_API_KEY='{}'",
+    "API 密钥：{}",
+    "请使用API Key：{}",
+
+])
+def test_audit_redacts_explicit_credentials_without_known_prefix(tmp_path, monkeypatch, template):
+    path = tmp_path / "audit" / "risk-events.jsonl"
+    monkeypatch.setenv("DASHENG_RISK_AUDIT_PATH", str(path))
+    dummy = "synthetic_fixture_credential-A7"
+    labelled = template.format(dummy)
+    risk_audit.append_event(
+        event="action_finished", audit_id="fixture-id", step_index=1,
+        transcript=labelled, normalized_transcript=labelled.lower(),
+        intent="shortcut.run", risk="R2", key_parameters=labelled,
+        confirmation_source="gui", status="success",
+        result=f"本地执行完成；{labelled}", confirmation_transcript=labelled,
+    )
+    record = json.loads(path.read_text())
+    for field in ("raw_transcript", "normalized_transcript", "key_parameters",
+                  "confirmation_transcript", "result"):
+        assert dummy.lower() not in record[field].lower()
+        assert "[密钥已脱敏]" in record[field]
+    assert record["result"].startswith("本地执行完成")
+    assert record["intent"] == "shortcut.run"

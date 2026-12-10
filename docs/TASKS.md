@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t356"></a>
+
+### T356 高风险审计在写盘前清除有标记的凭据 · 修改时间 2026-12-10 19:05:27（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-08、AC-05（R2/R3 本地审计字段最小脱敏分项）。
+- 完成时间：2026-12-10 19:05:27（Asia/Shanghai）
+- 直接前置：[T93](#t93)、[T355](#t355)。
+- 范围：转写、确认、参数及结果在写盘前剔除显式 API Key 和 Authorization Bearer 凭据，即使没有已识别厂商前缀。保留审计事件、决策与已支持脱敏类型；不读、重写历史日志或改变其他通路，不声称能识别任意无标记密钥。
+- 验证入口：隔离目录运行 `.venv/bin/python -m pytest -q tests/test_risk_audit.py -k explicit_credentials`，六种合成样式均应通过。旧规则定向复现漏脱敏；修后定向 154 项、禁网白名单 971 项／1136 子用例通过。未读取任何真实凭据或日志。
+- Tag：`task-t356-redact-labelled-risk-audit-credentials`
+
 <a id="t338"></a>
 
 ### T338 真人通过 TextEdit 全屏的录音提示与暂停 · 修改时间 2026-12-10 19:01:09（Asia/Shanghai）

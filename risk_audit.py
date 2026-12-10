@@ -6,6 +6,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -16,6 +17,14 @@ from permissions import redact_sensitive_text
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 RISK_LEVELS = frozenset({"R2", "R3"})
 CONFIRMATION_SOURCES = frozenset({"voice", "gui", "terminal", "pending", "unknown"})
+
+
+# 审计可能收到带字段名、但没有固定厂商前缀的凭据。
+_LABELLED_CREDENTIAL = re.compile(
+    r"""(?i)(?<![a-z0-9_])(?P<label>(?:authorization['"]?[ \t]*[:=：][ \t]*['"]?bearer[ \t]+"""
+    r"""|(?:[a-z0-9_]+_)?api[ _-]*(?:key|密钥)['"]?[ \t]*[:=：][ \t]*['"]?))"""
+    r"""[a-z0-9._~+/=-]+"""
+)
 
 
 class RiskAuditError(RuntimeError):
@@ -36,7 +45,8 @@ def audit_path() -> Path:
 
 
 def _safe_text(value: object, *, limit: int = 2000) -> str:
-    return redact_sensitive_text(str(value))[:limit]
+    text = _LABELLED_CREDENTIAL.sub(r"\g<label>[密钥已脱敏]", str(value))
+    return redact_sensitive_text(text)[:limit]
 
 
 def append_event(
