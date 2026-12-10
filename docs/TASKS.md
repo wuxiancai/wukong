@@ -167,6 +167,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t301"></a>
+
+### T301 终版 App 解锁后真人语音验收 · 修改时间 2026-12-10 11:19:48（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-06
+- 完成时间：2026-12-10 11:19:48（Asia/Shanghai）（验收确认记录时间）
+- 直接前置：[T300](#t300)。
+- 验收：产品负责人在本对话明确确认「终版app解锁后的真人语音我已经验收了,正常.」。记录为本人实测通过，无须重复；本次未提供具体构建号、锁屏触发方式或日志，不推断这些内容。
+- 范围：只关闭终版 App 解锁后语音恢复这一子项；不同锁屏入口的进程连续性、前台保护、已开始的本地只读任务与旧指令不重放仍按 [T92](#t92) 的发布门槛处理。不改产品代码、不发布。
+- 记录核对：运行 `git show task-t301-accept-post-unlock-voice:docs/TASKS.md | grep -A 9 '### T301 '`，应看到 `PASSED` 及本人验收结论。
+- Tag：`task-t301-accept-post-unlock-voice`
+
 <a id="t300"></a>
 
 ### T300 按产品裁决沿用本机锁屏兼容判定 · 修改时间 2026-12-10 09:56:42（Asia/Shanghai）
@@ -177,7 +190,7 @@ T153 专注模式 Shortcut 适配器
 - 直接前置：T299，负责人明确选择「终版沿用旧判定，接受取舍」。
 - 范围：未观察到锁定提示，仅在会话可读、属于当前用户、为本机控制台且登录完成时沿用自用版允许交互；已报告锁定仍拒绝，无效会话、切出、密码框安全输入保留门禁。公开探针保持 unknown；兼容允许不作为已解锁证明、锁屏检测完备性或发布通过。引擎留在后台，不恢复旧队列，不改 R3、唤醒和云端授权。
 - 验证：同一 Mac 的隔离 helper 返回 `console_compatibility`；在真实桌面向引擎注入宿主暂停（不是实际锁屏），显式恢复成功，原进程回答新指令「现在几点」，旧输入未重放、未录音。原生判定用例先红后绿；独立 helper 的完整回归 Python 766 项／1130 子用例、Swift 58 项通过。未换自用 App、共用 helper、自用包，不推送或发布。
-- 验证入口：`DASHENG_T92_TEST_HELPER="$PWD/.build/t92-compat.853jMx/resources/helpers/dasheng-permissions" ./.venv/bin/python -m pytest -q tests/test_t92_session_probe.py`，预期 `4 passed`；不触发锁屏。正式候选 App 的真人语音和锁屏场景仍待验收。
+- 验证入口：`DASHENG_T92_TEST_HELPER="$PWD/.build/t92-compat.853jMx/resources/helpers/dasheng-permissions" ./.venv/bin/python -m pytest -q tests/test_t92_session_probe.py`，预期 `4 passed`；不触发锁屏。终版 App 的真人语音验收见 [T301](#t301)；其余锁屏场景见 [T92](#t92)。
 - Tag：`task-t300-restore-console-lock-compatibility`
 
 <a id="t299"></a>
@@ -284,7 +297,7 @@ T153 专注模式 Shortcut 适配器
 - 公开暂停事件：App 监听 NSWorkspace 的系统即将睡眠、显示器休眠、用户会话切出三种已文档化信号，通知引擎丢弃排队命令、旧确认/撤销并停止播报；不订阅唤醒作放行。App 恢复需要新显式命令及可信安全状态，unknown 不允许恢复。该通道仅适用于菜单栏 App；不是所有来源的锁屏通知，不能将显示器休眠当锁屏或唤醒当解锁。Python/Swift 回归先红后绿；未操作真实休眠/切换会话、未覆盖已发到系统的动作或云请求中途撤回。
 - 统一系统状态：菜单栏引擎使用一个 `SystemStateManager` 汇合系统暂停、主动锁屏请求与原生探针；暂停发生在探针返回前时丢弃旧读数。主动锁屏在调用系统前即阻断共用探针的放行和新的播报，不能在原引擎中恢复。两项回归先红后绿；定向 222 项（19 子用例）通过，隔离 helper 的完整回归 Python 675 项（1069 子用例）、Swift 48 项通过。本机未锁时隔离 helper 仍报 null；不表示外部锁屏及解锁已可验收。
 - 源码与本机再核对：核对同版本 Apple XNU、Electron 与 Codex CLI。IORegistry 在本机正常桌面确有显式 `IOConsoleLocked=false`，但它是全局的控制台/电源派生值，不能证明当前图形会话未锁；Electron 分布式广播也不能授权解锁。扩展只读观察入口用于比对这些状态，不接入生产；新回归先红后绿，隔离 helper 定向 8 项通过，仍给出 `screen_locked=null`。证据见 [公开源码复核](../reports/t92-lock-boundary-review.md#公开源码复核ioregistryelectron-和-codex)。无新的生产来源，不重复要求本人做旧取样。
-- 当前发布门槛：候选 App 的主动锁屏、系统菜单、自动锁屏及实际语音恢复仍待验证；兼容判定不能证明任意锁屏均已检测，不代替正式验收。旧锁态证据保持原样。
+- 当前发布门槛：语音恢复子项见 [T301](#t301)；候选 App 的主动锁屏、系统菜单与自动锁屏场景仍待验证；兼容判定不能证明任意锁屏均已检测，不代替正式验收。旧锁态证据保持原样。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 
