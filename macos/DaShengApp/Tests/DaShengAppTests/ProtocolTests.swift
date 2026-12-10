@@ -423,6 +423,27 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testGlobalRecordingHotKeyRequiresHandlerAndRegistration() {
+        let engine = EngineClient()
+        let monitor = GlobalHotKeyMonitor(engine: engine)
+        for (handler, registration, expected) in [
+            (-50, 0, ["handler", "cleanup"]),
+            (0, -50, ["handler", "registration", "cleanup"]),
+            (0, 0, ["handler", "registration"]),
+        ] {
+            var calls: [String] = []
+            let available = monitor.setupRecordingHotKey(
+                installHandler: { calls.append("handler"); return OSStatus(handler) },
+                registerHotKey: { calls.append("registration"); return OSStatus(registration) },
+                cleanup: { calls.append("cleanup") }
+            )
+            XCTAssertEqual(calls, expected)
+            XCTAssertEqual(available, handler == 0 && registration == 0)
+            XCTAssertEqual(engine.globalHotKeyNotice(language: .english) == nil, available)
+        }
+    }
+
+    @MainActor
     func testGlobalEscapeUsesSafeStateMatrix() {
         XCTAssertTrue(
             GlobalHotKeyMonitor.requiresGlobalEscape(

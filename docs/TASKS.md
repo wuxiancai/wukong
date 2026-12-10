@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t373"></a>
+
+### T373 处理器安装失败不占用 Option+Space · 修改时间 2026-12-10 19:52:44（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-TRG-04（自动分项，不替代实体热键冲突/兼容验证）。
+- 完成时间：2026-12-10 19:52:44（Asia/Shanghai）
+- 直接前置：[T372](#t372)；独立提交 `483eb6c`。
+- 范围：只有处理器安装与系统录音热键注册均成功才标为可用；安装失败不尝试占键，随后注册失败沿用现有清理，复用 T372 的本地替代提示。默认键、Esc 判断和锁屏逻辑不变。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter GlobalRecordingHotKeyRequiresHandlerAndRegistration`，应见失败跳过注册、清理、两步成功清提示的替身断言通过。系统禁网 Swift 全量 83 项通过，未请求实际系统热键、权限或麦克风。
+- Tag：`task-t373-guard-hotkey-handler-installation`
+
 <a id="t372"></a>
 
 ### T372 解释 Option+Space 注册失败并给出本地入口 · 修改时间 2026-12-10 19:50:59（Asia/Shanghai）

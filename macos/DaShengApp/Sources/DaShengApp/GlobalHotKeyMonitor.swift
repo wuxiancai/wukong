@@ -56,11 +56,56 @@ final class GlobalHotKeyMonitor {
         guard hotKeyRef == nil, localMonitor == nil else {
             return
         }
+        guard setupRecordingHotKey(
+            installHandler: installRecordingEventHandler,
+            registerHotKey: registerRecordingHotKey,
+            cleanup: stop
+        ) else { return }
+        statusCancellable = engine.$status
+            .combineLatest(engine.$confirmation)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] status, confirmation in
+                Task { @MainActor in
+                    self?.updateEscapeHotKey(
+                        status: status,
+                        hasPendingConfirmation: confirmation != nil
+                    )
+                }
+            }
+        localMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: .keyDown
+        ) { [weak self] event in
+            if HotKeyAction.resolve(event: event) == .abort {
+                Task { @MainActor in
+                    self?.engine.abort()
+                }
+                return nil
+            }
+            return event
+        }
+    }
+
+    // 处理器与快捷键必须都就绪；处理器失败时不能预占系统快捷键。
+    func setupRecordingHotKey(
+        installHandler: () -> OSStatus,
+        registerHotKey: () -> OSStatus,
+        cleanup: () -> Void
+    ) -> Bool {
+        guard installHandler() == noErr, registerHotKey() == noErr else {
+            cleanup()
+            engine.updateGlobalHotKeyRegistration(succeeded: false)
+            return false
+        }
+        engine.updateGlobalHotKeyRegistration(succeeded: true)
+        return true
+    }
+
+    private func installRecordingEventHandler() -> OSStatus {
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
         )
-        InstallEventHandler(
+        return InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, userData in
                 guard let userData else {
@@ -85,12 +130,14 @@ final class GlobalHotKeyMonitor {
             Unmanaged.passUnretained(self).toOpaque(),
             &eventHandlerRef
         )
+    }
 
+    private func registerRecordingHotKey() -> OSStatus {
         let hotKeyID = EventHotKeyID(
             signature: OSType(0x44534847),
             id: Self.toggleHotKeyID
         )
-        let status = RegisterEventHotKey(
+        return RegisterEventHotKey(
             UInt32(kVK_Space),
             UInt32(optionKey),
             hotKeyID,
@@ -98,33 +145,6 @@ final class GlobalHotKeyMonitor {
             0,
             &hotKeyRef
         )
-        engine.updateGlobalHotKeyRegistration(succeeded: status == noErr)
-        guard status == noErr else {
-            stop()
-            return
-        }
-        statusCancellable = engine.$status
-            .combineLatest(engine.$confirmation)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] status, confirmation in
-                Task { @MainActor in
-                    self?.updateEscapeHotKey(
-                        status: status,
-                        hasPendingConfirmation: confirmation != nil
-                    )
-                }
-            }
-        localMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: .keyDown
-        ) { [weak self] event in
-            if HotKeyAction.resolve(event: event) == .abort {
-                Task { @MainActor in
-                    self?.engine.abort()
-                }
-                return nil
-            }
-            return event
-        }
     }
 
     func stop() {
