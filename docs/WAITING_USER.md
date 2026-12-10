@@ -54,6 +54,10 @@
 
 待负责人主动：按正式同签名候选与已承诺设备范围，仅补外放或耳机中未覆盖的本机停词、不可用时的手动停止及先停播、释放后再录的实际组合。不要求购买硬件、开常驻监听、授权真实云或提交录音。不重测 T216/T227 既有本机结果，正式时延单列 §6.1/S7；[T482](TASKS.md#t482) 合成回归不是设备结果。
 
+## FR-STATE-02 正式 Esc 时延（WAITING_USER）
+
+待负责人主动：正式同签名候选和样本／时延口径批准后，只量尚缺的实际活动态 Esc 中止时延。[候选方法](RELEASE-BACKFILL.md#f-13-esc-中止采样候选)区分应用接到实体键和硬件按下时点，也不以 HUD 空闲代停止。复用旧功能证据，不重做已过中止或破坏保护态，不留现场音频、按键明细或正文。
+
 ## 方案 B 外部干净 Mac
 
 需要你提供一台受信任的 Apple Silicon Mac 或新用户账户，至少 macOS 14；本机 Computer Use 无法跨机器自动化。可用 [分发报告](../reports/distribution.md) 中的最新本机包作后续干净 Mac 验收；当前未在干净 Mac 实验。逐步清单与 `tccutil reset SERVICE com.dasheng.voice-agent` 命令原文见 [CLEAN-MAC-ACCEPTANCE.md](CLEAN-MAC-ACCEPTANCE.md)；这些会撤销授权的命令只由你在测试账户操作，开发者不代跑、不输入密码。
