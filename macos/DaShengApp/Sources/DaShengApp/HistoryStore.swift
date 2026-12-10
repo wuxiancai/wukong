@@ -10,6 +10,7 @@ final class HistoryStore: ObservableObject {
     @Published private(set) var retentionDays: Int
     @Published private(set) var storageSizeBytes: Int64 = 0
     @Published private(set) var hasDeletionError = false
+    @Published private(set) var hasWriteError = false
 
     typealias ScheduleExpiry = (Date, @escaping @MainActor () -> Void) -> AnyCancellable
 
@@ -109,6 +110,7 @@ final class HistoryStore: ObservableObject {
 
     func clear() {
         if deleteHistoryFile() {
+            hasWriteError = false
             entries.removeAll()
             expiryTimer = nil
         }
@@ -127,6 +129,7 @@ final class HistoryStore: ObservableObject {
     private func enforceRetention(adding entry: HistoryEntry? = nil) {
         expiryTimer = nil
         guard retention != .off else {
+            hasWriteError = false
             entries = []
             deleteHistoryFile()
             return
@@ -140,16 +143,18 @@ final class HistoryStore: ObservableObject {
         if expired || entry != nil {
             do {
                 try write(recent)
+                entries = recent
+                if entry != nil { hasWriteError = false }
                 if expired { hasDeletionError = false }
             } catch {
+                // 未写入的新增不进入列表，也不淘汰仍在磁盘上的旧记录。
+                if entry != nil { hasWriteError = true }
                 if expired {
                     // 到期写入失败时不立即重排同一个截止点，下一次唤醒或操作再试。
                     hasDeletionError = true
                     return
                 }
-                // 普通新增仍可在当前运行中查看，即使写入失败。
             }
-            entries = recent
         }
         scheduleNextExpiry()
     }

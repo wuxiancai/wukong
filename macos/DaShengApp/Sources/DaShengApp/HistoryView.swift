@@ -36,6 +36,14 @@ struct HistoryView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HistoryDeletionNotice(store: store)
+            if store.hasWriteError {
+                Label(
+                    language.text("最新记录未保存，原有历史未更改。", "The latest entry could not be saved. Existing history is unchanged."),
+                    systemImage: "exclamationmark.triangle"
+                )
+                .foregroundStyle(.red)
+                .padding(.vertical, 4)
+            }
             Divider()
             HStack {
                 Text(

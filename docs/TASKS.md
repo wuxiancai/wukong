@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t376"></a>
+
+### T376 历史写盘成功后才更新列表和淘汰旧项 · 修改时间 2026-12-10 19:56:41（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-UI-07（自动稳定性分项，不确认正式容量、天数或适用范围）。
+- 完成时间：2026-12-10 19:56:41（Asia/Shanghai）
+- 直接前置：[T67](#t67)、[T341](#t341)、[T342](#t342)；独立提交 `380dc18`。
+- 范围：现有最近 100 条与保留期限不变。新增写入失败保留原有列表和落盘信息，单独提示最新记录未保存，不误报删除失败；下次成功按原先顺序淘汰最旧项。清空、过期和不保存规则不变。
+- 验证入口：隔离目录运行 `swift test --disable-sandbox --package-path macos/DaShengApp --filter HistoryWriteTests`，临时文件夹占位模拟故障先红后绿，按顺序保存并重新打开核对。系统禁网 Swift 全量 84 项通过，无真实历史或 App 启动。
+- Tag：`task-t376-commit-history-before-updating-list`
+
 <a id="t375"></a>
 
 ### T375 校验空闲 CPU、常驻内存与 GUI 冷启动样本口径 · 修改时间 2026-12-10 19:54:42（Asia/Shanghai）
