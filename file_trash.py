@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import stat
 import unicodedata
 
 from permissions import PermissionUnavailable, trash_path
@@ -35,6 +36,13 @@ TrashMover = Callable[[str], object]
 
 class TrashTargetError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class TrashIdentity:
+    device: int
+    inode: int
+    created: int | float
 
 
 @dataclass(frozen=True)
@@ -105,15 +113,37 @@ def validate_trash_target(raw_target: str, *, home: Path | None = None) -> Path:
     return resolved
 
 
+def identify_trash_target(raw_target: str) -> tuple[Path, TrashIdentity]:
+    """Record/recheck the object behind a validated path without reading its contents."""
+    try:
+        target = validate_trash_target(raw_target)
+        info = target.lstat()
+    except (OSError, RuntimeError) as exc:
+        raise TrashTargetError("无法核对废纸篓目标，未移动任何文件") from exc
+    if stat.S_ISLNK(info.st_mode):
+        raise TrashTargetError("不删除符号链接目标")
+    if info.st_ino <= 0:
+        raise TrashTargetError("无法核对废纸篓目标，未移动任何文件")
+    # Creation time distinguishes a reused inode on macOS; use a conservative
+    # metadata-change fallback on filesystems without a creation timestamp.
+    created = getattr(info, "st_birthtime_ns", getattr(info, "st_birthtime", info.st_ctime_ns))
+    return target, TrashIdentity(info.st_dev, info.st_ino, created)
+
+
 def trash_target(
     raw_target: str,
     *,
+    expected_identity: TrashIdentity | None = None,
     mover: TrashMover = trash_path,
 ) -> TrashOutcome:
     try:
-        target = validate_trash_target(raw_target)
+        target, identity = identify_trash_target(raw_target)
     except TrashTargetError as exc:
         return TrashOutcome(False, str(exc))
+    if expected_identity is None or expected_identity != identity:
+        return TrashOutcome(False, "目标身份已变化或无法核对，未移动任何文件；请重新发起")
+    # This recheck is immediately before dispatch; FileManager.trashItem still
+    # operates by path and is not atomic with the identity check.
     try:
         mover(str(target))
     except PermissionUnavailable as exc:

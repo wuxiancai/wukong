@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import tempfile
+import io
+from contextlib import redirect_stdout
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+import main
+
 from file_trash import (
+    TrashIdentity,
     TrashOutcome,
+    identify_trash_target,
     TrashTargetError,
     parse_trash_target,
     trash_target,
@@ -101,7 +107,8 @@ class FileTrashTest(unittest.TestCase):
             target.write_text("fixture", encoding="utf-8")
             mover = Mock()
 
-            outcome = trash_target(str(target), mover=mover)
+            _, identity = identify_trash_target(str(target))
+            outcome = trash_target(str(target), expected_identity=identity, mover=mover)
 
         self.assertEqual(outcome, TrashOutcome(True, "已将目标移到废纸篓"))
         mover.assert_called_once_with(str(target.resolve()))
@@ -111,8 +118,9 @@ class FileTrashTest(unittest.TestCase):
             target = Path(temp_dir) / "move.txt"
             target.write_text("fixture", encoding="utf-8")
 
+            _, identity = identify_trash_target(str(target))
             outcome = trash_target(
-                str(target),
+                str(target), expected_identity=identity,
                 mover=Mock(side_effect=OSError("failed")),
             )
 
@@ -120,10 +128,11 @@ class FileTrashTest(unittest.TestCase):
         self.assertIn("废纸篓", outcome.message)
 
     def test_orchestration_trash_handler_reports_success_and_failure(self) -> None:
+        identity = TrashIdentity(1, 2, 3)
         item = TaskStep(
             index=1,
             intent="file.trash",
-            slots={"target": "/Users/example/temporary.txt"},
+            slots={"target": "/Users/example/temporary.txt", "_trash_identity": identity},
             description="移到废纸篓",
             risk="R3",
         )
@@ -135,7 +144,7 @@ class FileTrashTest(unittest.TestCase):
 
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "已将目标移到废纸篓")
-        handler.assert_called_once_with("/Users/example/temporary.txt")
+        handler.assert_called_once_with("/Users/example/temporary.txt", expected_identity=identity)
 
         with patch(
             "orchestration_actions.trash_target",
@@ -145,6 +154,67 @@ class FileTrashTest(unittest.TestCase):
 
         self.assertFalse(failure.ok)
         self.assertEqual(failure.message, "目标不存在")
+
+    def test_r3_confirmation_only_allows_the_original_target_identity(self) -> None:
+        for change in ("same", "replacement", "link", "parent_link", "missing", "unreadable"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory(
+                prefix="trash-identity-",
+            ) as temp_dir:
+                home = Path(temp_dir).resolve()
+                target = home / "folder" / "target.txt"
+                target.parent.mkdir()
+                target.write_text("fixture", encoding="utf-8")
+                state = main.SessionState(silent_mode=True)
+                with (
+                    patch.object(Path, "home", return_value=home),
+                    patch.object(main, "runtime_safety_state", return_value=SimpleNamespace(safe=True)),
+                    patch.object(main, "runtime_safety_block_reason", return_value=None),
+                    patch.object(main, "resolve_alias", return_value=None),
+                    patch.object(main, "record_audio", return_value=Path("fixture.wav")),
+                    patch.object(main, "transcribe_audio", return_value=f"把 {target} 扔进废纸篓"),
+                    patch.object(main, "append_asr_observation"),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    self.assertTrue(main.run_voice_turn(state))
+                    session = state.pending_orchestration
+                    self.assertIsNotNone(session)
+                    self.assertEqual(session.pending_kind, "confirm")
+                    if change in ("replacement", "link", "missing"):
+                        original = target.rename(home / "original.txt")
+                        if change == "replacement":
+                            target.write_text("different fixture", encoding="utf-8")
+                        elif change == "link":
+                            target.symlink_to(original)
+                    elif change == "parent_link":
+                        original_parent = target.parent.rename(home / "original-folder")
+                        target.parent.symlink_to(original_parent, target_is_directory=True)
+
+                    mover = Mock()
+                    lstat = Path.lstat
+
+                    def read_attributes(path):
+                        if change == "unreadable" and path == target:
+                            raise PermissionError("fixture access denied")
+                        return lstat(path)
+
+                    with (
+                        patch.object(Path, "lstat", new=read_attributes),
+                        patch("orchestration_actions.trash_target", side_effect=(
+                            lambda path, **kwargs: trash_target(path, mover=mover, **kwargs)
+                        )),
+                    ):
+                        result = continue_plan_session(
+                            session, "确认执行", ExistingActionExecutor(),
+                            confirmation_source="gui",
+                            confirmation_token=session.confirmation_token,
+                            confirmation_step_index=1,
+                        )
+                if change == "same":
+                    self.assertTrue(result.success, result.message)
+                    mover.assert_called_once_with(str(target))
+                else:
+                    self.assertFalse(result.success, result.message)
+                    mover.assert_not_called()
 
     def test_file_trash_voice_confirmation_cannot_execute_r3(self) -> None:
         calls: list[str] = []

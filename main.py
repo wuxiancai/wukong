@@ -122,7 +122,7 @@ from tab_control import TabOutcome, handle_tab_command, tab_close_target
 from file_trash import (
     TrashTargetError,
     parse_trash_target,
-    validate_trash_target,
+    identify_trash_target,
 )
 from asr_normalize import (
     CommandCorrection,
@@ -1704,7 +1704,7 @@ def run_voice_turn(state: SessionState) -> bool:
 
     if intent_match is not None and intent_match.intent == "file.trash":
         try:
-            target = validate_trash_target(
+            target, target_identity = identify_trash_target(
                 parse_trash_target(working_transcript)
             )
         except TrashTargetError as exc:
@@ -1720,7 +1720,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 TaskStep(
                     index=1,
                     intent="file.trash",
-                    slots={"target": str(target)},
+                    slots={"target": str(target), "_trash_identity": target_identity},
                     description=f"移到废纸篓：{target}",
                     risk="R3",
                 ),

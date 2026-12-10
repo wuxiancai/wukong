@@ -29,7 +29,7 @@ from permissions import (
 )
 from tab_control import handle_tab_command
 from window_layout import layout_running_apps
-from file_trash import trash_target
+from file_trash import TrashIdentity, trash_target
 
 
 StepHandler = Callable[[TaskStep, Mapping[str, object]], StepOutcome]
@@ -346,7 +346,10 @@ class ExistingActionExecutor:
         target = step.slots.get("target")
         if not isinstance(target, str) or not target:
             return StepOutcome.failure("废纸篓步骤缺少目标路径")
-        outcome = trash_target(target)
+        identity = step.slots.get("_trash_identity")
+        if not isinstance(identity, TrashIdentity):
+            return StepOutcome.failure("无法核对原始废纸篓目标，未移动任何文件；请重新发起")
+        outcome = trash_target(target, expected_identity=identity)
         if not outcome.success:
             return StepOutcome.failure(outcome.message)
         return StepOutcome.success(

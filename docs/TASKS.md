@@ -165,6 +165,18 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t378"></a>
+
+### T378 单目标废纸篓步骤绑定原确认对象身份 · 修改时间 2026-12-10 20:00:46（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-SAFE-02（单目标 R3 对象核对分项，不验收 L7 正式范围）。
+- 完成时间：2026-12-10 20:00:46（Asia/Shanghai）
+- 直接前置：[T134](#t134)；12 号独立提交 `54626f0`。
+- 范围：在原一次性 GUI 确认步骤绑定文件系统设备、inode 与创建时间；执行前保留主目录、保护目录和符号链接边界，缺身份、路径换靶或读不到属性均不执行。最后核对与原生按路径移入废纸篓不是原子操作。
+- 验证入口：隔离目录运行 `.venv/bin/python -m pytest -q tests/test_file_trash.py tests/test_orchestration.py tests/test_risk_audit.py -k "not validation_accepts_project_file_and_rejects_unsafe_targets"`，系统禁网 82 项、59 子用例，替身换靶先红后绿。跳过旧固定路径用例，避免探测真实主目录及 /tmp/outside.txt。mover 全程 Mock，仅临时合成夹具可更名，未操作真实文件或废纸篓。
+- Tag：`task-t378-bind-trash-to-confirmed-file-identity`
+
 <a id="t377"></a>
 
 ### T377 撤回后废弃旧 ASR 模型目录与合成测试草稿 · 修改时间 2026-12-10 19:59:28（Asia/Shanghai）
