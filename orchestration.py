@@ -171,6 +171,15 @@ class OrchestrationProgress:
     completed: tuple[StepResult, ...] = ()
     lock_attempted: bool = False
     safety_block_reason: str | None = None
+    contains_screen_text: bool = False
+
+
+def _contains_screen_text(completed: Sequence[StepResult]) -> bool:
+    # 根据步骤的实际来源判断，不能用回复正文里的关键词推测。
+    return any(
+        item.step.intent == "screen.extract" and bool(item.outcome.data.get("source_text"))
+        for item in completed
+    )
 
 
 class StepExecutor(Protocol):
@@ -491,6 +500,7 @@ def _render_waiting(
         session=session,
         waiting=True,
         undo_snapshots=tuple(session.undo_snapshots),
+        contains_screen_text=_contains_screen_text(session.completed),
     )
 
 
@@ -653,6 +663,7 @@ def park_locked_plan(session: OrchestrationSession, reason: str | None = None) -
         message=f"任务已保留：已完成 {saved.cursor} 步，停在第 {step.index} 步「{step.description}」。{detail}",
         speech_text=detail, session=saved, waiting=True, safety_block_reason=reason,
         completed=tuple(saved.completed),
+        contains_screen_text=_contains_screen_text(saved.completed),
     )
 
 
@@ -759,6 +770,7 @@ def _advance_session(
                 undo_snapshots=tuple(session.undo_snapshots) if safety_reason is None else (),
                 lock_attempted=is_r3_lock(step) and safety_reason is None,
                 safety_block_reason=safety_reason,
+                contains_screen_text=_contains_screen_text(completed),
             )
         undo_snapshot = result.outcome.data.get("undo_snapshot")
         if isinstance(undo_snapshot, Mapping):
@@ -774,6 +786,7 @@ def _advance_session(
         success=True,
         undo_snapshots=tuple(session.undo_snapshots),
         completed=tuple(session.completed),
+        contains_screen_text=_contains_screen_text(session.completed),
     )
 
 
@@ -924,7 +937,8 @@ def _stop_session(
         message=f"{message}。已完成：{completed}；未执行步骤已取消。",
         speech_text=message,
         session=None,
-            undo_snapshots=tuple(session.undo_snapshots),
+        undo_snapshots=tuple(session.undo_snapshots),
+        contains_screen_text=_contains_screen_text(session.completed),
     )
 
 

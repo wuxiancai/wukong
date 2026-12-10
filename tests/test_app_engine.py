@@ -1245,6 +1245,52 @@ def test_dictation_turn_is_not_history_eligible(monkeypatch) -> None:
     assert events[0][1]["history_eligible"] is False
 
 
+@pytest.mark.parametrize("outcome", ["failed", "cancelled", "success", "ordinary"])
+def test_screen_text_plan_is_not_history_eligible(monkeypatch, outcome):
+    from dataclasses import replace
+
+    import orchestration as plans
+    import orchestration_actions as actions
+
+    body = "synthetic screen-only body"
+    calls = []
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(app_engine, "_original_present_orchestration", lambda *_a, **_kw: None)
+    monkeypatch.setattr(app_engine.main, "runtime_safety_block_reason", lambda: None)
+
+    def screen(**_kwargs):
+        calls.append("screen")
+        return app_engine.permissions.ScreenText("合成窗口", body)
+
+    monkeypatch.setattr(app_engine.permissions, "read_current_window_text", screen)
+    monkeypatch.setattr(actions, "handle_status_query", lambda _text: None if outcome == "failed" else "本机状态正常")
+    executor = actions.ExistingActionExecutor(check_safety=lambda: None)
+    ocr = TaskStep(1, "screen.extract", {"scope": "window", "type": "text"}, "提取窗口文字", "R1")
+    status = TaskStep(2, "sys.status.query", {"target": "time"}, "查询本机时间", "R0")
+    quit_app = TaskStep(2, "app.quit", {"app": "Notes"}, "退出备忘录", "R3")
+    client = app_engine.HeadlessEngine(speech_enabled=False)
+    client._current_transcript = "合成命令"
+    client._current_intent = {"intent": "agent.multi_action"}
+    steps = [ocr, quit_app if outcome == "cancelled" else status] if outcome != "ordinary" else [replace(status, index=1)]
+    progress = start_plan_session(TaskPlan(tuple(steps)), executor, max_retries=0)
+    if outcome == "cancelled":
+        assert progress.session is not None and progress.session.pending_kind == "confirm"
+        progress = plans.continue_plan_session(
+            progress.session, "取消任务", lambda *_: pytest.fail("不得执行已取消的动作"),
+        )
+        assert "已取消" in progress.message
+    client._present_orchestration(progress, client._session_state, label="合成")
+    client._emit_turn_completed()
+    assert calls == (["screen"] if outcome != "ordinary" else [])
+    if outcome == "failed":
+        assert not progress.success
+        assert body in next(fields["text"] for name, fields in events if name == "assistant_reply")
+    elif outcome in {"success", "ordinary"}:
+        assert progress.success
+    assert next(fields["history_eligible"] for name, fields in events if name == "turn_completed") is (outcome == "ordinary")
+
+
 def test_microphone_level_normalizes_pcm() -> None:
     import numpy as np
 

@@ -276,6 +276,7 @@ class HeadlessEngine:
         self._risk_audit_ids: dict[int, str] = {}
         self._risk_audit_contexts: dict[int, dict[str, str]] = {}
         self._current_reply = ""
+        self._current_history_eligible = True
         self._speech_rate = 1.0
         self._cloud_consent = False
         self._asr_settings_path = main.ENV_PATH.with_name("asr.json")
@@ -962,6 +963,7 @@ class HeadlessEngine:
         self._current_transcript = ""
         self._current_intent = None
         self._current_reply = ""
+        self._current_history_eligible = True
         self._quiet_gui_cancel = False
         while self.running:
             safety = self._read_runtime_safety()
@@ -1509,6 +1511,8 @@ class HeadlessEngine:
                     and pending is not None and pending.pending_kind == "confirm"
                     and (blocked := main.runtime_safety_block_reason())):
                 progress = park_locked_plan(pending, blocked)
+            if progress.contains_screen_text:
+                self._current_history_eligible = False
             self._publish_reply(progress.message)
             if progress.safety_block_reason is not None:
                 self._pause_for_safety(progress.safety_block_reason)
@@ -1797,7 +1801,7 @@ class HeadlessEngine:
     def _emit_turn_completed(self) -> None:
         if not self._current_transcript and not self._current_reply:
             return
-        history_eligible = not (
+        history_eligible = self._current_history_eligible and not (
             isinstance(self._current_intent, dict)
             and self._current_intent.get("intent") == "text.dictate"
         )
