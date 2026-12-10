@@ -1351,23 +1351,28 @@ class HeadlessEngine:
                         self._asr_epoch += 1
             self._emit_asr_settings(code)
 
-    def _known_voice_command(self, text: str) -> bool:
+    def _voice_command_disposition(self, text: str) -> models_gateway.CommandDisposition:
+        disposition = models_gateway.CommandDisposition
         if not text.strip():
-            return False
+            return disposition.NO_MATCH
         # 这些现有本地入口不全在 Top 50 意图库中；判断阶段不能执行它们。
         if text.strip("。！？，.!?, ") in {"继续任务", "取消暂停任务"}:
-            return True
+            return disposition.LOCAL
         try:
             alias = main.resolve_alias(text)
         except main.AliasError:
             alias = None
         if alias is not None:
             text = alias
-        if models_gateway.recognized_command(text):
-            return True
+        classified = models_gateway.command_disposition(text)
+        if classified is not disposition.NO_MATCH:
+            return classified
         read = main.read_aloud_action(text)
-        return (read in {"clipboard", "previous"}
-                or (read in {"all", "cancel"} and self._session_state.pending_read_text is not None))
+        if read in {"clipboard", "previous"} or (
+            read in {"all", "cancel"} and self._session_state.pending_read_text is not None
+        ):
+            return disposition.LOCAL
+        return disposition.NO_MATCH
 
     def _route_asr(self, path: Path, model_path: Path) -> str:
         def local() -> str:
@@ -1405,13 +1410,14 @@ class HeadlessEngine:
 
         try:
             result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
-                                          may_upload=may_upload, recognized=self._known_voice_command)
+                                          may_upload=may_upload, classify=self._voice_command_disposition)
         except Exception:
             emit_event("asr_route", mode=settings.mode, route="failed")
             raise
         if epoch != self._asr_epoch or (attempted and not may_upload()):
             raise EngineAbort("语音转写已取消")
         route = (
+            "local" if result.protected and not attempted else
             "failed" if not result.text else
             "local_fallback" if attempted and result.notice else
             "cloud" if attempted else "local"

@@ -478,6 +478,64 @@ class IntentMatcherTest(unittest.TestCase):
                 )
                 self.assertIsNone(intent_matcher.match_intent(utterance))
 
+    def test_resolves_explicit_leading_negation_and_past_tense_without_dispatch(self) -> None:
+        for utterance, reason in (
+            ("不要把音量调到30%", "G-3"),
+            ("我昨天把音量调到30%了", "G-1"),
+            ("刚才已经把声音开到最大了", "G-1"),
+            ("刚才已经把音量调到30%了", "G-1"),
+        ):
+            with self.subTest(utterance=utterance):
+                decision = intent_matcher.resolve_intent(utterance)
+                self.assertIsNone(decision.match)
+                self.assertEqual(decision.terminal_guard, reason)
+                self.assertIsNone(intent_matcher.match_intent(utterance))
+
+    def test_protective_stop_does_not_displace_valid_local_intents(self) -> None:
+        cases = (
+            ("别出声了", "sys.volume.mute", {"state": "on"}),
+            ("取消静音", "sys.volume.mute", {"state": "off"}),
+            ("刚才那句不要了", "text.edit.delete", {"unit": "sentence"}),
+            ("找一下昨天的代码", "file.find", {"query": "昨天的代码"}),
+            ("音量调到150%", "sys.volume.set", {"value": 100, "requested_value": 150}),
+            ("再小一点", "sys.volume.relative", {"direction": "down", "step": 10}),
+        )
+        for utterance, intent, slots in cases:
+            with self.subTest(utterance=utterance):
+                decision = intent_matcher.resolve_intent(utterance)
+                self.assertIsNone(decision.terminal_guard)
+                self.assertEqual(decision.match, intent_matcher.match_intent(utterance))
+                assert decision.match is not None
+                self.assertEqual(decision.match.intent, intent)
+                for key, value in slots.items():
+                    self.assertEqual(decision.match.slots[key], value)
+
+    def test_stop_requires_protected_absolute_volume_sentence_in_command_context(self) -> None:
+        for utterance in (
+            "听不清的合成样本",
+            "能不能把音量调到30%？",
+            "不要把音量调到30%？",
+            "不要着急",
+            "别人说得很大声",
+            "昨天见过了",
+            "不要把音量调到30%，然后现在几点",
+            "在网页上搜索不要把音量调到30%",
+        ):
+            with self.subTest(utterance=utterance):
+                self.assertIsNone(intent_matcher.resolve_intent(utterance).terminal_guard)
+        text = "不要把音量调到30%"
+        for context in (
+            {"mode": "dictate"}, {"pending_confirmation": True},
+            {"screen_locked": True}, {"secure_input": True}, {"asr_conf": 0.6},
+        ):
+            with self.subTest(context=context):
+                decision = intent_matcher.resolve_intent(text, context)
+                self.assertIsNone(decision.terminal_guard)
+                self.assertEqual(decision.match, intent_matcher.match_intent(text, context))
+                if context.get("mode") == "dictate":
+                    assert decision.match is not None
+                    self.assertEqual(decision.match.slots["content"], text)
+
     def test_priority_resolves_documented_ambiguities(self) -> None:
         cases = {
             "关闭其他标签页": "tab.manage",

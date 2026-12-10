@@ -63,6 +63,13 @@ class IntentMatch:
     source: str
 
 
+@dataclass(frozen=True)
+class IntentResolution:
+    match: IntentMatch | None = None
+    # 不执行且不允许云复识；None 表示这一层不能据此阻止复识。
+    terminal_guard: str | None = None
+
+
 INTENT_CATALOG: dict[str, IntentMeta] = {
     "sys.volume.set": IntentMeta(1, "L1", "设定音量", "existing", "R001-R004"),
     "sys.volume.relative": IntentMeta(2, "L1", "音量增减", "existing", "R005-R007"),
@@ -167,11 +174,11 @@ SYNONYMS = (
     ("重作", "重做"),
 )
 GUARDS = {
-    "G-1": re.compile(r"^(?:我)?(?:昨天|刚才|之前|上次|前天|已经).{0,12}(?:了|过)$"),
+    "G-1": re.compile(r"^(?:我)?(?:昨天|刚才|之前|上次|前天|已经)(?P<command>.{0,12})(?:了|过)$"),
     "G-2": re.compile(
         r"(?:怎么做|怎么弄|怎么设置|怎么说|如何|怎样|什么意思|用英语|用英文)"
     ),
-    "G-3": re.compile(r"^(?:别|不要|不用|不想|不必|先不|千万别)"),
+    "G-3": re.compile(r"^(?:别|不要|不用|不想|不必|先不|千万别)(?P<command>.*)"),
     "G-4": re.compile(r"^(?:如果|要是|假如|假设|万一)|(?:的话)$"),
     "G-5": re.compile(r"(?:好看吗|好用吗|你觉得|是不是|对不对|好不好)"),
     "G-6": re.compile(r"^(?:我(?:朋友|同事|老板)|他|她)(?:说|让我|叫我)"),
@@ -2557,15 +2564,51 @@ def match_intent(
     context: Mapping[str, object] | None = None,
 ) -> IntentMatch | None:
     """返回首个命中意图；红线返回显式 blocked 结果。"""
+    return _match_intent(text, context or {})
+
+
+def resolve_intent(
+    text: str,
+    context: Mapping[str, object] | None = None,
+) -> IntentResolution:
+    """在同一套匹配规则上区分可处理意图、明确停止和未匹配。"""
     context = context or {}
-    if not text.strip():
-        return None
-    if context.get("screen_locked") or context.get("secure_input"):
-        return None
-    if context.get("pending_confirmation"):
+    normalized = normalize_intent_text(text)
+    match = _match_intent(text, context, normalized=normalized)
+    if match is not None:
+        return IntentResolution(match=match)
+    if (
+        _intent_matching_suspended(context) or context.get("mode") == "dictate"
+        or text.rstrip().endswith(("?", "？"))
+    ):
+        return IntentResolution()
+    # 第一批只保护已明确匹配的整句绝对音量。只剥去现有护栏的句式；
+    # 内核仍交给相同规则，不能拿否定关键词或含动作的半句当成拦截条件。
+    for guard_id in ("G-1", "G-3"):
+        guarded = GUARDS[guard_id].search(normalized)
+        if guarded is not None:
+            command = guarded["command"]
+            if guard_id == "G-1":
+                # 仅去掉已被 G-1 判为过去式的句子中的一次完成体标记。
+                command = command.removeprefix("已经")
+            candidate = _match_intent(command, context, normalized=command)
+            if candidate is not None and candidate.intent == "sys.volume.set":
+                return IntentResolution(terminal_guard=guard_id)
+    return IntentResolution()
+
+
+def _intent_matching_suspended(context: Mapping[str, object]) -> bool:
+    return any(context.get(key) for key in ("screen_locked", "secure_input", "pending_confirmation"))
+
+
+def _match_intent(
+    text: str, context: Mapping[str, object], *, normalized: str | None = None,
+) -> IntentMatch | None:
+    if not text.strip() or _intent_matching_suspended(context):
         return None
 
-    normalized = normalize_intent_text(text)
+    if normalized is None:
+        normalized = normalize_intent_text(text)
     if not normalized:
         return None
 

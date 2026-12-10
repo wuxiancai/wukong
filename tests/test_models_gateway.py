@@ -35,6 +35,35 @@ def test_route(mode, local, expected, remote, clip):
     assert calls == [clip] * remote
 
 
+@pytest.mark.parametrize("mode", ["offline", "local_repair"])
+def test_gateway_protection_terminates_before_even_checking_upload(mode, clip):
+    def forbidden(*_a):
+        pytest.fail("已在本机终止，不应尝试走复识")
+
+    result = gateway.route(
+        clip, mode=mode, local=lambda: "不要把音量调到30%",
+        cloud=forbidden, may_upload=forbidden,
+    )
+
+    assert result.protected and result.text == "" and result.notice is None
+
+
+def test_gateway_protection_discards_protected_cloud_transcript(clip):
+    sent = []
+
+    def cloud(path):
+        sent.append(path)
+        return "我昨天把音量调到30%了"
+
+    result = gateway.route(
+        clip, mode="local_repair", local=lambda: "合成陌生命令",
+        cloud=cloud, may_upload=lambda: True,
+    )
+
+    assert sent == [clip]
+    assert result.protected and result.text == "" and result.notice is None
+
+
 def test_local_repair_must_not_return_general_chat(clip):
     result = gateway.route(clip, mode="local_repair", local=lambda: "现在几点，然厚锁屏",
                            cloud=lambda _: "给我讲故事", may_upload=lambda: True)
@@ -761,6 +790,64 @@ def test_revoked_native_catalog_stops_before_requesting_next_page():
         gateway.list_models("https://vendor.test/v1", "synthetic-key",
                             request=send, may_request=lambda: not calls)
     assert calls == ["GET"]
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize(("local_text", "repair_text", "attempts", "volume", "route"), [
+    ("不要把音量调到30%", "音量调到30%", 0, False, "local"),
+    ("我昨天把音量调到30%了", "音量调到30%", 0, False, "local"),
+    ("刚才已经把声音开到最大了", "音量调到100%", 0, False, "local"),
+    ("刚才已经把音量调到30%了", "音量调到30%", 0, False, "local"),
+    ("这次本地没有识别出来", "音量调到30%", 1, True, "cloud"),
+    ("这次本地没有识别出来", "不要把音量调到30%", 1, False, "failed"),
+])
+def test_protected_volume_voice_turn_does_not_repair_or_execute(
+    voice_engine, monkeypatch, native, local_text, repair_text, attempts, volume, route,
+):
+    from io import BytesIO
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import app_engine
+    import fastpath
+
+    engine = voice_engine
+    profile = "00000000-0000-0000-0000-000000000001"
+    endpoint = gateway.QIANWEN_NATIVE_BASE if native else "https://example.invalid/v1"
+    model = gateway.MODELS[0] if native else "fixture-asr"
+    settings = gateway.Settings("local_repair", model, profile)
+    engine._asr_settings = settings
+    engine._asr_connection = (profile, (endpoint, "fixture-key"))
+    engine._cloud_capture_generation = engine._asr_epoch
+    engine._session_state.silent_mode = True
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: local_text)
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    write_volume = Mock()
+    monkeypatch.setattr(fastpath, "run_osascript", write_volume)
+    ask_model = Mock()
+    monkeypatch.setattr(app_engine.main, "chat_completion", ask_model)
+    usage = Mock()
+    monkeypatch.setattr(gateway.privacy_usage, "record_asr_request", usage)
+    reply = {"output": {"text": repair_text}} if native else {"text": repair_text}
+    opener = Mock(side_effect=lambda req, **kw: BytesIO(json.dumps(reply).encode()))
+    monkeypatch.setattr(gateway, "build_opener", lambda *_a: SimpleNamespace(open=opener))
+
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    assert opener.call_count == usage.call_count == attempts
+    if attempts:
+        assert opener.call_args.args[0].get_method() == "POST"
+    ask_model.assert_not_called()
+    assert [fields["route"] for kind, fields in events if kind == "asr_route"] == [route]
+    assert not any(kind in {"asr_fallback", "confirmation_required"} for kind, _ in events)
+    assert engine._asr_settings == settings
+    if volume:
+        write_volume.assert_called_once_with("set volume output volume 30")
+    else:
+        write_volume.assert_not_called()
+        assert engine._session_state.pending_orchestration is None
+        assert [fields["text"] for kind, fields in events if kind == "assistant_reply"] == [
+            app_engine.main.REPEAT_COMMAND_PROMPT,
+        ]
 
 
 @pytest.mark.parametrize("native", [False, True])

@@ -2,6 +2,7 @@
 import base64
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import Enum, auto
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,7 @@ from urllib.parse import urlsplit
 import wave
 
 from asr_normalize import correct_command_text
-from intent_matcher import match_intent, missing_relative_volume_target
+from intent_matcher import missing_relative_volume_target, resolve_intent
 import privacy_usage
 
 MODES = ("offline", "local_repair")
@@ -42,6 +43,13 @@ class Settings:
 class Result:
     text: str
     notice: str | None = None
+    protected: bool = False  # 本机主动终止，与上游故障 notice 分开。
+
+
+class CommandDisposition(Enum):
+    LOCAL = auto()
+    PROTECTED = auto()
+    NO_MATCH = auto()
 
 
 class CloudASRError(RuntimeError):
@@ -93,37 +101,53 @@ def write_settings(path: Path, settings: Settings) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def recognized_command(text: str) -> bool:
+def command_disposition(text: str) -> CommandDisposition:
     correction = correct_command_text(text)
     if correction.requires_confirmation:
-        return False
+        return CommandDisposition.NO_MATCH
     # 与实际执行入口一致：没有确定纠正时用原文，保留问号、否定等护栏。
     command = correction.canonical_text if correction.confidence in {"exact", "high"} else text
-    match = match_intent(command)
+    decision = resolve_intent(command)
+    if decision.terminal_guard is not None:
+        return CommandDisposition.PROTECTED
+    match = decision.match
     if match is None or missing_relative_volume_target(match, command):
-        return False
+        return CommandDisposition.NO_MATCH
     # 宽泛的 App 名槽不能把未识别的后半段多步命令吞成应用名称。
     if match.intent in {"app.open", "app.quit"} and re.search(r"然后|并且|[,，、]", str(match.slots.get("app", ""))):
-        return False
+        return CommandDisposition.NO_MATCH
     if any(match.slots.get(flag) for flag in ("_unrecognized_plan_part", "_missing_volume_target", "requires_clarification")):
-        return False
-    return not any(step.get("slots", {}).get("requires_clarification")
-                   for step in match.slots.get("steps", []))
+        return CommandDisposition.NO_MATCH
+    if any(step.get("slots", {}).get("requires_clarification") for step in match.slots.get("steps", [])):
+        return CommandDisposition.NO_MATCH
+    return CommandDisposition.LOCAL
+
+
+def recognized_command(text: str) -> bool:
+    return command_disposition(text) is CommandDisposition.LOCAL
 
 
 def route(audio_path: Path, *, mode: str, local: Callable[[], str],
           cloud: Callable[[Path], str], may_upload: Callable[[], bool],
-          recognized: Callable[[str], bool] = recognized_command) -> Result:
+          classify: Callable[[str], CommandDisposition] = command_disposition) -> Result:
     text = local()
-    if recognized(text):
+    disposition = classify(text)
+    if disposition is CommandDisposition.LOCAL:
         return Result(text)
+    if disposition is CommandDisposition.PROTECTED:
+        return Result("", protected=True)
     if mode != "local_repair" or not may_upload():
         return Result("", "unrecognized")
     try:
         repaired = cloud(audio_path)
     except CloudASRError as exc:
         return Result("", str(exc))
-    return Result(repaired) if recognized(repaired) else Result("", "unrecognized")
+    disposition = classify(repaired)
+    if disposition is CommandDisposition.LOCAL:
+        return Result(repaired)
+    if disposition is CommandDisposition.PROTECTED:
+        return Result("", protected=True)
+    return Result("", "unrecognized")
 
 
 class _NoRedirect(HTTPRedirectHandler):
