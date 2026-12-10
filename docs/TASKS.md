@@ -167,6 +167,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t303"></a>
+
+### T303 候选 App 自动锁屏连续性验收 · 修改时间 2026-12-10 11:34:12（Asia/Shanghai）
+
+- 状态：PASSED
+- PRD 需求：FR-RISK-05、FR-RISK-06
+- 完成时间：2026-12-10 11:34:12（Asia/Shanghai）
+- 直接前置：[T302](#t302) 的隔离候选 App。
+- 验收：产品负责人回传自动锁屏结果。11:28:30–11:30:59（Asia/Shanghai）138 次采样中 App PID 96985 和引擎 PID 96991 始终不变；11:29:40 起连续 73 次命中 `lock_hint`。同期引擎事件为 `safety_blocked / system_session_suspended`、`state / paused`。只通过自动锁屏检出、交互进入保护暂停和进程连续性。
+- 未覆盖：窗口结束仍报告锁屏，未捕获到同一进程解锁后的恢复，不能判断是解锁晚于采样窗口还是锁态未复位。之后在桌面同一个原生探针返回 `console_compatibility`，不是原进程恢复证据。通用真人语音恢复沿用 [T301](#t301)，不复测已通过项，本轮不是全部 [T92](#t92) 验收。
+- 本机脱敏采样：`.build/t92-candidate-e11ad67.lm9mus/auto-t7bnvkx_/samples.jsonl`；SHA-256 `7c4f916feb32c5babe0628d9a73537e7c01d270bf8959f91673c63c0d1932a1b`。运行 `wc -l .build/t92-candidate-e11ad67.lm9mus/auto-t7bnvkx_/samples.jsonl` 应显示 138；同目录 `events.jsonl` 应有 `system_session_suspended` 和 `paused`。不改产品代码、不替换自用版、不发布。
+- Tag：`task-t303-accept-idle-lock-liveness`
+
 <a id="t302"></a>
 
 ### T302 候选 App 系统菜单锁屏连续性验收 · 修改时间 2026-12-10 11:25:45（Asia/Shanghai）
@@ -310,7 +323,7 @@ T153 专注模式 Shortcut 适配器
 - 公开暂停事件：App 监听 NSWorkspace 的系统即将睡眠、显示器休眠、用户会话切出三种已文档化信号，通知引擎丢弃排队命令、旧确认/撤销并停止播报；不订阅唤醒作放行。App 恢复需要新显式命令及可信安全状态，unknown 不允许恢复。该通道仅适用于菜单栏 App；不是所有来源的锁屏通知，不能将显示器休眠当锁屏或唤醒当解锁。Python/Swift 回归先红后绿；未操作真实休眠/切换会话、未覆盖已发到系统的动作或云请求中途撤回。
 - 统一系统状态：菜单栏引擎使用一个 `SystemStateManager` 汇合系统暂停、主动锁屏请求与原生探针；暂停发生在探针返回前时丢弃旧读数。主动锁屏在调用系统前即阻断共用探针的放行和新的播报，不能在原引擎中恢复。两项回归先红后绿；定向 222 项（19 子用例）通过，隔离 helper 的完整回归 Python 675 项（1069 子用例）、Swift 48 项通过。本机未锁时隔离 helper 仍报 null；不表示外部锁屏及解锁已可验收。
 - 源码与本机再核对：核对同版本 Apple XNU、Electron 与 Codex CLI。IORegistry 在本机正常桌面确有显式 `IOConsoleLocked=false`，但它是全局的控制台/电源派生值，不能证明当前图形会话未锁；Electron 分布式广播也不能授权解锁。扩展只读观察入口用于比对这些状态，不接入生产；新回归先红后绿，隔离 helper 定向 8 项通过，仍给出 `screen_locked=null`。证据见 [公开源码复核](../reports/t92-lock-boundary-review.md#公开源码复核ioregistryelectron-和-codex)。无新的生产来源，不重复要求本人做旧取样。
-- 当前发布门槛：语音恢复见 [T301](#t301)，系统菜单锁屏连续性见 [T302](#t302)；候选 App 主动与自动锁屏等仍待验证；兼容判定不能证明任意锁屏均已检测，不代替正式验收。旧锁态证据保持原样。
+- 当前发布门槛：语音恢复见 [T301](#t301)，系统菜单与自动锁屏连续性分别见 [T302](#t302)、[T303](#t303)；主动锁屏和自动锁屏场景的同进程解锁恢复等仍待核验；兼容判定不能证明任意锁屏均已检测，不代替正式验收。旧锁态证据保持原样。
 - Tag：不创建，保持 `BLOCKED`。
 - 证据：安全输入代码与自动回归见 `native/permission_helper.swift`、`permissions.py`、`app_engine.py`、`main.py`、`tests/test_permissions.py`、`tests/test_pipeline.py`、`tests/test_app_engine.py`、Swift `ProtocolTests`、`make test`；两次安全输入现场记录与锁屏证据裁决分别见 `evidence/T92/20261207-183317/record.json`、`evidence/T92/20261207-190308/record.json`、`evidence/T92/20261207-191333/record.json`。
 
