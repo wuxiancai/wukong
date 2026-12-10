@@ -692,13 +692,31 @@ def test_confirmation_event_exposes_risk_summary_and_token(monkeypatch) -> None:
     assert confirmation["summary"] == "动作=锁屏"
     assert confirmation["token"] == waiting.session.confirmation_token
     assert 0 < confirmation["timeout_seconds"] <= 30
-    assert "30秒" in confirmation["message"]
+    assert "倒计时" in confirmation["message"]
+    assert "30秒" not in confirmation["message"]
     assert len(confirmation["message"]) <= 80
     audit_path = Path(os.environ["DASHENG_RISK_AUDIT_PATH"])
     audit = json.loads(audit_path.read_text().splitlines()[0])
     assert audit["event"] == "confirmation_requested"
     assert audit["confirmation_source"] == "pending"
     assert audit["risk"] == "R3"
+
+
+def test_confirmation_message_uses_actual_remaining_time_without_fixed_seconds(monkeypatch) -> None:
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+    waiting = start_plan_session(
+        TaskPlan((TaskStep(1, "sys.power", {"action": "lock"}, "锁屏", "R3"),)),
+        lambda *_: pytest.fail("只呈现卡片，不应执行"),
+    )
+    for remaining in (11.25, 42.5):
+        app_engine.HeadlessEngine._emit_confirmation_required(waiting.session, remaining)
+        name, fields = events[-1]
+        assert name == "confirmation_required"
+        assert fields["timeout_seconds"] == remaining
+        assert fields["token"] == waiting.session.confirmation_token
+        assert "倒计时" in fields["message"]
+        assert "30秒" not in fields["message"]
 
 
 def test_terminal_r3_confirmation_is_audited_but_does_not_execute(monkeypatch) -> None:

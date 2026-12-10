@@ -1530,7 +1530,7 @@ class HeadlessEngine:
             message=(
                 f"{step.description}，风险 {step.risk}；"
                 f"{render_confirmation_summary(step, session.completed)}。"
-                "请在30秒内点击下方“确认执行”或“取消任务”。"
+                "请在倒计时结束前点击下方“确认执行”或“取消任务”。"
             ),
         )
 
