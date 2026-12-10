@@ -484,26 +484,31 @@ def ensure_transcription_ready(*, model_path: Path = MODEL_PATH) -> None:
         raise RuntimeError(f"Whisper 模型目录 {model_path} 缺少：{WHISPER_MODEL_FILENAME}")
 
 
+def build_whisper_command(audio_path: Path, model_path: Path, output_base: Path) -> list[str]:
+    """静音预热和真实转写使用同一套本地 Whisper 参数。"""
+    return [
+        str(WHISPER_CLI),
+        "-m",
+        str(model_path / WHISPER_MODEL_FILENAME),
+        "-f",
+        str(audio_path),
+        "-l",
+        "zh",
+        "-nt",
+        "-otxt",
+        "-of",
+        str(output_base),
+        "-np",
+        "--prompt",
+        build_asr_prompt_hints(),
+    ]
+
+
 def _run_whisper_cli(audio_path: Path, model_path: Path) -> str:
     """调用 whisper-cli 转写 WAV，临时文本用后删除。"""
     with TemporaryDirectory(prefix="dasheng-whisper-", dir=PROJECT_ROOT) as temp_dir:
         output_base = Path(temp_dir) / "transcript"
-        command = [
-            str(WHISPER_CLI),
-            "-m",
-            str(model_path / WHISPER_MODEL_FILENAME),
-            "-f",
-            str(audio_path),
-            "-l",
-            "zh",
-            "-nt",
-            "-otxt",
-            "-of",
-            str(output_base),
-            "-np",
-            "--prompt",
-            build_asr_prompt_hints(),
-        ]
+        command = build_whisper_command(audio_path, model_path, output_base)
         try:
             completed = subprocess.run(
                 command,

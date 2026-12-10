@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import main
 import models_gateway
+from offline_asr_prewarm import OfflineASRPrewarm
 import barge_in
 import fastpath
 import permissions
@@ -61,6 +62,7 @@ ACCEPTANCE_EVENT_FIELDS = {
     "microphone_busy": (),
     "turn_timing": ("recording_ms", "asr_ms", "reply_ready_ms"),
     "asr_route": ("mode", "route"),
+    "asr_prewarm": ("phase", "elapsed_ms"),
 }
 
 
@@ -123,6 +125,11 @@ def _write_acceptance_event(event_type: str, fields: dict[str, Any]) -> None:
         or safe_fields.get("route") not in ("local", "cloud", "local_fallback", "failed")
     ):
         return
+    if event_type == "asr_prewarm":
+        if safe_fields.get("phase") not in ("started", "completed", "skipped", "cancelled", "timeout", "failed"):
+            return
+        if type(safe_fields.get("elapsed_ms")) not in {int, float}:
+            safe_fields.pop("elapsed_ms", None)
     if event_type == "turn_timing":
         safe_fields = {
             key: value if type(value) in {int, float} else None
@@ -270,6 +277,8 @@ class HeadlessEngine:
         self._asr_settings = models_gateway.read_settings(self._asr_settings_path)
         self._asr_epoch = 0
         self._asr_probe_running = False
+        self._asr_prewarm: OfflineASRPrewarm | None = None
+        self._asr_prewarm_thread: threading.Thread | None = None
         self._asr_catalog_id: str | None = None
         self._asr_catalog: tuple[tuple[str, str], list[str]] | None = None
         self._asr_connection: tuple[str, tuple[str, str]] | None = None
@@ -299,6 +308,7 @@ class HeadlessEngine:
             daemon=True,
         )
         self._worker.start()
+        self._start_asr_prewarm()
 
         try:
             for line in sys.stdin:
@@ -317,10 +327,43 @@ class HeadlessEngine:
                     break
         finally:
             self.running = False
+            self._cancel_asr_prewarm()
             self.commands.put(EngineCommand("shutdown", None, {}))
             if self._worker is not None:
                 self._worker.join(timeout=3)
+            if self._asr_prewarm_thread is not None:
+                self._asr_prewarm_thread.join(timeout=1.5)
         return 0
+
+    def _start_asr_prewarm(self) -> None:
+        if os.getenv("DASHENG_ASR_PREWARM") != "1" or self._asr_settings.mode != "offline":
+            return
+
+        def can_start() -> bool:
+            if (not self.running or self._asr_settings.mode != "offline"
+                    or self._safety_pause_reason is not None or self._paused_until > time.monotonic()
+                    or not self.commands.empty()):
+                return False
+            try:
+                return self._probe_runtime_safety().safe
+            except Exception:
+                return False
+
+        def command(audio: Path, output: Path) -> list[str]:
+            main.ensure_transcription_ready(model_path=main.MODEL_PATH)
+            return ["/usr/bin/nice", "-n", "10",
+                    *main.build_whisper_command(audio, main.MODEL_PATH, output)]
+
+        self._asr_prewarm = OfflineASRPrewarm(
+            command, can_start, lambda **fields: emit_event("asr_prewarm", **fields),
+        )
+        self._asr_prewarm_thread = threading.Thread(target=self._asr_prewarm.run,
+                                                   name="dasheng-asr-prewarm", daemon=True)
+        self._asr_prewarm_thread.start()
+
+    def _cancel_asr_prewarm(self) -> None:
+        if self._asr_prewarm is not None:
+            self._asr_prewarm.cancel()
 
     def _install_adapters(self) -> None:
         main.runtime_safety_state = self._probe_runtime_safety
@@ -364,6 +407,9 @@ class HeadlessEngine:
         return True
 
     def _dispatch(self, command: EngineCommand, *, user_recording: bool = False) -> bool:
+        if command.command_type in {"start_recording", "submit_text", "rerun_text", "configure_asr",
+                                    "system_suspend", "shutdown", "pause_microphone", "abort"}:
+            self._cancel_asr_prewarm()
         with self._dispatch_lock:
             if command.command_type in {"get_asr_settings", "configure_asr", "discover_asr_models", "restore_asr_connection"}:
                 return self._dispatch_asr_settings(command)
@@ -760,6 +806,7 @@ class HeadlessEngine:
             return None
 
     def _pause_for_safety(self, reason: str) -> None:
+        self._cancel_asr_prewarm()
         stop_reason = self._system_state.stop_reason
         if stop_reason in {"system_session_suspended", "lock_resume_required"}:
             reason = stop_reason
@@ -1443,6 +1490,7 @@ class HeadlessEngine:
         if not is_r3_lock(step):
             return
         # 先与设置/指令通道串行收口，再发出锁屏。失败也不能用系统状态猜测后自动恢复。
+        self._cancel_asr_prewarm()
         with self._dispatch_lock:
             self._system_state.request_lock()
             self._discard_pending_commands()
