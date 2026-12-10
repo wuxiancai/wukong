@@ -14,6 +14,8 @@ import json
 import os
 from pathlib import Path
 import queue
+import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -21,6 +23,7 @@ from typing import Any, Callable, TextIO
 from zoneinfo import ZoneInfo
 
 import main
+import models_gateway
 import barge_in
 import fastpath
 import permissions
@@ -257,6 +260,12 @@ class HeadlessEngine:
         self._current_reply = ""
         self._speech_rate = 1.0
         self._cloud_consent = False
+        self._asr_settings_path = main.ENV_PATH.with_name("asr.json")
+        self._asr_settings = models_gateway.read_settings(self._asr_settings_path)
+        self._asr_epoch = 0
+        self._asr_probe_running = False
+        self._cloud_recording = False
+        self._cloud_capture_generation = 0
         main.set_cloud_consent(False)
         self._confirmation_speech_stop: threading.Event | None = None
         self._playback_stop: threading.Event | None = None
@@ -269,6 +278,8 @@ class HeadlessEngine:
 
     def run(self) -> int:
         configure_resource_paths()
+        self._asr_settings_path = main.ENV_PATH.with_name("asr.json")
+        self._asr_settings = models_gateway.read_settings(self._asr_settings_path)
         self._install_adapters()
         self._emit_permission_status()
         emit_event("engine_ready", version=main.VERSION)
@@ -293,7 +304,7 @@ class HeadlessEngine:
                         message=str(exc),
                     )
                     continue
-                if not self._dispatch(command):
+                if not self._dispatch(command, user_recording=command.command_type == "start_recording"):
                     break
         finally:
             self.running = False
@@ -342,8 +353,13 @@ class HeadlessEngine:
         self._pending_confirmation_step_index = command.payload["index"]
         return True
 
-    def _dispatch(self, command: EngineCommand) -> bool:
+    def _dispatch(self, command: EngineCommand, *, user_recording: bool = False) -> bool:
         with self._dispatch_lock:
+            if command.command_type in {"get_asr_settings", "configure_asr"}:
+                return self._dispatch_asr_settings(command)
+            if command.command_type == "start_recording":
+                command = EngineCommand(command.command_type, command.request_id,
+                                        {**command.payload, "_user_recording": user_recording})
             if self._system_state.stop_reason == "lock_requested" and command.command_type != "shutdown":
                 return True
             return self._dispatch_active(command)
@@ -351,6 +367,7 @@ class HeadlessEngine:
     def _dispatch_active(self, command: EngineCommand) -> bool:
         command_type = command.command_type
         if command_type == "system_suspend":
+            self._asr_epoch += 1
             self._system_state.suspend()
             self._pause_for_safety("system_session_suspended")
             return True
@@ -473,6 +490,7 @@ class HeadlessEngine:
                     emit_event("state", value="paused")
                     return True
             if command_type == "abort":
+                self._asr_epoch += 1
                 session = self._session_state.pending_orchestration
                 if (
                     session is not None
@@ -770,6 +788,7 @@ class HeadlessEngine:
         emit_event("engine_stopped")
 
     def _record_audio(self, output_path: Path) -> Path:
+        self._cloud_recording = False
         self._turn_started = time.monotonic()
         self._recording_ms = None
         self._asr_ms = None
@@ -836,6 +855,8 @@ class HeadlessEngine:
                         )
                         continue
                 self._pending_confirmation_source = "voice"
+                self._cloud_recording = command.payload.get("_user_recording") is True
+                self._cloud_capture_generation = self._asr_epoch
                 break
             if command.command_type == "abort":
                 raise EngineAbort("操作已取消")
@@ -948,6 +969,128 @@ class HeadlessEngine:
         emit_event("recording_complete", duration=recording_seconds)
         return output_path
 
+    def _emit_asr_settings(self, code: str | None = None) -> None:
+        emit_event("asr_settings", value=self._asr_settings.mode,
+                   text=self._asr_settings.model, code=code, active=self._asr_probe_running)
+
+    def _dispatch_asr_settings(self, command: EngineCommand) -> bool:
+        if command.command_type == "get_asr_settings":
+            self._emit_asr_settings()
+            return True
+        mode, model = command.payload.get("text"), command.payload.get("token")
+        if mode not in models_gateway.MODES or model not in models_gateway.MODELS:
+            self._emit_asr_settings("configuration")
+            return True
+        settings = models_gateway.Settings(mode, model)
+        if mode == "offline":
+            self._asr_epoch += 1
+            self._asr_settings = settings  # 即使落盘失败，本进程也立即停止上传。
+            try:
+                models_gateway.write_settings(self._asr_settings_path, settings)
+            except OSError:
+                self._emit_asr_settings("storage")
+            else:
+                self._emit_asr_settings("applied")
+            return True
+        if self._asr_probe_running or not self._cloud_asr_safe():
+            self._emit_asr_settings("unavailable")
+            return True
+        self._asr_epoch += 1
+        self._asr_probe_running = True
+        self._emit_asr_settings("testing")
+        threading.Thread(target=self._finish_asr_probe, args=(settings, self._asr_epoch),
+                         daemon=True).start()
+        return True
+
+    def _cloud_asr_safe(self) -> bool:
+        state = self._read_runtime_safety()
+        return self.running and state is not None and state.safe and self._safety_pause_reason is None
+
+    def _cloud_transcribe(self, path: Path, model: str) -> str:
+        try:
+            values = models_gateway.credentials(main.ENV_PATH)
+        except (OSError, UnicodeError):
+            raise models_gateway.CloudASRError("configuration") from None
+        return models_gateway.transcribe_qwen(path, model, *values)
+
+    def _test_cloud_asr(self, model: str, epoch: int) -> bool:
+        # 不录麦克风；只上传固定的本机合成短句，且测试结果不进入指令系统。
+        with tempfile.TemporaryDirectory(prefix="dasheng-asr-demo-") as directory:
+            source = Path(directory) / "sample.aiff"
+            audio = Path(directory) / "sample.wav"
+            try:
+                for command in (
+                    ["/usr/bin/say", "-v", main.SAY_VOICE, "-o", str(source), "大圣语音识别测试"],
+                    ["/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", str(source), str(audio)],
+                ):
+                    subprocess.run(command, check=True, capture_output=True, timeout=8)
+            except (OSError, subprocess.SubprocessError):
+                raise models_gateway.CloudASRError("sample") from None
+            if not self._cloud_asr_safe() or epoch != self._asr_epoch:
+                return False
+            return bool(self._cloud_transcribe(audio, model).strip())
+
+    def _finish_asr_probe(self, settings: models_gateway.Settings, epoch: int) -> None:
+        try:
+            code = "applied" if self._test_cloud_asr(settings.model, epoch) else "unavailable"
+        except models_gateway.CloudASRError as exc:
+            code = str(exc)
+        with self._dispatch_lock:
+            self._asr_probe_running = False
+            if epoch != self._asr_epoch:
+                self._emit_asr_settings()
+                return
+            if code == "applied":
+                if not self._cloud_asr_safe():
+                    code = "unavailable"
+                else:
+                    try:
+                        models_gateway.write_settings(self._asr_settings_path, settings)
+                    except OSError:
+                        code = "storage"
+                    else:
+                        self._asr_settings = settings
+                        self._asr_epoch += 1
+            self._emit_asr_settings(code)
+
+    def _route_asr(self, path: Path, model_path: Path) -> str:
+        def local() -> str:
+            return _original_transcribe_audio(path, model_path=model_path)
+
+        settings = self._asr_settings
+        if not self._cloud_recording or settings.mode == "offline" or (
+            self._session_state.dictation_mode or self._session_state.pending_orchestration is not None
+        ):
+            return local()
+        epoch = self._cloud_capture_generation
+        attempted = False
+
+        def may_upload() -> bool:
+            return epoch == self._asr_epoch and self._cloud_asr_safe() and epoch == self._asr_epoch
+
+        def cloud(clip: Path) -> str:
+            nonlocal attempted
+            if not may_upload():
+                raise models_gateway.CloudASRError("unavailable")
+            attempted = True
+            return self._cloud_transcribe(clip, settings.model)
+
+        result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
+                                      may_upload=may_upload)
+        if attempted and not may_upload():
+            raise EngineAbort("语音转写已取消")
+        if result.notice:
+            with self._dispatch_lock:
+                if result.notice == "quota" and epoch == self._asr_epoch:
+                    self._dispatch_asr_settings(EngineCommand(
+                        "configure_asr", None, {"text": "offline", "token": settings.model},
+                    ))
+                self._emit_asr_settings(result.notice)
+                emit_event("asr_fallback", code=result.notice, active=bool(result.text))
+        if not result.text:
+            raise RuntimeError("这句指令没听清，请再说一遍。未执行操作。")
+        return result.text
+
     def _transcribe_audio(
         self,
         audio_path: Path,
@@ -962,10 +1105,7 @@ class HeadlessEngine:
                 self._pending_text = None
             else:
                 started = time.monotonic()
-                transcript = _original_transcribe_audio(
-                    audio_path,
-                    model_path=model_path or main.MODEL_PATH,
-                )
+                transcript = self._route_asr(audio_path, model_path or main.MODEL_PATH)
                 self._asr_ms = round((time.monotonic() - started) * 1000, 3)
             self._transcript_ready_at = time.monotonic()
         finally:

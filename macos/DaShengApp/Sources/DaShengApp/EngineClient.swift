@@ -46,6 +46,10 @@ final class EngineClient: ObservableObject {
     @Published var historyRetentionDays: Int
     @Published var privacyUsage = PrivacyUsageStats.empty
     @Published var cloudConsentEnabled: Bool
+    @Published private(set) var asrMode = ASRMode.offline
+    @Published private(set) var asrModel = ASRMode.cloudModels[0]
+    @Published private(set) var asrStatus: String?
+    @Published private(set) var asrTesting = false
     let historyStore: HistoryStore
 
     private var process: Process?
@@ -194,6 +198,7 @@ final class EngineClient: ObservableObject {
         audioMid = 0
         audioHigh = 0
         isTranscribing = false
+        asrTesting = false
         status = .idle
         undoHideTask?.cancel()
         thinkingFeedbackTask?.cancel()
@@ -390,6 +395,11 @@ final class EngineClient: ObservableObject {
         send(type: "rerun_text", text: transcript)
     }
 
+    func configureASR(mode: ASRMode, model: String) {
+        guard engineReady, !asrTesting || mode == .offline else { return }
+        send(type: "configure_asr", text: mode.rawValue, token: model)
+    }
+
     private func send(
         type: String,
         text: String? = nil,
@@ -458,6 +468,7 @@ final class EngineClient: ObservableObject {
             errorMessage = nil
             requestAudioState()
             requestPrivacyStats()
+            send(type: "get_asr_settings")
             send(type: "set_cloud_consent", value: cloudConsentEnabled)
         case "state":
             if let raw = event.value, let next = AgentStatus(rawValue: raw) {
@@ -663,6 +674,26 @@ final class EngineClient: ObservableObject {
                 )
             }
             currentIntent = "未识别"
+        case "asr_settings":
+            if let mode = event.value.flatMap(ASRMode.init(rawValue:)) {
+                asrMode = mode
+            }
+            if let model = event.text, ASRMode.cloudModels.contains(model) {
+                asrModel = model
+            }
+            asrStatus = event.code
+            asrTesting = event.active ?? false
+        case "asr_fallback":
+            if event.code == "quota" {
+                notice = EngineNotice(primary: "云端语音识别额度不足，已切回本地。可在「设置 → 语音识别」换模型。",
+                                      english: "Cloud ASR quota exhausted. Switched to local. Change the model in Settings → Speech Recognition.")
+            } else if event.active == true {
+                notice = EngineNotice(primary: "这次云端转写未完成，已使用本地识别。",
+                                      english: "Cloud transcription did not finish. Used offline recognition.")
+            } else {
+                notice = EngineNotice(primary: "这次云端转写未完成，请重试或在「设置 → 语音识别」检查状态。",
+                                      english: "Cloud transcription did not finish. Retry or check Settings → Speech Recognition.")
+            }
         case "audio_state":
             if let eventVolume = event.volume {
                 volume = Double(eventVolume)
@@ -775,6 +806,7 @@ final class EngineClient: ObservableObject {
         process = nil
         engineReady = false
         microphoneActive = false
+        asrTesting = false
         if !shouldStop {
             status = .error
             errorMessage = "语音引擎意外退出，退出码 \(terminated.terminationStatus)"

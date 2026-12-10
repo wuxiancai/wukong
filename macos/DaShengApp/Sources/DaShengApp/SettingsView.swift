@@ -8,6 +8,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            ASRSettingsView(engine: engine)
             Section(language.text("运行", "Runtime")) {
                 Picker(
                     language.text("界面语言", "Interface Language"),

@@ -87,6 +87,26 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(object["value"] as? Bool, true)
     }
 
+    @MainActor
+    func testASRSettingsEventsShowAppliedModeAndQuotaOffline() throws {
+        let client = EngineClient()
+        XCTAssertEqual(client.asrMode, .offline)
+        let decoder = JSONDecoder()
+        let applying = #"{"type":"asr_settings","value":"offline","text":"qwen-audio-3.1-asr-flash","code":"testing","active":true}"#
+        client.handle(try decoder.decode(EngineEvent.self, from: Data(applying.utf8)))
+        XCTAssertTrue(client.asrTesting)
+        XCTAssertEqual(client.asrMode, .offline)
+        let enabled = #"{"type":"asr_settings","value":"local_first","text":"qwen-audio-3.0-asr-flash","code":"applied","active":false}"#
+        client.handle(try decoder.decode(EngineEvent.self, from: Data(enabled.utf8)))
+        XCTAssertFalse(client.asrTesting)
+        XCTAssertEqual(client.asrMode, .localFirst)
+        XCTAssertEqual(client.asrModel, "qwen-audio-3.0-asr-flash")
+        let quota = #"{"type":"asr_settings","value":"offline","text":"qwen-audio-3.0-asr-flash","code":"quota"}"#
+        client.handle(try decoder.decode(EngineEvent.self, from: Data(quota.utf8)))
+        XCTAssertEqual(client.asrMode, .offline)
+        XCTAssertEqual(client.asrStatus, "quota")
+    }
+
     func testCommandEncodingIncludesGuiConfirmationProof() throws {
         let command = EngineCommand(
             type: "confirm_execution",

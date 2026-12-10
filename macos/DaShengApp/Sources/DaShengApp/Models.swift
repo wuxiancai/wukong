@@ -339,3 +339,20 @@ struct HistoryEntry: Identifiable, Codable, Equatable {
         self.duration = duration
     }
 }
+
+enum ASRMode: String, CaseIterable {
+    static let cloudModels = ["qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash"]
+
+    case offline
+    case localFirst = "local_first"
+    case cloudFirst = "cloud_first"
+
+    @MainActor
+    func title(_ language: AppLanguageStore) -> String {
+        switch self {
+        case .offline: language.text("纯离线", "Offline only")
+        case .localFirst: language.text("本地优先", "Local first")
+        case .cloudFirst: language.text("云端优先", "Cloud first")
+        }
+    }
+}
