@@ -202,8 +202,13 @@ final class GlobalHotKeyMonitor {
         }
     }
 
+    static func shouldStopRecording(status: AgentStatus, microphoneActive: Bool) -> Bool {
+        // 正在朗读时，Option+空格走引擎的停播后交接，不继承上一轮录音标志。
+        microphoneActive && status != .speaking
+    }
+
     private func toggleRecording() {
-        if engine.microphoneActive {
+        if Self.shouldStopRecording(status: engine.status, microphoneActive: engine.microphoneActive) {
             engine.stopRecording()
         } else if engine.engineReady {
             engine.startRecording()

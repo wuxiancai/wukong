@@ -2664,3 +2664,26 @@ def test_hotkey_just_after_natural_playback_only_rechecks_recent_listener(monkey
         assert calls == ["probe"]
         assert engine.commands.empty()
         assert any(kind == "microphone_busy" for kind, _ in events)
+
+
+@pytest.mark.parametrize("safe_to_record", [True, False])
+def test_record_key_stops_current_speech_before_slow_safety_probe(monkeypatch, safe_to_record):
+    monkeypatch.setattr(app_engine.main, "runtime_safety_block_reason", lambda: None)
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_args, **_kwargs: None)
+    engine = app_engine.HeadlessEngine()
+    seen = []
+
+    def say(_text, *, stop_requested, **_kwargs):
+        def check(*, for_resume=False):
+            seen.append(stop_requested())
+            return app_engine.permissions.RuntimeSafetyState(not safe_to_record, False)
+
+        monkeypatch.setattr(engine, "_read_runtime_safety", check)
+        engine._dispatch(app_engine.EngineCommand("start_recording", None, {}), user_recording=True)
+        assert stop_requested()
+        return False
+
+    monkeypatch.setattr(app_engine, "_original_speak_text", say)
+    engine._speak_text("合成报时")
+    assert seen == [True], "停止正在播放的声音不能等待录音许可查询"
+    assert engine.commands.empty() is (not safe_to_record)

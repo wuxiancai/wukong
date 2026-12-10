@@ -67,6 +67,7 @@ ACCEPTANCE_EVENT_FIELDS = {
     "safety_paused": ("reason",),
     "safety_resumed": (),
     "microphone_busy": (),
+    "playback_stop_requested": (),
     "turn_timing": ("recording_ms", "asr_ms", "reply_ready_ms"),
     "asr_route": ("mode", "route"),
     "asr_prewarm": ("phase", "elapsed_ms"),
@@ -490,6 +491,12 @@ class HeadlessEngine:
         if command_type == "start_recording" and time.monotonic() < self._paused_until:
             emit_event("microphone_paused", until=self._paused_until)
             return True
+        if command_type == "start_recording" and command.payload.get("_user_recording") is True:
+            # 停正在播放的声音与准许下次录音分开。录音仍须通过下方全部检查。
+            stop = self._playback_stop
+            if stop is not None and not stop.is_set():
+                stop.set()
+                emit_event("playback_stop_requested")
         if command_type in {"set_volume", "clear_privacy_usage"}:
             safety = self._read_runtime_safety()
             if safety is None or not safety.safe:

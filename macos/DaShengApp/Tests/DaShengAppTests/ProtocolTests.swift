@@ -496,6 +496,14 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testOptionSpaceInSpeakingStateDoesNotSendStopRecordingForStaleFlag() {
+        XCTAssertFalse(GlobalHotKeyMonitor.shouldStopRecording(status: .speaking, microphoneActive: true))
+        XCTAssertFalse(GlobalHotKeyMonitor.shouldStopRecording(status: .speaking, microphoneActive: false))
+        XCTAssertTrue(GlobalHotKeyMonitor.shouldStopRecording(status: .listening, microphoneActive: true))
+        XCTAssertFalse(GlobalHotKeyMonitor.shouldStopRecording(status: .idle, microphoneActive: false))
+    }
+
+    @MainActor
     func testGlobalEscapeUsesSafeStateMatrix() {
         XCTAssertTrue(
             GlobalHotKeyMonitor.requiresGlobalEscape(
