@@ -28,7 +28,8 @@ def test_audio_request_attempt_accounting(tmp_path, monkeypatch, native, synthet
 
     def fake_transport(req, timeout):
         assert req.get_method() == "POST"
-        assert privacy_usage.summary()["categories"] == {category: 1}
+        # 用量在传输返回后登记，不在最终同意检查与发送之间进行磁盘 IO。
+        assert privacy_usage.summary()["categories"] == {}
         calls.append(True)
         if result == "network":
             raise gateway.CloudASRError("network")
@@ -135,9 +136,10 @@ def test_engine_marks_both_synthetic_probe_paths(tmp_path, monkeypatch, new_conn
     monkeypatch.setattr(gateway, "credentials", lambda path: credentials)
     calls = []
 
-    def fake_transcribe(audio, model, endpoint, key, *, synthetic):
+    def fake_transcribe(audio, model, endpoint, key, *, synthetic, may_send):
         calls.append(synthetic)
         assert (endpoint, key) == credentials
+        assert may_send()
         return "test only"
 
     monkeypatch.setattr(gateway, "transcribe_cloud", fake_transcribe)
@@ -150,3 +152,30 @@ def test_engine_marks_both_synthetic_probe_paths(tmp_path, monkeypatch, new_conn
         engine, "fixture-model", 1, credentials if new_connection else None,
     )
     assert calls == [True]
+
+
+@pytest.mark.parametrize("synthetic", [False, True])
+def test_clearing_usage_during_audio_request_does_not_restore_old_count(tmp_path, monkeypatch, synthetic):
+    usage = tmp_path / "usage.json"
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(usage))
+    audio = tmp_path / "fixture.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(bytes(64))
+    privacy_usage.record_cloud_request("conversation")
+
+    def in_flight(req, timeout):
+        privacy_usage.clear()
+        return {"text": "fixture answer"}
+
+    def transcribe(request):
+        return gateway.transcribe_cloud(
+            audio, "fixture", "https://example.invalid/v1", "fixture-key",
+            request=request, synthetic=synthetic,
+        )
+
+    assert transcribe(in_flight) == "fixture answer"
+    assert not usage.exists()
+    assert transcribe(lambda *_: {"text": "fixture answer"}) == "fixture answer"
+    category = "asr_synthetic_sample" if synthetic else "asr_audio"
+    assert privacy_usage.summary()["categories"] == {category: 1}

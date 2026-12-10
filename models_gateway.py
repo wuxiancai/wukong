@@ -141,9 +141,12 @@ def _provider_status(status: int, code: str) -> str:
     return "service"
 
 
-def _request(req: Request, timeout: float) -> dict:
+def _request(req: Request, timeout: float, *, before_send: Callable[[], None] | None = None) -> dict:
     try:
-        with build_opener(_NoRedirect()).open(req, timeout=timeout) as response:
+        opener = build_opener(_NoRedirect())
+        if before_send is not None:
+            before_send()
+        with opener.open(req, timeout=timeout) as response:
             limit = MAX_CATALOG_RESPONSE if req.get_method() == "GET" else MAX_RESPONSE
             body = response.read(limit + 1)
             if len(body) > limit:
@@ -286,22 +289,40 @@ def _read_clip(audio_path: Path) -> bytes:
         raise CloudASRError("audio_limit") from None
 
 
-def _submit_audio(req: Request, *, request: Callable, synthetic: bool) -> dict:
+def _submit_audio(req: Request, *, request: Callable | None, synthetic: bool,
+                  may_send: Callable[[], bool] | None) -> dict:
+    generation: int | None = None
+
+    def before_send() -> None:
+        nonlocal generation
+        current = privacy_usage.usage_generation()
+        # 构造请求、读取音频和准备传输后再核对，避免取消后仍发送旧请求。
+        if may_send is not None and not may_send():
+            raise CloudASRError("unavailable")
+        generation = current
+
     try:
-        privacy_usage.record_asr_request(synthetic=synthetic)
-    except OSError:
-        # 统计失败不改变已有转写行为。
-        pass
-    return request(req, TIMEOUT)
+        if request is None:
+            return _request(req, TIMEOUT, before_send=before_send)
+        before_send()
+        return request(req, TIMEOUT)
+    finally:
+        if generation is not None:
+            try:
+                privacy_usage.record_asr_request(synthetic=synthetic, expected_generation=generation)
+            except OSError:
+                # 统计失败不改变已有转写行为。
+                pass
 
 
 def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
-                     *, request: Callable = _request, synthetic: bool = False) -> str:
+                     *, request: Callable | None = None, synthetic: bool = False,
+                     may_send: Callable[[], bool] | None = None) -> str:
     base = provider_base_url(endpoint)
     if base is None or not valid_model_id(model) or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
     if model in MODELS and native_base_url(endpoint):
-        return transcribe_qwen(audio_path, model, endpoint, key, request=request, synthetic=synthetic)
+        return transcribe_qwen(audio_path, model, endpoint, key, request=request, synthetic=synthetic, may_send=may_send)
     key = normalized_key(key)
     boundary = "dasheng-" + uuid4().hex
     body = (
@@ -312,7 +333,7 @@ def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
     data = _submit_audio(Request(base + "/audio/transcriptions", data=body, method="POST",
         headers={"Authorization": "Bearer " + key,
                  "Content-Type": "multipart/form-data; boundary=" + boundary}),
-        request=request, synthetic=synthetic)
+        request=request, synthetic=synthetic, may_send=may_send)
     text = data.get("text") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip():
         raise CloudASRError("invalid_response")
@@ -320,7 +341,8 @@ def transcribe_cloud(audio_path: Path, model: str, endpoint: str, key: str,
 
 
 def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
-                    *, request: Callable = _request, synthetic: bool = False) -> str:
+                    *, request: Callable | None = None, synthetic: bool = False,
+                    may_send: Callable[[], bool] | None = None) -> str:
     if model not in MODELS or not native_base_url(endpoint) or not valid_connection(endpoint, key):
         raise CloudASRError("configuration")
     key = normalized_key(key)
@@ -335,7 +357,7 @@ def transcribe_qwen(audio_path: Path, model: str, endpoint: str, key: str,
     data = _submit_audio(Request(native_base_url(endpoint) + ASR_PATH,
         data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + key,
         "Content-Type": "application/json", "X-DashScope-SSE": "disable"}, method="POST"),
-        request=request, synthetic=synthetic)
+        request=request, synthetic=synthetic, may_send=may_send)
     if isinstance(data, dict) and data.get("code"):
         raise CloudASRError(_provider_status(0, str(data["code"])))
     try:

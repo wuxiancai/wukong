@@ -17,6 +17,7 @@ import risk_audit
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 WINDOW_DAYS = 7
 _WRITE_LOCK = Lock()
+_CLEAR_GENERATION = 0
 CATEGORIES = (
     "conversation",
     "screen_context",
@@ -116,6 +117,7 @@ def record_cloud_request(
     *,
     now: datetime | None = None,
     path: Path | None = None,
+    expected_generation: int | None = None,
 ) -> None:
     if category not in CATEGORIES:
         raise ValueError("不支持的上云数据类型")
@@ -123,14 +125,23 @@ def record_cloud_request(
     current = _current_time(now)
     # ASR 测试和问答可并发；原子替换文件只保护读取方，不能防止两笔互相覆盖。
     with _WRITE_LOCK:
+        if expected_generation is not None and expected_generation != _CLEAR_GENERATION:
+            return
         events = _recent_events(_load_events(destination), current)
         events.append({"timestamp": current.timestamp(), "category": category})
         _write_events(destination, events)
 
 
-def record_asr_request(*, synthetic: bool) -> None:
-    """只在音频 POST 发起时调用。合成连通性样句不是用户录音。"""
-    record_cloud_request("asr_synthetic_sample" if synthetic else "asr_audio")
+def usage_generation() -> int:
+    return _CLEAR_GENERATION
+
+
+def record_asr_request(*, synthetic: bool, expected_generation: int | None = None) -> None:
+    """只记录真正发起的音频 POST；不在用户清空后重记旧请求。"""
+    record_cloud_request(
+        "asr_synthetic_sample" if synthetic else "asr_audio",
+        expected_generation=expected_generation,
+    )
 
 
 def summary(
@@ -169,9 +180,11 @@ def summary(
 
 
 def clear(*, path: Path | None = None) -> None:
+    global _CLEAR_GENERATION
     destination = path or _usage_path()
     with _WRITE_LOCK:
         try:
             destination.unlink()
         except FileNotFoundError:
             pass
+        _CLEAR_GENERATION += 1

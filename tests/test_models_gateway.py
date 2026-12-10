@@ -106,7 +106,7 @@ def test_failed_route_in_engine_disables_cloud_for_quota(monkeypatch, tmp_path, 
     engine._cloud_recording = True
     monkeypatch.setattr(engine, "_cloud_asr_safe", lambda: True)
     monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "查询些东西")
-    def quota(*_a):
+    def quota(*_a, **_k):
         raise gateway.CloudASRError("quota")
     monkeypatch.setattr(engine, "_cloud_transcribe", quota)
     events = []
@@ -196,7 +196,7 @@ def test_cancelled_inflight_asr_does_not_dispatch_transcription(monkeypatch, tmp
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append(kind))
 
     monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "查询些东西")
-    def interrupted(*_):
+    def interrupted(*_, **_k):
         engine._dispatch(app_engine.EngineCommand("abort", None, {}))
         return "现在几点，然后锁屏"
 
@@ -482,7 +482,7 @@ def test_acceptance_log_proves_asr_route_without_content(
     monkeypatch.setattr(app_engine, "_original_transcribe_audio",
                         lambda *_a, **_k: "现在几点，然厚锁屏" if mode == "local_repair" and not offline else "现在几点")
 
-    def cloud(*_):
+    def cloud(*_, **_k):
         if failure:
             raise gateway.CloudASRError("timeout")
         return "打开夜览"
@@ -583,7 +583,7 @@ def test_unclear_voice_turn_displays_and_speaks_only_if_enabled(voice_engine, mo
     monkeypatch.setattr(app_engine.main, "speak_text", speech.append)
     monkeypatch.setattr(app_engine.main, "handle_browser_search", lambda *_: pytest.fail("不应打开网页"))
     monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: "帮我查一下奇怪的东西")
-    def cloud(path, model):
+    def cloud(path, model, **_k):
         calls.append(path)
         if failure:
             raise gateway.CloudASRError(failure)
@@ -604,7 +604,7 @@ def test_repaired_commands_use_existing_confirmation_gates(voice_engine, monkeyp
     engine = voice_engine
     monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: "这次本地没有识别出来")
     calls = []
-    def remote(path, model):
+    def remote(path, model, **_k):
         calls.append(path)
         return fixed
     monkeypatch.setattr(engine, "_cloud_transcribe", remote)
@@ -761,3 +761,114 @@ def test_revoked_native_catalog_stops_before_requesting_next_page():
         gateway.list_models("https://vendor.test/v1", "synthetic-key",
                             request=send, may_request=lambda: not calls)
     assert calls == ["GET"]
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("when", ["unchanged", "offline", "destination", "locked", "secure", "unknown", "inflight"])
+def test_active_asr_rechecks_authorization_at_http_boundary(voice_engine, monkeypatch, clip, native, when):
+    from unittest.mock import MagicMock
+    import app_engine
+
+    engine = voice_engine
+    profile = "00000000-0000-0000-0000-000000000001"
+    endpoint = gateway.QIANWEN_NATIVE_BASE if native else "https://example.invalid/v1"
+    model = gateway.MODELS[0] if native else "fixture-asr"
+    engine._asr_settings = gateway.Settings("local_repair", model, profile)
+    engine._asr_connection = (profile, (endpoint, "fixture-key"))
+    engine._cloud_capture_generation = engine._asr_epoch
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: "这次本地没有识别出来")
+    events, usage = [], []
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
+    monkeypatch.setattr(gateway.privacy_usage, "record_asr_request", lambda *, synthetic, expected_generation: usage.append(synthetic))
+    opener = MagicMock()
+
+    def switch_offline():
+        engine._dispatch(app_engine.EngineCommand("configure_asr", None, {"text": "offline", "token": model}))
+
+    def send(req, **_):
+        assert usage == []
+        assert req.get_method() == "POST"
+        assert req.full_url.startswith(endpoint)
+        assert req.data
+        if when == "inflight":
+            switch_offline()
+        reply = {"output": {"text": "现在几点"}} if native else {"text": "现在几点"}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(reply).encode()
+        return response
+
+    def prepare(*_):
+        if when == "offline":
+            switch_offline()
+        elif when == "destination":
+            engine._dispatch(app_engine.EngineCommand("restore_asr_connection", None, {
+                "token": profile, "endpoint": "https://other.invalid/v1", "apiKey": "other-key",
+            }))
+        elif when in {"locked", "secure", "unknown"}:
+            state = app_engine.permissions.RuntimeSafetyState(
+                None if when == "unknown" else when == "locked", when == "secure",
+            )
+            monkeypatch.setattr(engine, "_read_runtime_safety", lambda: state)
+        return opener
+
+    opener.open.side_effect = send
+    monkeypatch.setattr(gateway, "build_opener", prepare)
+    if when == "unchanged":
+        assert engine._route_asr(clip, clip) == "现在几点"
+    else:
+        with pytest.raises((app_engine.EngineAbort, app_engine.main.UnclearSpeech)):
+            engine._route_asr(clip, clip)
+    if when in {"unchanged", "inflight"}:
+        opener.open.assert_called_once()
+        assert usage == [False]
+    else:
+        opener.open.assert_not_called()
+        assert usage == []
+        assert not any(fields.get("route") == "cloud" for _, fields in events)
+
+
+@pytest.mark.parametrize("when", ["unchanged", "withdrawn", "inflight"])
+def test_synthetic_asr_rechecks_draft_at_http_boundary(voice_engine, monkeypatch, clip, when):
+    from unittest.mock import MagicMock
+    import app_engine
+
+    engine = voice_engine
+    engine._asr_settings = gateway.Settings()
+    engine._asr_probe_running = True
+    engine._asr_catalog_id = "fixture-draft"
+    endpoint = "https://example.invalid/v1"
+    settings = gateway.Settings("local_repair", "fixture-asr", "00000000-0000-0000-0000-000000000002")
+    usage = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda *_a, **_k: None)
+    monkeypatch.setattr(app_engine.subprocess, "run", lambda *_a, **_k: None)
+    monkeypatch.setattr(gateway, "_read_clip", lambda _: clip.read_bytes())
+    monkeypatch.setattr(gateway.privacy_usage, "record_asr_request", lambda *, synthetic, expected_generation: usage.append(synthetic))
+    opener = MagicMock()
+
+    def revoke_draft():
+        engine._dispatch(app_engine.EngineCommand("discard_asr_catalog", None, {"token": "fixture-draft"}))
+
+    def send(req, **_):
+        assert usage == []
+        assert req.get_method() == "POST"
+        if when == "inflight":
+            revoke_draft()
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"text":"fixture sentence"}'
+        return response
+
+    def prepare(*_):
+        if when == "withdrawn":
+            revoke_draft()
+        return opener
+
+    opener.open.side_effect = send
+    monkeypatch.setattr(gateway, "build_opener", prepare)
+    engine._finish_asr_probe(settings, engine._asr_epoch, (endpoint, "fixture-key"))
+    assert engine._asr_settings == (settings if when == "unchanged" else gateway.Settings())
+    if when == "withdrawn":
+        opener.open.assert_not_called()
+        assert usage == []
+    else:
+        opener.open.assert_called_once()
+        assert usage == [True]

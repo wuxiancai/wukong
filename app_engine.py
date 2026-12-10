@@ -1241,16 +1241,17 @@ class HeadlessEngine:
         state = self._read_runtime_safety()
         return self.running and state is not None and state.safe and self._safety_pause_reason is None
 
-    def _cloud_transcribe(self, path: Path, model: str, *, synthetic: bool = False) -> str:
+    def _cloud_transcribe(self, path: Path, model: str, *, synthetic: bool = False,
+                          may_send: Callable[[], bool] | None = None) -> str:
         if self._asr_settings.profile:
             if not self._asr_connection or self._asr_connection[0] != self._asr_settings.profile:
                 raise models_gateway.CloudASRError("keychain")
-            return models_gateway.transcribe_cloud(path, model, *self._asr_connection[1], synthetic=synthetic)
+            return models_gateway.transcribe_cloud(path, model, *self._asr_connection[1], synthetic=synthetic, may_send=may_send)
         try:
             values = models_gateway.credentials(main.ENV_PATH)
         except (OSError, UnicodeError):
             raise models_gateway.CloudASRError("configuration") from None
-        return models_gateway.transcribe_cloud(path, model, *values, synthetic=synthetic)
+        return models_gateway.transcribe_cloud(path, model, *values, synthetic=synthetic, may_send=may_send)
 
     def _test_cloud_asr(self, model: str, epoch: int, connection: tuple[str, str] | None = None) -> bool:
         # 不录麦克风；只上传固定的本机合成短句，且测试结果不进入指令系统。
@@ -1273,9 +1274,17 @@ class HeadlessEngine:
                 raise models_gateway.CloudASRError(blocked)
             if epoch != self._asr_epoch:
                 return False
+
+            def may_send() -> bool:
+                return (epoch == self._asr_epoch
+                        and self._asr_settings_block() is None
+                        and epoch == self._asr_epoch)
+
             if connection is not None:
-                return bool(models_gateway.transcribe_cloud(audio, model, *connection, synthetic=True).strip())
-            return bool(self._cloud_transcribe(audio, model, synthetic=True).strip())
+                return bool(models_gateway.transcribe_cloud(
+                    audio, model, *connection, synthetic=True, may_send=may_send,
+                ).strip())
+            return bool(self._cloud_transcribe(audio, model, synthetic=True, may_send=may_send).strip())
 
     def _finish_asr_probe(self, settings: models_gateway.Settings, epoch: int,
                           connection: tuple[str, str] | None = None) -> None:
@@ -1339,21 +1348,23 @@ class HeadlessEngine:
             emit_event("asr_route", mode=settings.mode, route="local" if text else "failed")
             return text
         epoch = self._cloud_capture_generation
+        connection = self._asr_connection
         attempted = False
 
         def may_upload() -> bool:
             return (self._cloud_recording and epoch == self._asr_epoch
-                    and (not settings.profile or self._asr_connection is not None)
+                    and (not settings.profile or connection is not None)
                     and not state.dictation_mode and state.pending_orchestration is None
                     and state.deferred_orchestration is None and state.pending_read_text is None
-                    and self._cloud_asr_safe() and epoch == self._asr_epoch)
+                    and self._cloud_asr_safe() and epoch == self._asr_epoch
+                    and self._asr_settings == settings and self._asr_connection == connection)
 
         def cloud(clip: Path) -> str:
             nonlocal attempted
             if not may_upload():
                 raise models_gateway.CloudASRError("unavailable")
             attempted = True
-            return self._cloud_transcribe(clip, settings.model)
+            return self._cloud_transcribe(clip, settings.model, may_send=may_upload)
 
         try:
             result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
