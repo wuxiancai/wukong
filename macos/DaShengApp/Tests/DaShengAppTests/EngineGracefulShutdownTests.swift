@@ -67,6 +67,46 @@ final class EngineGracefulShutdownTests: XCTestCase {
     }
 
     @MainActor
+    func testIndicatorRemainsActiveUntilOwnedWorkerActuallyExits() async throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let release = root.appendingPathComponent("release")
+        let fixture = launch(in: root, script: #"""
+            trap '' TERM
+            printf '%s\n' '{"type":"recording","active":true}'
+            i=0
+            while [ ! -f "$1" ] && [ "$i" -lt 200 ]; do
+                i=$((i+1))
+                /bin/sleep 0.02
+            done
+            """#, arguments: [release.path])
+        let client = try makeClient(root: root)
+        let label = RecordingMenuBarLabel(engine: client, idleLabel: "idle", recordingLabel: "recording")
+        defer {
+            try? Data().write(to: release)
+            client.stop(shutdownGrace: 0.4, terminationGrace: 0.2)
+        }
+        client.start(launch: fixture)
+        for _ in 0..<100 where !client.microphoneActive {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(label.iconName, "mic.fill")
+
+        client.stop(shutdownGrace: 0.05, terminationGrace: 0.05)
+        XCTAssertEqual(client.status, .error, "The test worker is still running")
+        XCTAssertTrue(client.microphoneActive)
+        XCTAssertEqual(label.iconName, "mic.fill")
+        XCTAssertEqual(label.statusLabel, "recording")
+
+        try Data().write(to: release)
+        for _ in 0..<100 where client.microphoneActive {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(client.microphoneActive)
+        XCTAssertEqual(label.iconName, "waveform")
+    }
+
+    @MainActor
     func testOldWorkerOutputCannotAffectReplacement() async throws {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

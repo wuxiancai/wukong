@@ -239,10 +239,11 @@ final class EngineClient: ObservableObject {
         if !stillRunning {
             process = nil
             clearEngineTransport()
+            microphoneActive = false
         }
+        // 旧引擎未退出时，不能把最后已知的录音状态显示为停止。
         privacyClearRequestID = nil
         engineReady = false
-        microphoneActive = false
         audioLevel = 0
         audioBass = 0
         audioMid = 0
