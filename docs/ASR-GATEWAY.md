@@ -28,6 +28,14 @@
 
 接口依据：[阿里云同步 ASR 指南](https://www.alibabacloud.com/help/en/model-studio/non-realtime-speech-recognition-user-guide)；模型目录依据：[阿里云查询模型](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/list-models)；额度与限流分类依据：[阿里云错误码](https://www.alibabacloud.com/help/en/model-studio/error-code)。
 
+### 本机临时音频保留边界
+
+真实语音回合只为转写暂存 WAV；打包引擎使用 app 数据目录下的私有 `tmp`，开发终端用项目运行目录下的独立私有临时子目录。合成启用样句及静音预热不是用户录音，使用自己的系统临时子目录。正常返回、转写异常、取消与暂停沿用 [T352](TASKS.md#t352)，录音前和保存前的安全复核见 [T462](TASKS.md#t462)。
+
+[T464](TASKS.md#t464) 用实际回合入口和短合成 WAV 观察退出：正常返回剩余 0 个；转写尚未完成时给自建子进程发送 SIGTERM 或 SIGKILL 均各剩余 1 个，结束后只清理自建夹具。当前 App 停止请求后紧接发送终止信号，不能按源码假设所有正常关闭均走完清理。未检测真实录音目录、未证明真实内容残留或外传。
+
+FR-PRIV-01「默认不保存」不变。后续区分普通退出给清理留出时间，与异常中断后仅回收确属该版本、不可被其它存活进程使用的私有临时文件。强杀或失电期间无法承诺立即删除，不能扫描历史用户目录。正式设备和 F-25 另验；供应商的保留规则仍归账户审查。
+
 ## 配置及现场验证
 
 1. 在「设置 → 语音识别」填写供应商给出的 HTTPS Base URL 和 API Key。支持任何用户明确填入的供应商，不接受明文 HTTP、URL 中的凭据／查询参数或重定向。不会默认选模型，不会转给另一家。新连接无须编辑 `.env`。
