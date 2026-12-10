@@ -349,6 +349,8 @@ def screen_capture_message(error: PermissionUnavailable) -> str:
         return "无法枚举当前窗口，请稍后重试"
     if error.code == "SCREEN_CAPTURE_WRITE_FAILED":
         return "无法保存临时截图，请检查磁盘空间"
+    if error.code == "CLIPBOARD_WRITE_FAILED":
+        return "无法把截图写入剪贴板，可以改为保存截图文件"
     if error.code == "TIMEOUT":
         return "屏幕读取超时，请检查系统授权弹窗后重试"
     return "读取当前窗口失败，请检查屏幕录制权限后重试"

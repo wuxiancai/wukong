@@ -489,6 +489,40 @@ class AccessibilityPermissionTest(unittest.TestCase):
             runner=ANY,
         )
 
+    def test_failed_or_stale_ax_dictation_does_not_fall_back_to_clipboard(self) -> None:
+        for token, returned_token, expected_calls in (
+            (None, None, ["ax-write-selected"]),
+            ("before", "before", ["ax-text-context", "ax-replace-value"]),
+            ("before", "different", ["ax-text-context"]),
+        ):
+            with self.subTest(expected_calls=expected_calls):
+                runner = Mock()
+
+                def fail_write(arguments, **_kwargs):
+                    if arguments[0] == "ax-text-context":
+                        return {
+                            "role": "AXTextArea",
+                            "text": "fixture",
+                            "selection_start": 0,
+                            "selection_length": 0,
+                            "context_token": returned_token,
+                        }
+                    raise PermissionUnavailable("accessibility", "AX_TEXT_WRITE_FAILED", "AX write failed")
+
+                runner.run.side_effect = fail_write
+                with patch.object(permissions.subprocess, "run", side_effect=AssertionError(
+                    "must not run a clipboard or keyboard command"
+                )):
+                    result = handle_accessibility_command(
+                        "", match("text.dictate", content="合成测试"),
+                        context_token=token, runner=runner,
+                    )
+
+                self.assertFalse(result.succeeded)
+                self.assertEqual(
+                    [call.args[0][0] for call in runner.run.call_args_list], expected_calls
+                )
+
     def test_dictation_captures_post_write_insertion_for_later_rewrite(self) -> None:
         before = TextSelectionContext(
             role="AXTextArea",
@@ -1093,6 +1127,29 @@ class AccessibilityPermissionTest(unittest.TestCase):
         self.assertEqual(result.message, "已截取整个屏幕并复制到剪贴板")
         capture.assert_called_once()
         self.assertFalse(capture.call_args.args[0].exists())
+
+    def test_screenshot_clipboard_publication_failure_does_not_report_success_or_retry(self) -> None:
+        runner = FakeRunner()
+        fake_run = runner.run
+
+        def fail_publication(arguments, **kwargs):
+            result = fake_run(arguments, **kwargs)
+            if arguments[0] == "screen-copy-image":
+                raise PermissionUnavailable("system", "CLIPBOARD_WRITE_FAILED", "无法把截图写入剪贴板")
+            return result
+
+        with patch.object(runner, "run", side_effect=fail_publication):
+            result = handle_screen_capture_command(
+                match("sys.screenshot", scope="window", destination="clipboard"),
+                runner=runner,
+            )
+
+        self.assertFalse(result.succeeded)
+        self.assertIn("无法把截图写入剪贴板", result.message or "")
+        self.assertEqual([call[0] for call in runner.calls], [
+            "screen-capture-info", "screen-capture-expected-window", "screen-copy-image",
+        ])
+        self.assertFalse(runner.output_paths[0].exists())
 
     def test_selection_cancel_returns_cancelled_without_copy(self) -> None:
         runner = FakeRunner()
