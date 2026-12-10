@@ -102,7 +102,7 @@ from orchestration import (
 )
 from orchestration_actions import ExistingActionExecutor
 from cross_app import CrossAppActionExecutor
-from screen_context import handle_screen_context_command
+from screen_context import ScreenContextResult, handle_screen_context_command
 from undo import UndoRecord, undo_last
 from permissions import (
     MicrophoneBusy,
@@ -1508,6 +1508,21 @@ def _answer_screen_context(
     )
 
 
+def present_screen_context_result(
+    result: ScreenContextResult, state: SessionState, *, terminal_output: bool = True,
+) -> None:
+    print("命中屏幕理解")
+    if terminal_output and result.message is not None:
+        print(f"助手回复：{result.message}")
+    state.remember_reply(result.message or result.speech_text, from_screen=True)
+    if result.speech_text is not None:
+        if state.silent_mode:
+            print("[静音模式] 跳过语音朗读")
+        else:
+            print("正在朗读屏幕理解结果...")
+            speak_text(result.speech_text)
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     state.turn_replays_screen_reply = False
@@ -2318,18 +2333,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 speech_text=audit_warning,
                 succeeded=False,
             )
-        print("命中屏幕理解")
-        if screen_context_result.message is not None:
-            print(f"助手回复：{screen_context_result.message}")
-        state.remember_reply(
-            screen_context_result.message or screen_context_result.speech_text, from_screen=True,
-        )
-        if screen_context_result.speech_text is not None:
-            if state.silent_mode:
-                print("[静音模式] 跳过语音朗读")
-            else:
-                print("正在朗读屏幕理解结果...")
-                speak_text(screen_context_result.speech_text)
+        present_screen_context_result(screen_context_result, state)
         return True
 
     if intent_match is not None and intent_match.intent == "agent.multi_action":

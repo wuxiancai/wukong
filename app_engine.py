@@ -33,7 +33,7 @@ import permissions
 import privacy_usage
 from orchestration import StepOutcome, is_r3_lock, park_locked_plan, render_confirmation_summary
 import risk_audit
-from screen_context import uses_explicit_screen_selection
+from screen_context import ScreenContextResult, uses_explicit_screen_selection
 
 
 EVENT_STREAM: TextIO = sys.stdout
@@ -45,6 +45,7 @@ _original_record_audio = main.record_audio
 _original_transcribe_audio = main.transcribe_audio
 _original_respond = main.respond
 _original_present_orchestration = main.present_orchestration
+_original_present_screen_context_result = main.present_screen_context_result
 _original_speak_text = main.speak_text
 _original_match_intent = main.match_intent
 _original_orchestration_executor = main.orchestration_executor
@@ -402,6 +403,7 @@ class HeadlessEngine:
         main.transcribe_audio = self._transcribe_audio
         main.respond = self._respond
         main.present_orchestration = self._present_orchestration
+        main.present_screen_context_result = self._present_screen_context_result
         main.speak_text = self._speak_text
         main.match_intent = self._match_intent
         main.orchestration_executor = self._orchestration_executor
@@ -1525,11 +1527,19 @@ class HeadlessEngine:
         self._pending_confirmation_step_index = None
         return transcript
 
-    def _publish_reply(self, text: str) -> None:
+    def _publish_reply(self, text: str, *, display_only: bool = False) -> None:
         if self._transcript_ready_at is not None and self._reply_ready_ms is None:
             self._reply_ready_ms = round((time.monotonic() - self._transcript_ready_at) * 1000, 3)
-        self._current_reply = text
+        if not display_only:
+            self._current_reply = text
         emit_event("assistant_reply", text=text)
+
+    def _present_screen_context_result(self, result: ScreenContextResult, state: main.SessionState) -> None:
+        text = result.message or result.speech_text
+        if text is not None:
+            # 瞬时 HUD 事件与 turn_completed 历史回执分开，不把屏幕正文复制进去。
+            self._publish_reply(text, display_only=True)
+        _original_present_screen_context_result(result, state, terminal_output=False)
 
     def _respond(
         self,

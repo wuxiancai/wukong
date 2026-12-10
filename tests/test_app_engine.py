@@ -2298,3 +2298,49 @@ def test_screen_reply_replays_without_history_even_after_multiple_repeats(monkey
     audit = (tmp_path / "audit.jsonl").read_text()
     assert "screen.explain" in audit and "session.control" in audit
     assert "FAKE-WINDOW" not in audit and "FAKE-SELECTION" not in audit
+
+
+@pytest.mark.parametrize("silent", [True, False])
+@pytest.mark.parametrize("phrase,label", [("这个报错是什么意思", "屏幕解释"), ("总结选中内容", "屏幕总结")])
+def test_screen_answer_reaches_app_display_independently_of_speech_and_history(
+    monkeypatch, tmp_path, silent, phrase, label,
+):
+    import screen_context
+    from permissions import RuntimeSafetyState, ScreenText
+
+    main = app_engine.main
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / "no-config")
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("DASHENG_ACTION_AUDIT_PATH", str(tmp_path / "audit.jsonl"))
+    spoken, events = [], []
+    engine = app_engine.HeadlessEngine(speech_backend=lambda text, **_kw: spoken.append(text) or False)
+    state = engine._session_state
+    state.silent_mode = silent
+    marker = "SYNTHETIC-FIRST-ANSWER"
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    monkeypatch.setattr(main, "match_intent", engine._match_intent)
+    monkeypatch.setattr(main, "speak_text", engine._speak_text)
+    monkeypatch.setattr(main, "respond", engine._respond)
+    attach = getattr(engine, "_present_screen_context_result", None)
+    if attach is not None:
+        monkeypatch.setattr(main, "present_screen_context_result", attach)
+    monkeypatch.setattr(main, "append_asr_observation", lambda *_a, **_kw: None)
+    monkeypatch.setattr(main, "resolve_alias", lambda _text: None)
+    monkeypatch.setattr(screen_context, "read_current_window_text", lambda: ScreenText("fixture", "FAKE-WINDOW"))
+    monkeypatch.setattr(screen_context, "read_bound_selected_text", lambda: ("FAKE-SELECTION", "bound"))
+    monkeypatch.setattr(main, "chat_from_system_prompt",
+                        lambda _system, _user, **kw: (kw["before_send_check"](), marker)[1])
+
+    engine._pending_text = phrase
+    assert main.run_voice_turn(state)
+    engine._emit_turn_completed()
+    assert spoken == ([] if silent else [marker])
+    assert marker in state.last_reply
+    displayed = [fields["text"] for kind, fields in events if kind == "assistant_reply"]
+    assert displayed == [f"{label}：{marker}"]
+    completed = [fields for kind, fields in events if kind == "turn_completed"][-1]
+    assert marker not in completed["reply"]
+    assert marker not in (tmp_path / "audit.jsonl").read_text()
