@@ -182,6 +182,15 @@ def _contains_screen_text(completed: Sequence[StepResult]) -> bool:
     )
 
 
+class PlanDispatchCancelled(RuntimeError):
+    """A stop was observed before this step was handed to the action adapter."""
+
+
+def _plan_cancelled(executor: StepExecutor) -> bool:
+    check = vars(executor).get("plan_cancelled") if hasattr(executor, "__dict__") else None
+    return callable(check) and check()
+
+
 class StepExecutor(Protocol):
     def __call__(
         self,
@@ -523,6 +532,12 @@ def _execute_step_with_retry(
 ) -> StepResult:
     last: StepResult | None = None
     for attempt in range(1, max_retries + 2):
+        if _plan_cancelled(executor):
+            if last is not None:
+                return last
+            return StepResult(
+                step, StepOutcome.failure("已取消，未分派该步骤", retryable=False), 0,
+            )
         if deadline is not None and clock() >= deadline:
             timeout_label = (
                 f"超过 {timeout_seconds:g} 秒"
@@ -568,18 +583,24 @@ def _execute_step_with_retry(
             else nullcontext()
         )
         context_timed_out = False
+        cancelled_before_dispatch = False
         with deadline_context:
             try:
+                if _plan_cancelled(executor):
+                    raise PlanDispatchCancelled()
                 outcome = executor(step, shared)
+            except PlanDispatchCancelled:
+                cancelled_before_dispatch = True
+                outcome = StepOutcome.failure("已取消，未分派该步骤", retryable=False)
             except Exception:
                 outcome = StepOutcome.failure(
                     "步骤执行出现未预期错误",
                     retryable=True,
                 )
             context_timed_out = operation_timed_out()
-        if context_timed_out or (
+        if not cancelled_before_dispatch and (context_timed_out or (
             deadline is not None and clock() >= deadline
-        ):
+        )):
             timeout_label = (
                 f"超过 {timeout_seconds:g} 秒"
                 if timeout_seconds is not None
@@ -596,7 +617,10 @@ def _execute_step_with_retry(
                 retryable=outcome.retryable,
             )
         if action_id is not None:
-            if context_timed_out or (
+            if cancelled_before_dispatch:
+                audit_status = "cancelled"
+                result_code = "not_dispatched"
+            elif context_timed_out or (
                 deadline is not None and clock() >= deadline
             ):
                 audit_status = "timed_out"
@@ -691,6 +715,8 @@ def _advance_session(
 ) -> OrchestrationProgress:
     deadline = clock() + timeout_seconds
     while session.cursor < len(session.plan.steps):
+        if _plan_cancelled(executor):
+            return _cancelled_running_plan(session)
         step = session.plan.steps[session.cursor]
         if is_r3_lock(step) and step.index != len(session.plan.steps):
             return _stop_session(
@@ -786,6 +812,8 @@ def _advance_session(
         session.completed.append(result)
         session.cursor += 1
 
+    if _plan_cancelled(executor):
+        return _cancelled_running_plan(session)
     return OrchestrationProgress(
         message=_render_success(session.plan, session.completed),
         speech_text="任务全部完成",
@@ -943,6 +971,13 @@ def _stop_session(
         session=None,
         undo_snapshots=tuple(session.undo_snapshots),
         contains_screen_text=_contains_screen_text(session.completed),
+    )
+
+
+def _cancelled_running_plan(session: OrchestrationSession) -> OrchestrationProgress:
+    return replace(
+        _stop_session(session, "已停止任务，未分派后续步骤"),
+        completed=tuple(session.completed),
     )
 
 

@@ -1655,6 +1655,81 @@ def test_voice_loop_keeps_engine_running_after_own_lock(monkeypatch, reporting_f
     assert engine.commands.get_nowait().payload == {"text": "新指令"}
 
 
+@pytest.mark.parametrize("result", ["success", "retryable", "before_r3", "before_dispatch", "fresh_turn"])
+def test_abort_during_plan_keeps_inflight_result_but_does_not_dispatch_again(monkeypatch, result):
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    engine._session_state.silent_mode = True
+    main = app_engine.main
+    calls, events, audit = [], [], []
+    original = main.run_voice_turn
+    turns = 0
+
+    def run_once(state):
+        nonlocal turns
+        turns += 1
+        try:
+            return original(state)
+        finally:
+            if result != "fresh_turn" or turns == 2:
+                engine.running = False
+
+    def local_action(step, _shared):
+        calls.append(step.index)
+        if len(calls) == 1:
+            engine._dispatch(app_engine.EngineCommand("abort", None, {}))
+        if result == "retryable":
+            return StepOutcome.failure("合成动作失败", retryable=True)
+        return StepOutcome.success("合成在途动作完成")
+
+    def append_audit(**fields):
+        audit.append(fields)
+        if result == "before_dispatch" and len(audit) == 1:
+            engine._dispatch(app_engine.EngineCommand("abort", None, {}))
+
+    # 经过真实语音回合、真实 App 执行包装与停止协议，仅以替身代替系统动作。
+    transcript = (
+        "静音、锁屏"
+        if result == "before_r3" else "现在几点，音量调到30%，静音"
+    )
+    monkeypatch.setattr(main, "run_voice_turn", run_once)
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", lambda _path: transcript)
+    monkeypatch.setattr(main, "append_asr_observation", lambda *_a, **_k: None)
+    monkeypatch.setattr(main, "resolve_alias", lambda *_a, **_k: None)
+    monkeypatch.setattr(main, "runtime_safety_block_reason", lambda: None)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: app_engine.permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main, "wait_for_runtime_safety", lambda: None)
+    monkeypatch.setattr(main, "respond", engine._respond)
+    monkeypatch.setattr(main, "check_text_turn_current", engine._check_current_text_turn)
+    monkeypatch.setattr(main, "ExistingActionExecutor", engine._existing_action_executor)
+    monkeypatch.setattr(main, "present_orchestration", engine._present_orchestration)
+    monkeypatch.setattr(app_engine, "_original_existing_action_executor", lambda **_: local_action)
+    monkeypatch.setattr(app_engine, "emit_event", lambda kind, **kw: events.append((kind, kw)))
+    monkeypatch.setattr(main.action_audit, "append_event", append_audit)
+
+    engine._voice_loop()
+
+    if result == "fresh_turn":
+        assert calls == [1, 1, 2, 3]
+        replies = [fields["text"] for kind, fields in events if kind == "assistant_reply"]
+        assert len(replies) == 1 and "任务完成" in replies[0]
+        assert [kind for kind, _ in events].count("plan_stopped") == 1
+        return
+    assert calls == ([] if result == "before_dispatch" else [1]), events
+    assert engine._session_state.pending_orchestration is None
+    assert not any(kind in {"assistant_reply", "confirmation_required", "turn_completed"} for kind, _ in events)
+    assert [(kw["index"], kw["status"]) for kind, kw in events if kind == "action_finished"] == (
+        [] if result == "before_dispatch" else [(1, "failure" if result == "retryable" else "success")]
+    )
+    if result == "before_dispatch":
+        assert audit[-1]["status"] == "cancelled"
+        assert audit[-1]["result_code"] == "not_dispatched"
+    assert "plan_stopped" in [kind for kind, _ in events]
+    assert [(item["step_index"], item["event"]) for item in audit] == [
+        (1, "action_started"), (1, "action_finished"),
+    ]
+
+
 def test_external_suspend_allows_started_read_only_action_to_return_but_never_runs_next_step(monkeypatch) -> None:
     engine = app_engine.HeadlessEngine(speech_enabled=False)
     engine._system_state = app_engine.permissions.SystemStateManager(

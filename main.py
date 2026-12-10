@@ -1305,6 +1305,9 @@ def runtime_guarded_executor(executor: StepExecutor) -> StepExecutor:
 
     if can_run is not None:
         execute.locked_plan_gate = block_reason
+    cancelled = vars(executor).get("plan_cancelled") if hasattr(executor, "__dict__") else None
+    if callable(cancelled):
+        execute.plan_cancelled = cancelled
     return execute
 
 

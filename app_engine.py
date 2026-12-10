@@ -31,7 +31,9 @@ import barge_in
 import fastpath
 import permissions
 import privacy_usage
-from orchestration import StepOutcome, is_r3_lock, park_locked_plan, render_confirmation_summary
+from orchestration import (
+    PlanDispatchCancelled, StepOutcome, is_r3_lock, park_locked_plan, render_confirmation_summary,
+)
 import risk_audit
 from screen_context import ScreenContextResult, uses_explicit_screen_selection
 
@@ -390,10 +392,13 @@ class HeadlessEngine:
         if self._asr_prewarm is not None:
             self._asr_prewarm.cancel()
 
-    def _check_current_text_turn(self) -> None:
+    def _turn_was_aborted(self) -> bool:
         with self._dispatch_lock:
-            if self._active_text_turn_epoch != self._text_abort_epoch:
-                raise TextTurnCancelled()
+            return self._active_text_turn_epoch != self._text_abort_epoch
+
+    def _check_current_text_turn(self) -> None:
+        if self._turn_was_aborted():
+            raise TextTurnCancelled()
 
     def _install_adapters(self) -> None:
         main.check_text_turn_current = self._check_current_text_turn
@@ -1565,6 +1570,10 @@ class HeadlessEngine:
         label: str,
     ) -> None:
         with self._dispatch_lock:
+            if self._turn_was_aborted():
+                # 已分派动作的回执由执行器单独交付；旧编排不能再发布整轮结果或确认卡。
+                emit_event("plan_stopped")
+                raise EngineAbort("操作已取消")
             pending = progress.session
             if (main.locked_plan_can_run_locally is not None
                     and pending is not None and pending.pending_kind == "confirm"
@@ -1758,6 +1767,7 @@ class HeadlessEngine:
             _original_existing_action_executor(check_safety=check_safety),
             audit_context=lambda step: self._risk_context(step),
             before_action=self._quiesce_before_lock,
+            plan_cancelled=self._turn_was_aborted,
         )
 
     def _orchestration_executor(self, session: Any) -> Any:
@@ -1769,6 +1779,7 @@ class HeadlessEngine:
             executor,
             audit_context=lambda step: self._risk_context(step, session),
             before_action=self._quiesce_before_lock,
+            plan_cancelled=self._turn_was_aborted,
         )
 
     def _risk_context(self, step: Any, session: Any | None = None) -> dict[str, Any]:
@@ -1921,10 +1932,12 @@ class EventingExecutor:
     def __init__(
         self, inner: Any, audit_context: Any | None = None, *,
         before_action: Any | None = None,
+        plan_cancelled: Callable[[], bool] | None = None,
     ) -> None:
         self.inner = inner
         self.audit_context = audit_context
         self.before_action = before_action
+        self.plan_cancelled = plan_cancelled
 
     def unsupported_reason(self, step: Any) -> str | None:
         check = getattr(self.inner, "unsupported_reason", None)
@@ -1963,7 +1976,12 @@ class EventingExecutor:
         return None
 
     def __call__(self, step: Any, shared: Any) -> Any:
+        if self.plan_cancelled is not None and self.plan_cancelled():
+            raise PlanDispatchCancelled()
         self._audit(step, event="action_started", status="running")
+        if self.plan_cancelled is not None and self.plan_cancelled():
+            self._audit(step, event="action_finished", status="cancelled", result="未分派该步骤")
+            raise PlanDispatchCancelled()
         emit_event(
             "action_started",
             index=step.index,
