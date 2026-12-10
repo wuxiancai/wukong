@@ -103,10 +103,26 @@ def check() -> tuple[list[str], bool]:
     nfr_rows = markdown_table_rows(frozen, "NFR-")
     nfr_ids = [row[0] for row in nfr_rows]
     output.append(f"\nNFR 冻结门槛：找到 {len(nfr_rows)} 行；逐项显式列出")
+    wake_word_excluded = (
+        markdown_table_rows(frozen, "唤醒词是否进 v1") == [
+            ["唤醒词是否进 v1", "否：首版不纳入唤醒词，后续独立评估", "ADR-007 / SP-04；产品决策"],
+        ]
+        and markdown_table_rows(frozen, "FR-TRG-02") == [
+            ["FR-TRG-02", "唤醒词", "不纳入", "不适用", "不适用；后续独立评估"],
+        ]
+        and statuses.get("T439") == "PASSED"
+    )
     for row in nfr_rows:
         identifier = row[0]
         name = row[1]
         value = row[2]
+        if (
+            wake_word_excluded
+            and identifier in {"NFR-01", "NFR-02", "NFR-15"}
+            and value == "不适用（首版不纳入唤醒词）"
+        ):
+            output.append(f"⬜ {identifier} {name}｜冻结值：{value}｜状态：范围裁决，非实测通过")
+            continue
         has_placeholder = "⟨F-" in value
         output.append(
             f"🟥 {identifier} {name}｜冻结值：{value}｜草案值不代填｜状态："

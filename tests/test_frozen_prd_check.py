@@ -182,3 +182,36 @@ def test_frozen_prd_s2_requires_exact_scope_and_field_acceptance(
     s2 = next(line for line in lines if "S2 窗口左右分屏｜" in line)
     assert s2.startswith("🟩" if accepted else "🟥")
     assert not released
+
+
+@pytest.mark.parametrize(
+    ("wake_in_release", "decision", "excluded"),
+    [(False, "PASSED", True), (True, "PASSED", False),
+     (False, "WAITING_USER", False), (False, None, False)],
+)
+def test_wake_nfr_not_applicable_only_for_confirmed_v1_exclusion(
+    tmp_path, monkeypatch, wake_in_release, decision, excluded,
+) -> None:
+    spec = importlib.util.spec_from_file_location("check_frozen_prd", ROOT / "scripts/check_frozen_prd.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    source = checker.FROZEN_PRD.read_text()
+    wake_row = next(line for line in source.splitlines() if line.startswith("| FR-TRG-02 |"))
+    assert "不纳入" in wake_row
+    if wake_in_release:
+        source = source.replace(wake_row, "| FR-TRG-02 | 唤醒词 | 纳入 | 是 | 待配置 |")
+    frozen = tmp_path / "frozen.md"
+    frozen.write_text(source)
+    monkeypatch.setattr(checker, "FROZEN_PRD", frozen)
+    tasks = tmp_path / "tasks.md"
+    tasks.write_text(f"### T439 fixture\n- 状态：{decision}\n" if decision else "")
+    monkeypatch.setattr(checker, "TASKS", tasks)
+
+    lines, released = checker.check()
+    for identifier in ("NFR-01", "NFR-02", "NFR-15"):
+        line = next(line for line in lines if f"{identifier} " in line and "冻结值" in line)
+        assert line.startswith("⬜" if excluded else "🟥")
+        assert ("范围裁决，非实测通过" in line) is excluded
+    assert any(line.startswith("🟥 NFR-14 ") for line in lines)
+    assert len([line for line in lines if line.startswith("⬜ NFR-")]) == (3 if excluded else 0)
+    assert not released
