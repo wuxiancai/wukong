@@ -816,10 +816,14 @@ def _redact_payload(value: object) -> object:
     return value
 
 
+class LLMCircuitOpen(RuntimeError):
+    """本机在冷却窗口拦下请求，不算新的服务故障。"""
+
+
 def _ensure_llm_circuit_closed() -> None:
     if time.monotonic() < _llm_circuit_open_until:
         seconds = llm_circuit_open_seconds()
-        raise RuntimeError(
+        raise LLMCircuitOpen(
             f"LLM 服务暂时不可用，已熔断 {seconds:g} 秒；本地命令仍可执行"
         )
 
@@ -836,6 +840,16 @@ def _mark_llm_request_succeeded() -> None:
     _llm_circuit_open_until = 0.0
 
 
+def _prepare_llm_chat_config(config: LLMConfig | None) -> LLMConfig:
+    # App 的显式撤回无需再读连接；终端仍可从现有配置加载同意值。
+    if _cloud_consent_override is False:
+        ensure_cloud_consent()
+    config = config or get_llm_config()
+    ensure_cloud_consent()
+    _ensure_llm_circuit_closed()
+    return config
+
+
 def chat_completion(
     text: str,
     config: LLMConfig | None = None,
@@ -846,8 +860,7 @@ def chat_completion(
     text = text.strip()
     if not text:
         raise RuntimeError("对话文本不能为空")
-    config = config or get_llm_config()
-    _ensure_llm_circuit_closed()
+    config = _prepare_llm_chat_config(config)
     system_prompt = os.getenv("LLM_SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT).strip()
     try:
         result = request_json(
@@ -894,8 +907,7 @@ def chat_from_system_prompt(
     user_text = user_text.strip()
     if not system_prompt or not user_text:
         raise RuntimeError("LLM 上下文不能为空")
-    config = config or get_llm_config()
-    _ensure_llm_circuit_closed()
+    config = _prepare_llm_chat_config(config)
     try:
         result = request_json(
             "POST",
@@ -2649,6 +2661,9 @@ def run_voice_turn(state: SessionState) -> bool:
             state,
             speaking_label="正在朗读云端问答设置提示...",
         )
+        return True
+    except LLMCircuitOpen as exc:
+        respond(str(exc), state, speaking_label="正在朗读云端熔断提示...", remember=False)
         return True
     except RuntimeError:
         state.consecutive_llm_failures += 1

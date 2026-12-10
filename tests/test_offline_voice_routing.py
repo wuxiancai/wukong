@@ -530,3 +530,121 @@ def test_cross_app_text_cancellation_never_retries_or_reaches_delivery(
         assert progress.session is None and not progress.success
         assert "已取消跨 App 文本变换" in progress.message
     assert main._llm_circuit_open_until == 0.0
+
+
+def test_text_circuit_counts_only_new_failures_and_leaves_local_asr_and_mac_commands_available(
+    monkeypatch, tmp_path, capsys,
+):
+    from contextlib import nullcontext
+
+    import privacy_usage
+
+    now = [100.0]
+    calls = []
+    state = main.SessionState(silent_mode=True)
+    utterance = ["请给我讲个故事"]
+    usage = tmp_path / "usage.json"
+    monkeypatch.setattr(main, "wait_for_runtime_safety", lambda: None)
+    monkeypatch.setattr(main, "runtime_safety_state", lambda: permissions.RuntimeSafetyState(False, False))
+    monkeypatch.setattr(main.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(main, "recording_workspace", lambda _: nullcontext(tmp_path / "unused.wav"))
+    monkeypatch.setattr(main, "record_audio", lambda path: path)
+    monkeypatch.setattr(main, "transcribe_audio", lambda _: utterance[0])
+    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    monkeypatch.setattr(main, "should_record_asr_observation", lambda *_: False)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 0.0)
+    monkeypatch.setattr(main, "_cloud_consent_override", True)
+    monkeypatch.setenv("DASHENG_LLM_FAILURE_GUIDANCE_THRESHOLD", "2")
+    monkeypatch.setenv("DASHENG_LLM_CIRCUIT_SECONDS", "30")
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(usage))
+    monkeypatch.setattr(main, "get_llm_config", lambda: main.LLMConfig(
+        "custom", "https://llm.example.invalid/v1", "fixture-key", "fixture",
+    ))
+
+    def open_text(request, *, timeout):
+        calls.append(("text", request.get_method()))
+        if now[0] < 130.0:
+            raise TimeoutError("synthetic-only")
+        return BytesIO(b'{"choices":[{"message":{"content":"synthetic text success"}}]}')
+
+    def open_asr(request, *, timeout):
+        calls.append(("asr", request.get_method()))
+        return BytesIO(b'{"text":"synthetic speech success"}')
+
+    monkeypatch.setattr(llm_transport, "build_opener", lambda *_: SimpleNamespace(open=open_text))
+    monkeypatch.setattr(models_gateway, "build_opener", lambda *_: SimpleNamespace(open=open_asr))
+    monkeypatch.setattr(models_gateway, "_read_clip", lambda _: b"synthetic-only")
+    monkeypatch.setattr(main, "handle_status_query", lambda text: "合成本机报时" if text == "现在几点" else None)
+
+    assert main.run_voice_turn(state)
+    assert state.consecutive_llm_failures == 1
+    assert main._llm_circuit_open_until == 130.0
+    capsys.readouterr()
+
+    now[0] = 129.99
+    assert main.run_voice_turn(state)
+    assert "熔断" in capsys.readouterr().out
+    assert state.consecutive_llm_failures == 1
+    for category in ("screen_context", "selected_text", "cross_app"):
+        with pytest.raises(main.LLMCircuitOpen):
+            main.chat_from_system_prompt("synthetic prompt", "synthetic text", usage_category=category)
+    assert calls == [("text", "POST")]
+
+    utterance[0] = "现在几点"
+    assert main.run_voice_turn(state)
+    assert state.last_reply == "合成本机报时"
+    assert state.consecutive_llm_failures == 1
+    assert models_gateway.transcribe_cloud(
+        tmp_path / "unused.wav", "fixture-asr", "https://asr.example.invalid/v1", "fixture-key",
+    ) == "synthetic speech success"
+    assert main._llm_circuit_open_until == 130.0
+
+    utterance[0] = "请给我讲个故事"
+    now[0] = 130.0
+    assert main.run_voice_turn(state)
+    assert state.last_reply == "synthetic text success"
+    assert state.consecutive_llm_failures == 0 and main._llm_circuit_open_until == 0.0
+    assert calls == [("text", "POST"), ("asr", "POST"), ("text", "POST")]
+    assert privacy_usage.summary(path=usage)["categories"] == {"conversation": 2, "asr_audio": 1}
+
+
+def test_revoked_text_consent_precedes_old_circuit_without_resolving_credentials(monkeypatch):
+    monkeypatch.setattr(main.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 130.0)
+    monkeypatch.setattr(main, "_cloud_consent_override", False)
+    monkeypatch.setattr(main, "get_llm_config", lambda: pytest.fail("没有同意不能读取连接配置"))
+    monkeypatch.setattr(llm_transport, "build_opener", lambda *_: pytest.fail("没有同意不能发送"))
+    with pytest.raises(main.CloudConsentRequired, match="未开启"):
+        main.chat_completion("合成问答")
+    with pytest.raises(main.CloudConsentRequired, match="未开启"):
+        main.chat_from_system_prompt("合成提示", "合成上下文")
+    assert main._llm_circuit_open_until == 130.0
+
+
+def test_cli_cloud_consent_can_still_be_loaded_from_its_config(monkeypatch, tmp_path):
+    settings = tmp_path / "synthesized-settings.txt"
+    configured = {
+        "DASHENG_CLOUD_CONSENT": "1",
+        "LLM_PROVIDER": "custom",
+        "LLM_BASE_URL": "https://example.invalid/v1",
+        "LLM_MODEL": "fixture",
+        "LLM_API_KEY": "fixture-key",
+    }
+    settings.write_text("".join(f"{key}={value}\n" for key, value in configured.items()))
+    for key in configured:
+        # Restore even keys that were absent before the loader populated the temp config.
+        monkeypatch.setenv(key, "temporary")
+        monkeypatch.delenv(key)
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(tmp_path / "usage.json"))
+    monkeypatch.setattr(main, "ENV_PATH", settings)
+    monkeypatch.setattr(main, "_cloud_consent_override", None)
+    monkeypatch.setattr(main, "_llm_circuit_open_until", 0.0)
+    posts = []
+
+    def opener(request, *, timeout):
+        posts.append(request.get_method())
+        return BytesIO(b'{"choices":[{"message":{"content":"synthetic configured reply"}}]}')
+
+    monkeypatch.setattr(llm_transport, "build_opener", lambda *_: SimpleNamespace(open=opener))
+    assert main.chat_completion("合成问答") == "synthetic configured reply"
+    assert posts == ["POST"]
