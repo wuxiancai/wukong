@@ -2362,6 +2362,18 @@ def run_voice_turn(state: SessionState) -> bool:
         progress = start_plan_session(
             plan, runtime_guarded_executor(executor), on_plan_started=present_plan_started,
         )
+        # 只读日历／时间结果可在语音查询成功时逐条读；不泛读其它计划的数据。
+        if (
+            state.confirmation_source == "voice" and progress.success and not progress.contains_screen_text
+            and len(progress.completed) >= 2
+            and all(
+                item.step.intent == "sys.status.query"
+                and item.step.slots.get("target") in ("date", "weekday", "time")
+                for item in progress.completed
+            )
+        ):
+            answers = (item.outcome.message.rstrip("。") for item in progress.completed)
+            progress = replace(progress, speech_text="。".join(answers) + "。")
         present_orchestration(progress, state, label="命中多步编排")
         return True
 

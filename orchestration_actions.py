@@ -63,6 +63,7 @@ def _status_text(step: TaskStep) -> str | None:
     return {
         "time": "现在几点",
         "date": "今天几号",
+        "weekday": "今天星期几",
         "battery": "还剩多少电",
         "disk": "磁盘还剩多少空间",
         "ip": "本机 IP",

@@ -477,8 +477,10 @@ def _status_target(value: str) -> str:
         "whattimeisit",
     }:
         return "time"
-    if value in {"今天几号", "今天星期几", "今天周几"}:
+    if value == "今天几号":
         return "date"
+    if value in {"今天星期几", "今天周几"}:
+        return "weekday"
     if re.fullmatch(WIFI_STATUS_QUERY_PATTERN, value):
         return "wifi_ssid"
     if value in {"本机ip", "ip地址", "本机ip是多少", "ip地址是多少"}:
