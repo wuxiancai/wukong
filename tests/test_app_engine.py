@@ -1558,7 +1558,7 @@ def test_history_uses_dictation_turn_provenance_even_when_blocked(monkeypatch, t
         assert engine._record_audio(output) == output
         monkeypatch.setattr(main, "handle_accessibility_command",
                             lambda *_a, **_k: main.PermissionCommandResult(handled=False))
-        monkeypatch.setattr(main, "handle_status_query", lambda _text: "合成报时")
+        monkeypatch.setattr(main, "query_current_time", lambda: "合成报时")
         events.clear()
         assert main.run_voice_turn(state)
         engine._emit_turn_completed()
@@ -1609,7 +1609,7 @@ def test_screen_text_plan_is_not_history_eligible(monkeypatch, outcome):
         return app_engine.permissions.ScreenText("合成窗口", body)
 
     monkeypatch.setattr(app_engine.permissions, "read_current_window_text", screen)
-    monkeypatch.setattr(actions, "handle_status_query", lambda _text: None if outcome == "failed" else "本机状态正常")
+    monkeypatch.setattr(actions, "query_current_time", lambda: None if outcome == "failed" else "本机状态正常")
     executor = actions.ExistingActionExecutor(check_safety=lambda: None)
     ocr = TaskStep(1, "screen.extract", {"scope": "window", "type": "text"}, "提取窗口文字", "R1")
     status = TaskStep(2, "sys.status.query", {"target": "time"}, "查询本机时间", "R0")

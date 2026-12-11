@@ -1343,7 +1343,7 @@ class PipelineTest(unittest.TestCase):
             ),
             patch.object(
                 main,
-                "handle_status_query",
+                "query_current_time",
                 return_value="现在是 10:00",
             ),
             patch.object(main, "chat_completion") as chat,
@@ -1445,7 +1445,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "transcribe_audio", return_value="现在几点"),
             patch.object(
                 main,
-                "handle_status_query",
+                "query_current_time",
                 return_value="现在是 10:00",
             ),
             patch.object(main, "chat_completion") as chat,
@@ -1566,7 +1566,7 @@ class PipelineTest(unittest.TestCase):
                     patch.object(main, "handle_vision_command", new=handle_vision_command),
                     patch.object(main, "ExistingActionExecutor", new=ExistingActionExecutor),
                     patch("permissions.read_current_window_text", side_effect=read_window) as ocr,
-                    patch("orchestration_actions.handle_status_query", return_value="现在 10:00") as next_action,
+                    patch("orchestration_actions.query_current_time", return_value="现在 10:00") as next_action,
                     patch.object(main, "speak_text") as speak,
                     redirect_stdout(io.StringIO()) as output,
                 ):
@@ -1601,7 +1601,7 @@ class PipelineTest(unittest.TestCase):
                     patch("permissions.capture_window_image", side_effect=capture),
                     patch("permissions.copy_image_to_clipboard") as copy,
                     patch.dict("permissions.SCREENSHOT_DIRECTORIES", {"Desktop": Path(temp)}),
-                    patch("orchestration_actions.handle_status_query", return_value="现在 10:00") as next_action,
+                    patch("orchestration_actions.query_current_time", return_value="现在 10:00") as next_action,
                     patch.object(main, "speak_text") as speak,
                     redirect_stdout(io.StringIO()) as output,
                 ):
@@ -1915,16 +1915,16 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "record_audio", return_value=Path("unused.wav")),
             patch.object(main, "transcribe_audio", return_value="现在几点，音量调到30%，静音"),
             patch.object(main, "ExistingActionExecutor", return_value=ExistingActionExecutor()),
-            patch("orchestration_actions.handle_status_query", return_value="现在是 10:00"),
+            patch("orchestration_actions.query_current_time", return_value="现在是 10:00"),
             patch("orchestration_actions.read_output_audio_state", return_value=(45, False)),
-            patch("orchestration_actions.handle_volume_command", return_value="音量 30%") as volume,
+            patch("fastpath.run_osascript", return_value="") as volume,
             patch.object(main, "chat_completion") as cloud,
             patch.object(main, "speak_text"),
             redirect_stdout(io.StringIO()) as output,
         ):
             main.run_voice_turn(main.SessionState())
 
-        volume.assert_called_once_with("音量调到30%")
+        volume.assert_called_once_with("set volume output volume 30")
         cloud.assert_not_called()
         result = output.getvalue()
         self.assertIn("已完成：1.", result)
@@ -2674,7 +2674,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "resolve_alias", return_value="现在几点"),
             patch.object(
                 main,
-                "handle_status_query",
+                "query_current_time",
                 return_value="现在是 10:00",
             ) as status,
             patch.object(main, "chat_completion") as chat,
@@ -2684,7 +2684,7 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.run_voice_turn(main.SessionState())
 
-        status.assert_called_once_with("现在几点")
+        status.assert_called_once_with()
         chat.assert_not_called()
         speak.assert_called_once_with("现在是 10:00")
         self.assertIn("命中语音别名：时间口令 -> 现在几点", output.getvalue())
@@ -2736,7 +2736,7 @@ class PipelineTest(unittest.TestCase):
         with (
             patch.object(main, "record_audio", return_value=Path("fixture.wav")),
             patch.object(main, "transcribe_audio", return_value="现在几点"),
-            patch.object(main, "handle_status_query", return_value="现在是 10:00"),
+            patch.object(main, "query_current_time", return_value="现在是 10:00"),
             redirect_stdout(io.StringIO()),
         ):
             self.assertTrue(main.run_voice_turn(state))
@@ -3463,7 +3463,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "read_clipboard_text", return_value=clipboard_text),
             patch.object(main, "handle_volume_command", return_value=None),
             patch.object(main, "is_probable_volume_command", return_value=False),
-            patch.object(main, "handle_status_query", return_value="现在是 10:00"),
+            patch.object(main, "query_current_time", return_value="现在是 10:00"),
             patch.object(main, "speak_text") as speak,
         ):
             with redirect_stdout(io.StringIO()):
@@ -3637,13 +3637,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "chat_completion", return_value="第一轮回复") as chat,
             patch.object(main, "handle_volume_command", return_value=None),
             patch.object(main, "is_probable_volume_command", return_value=False),
-            patch.object(
-                main,
-                "handle_status_query",
-                side_effect=lambda text: (
-                    "现在是 10:00" if text == "现在几点" else None
-                ),
-            ),
+            patch.object(main, "query_current_time", return_value="现在是 10:00"),
             patch.object(main, "speak_text") as speak,
             patch.object(main.sys, "argv", ["main.py"]),
         ):
@@ -3949,10 +3943,10 @@ class PipelineTest(unittest.TestCase):
             calls.append("transcribe")
             return "音量调到30%"
 
-        def fake_fastpath(text: str) -> str:
+        def fake_write(command: str) -> str:
             calls.append("fastpath")
-            self.assertEqual(text, "音量调到30%")
-            return "音量 30%"
+            self.assertEqual(command, "set volume output volume 30")
+            return ""
 
         def fake_speak(text: str) -> None:
             calls.append(f"speak:{text}")
@@ -3961,7 +3955,8 @@ class PipelineTest(unittest.TestCase):
         with (
             patch.object(main, "record_audio", side_effect=fake_record),
             patch.object(main, "transcribe_audio", side_effect=fake_transcribe),
-            patch.object(main, "handle_volume_command", side_effect=fake_fastpath),
+            patch("fastpath.run_osascript", side_effect=fake_write),
+            patch("fastpath.read_current_volume", return_value=30),
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text", side_effect=fake_speak),
             redirect_stdout(output),
@@ -4020,7 +4015,7 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "is_probable_volume_command", return_value=False),
             patch.object(
                 main,
-                "handle_status_query",
+                "query_current_time",
                 return_value="现在是 09:08",
             ),
             patch.object(main, "chat_completion") as chat,
@@ -4127,11 +4122,10 @@ class PipelineTest(unittest.TestCase):
             patch.object(main, "ensure_transcription_ready"),
             patch.object(main, "record_audio", return_value=audio_path),
             patch.object(main, "transcribe_audio", return_value="音量调到30%"),
-            patch.object(
-                main,
-                "handle_volume_command",
+            patch(
+                "fastpath.run_osascript",
                 side_effect=RuntimeError("音量操作失败：Not authorized"),
-            ),
+            ) as write,
             patch.object(main, "chat_completion") as chat,
             patch.object(main, "speak_text") as speak,
             patch.object(main.sys, "argv", ["main.py"]),
@@ -4142,6 +4136,7 @@ class PipelineTest(unittest.TestCase):
             ):
                 main.main()
 
+        write.assert_called_once_with("set volume output volume 30")
         chat.assert_not_called()
         speak.assert_not_called()
 

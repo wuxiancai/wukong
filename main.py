@@ -65,7 +65,9 @@ except ModuleNotFoundError as exc:
     ) from None
 
 from fastpath import (
+    ClockReadError,
     VolumeCommand,
+    VolumeReadbackError,
     execute_volume_command,
     handle_app_open,
     handle_appearance_command,
@@ -78,6 +80,7 @@ from fastpath import (
     handle_shortcut_list,
     handle_focus_shortcut,
     handle_status_query,
+    query_current_time,
     handle_volume_command,
     WIFI_CONTROL_DISABLED_MESSAGE,
     is_probable_volume_command,
@@ -2560,16 +2563,27 @@ def run_voice_turn(state: SessionState) -> bool:
             direction=intent_match.slots.get("direction"),
             step=intent_match.slots.get("step"),
         )
-    elif intent_match is not None and intent_match.intent == "sys.volume.set" and intent_match.rid == "R002A":
-        # 整数成数已经在本地规则转成百分比，不拿原话再走旧的文本解析。
-        volume_command = VolumeCommand(action="set", value=intent_match.slots.get("value"))
+    elif intent_match is not None and intent_match.intent == "sys.volume.set" and (
+        intent_match.rid == "R002A" or intent_match.absolute_volume_unit == "percent"
+    ):
+        volume_command = VolumeCommand(
+            action="set",
+            value=intent_match.slots.get("value"),
+            requested_value=intent_match.slots.get("requested_value"),
+        )
 
     if volume_command is not None:
         # 写出失败也可能已改变音量，先丢弃旧编排的同资源撤销快照。
         state.discard_volume_undo()
-        volume_reply = _audit_fastpath_action(
-            volume_intent, volume_risk, lambda: execute_volume_command(volume_command),
-        )
+        try:
+            volume_reply = _audit_fastpath_action(
+                volume_intent, volume_risk,
+                lambda: execute_volume_command(volume_command, verify_absolute=volume_command.action == "set"),
+            )
+        except VolumeReadbackError as exc:
+            volume_reply = _audit_structured_action(volume_intent, volume_risk, False) or str(exc)
+    elif intent_match is not None and intent_match.absolute_volume_unit in ("percentage_points", "other_percent"):
+        volume_reply = None
     else:
         if state.last_undo is not None and match_volume_command(working_transcript) is not None:
             state.discard_volume_undo()
@@ -2593,11 +2607,24 @@ def run_voice_turn(state: SessionState) -> bool:
         and intent_match.intent == "sys.status.query"
         else "R0"
     )
-    status_reply = _audit_fastpath_action(
-        status_intent,
-        status_risk,
-        lambda: handle_status_query(working_transcript),
+    matched_time = (
+        intent_match is not None
+        and intent_match.intent == "sys.status.query"
+        and intent_match.slots.get("target") == "time"
     )
+    if matched_time:
+        try:
+            status_reply = _audit_fastpath_action(status_intent, status_risk, query_current_time)
+        except ClockReadError as exc:
+            status_reply = str(exc)
+        if status_reply is None:
+            status_reply = "状态查询失败：无法读取本机时间"
+    else:
+        status_reply = _audit_fastpath_action(
+            status_intent,
+            status_risk,
+            lambda: handle_status_query(working_transcript),
+        )
     if status_reply is not None:
         print("命中系统状态快路径")
         respond(status_reply, state, speaking_label="正在朗读结果...")

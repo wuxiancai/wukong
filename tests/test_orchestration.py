@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import fastpath
 import orchestration
 from orchestration import (
     build_multi_action_plan,
@@ -881,12 +882,15 @@ class MultiActionPlanTest(unittest.TestCase):
         ))
         for expired in (False, True):
             with self.subTest(expired=expired), patch(
-                "orchestration_actions.handle_status_query", return_value="本地查询成功",
-            ) as status, patch("orchestration_actions.handle_shortcut_run") as run:
+                "orchestration_actions.query_current_time", return_value="本地查询成功",
+            ) as clock_read, patch("orchestration_actions.handle_status_query") as date_read, patch(
+                "orchestration_actions.handle_shortcut_run"
+            ) as run:
                 executor = ExistingActionExecutor()
                 waiting = start_plan_session(plan, executor, clock=lambda: 100.0)
                 self.assertTrue(waiting.waiting)
-                self.assertEqual(status.call_count, 1)
+                clock_read.assert_called_once_with()
+                date_read.assert_not_called()
                 run.assert_not_called()
                 deadline = waiting.session.confirmation_deadline
                 self.assertIsNotNone(deadline)
@@ -901,7 +905,8 @@ class MultiActionPlanTest(unittest.TestCase):
                 self.assertFalse(result.waiting)
                 self.assertFalse(result.success)
                 self.assertIn("超时" if expired else "取消", result.message)
-                self.assertEqual(status.call_count, 1)
+                clock_read.assert_called_once_with()
+                date_read.assert_not_called()
                 run.assert_not_called()
 
     def test_close_others_cancellation_and_expiration_never_dispatch(self) -> None:
@@ -1543,8 +1548,8 @@ class ExistingActionExecutorTest(unittest.TestCase):
                 side_effect=[(50, False), (30, False)],
             ),
             patch(
-                "orchestration_actions.handle_volume_command",
-                return_value="音量 30%",
+                "fastpath.run_osascript",
+                return_value="",
             ) as volume,
         ):
             outcome = executor(item, {})
@@ -1553,7 +1558,96 @@ class ExistingActionExecutorTest(unittest.TestCase):
         self.assertTrue(outcome.validated)
         self.assertEqual(outcome.message, "音量 30%")
         self.assertEqual(outcome.data["undo_snapshot"]["volume"], 50)
-        volume.assert_called_once_with("音量调到30%")
+        volume.assert_called_once_with("set volume output volume 30")
+
+    def test_absolute_volume_plan_preserves_clamp_message_and_original_snapshot(self) -> None:
+        match = match_intent("音量调到150%，然后现在几点")
+        self.assertIsNotNone(match)
+        plan = build_multi_action_plan(match)
+
+        with (
+            patch("orchestration_actions.read_output_audio_state",
+                  side_effect=[(50, True), (100, False)]) as check,
+            patch("fastpath.run_osascript", return_value="") as write,
+            patch("orchestration_actions.handle_volume_command",
+                  wraps=fastpath.handle_volume_command) as legacy,
+        ):
+            later = Mock(return_value=StepOutcome.success("合成报时"))
+            outcome = start_plan_session(plan, ExistingActionExecutor(handlers={"sys.status.query": later}))
+
+        self.assertTrue(outcome.success)
+        self.assertEqual(outcome.completed[0].outcome.message, "音量 100%（已到上限）")
+        self.assertEqual(outcome.completed[0].outcome.data["undo_snapshot"],
+                         {"kind": "volume", "volume": 50, "muted": True})
+        self.assertEqual(check.call_count, 2)
+        write.assert_called_once_with("set volume output volume 100")
+        later.assert_called_once()
+        legacy.assert_not_called()
+
+    def test_absolute_volume_plan_does_not_replay_when_system_result_is_unconfirmed(self) -> None:
+        match = match_intent("音量调到30%，然后现在几点")
+        self.assertIsNotNone(match)
+        plan = build_multi_action_plan(match)
+
+        for failure in ("write_receipt", "readback_runtime", "readback_io", "wrong_readback"):
+            with self.subTest(failure=failure):
+                current = 50
+                read_count = 0
+                def read():
+                    nonlocal read_count
+                    read_count += 1
+                    if read_count == 2:
+                        if failure == "readback_runtime":
+                            raise RuntimeError("synthetic readback unavailable")
+                        if failure == "readback_io":
+                            raise OSError("synthetic readback I/O")
+                        if failure == "wrong_readback":
+                            return 27, False
+                    return current, False
+
+                def write(expression: str) -> str:
+                    nonlocal current
+                    # The system can apply the value before the caller loses its receipt.
+                    first_write = current == 50
+                    current = int(expression.rsplit(" ", 1)[1])
+                    if first_write and failure == "write_receipt":
+                        raise RuntimeError("synthetic receipt lost after applying value")
+                    return ""
+
+                later = Mock(return_value=StepOutcome.success("合成报时"))
+                with (
+                    patch("orchestration_actions.read_output_audio_state", side_effect=read),
+                    patch("fastpath.run_osascript", side_effect=write) as backend,
+                ):
+                    outcome = start_plan_session(
+                        plan, ExistingActionExecutor(handlers={"sys.status.query": later}), max_retries=2,
+                    )
+                backend.assert_called_once_with("set volume output volume 30")
+                self.assertEqual(current, 30)
+                self.assertEqual(read_count, 1 if failure == "write_receipt" else 2)
+                self.assertFalse(outcome.success)
+                self.assertFalse(outcome.completed)
+                self.assertFalse(outcome.undo_snapshots)
+                self.assertIn("已重试 0 次", outcome.message)
+                self.assertIn("未执行：2.", outcome.message)
+                later.assert_not_called()
+
+    def test_absolute_volume_plan_rejects_invalid_or_conflicting_structured_slots_before_writes(self) -> None:
+        for slots in (
+            {"value": True}, {"value": -3}, {"value": 101}, {"value": 25, "requested_value": 150},
+            {"value": 30, "requested_value": "30"}, {"value": 1, "requested_value": True},
+        ):
+            with self.subTest(slots=slots):
+                item = TaskStep(1, "sys.volume.set", slots, "合成设置音量")
+                with (
+                    patch("orchestration_actions.read_output_audio_state", return_value=(50, True)) as read,
+                    patch("fastpath.run_osascript", return_value="") as write,
+                ):
+                    outcome = ExistingActionExecutor()(item, {})
+                self.assertFalse(outcome.ok)
+                self.assertFalse(outcome.retryable)
+                write.assert_not_called()
+                read.assert_not_called()
 
     def test_relative_volume_applies_requested_delta_and_checks_readback(self) -> None:
         for direction, start, delta, actual, requested, succeeded in (

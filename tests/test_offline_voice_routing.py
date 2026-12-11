@@ -174,6 +174,7 @@ def test_a1_local_voice_does_not_attempt_either_cloud_transport(case, monkeypatc
     monkeypatch.setattr(fastpath, "query_wifi_ssid", wifi)
     monkeypatch.setattr(fastpath, "query_battery", battery)
     monkeypatch.setattr(fastpath, "run_osascript", volume)
+    monkeypatch.setattr(fastpath, "read_current_volume", lambda: 30)
     monkeypatch.setattr(fastpath, "set_system_appearance", appearance)
     monkeypatch.setattr(fastpath, "read_system_appearance", lambda: "dark" if appearance.called else "light")
     monkeypatch.setattr(fastpath, "send_media_control", media)
@@ -442,7 +443,7 @@ def test_actual_text_post_timeout_and_cancelled_result_are_distinct(
     assert response not in usage_path.read_text() and source not in usage_path.read_text()
     if result == "timeout":
         monkeypatch.setattr(main, "transcribe_audio", lambda _: "现在几点")
-        monkeypatch.setattr(main, "handle_status_query", lambda _: "合成本机报时")
+        monkeypatch.setattr(main, "query_current_time", lambda: "合成本机报时")
         assert main.run_voice_turn(state) and state.last_reply == "合成本机报时"
         assert attempts == [("POST", 2.5)]
 
@@ -578,7 +579,7 @@ def test_text_circuit_counts_only_new_failures_and_leaves_local_asr_and_mac_comm
     monkeypatch.setattr(llm_transport, "build_opener", lambda *_: SimpleNamespace(open=open_text))
     monkeypatch.setattr(models_gateway, "build_opener", lambda *_: SimpleNamespace(open=open_asr))
     monkeypatch.setattr(models_gateway, "_read_clip", lambda _: b"synthetic-only")
-    monkeypatch.setattr(main, "handle_status_query", lambda text: "合成本机报时" if text == "现在几点" else None)
+    monkeypatch.setattr(main, "query_current_time", lambda: "合成本机报时")
 
     assert main.run_voice_turn(state)
     assert state.consecutive_llm_failures == 1
@@ -755,6 +756,6 @@ def test_muted_pending_read_can_cancel_without_speaking(
         assert main.run_voice_turn(state)
         assert speech.pop() == "已恢复语音朗读"
     utterance[0] = "现在几点"
-    monkeypatch.setattr(main, "handle_status_query", lambda _: "合成报时")
+    monkeypatch.setattr(main, "query_current_time", lambda: "合成报时")
     assert main.run_voice_turn(state)
     assert speech == ["合成报时"]

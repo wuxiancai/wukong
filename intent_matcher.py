@@ -6,6 +6,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import Literal
 import re
 import unicodedata
 
@@ -51,6 +52,9 @@ class RuleSpec:
         object.__setattr__(self, "regex", re.compile(self.pattern))
 
 
+AbsoluteVolumeUnit = Literal["percent", "percentage_points", "other_percent", "unspecified"]
+
+
 @dataclass(frozen=True)
 class IntentMatch:
     intent: str
@@ -61,6 +65,7 @@ class IntentMatch:
     confidence: float
     reason: str
     source: str
+    absolute_volume_unit: AbsoluteVolumeUnit | None = None
 
 
 @dataclass(frozen=True)
@@ -259,7 +264,7 @@ def chinese_number_to_int(value: str) -> int | None:
     return None
 
 
-def normalize_intent_text(text: str) -> str:
+def normalize_intent_text(text: str, *, preserve_percent_words: bool = False) -> str:
     """按规则文档顺序归一化；最终去掉空白以便全句正则匹配。"""
     normalized = normalize_asr_text(text).lower()
     normalized = unicodedata.normalize("NFKC", normalized)
@@ -274,11 +279,8 @@ def normalize_intent_text(text: str) -> str:
         replace_percent,
         normalized,
     )
-    normalized = re.sub(
-        r"(\d+)\s*(?:％|percent|个百分点)",
-        r"\1%",
-        normalized,
-    )
+    if not preserve_percent_words:
+        normalized = re.sub(r"(\d+)\s*(?:％|percent|个百分点)", r"\1%", normalized)
 
     def replace_number(match: re.Match[str]) -> str:
         number = chinese_number_to_int(match.group("number"))
@@ -325,11 +327,15 @@ def _volume_value(value: str) -> int:
     return _clamp_int(value, 0, 100)
 
 
-def _volume_requested_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
-    match = re.search(r"(\d{1,3})", normalize_intent_text(raw))
-    if match:
-        slots["requested_value"] = int(match.group(1))
-    return slots
+def _absolute_volume_unit(text: str) -> AbsoluteVolumeUnit:
+    source = normalize_asr_text(text).lower()
+    if "个百分点" in source:
+        return "percentage_points"
+    if "%" in source or "百分之" in source:
+        return "percent"
+    if "percent" in source:
+        return "other_percent"
+    return "unspecified"
 
 
 def _tenths_volume_value(value: str) -> int:
@@ -1066,14 +1072,20 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
         slots["_risk"] = "R1"
         return slots
 
-    parts = [
-        part
-        for part in re.split(r",|然后|并且|、", normalized)
-        if part
-    ]
+    def split_parts(text: str) -> list[str]:
+        return [part for part in re.split(r",|然后|并且|、", text) if part]
+
+    parts = split_parts(normalized)
+    raw_units = normalize_asr_text(raw).lower()
+    unit_sources = (
+        split_parts(normalize_intent_text(raw, preserve_percent_words=True))
+        if "个百分点" in raw_units or "percent" in raw_units
+        else parts
+    )
     steps: list[dict[str, object]] = []
     risks: list[str] = []
-    for part_index, part in enumerate(parts, 1):
+    # 单位归一不改变分隔符。只把来源旁传给 R001；其它子句仍用原规范文本。
+    for part_index, (part, unit_source) in enumerate(zip(parts, unit_sources, strict=True), 1):
         quit_match = re.fullmatch(
             r"(?:退出|关闭|关掉)(?P<first>.+?)和(?P<second>.+)",
             part,
@@ -1094,10 +1106,12 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
             )
             risks.extend(("R2", "R2"))
             continue
-        match = match_intent(part, {"in_multi_action": True})
+        match = _match_intent(part, {"in_multi_action": True}, volume_unit_source=unit_source)
         if match is None or match.intent == "agent.multi_action":
             slots.setdefault("_unrecognized_plan_part", part_index)
             continue
+        if match.absolute_volume_unit == "percentage_points":
+            return {"_ambiguous_absolute_volume_unit_step": part_index, "steps": [], "_risk": "R2"}
         if missing_relative_volume_target(match, part):
             # 不悄悄跳过，也不把其余清楚步骤当作可先执行的独立计划。
             slots.setdefault("_missing_volume_target", part_index)
@@ -1113,7 +1127,7 @@ def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
     normalized = normalize_intent_text(raw)
     if normalized.startswith(("以后我说", "记住")):
         return False
-    if "_missing_volume_target" in slots:
+    if "_missing_volume_target" in slots or "_ambiguous_absolute_volume_unit_step" in slots:
         return True
     steps = slots.get("steps")
     if not isinstance(steps, list) or len(steps) < 2:
@@ -1226,7 +1240,6 @@ RULES: list[RuleSpec] = [
         r"(?:调|设|定|改|变|开|降|升)?(?:到|成|至|为|=)?"
         r"(?P<value>\d{1,3})%?$",
         slots=(_slot("value", "value", _volume_value),),
-        postprocess=_volume_requested_slots,
     ),
     RuleSpec(
         "R002",
@@ -2625,6 +2638,7 @@ def _intent_matching_suspended(context: Mapping[str, object]) -> bool:
 
 def _match_intent(
     text: str, context: Mapping[str, object], *, normalized: str | None = None,
+    volume_unit_source: str | None = None,
 ) -> IntentMatch | None:
     if not text.strip() or _intent_matching_suspended(context):
         return None
@@ -2702,6 +2716,10 @@ def _match_intent(
         if rule.validate is not None and not rule.validate(slots, text):
             continue
         risk = str(slots.pop("_risk", rule.risk))
+        unit = None
+        if rule.rid == "R001":
+            slots["requested_value"] = int(match["value"])
+            unit = _absolute_volume_unit(text if volume_unit_source is None else volume_unit_source)
         return IntentMatch(
             intent=rule.intent,
             slots=slots,
@@ -2711,6 +2729,7 @@ def _match_intent(
             confidence=confidence,
             reason="rule-match",
             source=rule.source,
+            absolute_volume_unit=unit,
         )
     return None
 

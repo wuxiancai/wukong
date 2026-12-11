@@ -394,6 +394,9 @@ def build_multi_action_plan(intent_match: object) -> TaskPlan:
     if getattr(intent_match, "intent", None) != "agent.multi_action":
         raise ValueError("不是多动作意图")
     slots = getattr(intent_match, "slots", None)
+    ambiguous_unit = slots.get("_ambiguous_absolute_volume_unit_step") if isinstance(slots, Mapping) else None
+    if type(ambiguous_unit) is int:
+        raise ValueError(f"第 {ambiguous_unit} 段的「百分点」不能当作绝对音量，计划未执行。请重新说明是调到多少，还是调低多少")
     missing_target = slots.get("_missing_volume_target") if isinstance(slots, Mapping) else None
     if type(missing_target) is int:
         raise ValueError(f"第 {missing_target} 段未指定调整目标；请明确说明，例如「音量调大 5%」，再重说整条指令")

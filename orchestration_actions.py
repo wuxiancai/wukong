@@ -6,6 +6,7 @@ from typing import Callable, Mapping
 
 from alias_store import AliasError, save_alias, save_aliases
 from fastpath import (
+    ClockReadError,
     apply_appearance_mode,
     handle_app_open,
     open_app_path,
@@ -14,8 +15,11 @@ from fastpath import (
     handle_shortcut_list,
     handle_shortcut_run,
     handle_status_query,
+    query_current_time,
     lock_screen,
     handle_volume_command,
+    VolumeCommand,
+    execute_volume_command,
     WIFI_CONTROL_DISABLED_MESSAGE,
     read_output_audio_state,
 )
@@ -49,11 +53,6 @@ def _intent_match(step: TaskStep) -> IntentMatch:
 
 
 def _volume_text(step: TaskStep) -> str | None:
-    if step.intent == "sys.volume.set":
-        value = step.slots.get("value")
-        if isinstance(value, int):
-            return f"音量调到{value}%"
-        return None
     if step.intent == "sys.volume.mute":
         return "静音" if step.slots.get("state") == "on" else "取消静音"
     return None
@@ -61,7 +60,6 @@ def _volume_text(step: TaskStep) -> str | None:
 
 def _status_text(step: TaskStep) -> str | None:
     return {
-        "time": "现在几点",
         "date": "今天几号",
         "weekday": "今天星期几",
         "battery": "还剩多少电",
@@ -153,11 +151,23 @@ class ExistingActionExecutor:
         shared: Mapping[str, object],
     ) -> StepOutcome:
         text = _volume_text(step)
-        target_volume = step.slots.get("value") if step.intent == "sys.volume.set" else None
+        target_volume = None
+        command = None
         relative = step.intent == "sys.volume.relative"
         direction = step.slots.get("direction")
         delta = step.slots.get("step", 10)
-        if relative:
+        if step.intent == "sys.volume.set":
+            target_volume = step.slots.get("value")
+            requested = step.slots.get("requested_value")
+            if type(target_volume) is not int or not 0 <= target_volume <= 100:
+                return StepOutcome.failure("绝对音量步骤参数无效")
+            if requested is not None and (
+                type(requested) is not int or not 0 <= requested <= 999
+                or min(100, requested) != target_volume
+            ):
+                return StepOutcome.failure("绝对音量步骤的请求值与目标不一致")
+            command = VolumeCommand(action="set", value=target_volume, requested_value=requested)
+        elif relative:
             if direction not in {"up", "down"} or type(delta) is not int or not 1 <= delta <= 50:
                 return StepOutcome.failure("音量步骤参数不完整")
         elif text is None:
@@ -172,14 +182,23 @@ class ExistingActionExecutor:
             if target_volume == volume:
                 return StepOutcome.success(f"音量已经是 {volume}%")
             text = f"音量调到{target_volume}%"
-        assert text is not None
-        reply = handle_volume_command(text)
+        if command is not None:
+            try:
+                reply = execute_volume_command(command)
+            except Exception:
+                # 系统可能已应用设置；不要把未知结果交给编排的通用重试。
+                return StepOutcome.failure("已尝试设置音量，但无法确认结果，未重试")
+        else:
+            assert text is not None
+            reply = handle_volume_command(text)
         if not isinstance(reply, str):
-            return StepOutcome.failure("音量步骤没有返回结果", retryable=True)
+            return StepOutcome.failure("音量步骤没有返回结果", retryable=command is None)
         if target_volume is not None or step.intent == "sys.volume.mute":
             try:
                 actual_volume, actual_muted = read_output_audio_state()
-            except RuntimeError:
+            except Exception as exc:
+                if command is None and not isinstance(exc, RuntimeError):
+                    raise
                 return StepOutcome.failure("已尝试设置，但无法读回音量状态")
             if target_volume is not None and actual_volume != target_volume:
                 return StepOutcome.failure(f"读回音量为 {actual_volume}%，与目标不一致")
@@ -233,12 +252,19 @@ class ExistingActionExecutor:
         step: TaskStep,
         shared: Mapping[str, object],
     ) -> StepOutcome:
-        text = _status_text(step)
-        if text is None:
-            return StepOutcome.failure("状态查询目标不支持")
-        reply = handle_status_query(text)
+        is_time = step.slots.get("target") == "time"
+        if is_time:
+            try:
+                reply = query_current_time()
+            except ClockReadError as exc:
+                return StepOutcome.failure(str(exc))
+        else:
+            text = _status_text(step)
+            if text is None:
+                return StepOutcome.failure("状态查询目标不支持")
+            reply = handle_status_query(text)
         if not isinstance(reply, str):
-            return StepOutcome.failure("状态查询没有返回结果", retryable=True)
+            return StepOutcome.failure("状态查询没有返回结果", retryable=not is_time)
         return StepOutcome.success(reply, data={"reply": reply})
 
     def _app_open(

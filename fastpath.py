@@ -945,15 +945,24 @@ def query_wifi_ssid() -> str:
     raise RuntimeError(f"状态查询失败：无法识别 Wi-Fi 状态：{output}")
 
 
+class ClockReadError(RuntimeError):
+    """本机报时读取失败，区别于会话取消或安全闸。"""
+
+
+def query_current_time(*, now: datetime | None = None) -> str:
+    try:
+        now = now or datetime.now().astimezone()
+        return f"现在是 {now:%H:%M}"
+    except (OSError, OverflowError, ValueError) as exc:
+        raise ClockReadError("状态查询失败：无法读取本机时间") from exc
+
+
 def handle_status_query(
     text: str,
     *,
     now: datetime | None = None,
 ) -> str | None:
     normalized = normalize_text(text)
-    now = now or datetime.now().astimezone()
-    weekdays = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
-
     if normalized in {
         "现在几点",
         "现在几点了",
@@ -961,7 +970,9 @@ def handle_status_query(
         "现在什么时间",
         "whattimeisit",
     }:
-        return f"现在是 {now:%H:%M}"
+        return query_current_time(now=now)
+    now = now or datetime.now().astimezone()
+    weekdays = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
     if normalized in {"今天几号"}:
         return f"今天是 {now.month}月{now.day}日"
     if normalized in {"今天星期几", "今天周几"}:
@@ -1489,13 +1500,28 @@ def handle_shortcut_list(text: str) -> str | None:
     return f"共有 {len(names)} 个，前五个是 {'、'.join(shown)}"
 
 
-def execute_volume_command(command: VolumeCommand) -> str:
+class VolumeReadbackError(RuntimeError):
+    """系统已收到写入请求，但明确绝对音量未能回验。"""
+
+
+def execute_volume_command(command: VolumeCommand, *, verify_absolute: bool = False) -> str:
     if command.action == "set":
         assert command.value is not None
         run_osascript(f"set volume output volume {command.value}")
-        if command.requested_value is not None and command.requested_value > 100:
-            return f"音量 {command.value}%（已到上限）"
-        return f"音量 {command.value}%"
+        limit = "（已到上限）" if command.requested_value is not None and command.requested_value > 100 else ""
+        if verify_absolute:
+            # 只读一次，既不重发写入也不恢复旧状态。编排原本已在外层回读。
+            try:
+                actual = read_current_volume()
+            except (RuntimeError, OSError):
+                raise VolumeReadbackError(
+                    f"已请求设为 {command.value}%{limit}，但无法确认实际音量"
+                ) from None
+            if actual != command.value:
+                raise VolumeReadbackError(
+                    f"系统回读音量为 {actual}%，未达到目标 {command.value}%{limit}"
+                )
+        return f"音量 {command.value}%{limit}"
 
     if command.action == "relative":
         if command.direction not in ("up", "down") or type(command.step) is not int or not 1 <= command.step <= 50:

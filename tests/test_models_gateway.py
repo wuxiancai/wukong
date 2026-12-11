@@ -794,8 +794,17 @@ def test_revoked_native_catalog_stops_before_requesting_next_page():
 
 @pytest.mark.parametrize("ingress", ["spoken", "text"])
 @pytest.mark.parametrize("backend_fails", [False, True])
+@pytest.mark.parametrize(("utterance", "alias_target", "level", "reply"), [
+    ("把声音设为三成", None, 30, "音量 30%"),
+    ("嗯，音量调到30%", None, 30, "音量 30%"),
+    ("呃，声音调到150%", None, 100, "音量 100%（已到上限）"),
+    ("音量调到150%", None, 100, "音量 100%（已到上限）"),
+    ("嗯，把音量调到百分之三十", None, 30, "音量 30%"),
+    ("呃，声音调到３０％", None, 30, "音量 30%"),
+    ("嗯，音量调到30%", "音量调到65%", 65, "音量 65%"),
+])
 def test_explicit_spoken_ratio_uses_existing_volume_write_audit_and_undo(
-    voice_engine, monkeypatch, ingress, backend_fails,
+    voice_engine, monkeypatch, ingress, backend_fails, utterance, alias_target, level, reply,
 ):
     from unittest.mock import Mock
     import app_engine
@@ -806,19 +815,25 @@ def test_explicit_spoken_ratio_uses_existing_volume_write_audit_and_undo(
     state = engine._session_state
     state.silent_mode = True
     state.last_undo = UndoRecord("既有多步", ({"kind": "volume"}, {"kind": "appearance"}))
-    utterance = "把声音设为三成"
-    # 文字入口保留现有的本机观测策略，只替换文件边界。
+    # 走现有 GUI 文本命令和主动转写入口，设备与文本观测使用替身。
     observation = Mock()
     monkeypatch.setattr(app_engine, "_original_append_asr_observation", observation)
+    monkeypatch.setattr(app_engine.main, "resolve_alias", lambda _text: alias_target)
+    local = Mock(return_value=utterance)
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", local)
+    microphone = Mock(side_effect=AssertionError("禁止打开真实麦克风"))
+    monkeypatch.setattr(app_engine.main.sd, "InputStream", microphone)
     if ingress == "text":
-        engine._pending_text = utterance
-    else:
-        monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: utterance)
+        assert engine._dispatch(app_engine.EngineCommand("submit_text", None, {"text": utterance}))
+        monkeypatch.setattr(app_engine.main, "record_audio", engine._record_audio)
     monkeypatch.setattr(engine, "_cloud_transcribe", Mock(side_effect=AssertionError("不用云端")))
     write = Mock(side_effect=RuntimeError("合成音量失败") if backend_fails else None)
     monkeypatch.setattr(fastpath, "run_osascript", write)
+    monkeypatch.setattr(fastpath, "read_current_volume", lambda: level)
     audit = Mock()
     monkeypatch.setattr(app_engine.main.action_audit, "append_completed_action", audit)
+    legacy = Mock(wraps=app_engine.main.handle_volume_command)
+    monkeypatch.setattr(app_engine.main, "handle_volume_command", legacy)
     events = []
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
 
@@ -829,16 +844,46 @@ def test_explicit_spoken_ratio_uses_existing_volume_write_audit_and_undo(
         assert not any(kind == "assistant_reply" for kind, _ in events)
     else:
         assert app_engine.main.run_voice_turn(state)
-        assert [fields["text"] for kind, fields in events if kind == "assistant_reply"] == ["音量 30%"]
+        assert [fields["text"] for kind, fields in events if kind == "assistant_reply"] == [reply]
         audit.assert_called_once_with(intent="sys.volume.set", risk="R1", source="fastpath")
 
-    write.assert_called_once_with("set volume output volume 30")
+    write.assert_called_once_with(f"set volume output volume {level}")
     engine._cloud_transcribe.assert_not_called()
+    legacy.assert_not_called()
+    microphone.assert_not_called()
+    assert local.call_count == (1 if ingress == "spoken" else 0)
     if ingress == "spoken":
         observation.assert_not_called()
     assert state.pending_orchestration is None
     assert state.last_undo is not None
     assert state.last_undo.snapshots == ({"kind": "appearance"},)
+
+
+@pytest.mark.parametrize("utterance", ["音量降30个百分点", "音量调到30 percent", "嗯，音量调到30"])
+def test_r001_without_explicit_absolute_percentage_does_not_gain_a_write(voice_engine, monkeypatch, utterance):
+    from unittest.mock import Mock
+
+    import app_engine
+    import fastpath
+    from intent_matcher import match_intent
+
+    match = match_intent(utterance)
+    assert match is not None and match.rid == "R001"
+    engine = voice_engine
+    engine._session_state.silent_mode = True
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **k: utterance)
+    write = Mock()
+    upload = Mock()
+    legacy = Mock(wraps=app_engine.main.handle_volume_command)
+    monkeypatch.setattr(app_engine.main, "handle_volume_command", legacy)
+    monkeypatch.setattr(fastpath, "run_osascript", write)
+    monkeypatch.setattr(engine, "_cloud_transcribe", upload)
+
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    write.assert_not_called()
+    upload.assert_not_called()
+    if utterance != "嗯，音量调到30":
+        legacy.assert_not_called()
 
 
 @pytest.mark.parametrize("local_text", ["不要把声音设为三成", "我昨天把声音设为三成了"])
@@ -898,6 +943,7 @@ def test_protected_volume_voice_turn_does_not_repair_or_execute(
     monkeypatch.setattr(app_engine, "emit_event", lambda kind, **fields: events.append((kind, fields)))
     write_volume = Mock()
     monkeypatch.setattr(fastpath, "run_osascript", write_volume)
+    monkeypatch.setattr(fastpath, "read_current_volume", lambda: 30)
     ask_model = Mock()
     monkeypatch.setattr(app_engine.main, "chat_completion", ask_model)
     usage = Mock()
@@ -1033,3 +1079,112 @@ def test_synthetic_asr_rechecks_draft_at_http_boundary(voice_engine, monkeypatch
     else:
         opener.open.assert_called_once()
         assert usage == [True]
+
+
+@pytest.mark.parametrize(("utterance", "unit", "rid"), [
+    ("嗯，音量调到30%", "percent", "R001"),
+    ("把音量调到百分之三十", "percent", "R001"),
+    ("音量降30个百分点", "percentage_points", "R001"),
+    ("嗯，音量调到30", "unspecified", "R001"),
+    ("音量调到30 percent", "other_percent", "R001"),
+    ("音量降低百分之三十", None, "R007"),
+    ("把音量减小百分之三十", None, "R007"),
+    ("降低百分之三十", None, "R007"),
+    ("把音量调到三成", None, "R002A"),
+])
+def test_existing_volume_match_keeps_r001_unit_origin_without_changing_volume_slots(utterance, unit, rid):
+    from intent_matcher import match_intent
+
+    match = match_intent(utterance)
+    assert match is not None and match.rid == rid
+    assert match.absolute_volume_unit == unit
+    if rid == "R001":
+        assert match.slots == {"value": 30, "requested_value": 30}
+    elif rid == "R007":
+        assert match.slots == {"direction": "down", "step": 30}
+    else:
+        assert match.slots == {"value": 30}
+
+
+@pytest.mark.parametrize("utterance", [
+    "音量降30个百分点，然后现在几点",
+    "音量调到40%，然后音量降30个百分点，然后现在几点",
+    "音量降30个百分点，然后锁屏",
+])
+def test_ambiguous_absolute_volume_unit_blocks_whole_plan_before_dispatch(voice_engine, monkeypatch, utterance):
+    from unittest.mock import Mock
+
+    import app_engine
+    import fastpath
+    import orchestration_actions
+
+    engine = voice_engine
+    engine._session_state.silent_mode = True
+    events = []
+    monkeypatch.setattr(app_engine, "emit_event", lambda name, **fields: events.append((name, fields)))
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *a, **kw: utterance)
+    # 若被误分派，替身确实先修改音量，能让旧写法复现错误路径。
+    current = [50]
+    write = Mock(side_effect=lambda command: current.__setitem__(0, int(command.rsplit(" ", 1)[1])))
+    monkeypatch.setattr(fastpath, "run_osascript", write)
+    monkeypatch.setattr(orchestration_actions, "read_output_audio_state", lambda: (current[0], False))
+    lock = Mock()
+    monkeypatch.setattr(orchestration_actions, "lock_screen", lock)
+    transfer = Mock()
+    monkeypatch.setattr(engine, "_cloud_transcribe", transfer)
+
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    write.assert_not_called()
+    lock.assert_not_called()
+    transfer.assert_not_called()
+    assert engine._session_state.pending_orchestration is None
+    assert not any(name in {"confirmation_required", "plan", "action_started"} for name, _ in events)
+    assert [fields["route"] for name, fields in events if name == "asr_route"] == ["local"]
+    assert any("百分点" in fields["text"] and "未执行" in fields["text"]
+               for name, fields in events if name == "assistant_reply")
+
+
+@pytest.mark.parametrize(("utterance", "expected"), [
+    ("降低百分之三十", None),
+    ("音量降低百分之三十", "set volume output volume 20"),
+    ("把音量减小百分之三十", "set volume output volume 20"),
+    ("音量调到30", "set volume output volume 30"),
+])
+def test_absolute_percent_change_keeps_relative_and_old_unitless_semantics(voice_engine, monkeypatch, utterance, expected):
+    from unittest.mock import Mock
+
+    import app_engine
+    import fastpath
+
+    engine = voice_engine
+    engine._session_state.silent_mode = True
+    monkeypatch.setattr(fastpath, "read_current_volume", lambda: 50)
+    monkeypatch.setattr(app_engine, "_original_append_asr_observation", Mock())
+    write = Mock()
+    monkeypatch.setattr(fastpath, "run_osascript", write)
+
+    assert engine._dispatch(app_engine.EngineCommand("submit_text", None, {"text": utterance}))
+    monkeypatch.setattr(app_engine.main, "record_audio", engine._record_audio)
+    assert app_engine.main.run_voice_turn(engine._session_state)
+    if expected is None:
+        write.assert_not_called()
+    else:
+        write.assert_called_once_with(expected)
+
+
+@pytest.mark.parametrize(("name", "legacy_name"), [
+    ("预算30个百分点", "预算30%"),
+    ("Budget30percent", "budget30%"),
+])
+def test_kept_volume_unit_does_not_change_other_plan_payloads(name, legacy_name):
+    from intent_matcher import match_intent
+    from orchestration import build_multi_action_plan
+
+    match = match_intent(f"退出{name}和备忘录，然后现在几点")
+    assert match is not None and match.intent == "agent.multi_action"
+    plan = build_multi_action_plan(match)
+    assert [(step.intent, step.slots) for step in plan.steps] == [
+        ("app.quit", {"app": legacy_name, "force": False}),
+        ("app.quit", {"app": "Notes", "force": False}),
+        ("sys.status.query", {"target": "time"}),
+    ]
