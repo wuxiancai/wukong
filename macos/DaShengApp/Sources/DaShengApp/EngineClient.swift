@@ -458,7 +458,8 @@ final class EngineClient: ObservableObject {
             return
         }
         send(type: "expire_confirmation", token: current.token)
-        errorMessage = "确认超时，待执行步骤已自动取消"
+        errorMessage = current.isAppAlias
+            ? "确认超时，没有打开或记住应用。" : "确认超时，待执行步骤已自动取消"
         clearConfirmationTimeout()
         confirmation = nil
     }
@@ -994,6 +995,11 @@ final class EngineClient: ObservableObject {
                         max(0, event.timeoutSeconds ?? 30)
                     )
                 )
+            }
+        case "app_alias_confirmation_closed":
+            if let token = event.token, confirmation?.token == token {
+                clearConfirmationTimeout()
+                confirmation = nil
             }
         case "confirmation_expired":
             if let activeConfirmationToken, event.token != activeConfirmationToken {

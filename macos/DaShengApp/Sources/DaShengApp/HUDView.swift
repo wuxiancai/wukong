@@ -103,7 +103,9 @@ struct HUDView: View {
             if let confirmation = engine.confirmation {
                 VStack(spacing: 6) {
                     Label(
-                        confirmation.risk == "R3"
+                        confirmation.isAppAlias
+                            ? language.text("打开应用需要确认", "Confirm app opening")
+                            : confirmation.risk == "R3"
                             ? language.text(
                                 "第 \(confirmation.index) 步 · R3 强确认",
                                 "Step \(confirmation.index) · R3 confirmation"
@@ -143,7 +145,8 @@ struct HUDView: View {
                         Button {
                             engine.answerConfirmation(index: confirmation.index, token: confirmation.token, confirmed: false)
                         } label: {
-                            Text(language.text("取消任务", "Cancel task"))
+                            Text(confirmation.isAppAlias
+                                ? language.text("取消", "Cancel") : language.text("取消任务", "Cancel task"))
                                 .frame(minWidth: 94, minHeight: 28)
                                 .contentShape(Rectangle())
                         }
@@ -152,7 +155,8 @@ struct HUDView: View {
                         Button {
                             engine.answerConfirmation(index: confirmation.index, token: confirmation.token, confirmed: true)
                         } label: {
-                            Text(language.text("确认执行", "Confirm"))
+                            Text(confirmation.isAppAlias
+                                ? language.text("确认打开", "Confirm open") : language.text("确认执行", "Confirm"))
                                 .frame(minWidth: 94, minHeight: 28)
                                 .contentShape(Rectangle())
                         }

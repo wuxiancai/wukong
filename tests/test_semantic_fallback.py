@@ -109,20 +109,21 @@ def test_thinking_off_needs_explicit_provider_control_without_silent_retry():
 @pytest.mark.parametrize(
     "text,authorized,pending,late_status,local_repair,expected_posts,expected_action",
     [
-        ("打开夜览模式", True, None, None, False, 1, True),
+        ("请帮我把夜览功能开启。", True, None, None, False, 1, True),
         ("请帮我把夜览功能开启。", True, None, None, True, 1, True),
         ("打开夜览", True, None, None, False, 0, True),
-        ("打开夜览模式", False, None, None, False, 0, False),
+        ("打开夜览模式", True, None, None, True, 0, True),
+        ("请帮我把夜览功能开启。", False, None, None, False, 0, False),
         ("不要打开夜览模式", True, None, None, False, 0, False),
         ("打开夜览模式，请发给张三", True, None, None, False, 0, False),
-        ("打开夜览模式", True, "reading", None, False, 0, False),
-        ("打开夜览模式", True, None, "revoke", True, 1, False),
-        ("打开夜览模式", True, None, "switch_model", False, 1, False),
-        ("打开夜览模式", True, None, "abort", True, 1, False),
-        ("打开夜览模式", True, None, "timeout", True, 1, False),
-        ("打开夜览模式", True, None, "locked_before_execute", False, 1, False),
-        ("打开夜览模式", True, None, "revoke_during_shortcut_lookup", False, 1, False),
-        ("打开夜览模式", True, None, "slow_transport", True, 1, False),
+        ("请帮我把夜览功能开启。", True, "reading", None, False, 0, False),
+        ("请帮我把夜览功能开启。", True, None, "revoke", True, 1, False),
+        ("请帮我把夜览功能开启。", True, None, "switch_model", False, 1, False),
+        ("请帮我把夜览功能开启。", True, None, "abort", True, 1, False),
+        ("请帮我把夜览功能开启。", True, None, "timeout", True, 1, False),
+        ("请帮我把夜览功能开启。", True, None, "locked_before_execute", False, 1, False),
+        ("请帮我把夜览功能开启。", True, None, "revoke_during_shortcut_lookup", False, 1, False),
+        ("请帮我把夜览功能开启。", True, None, "slow_transport", True, 1, False),
         *[("让屏幕变暖一些", True, None, case, True, 1, False)
           for case in ("decline", "unclear", "silence", "question", "unrelated", "expired",
                        "replay", "revoked_after_prompt", "shortcut_failure", "late_response",
@@ -254,8 +255,10 @@ def test_app_normal_voice_turn_reuses_original_execution_and_no_other_cloud(
         assert main.run_voice_turn(state)
         success = late_status in {"late_response", "typed_confirmation"}
         assert shortcut.call_count == int(success or late_status == "shortcut_failure")
-        assert main.resolve_alias(text) == ("打开夜览" if success else None)
-        if not success:
+        assert main.resolve_alias(text) is None
+        if success:
+            assert "无法核实系统夜览状态" in replies[-1] and "未记住" in replies[-1]
+        else:
             assert replies[-1] == ("运行系统控制快捷指令失败" if late_status == "shortcut_failure"
                                    else main.REPEAT_COMMAND_PROMPT)
         assert len(posts) == 1 and not main.chat_completion.called and not engine._cloud_transcribe.called
@@ -266,15 +269,9 @@ def test_app_normal_voice_turn_reuses_original_execution_and_no_other_cloud(
         monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_kw: "确认")
         assert main.run_voice_turn(state)
         if expected_action:
-            assert main.resolve_alias(text) == "打开夜览"
-            engine._semantic_settings = gateway.SemanticSettings()
-            monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_kw: text)
-            assert main.run_voice_turn(state)
-            assert shortcut.call_count == 2 and len(posts) == 1
+            assert shortcut.call_count == 1 and len(posts) == 1
+            assert "无法核实系统夜览状态" in replies[-1] and "未记住" in replies[-1]
             assert not main.chat_completion.called and not engine._cloud_transcribe.called
-            assert main.resolve_alias(text.rstrip("。") + "！") == "打开夜览"
-            assert "打开夜览" in main._manage_learned_app_alias("查看已记住的命令说法")
-            assert "已忘记" in main._manage_learned_app_alias(f"忘记命令说法「{text}」")
             assert main.resolve_alias(text) is None
             return
         assert main.resolve_alias(text) is None
@@ -513,7 +510,7 @@ def test_switching_settings_retires_previous_live_destination_even_if_new_setup_
     }))
     # Even after unlocking and making a new deliberate voice turn, the old destination is retired.
     monkeypatch.setattr(engine, "_read_runtime_safety", lambda: permissions.RuntimeSafetyState(False, False))
-    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "打开夜览模式")
+    monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_k: "请帮我把夜览功能开启。")
     posts = []
     monkeypatch.setattr(gateway, "propose_semantic_intent", lambda *_a, **_k: posts.append("old"))
     engine._cloud_recording = True

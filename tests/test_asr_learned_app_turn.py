@@ -11,25 +11,31 @@ import pytest
 from test_models_gateway import clip, voice_engine
 
 
-def make_turn_app(voice_engine, monkeypatch, tmp_path, ingress):
+def make_turn_app(voice_engine, monkeypatch, tmp_path, ingress, *, third_party=False):
     engine = voice_engine
     main = app_engine.main
     state = engine._session_state
     state.silent_mode = True
     store = tmp_path / "aliases.json"
     monkeypatch.setattr(alias_store, "DEFAULT_ALIAS_PATH", store)
-    app_path = Path("/System/Applications/TextEdit.app")
-    app = alias_store.LearnedAppAlias("TextEdit", app_path, "com.apple.TextEdit")
-    initial_name = "文本编集器"
+    if third_party:
+        app_path = Path("/Applications/同花顺.app")
+        app = alias_store.LearnedAppAlias("同花顺", app_path, "org.fixture.stocks", "ABCDEF0123:" + "a" * 40)
+        initial_name = "童话顺"
+    else:
+        app_path = Path("/System/Applications/TextEdit.app")
+        app = alias_store.LearnedAppAlias("TextEdit", app_path, "com.apple.TextEdit")
+        initial_name = "文本编集器"
     request = f"打开{initial_name}"
     literal = Mock(return_value=None)
 
     def resolve(name, **_kwargs):
-        path = {"TextEdit": app_path, initial_name: literal()}[name] if name in {"TextEdit", initial_name} else None
+        path = {app.name: app_path, initial_name: literal()}.get(name)
         return fastpath.AppResolution(path, int(path is not None))
 
     monkeypatch.setattr(fastpath, "resolve_app_path", resolve)
-    monkeypatch.setattr(fastpath, "list_installed_apps", lambda **_: ())
+    monkeypatch.setattr(fastpath, "list_installed_apps", lambda **_:
+                        (fastpath.InstalledApp(app.name, app_path),) if third_party else ())
     identity = Mock(return_value=app)
     probe = Mock(return_value="absent")
     launch = Mock()
@@ -68,7 +74,7 @@ def make_turn_app(voice_engine, monkeypatch, tmp_path, ingress):
 
     return SimpleNamespace(
         turn=turn, store=store, app=app, request=request, launch=launch, probe=probe,
-        identity=identity, state=state, literal=literal, engine=engine, main=main,
+        identity=identity, state=state, literal=literal, engine=engine, main=main, events=events,
     )
 
 
@@ -208,3 +214,71 @@ def test_app_abort_revokes_offers_and_blocks_late_confirmation(
     else:
         t.launch.assert_not_called()
         assert "没有待确认" in reply or "没有打开" in reply
+
+@pytest.mark.parametrize("decision", ["click", "voice", "decline", "stale", "expire", "abort"])
+def test_alias_card_uses_existing_token_ui_and_opens_only_the_current_offer(
+    voice_engine, monkeypatch, tmp_path, decision,
+):
+    t = make_turn_app(
+        voice_engine, monkeypatch, tmp_path, "app-voice" if decision == "voice" else "app-text", third_party=True,
+    )
+    assert "打开「同花顺」" in t.turn(t.request)
+    event = next(fields for kind, fields in t.events if kind == "confirmation_required")
+    assert event["index"] == 0 and event["risk"] == "R1"
+    assert event["token"] and "TextEdit" not in event["token"] and "编集" not in event["token"]
+    t.launch.assert_not_called()
+    t.probe.side_effect = ["absent", "frontmost"]
+    token = event["token"]
+    if decision == "voice":
+        assert "并记住" in t.turn("是的")
+    elif decision == "abort":
+        assert t.engine._dispatch(app_engine.EngineCommand("abort", None, {}))
+        assert t.state.pending_app_alias is None
+    elif decision == "expire":
+        monkeypatch.setattr(t.main, "monotonic_app_alias_time", lambda: 10**12)
+        assert t.engine._dispatch(app_engine.EngineCommand("expire_confirmation", None, {"token": token}))
+        assert t.state.pending_app_alias is None
+    else:
+        answer = "cancel_confirmation" if decision == "decline" else "confirm_execution"
+        command = app_engine.EngineCommand(answer, None, {"index": 0, "token": (
+            token if decision != "stale" else "stale-token"
+        )})
+        assert t.engine._dispatch(command)
+        if decision != "stale":
+            t.events.clear()
+            assert not t.engine._use_gui_confirmation(t.engine.commands.get_nowait())
+            assert not any(kind in {"transcript", "asr_route", "semantic_route"} for kind, _ in t.events)
+        else:
+            assert t.engine.commands.empty()
+    if decision in {"click", "voice"}:
+        t.launch.assert_called_once_with(t.app.path)
+        assert alias_store.load_learned_app_aliases(t.store) == {t.request: t.app}
+        assert "已打开 同花顺" in t.turn(t.request)
+        assert [call.args[0] for call in t.launch.call_args_list] == [t.app.path, t.app.path]
+    else:
+        t.launch.assert_not_called()
+        assert alias_store.load_learned_app_aliases(t.store) == {}
+
+def test_unrecognized_reply_in_app_confirmation_stays_local(voice_engine, monkeypatch, tmp_path):
+    t = make_turn_app(voice_engine, monkeypatch, tmp_path, "app-voice", third_party=True)
+    assert "记住" in t.turn(t.request)
+    assert "重说" in t.turn("是不是这样呢")
+    t.launch.assert_not_called()
+    assert not t.store.exists()
+    assert t.state.pending_app_alias is None
+
+
+def test_replaced_signed_target_between_probe_and_launch_is_not_authorized(voice_engine, monkeypatch, tmp_path):
+    from dataclasses import replace
+
+    t = make_turn_app(voice_engine, monkeypatch, tmp_path, "app-text", third_party=True)
+    assert "记住" in t.turn(t.request)
+
+    def change(*_args, **_kwargs):
+        t.identity.return_value = replace(t.app, signature="ABCDEF0123:" + "b" * 40)
+        return "absent"
+
+    t.probe.side_effect = change
+    assert "目标已变" in t.turn("是的")
+    t.launch.assert_not_called()
+    assert not t.store.exists()

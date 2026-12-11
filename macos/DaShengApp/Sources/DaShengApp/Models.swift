@@ -266,6 +266,8 @@ struct ConfirmationState: Equatable {
     let token: String
     let expiresAt: Date
 
+    var isAppAlias: Bool { index == 0 && risk == "R1" }
+
     func remainingSeconds(at date: Date) -> Int {
         max(0, Int(ceil(expiresAt.timeIntervalSince(date))))
     }

@@ -99,8 +99,8 @@ struct SemanticSettingsView: View {
             }
             Button(language.text("取消", "Cancel"), role: .cancel) {}
         } message: {
-            Text(language.text("目的地：\(endpoint)\n模型：\(model)\n测试只发送固定合成文字，可能产生费用。验过后，仅对本机不理解且通过隐私筛选的主动控制短句发送少量转写。候选命令需你确认，执行成功后才在本机记住说法。不会发送录音、屏幕、历史或个人对象。你可以随时关闭。",
-                               "Endpoint: \(endpoint)\nModel: \(model)\nTesting sends fixed synthetic text and may incur a charge. Once tested, only eligible short commands not understood locally may send a minimal transcript. You confirm a proposed command. Its phrasing is saved on this Mac after successful execution. No recordings, screen, history, or personal objects are sent. You can turn this off at any time."))
+            Text(language.text("目的地：\(endpoint)\n模型：\(model)\n测试只发送固定合成文字，可能产生费用。验过后，仅对本机不理解且通过隐私筛选的主动控制短句发送少量转写。候选命令需你确认。只有结果可核实且成功时才在本机记住说法；运行夜览快捷指令目前不自动记忆。不会发送录音、屏幕、历史或个人对象。你可以随时关闭。",
+                               "Endpoint: \(endpoint)\nModel: \(model)\nTesting sends fixed synthetic text and may incur a charge. Once tested, only eligible short commands not understood locally may send a minimal transcript. You confirm a proposed command. Its phrasing is stored on this Mac only after a verified successful result. Running a Night Shift shortcut does not teach a phrase. No recordings, screen, history, or personal objects are sent. You can turn this off at any time."))
         }
     }
 

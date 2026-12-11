@@ -1528,8 +1528,8 @@ RULES: list[RuleSpec] = [
     RuleSpec(
         "R061",
         "sys.nightshift.set",
-        281,
-        r"^(?P<state>打开|开启|开|关掉|关闭|关)(?:夜览)$",
+        208,  # 确定的系统控制优先于对象可为任意名称的退出应用。
+        r"^(?P<state>打开|开启|开|关掉|关闭|关)夜览(?:模式)?$",
         slots=(_slot("state", "state", _switch_state),),
     ),
     RuleSpec(
@@ -2676,6 +2676,25 @@ RULES: list[RuleSpec] = [
     ),
 ]
 RULES.sort(key=lambda rule: (rule.priority, rule.rid))
+_NIGHT_SHIFT_RULE = next(rule for rule in RULES if rule.rid == "R061")
+
+
+def _is_night_shift_question(text: str, normalized: str) -> bool:
+    if "夜览" not in normalized:
+        return False
+    command = re.sub(r"^(?:怎么|如何|怎样|能不能|可不可以|要不要|是不是)", "", normalized, count=1)
+    command = re.sub(r"(?:可以吗|行不行|可不可以|吗|么|呢)$", "", command, count=1)
+    if command == normalized and not re.search(r"[?？][。.!！?？]*\s*$", text):
+        return False
+    # 仅确认疑问指向现有的某一条明确夜览命令，不把问句交给退出应用或复识。
+    for guard_id in ("G-1", "G-3"):
+        guarded = GUARDS[guard_id].fullmatch(command)
+        if guarded is not None:
+            command = guarded["command"]
+            if guard_id == "G-1":
+                command = command.removeprefix("已经")
+            break
+    return _NIGHT_SHIFT_RULE.regex.fullmatch(command) is not None
 
 
 def _rule_guard_reason(normalized: str, rule: RuleSpec) -> str | None:
@@ -2740,11 +2759,13 @@ def unmatched_intent_guard(
     named_guard = _explicit_namespace_guard(text, normalized=normalized)
     if named_guard is not None:
         return named_guard
+    if _is_night_shift_question(text, normalized):
+        return "G-2"
     if text.rstrip().endswith(("?", "？")):
         return None
     if is_negated_time_lock_plan(normalized):
         return "G-3"
-    # 只保护已明确匹配的绝对音量及带对象的相对百分比。只剥去现有护栏的句式；
+    # 只保护确切的夜览、绝对音量及带对象的相对百分比。只剥去现有护栏的句式；
     # 内核仍交给相同规则，不能拿否定关键词或含动作的半句当成拦截条件。
     for guard_id in ("G-1", "G-3"):
         guarded = GUARDS[guard_id].search(normalized)
@@ -2755,7 +2776,8 @@ def unmatched_intent_guard(
                 command = command.removeprefix("已经")
             candidate = _match_intent(command, context, normalized=command, volume_unit_source=text)
             if candidate is not None and (
-                candidate.intent == "sys.volume.set"
+                candidate.rid == "R061"
+                or candidate.intent == "sys.volume.set"
                 or (
                     candidate.rid == "R007" and _absolute_volume_unit(text) == "percent"
                     and not missing_relative_volume_target(candidate, command)
@@ -2805,7 +2827,7 @@ def _match_intent(
             source="80条规则",
         )
 
-    if text.rstrip().endswith(("?", "？")):
+    if text.rstrip().endswith(("?", "？")) or _is_night_shift_question(text, normalized):
         return None
 
     # 口述前缀优先于其他规则，避免正文里的“打开”“删除”等被误识别。

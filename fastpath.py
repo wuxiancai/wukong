@@ -39,6 +39,8 @@ ROUTE = Path("/sbin/route")
 IPCONFIG = Path("/usr/sbin/ipconfig")
 TOP = Path("/usr/bin/top")
 MDFIND = Path("/usr/bin/mdfind")
+CODESIGN = Path("/usr/bin/codesign")
+INSTALLED_APPLICATIONS = Path("/Applications")
 NETWORKSETUP = Path("/usr/sbin/networksetup")
 SHORTCUTS = Path("/usr/bin/shortcuts")
 BATTERY_STATUS_QUERY_PATTERN = (
@@ -348,13 +350,42 @@ def open_app_path(app_path: Path, *, open_command: Path = OPEN) -> None:
         raise RuntimeError("打开应用失败")
 
 
+def _verified_app_signature(path: Path, bundle_id: str) -> str | None:
+    """只接受可离线核验的 Apple 授信签名；升级或更换 Bundle 后须重新确认。"""
+    def read_signature() -> str | None:
+        displayed = subprocess.run(
+            [str(CODESIGN), "--display", "--verbose=4", "--", str(path)],
+            capture_output=True, text=True, timeout=effective_command_timeout(5), check=False,
+        )
+        fields = dict(line.split("=", 1) for line in displayed.stderr.splitlines() if "=" in line)
+        team, digest = fields.get("TeamIdentifier", ""), fields.get("CDHash", "")
+        if (displayed.returncode == 0 and fields.get("Identifier") == bundle_id
+                and re.fullmatch(r"[A-Z0-9]{10}", team) and re.fullmatch(r"[a-f0-9]{40}", digest)):
+            return f"{team}:{digest}"
+        return None
+
+    try:
+        signature = read_signature()
+        if signature is None:
+            return None
+        result = subprocess.run(
+            [str(CODESIGN), "--verify", "--strict",
+             f'-R=anchor apple generic and identifier "{bundle_id}"', "--", str(path)],
+            capture_output=True, text=True, timeout=effective_command_timeout(5), check=False,
+        )
+        return signature if result.returncode == 0 and read_signature() == signature else None
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
+        return None
+
+
 def read_learnable_app_identity(name: str, path: Path) -> LearnedAppAlias | None:
-    """学习只绑定受系统卷保护的真实 Apple 应用，不相信可替换路径。"""
+    """绑定唯一已安装的系统 App，或具有稳定签名身份的 /Applications App。"""
     system_app_roots = {
         Path("/System/Applications"), Path("/System/Applications/Utilities"),
         Path("/System/Library/CoreServices"),
     }
-    if path.parent not in system_app_roots or path.suffix.lower() != ".app":
+    if path.suffix.lower() != ".app" or (path.parent not in system_app_roots
+                                           and path.parent != INSTALLED_APPLICATIONS):
         return None
     plist = path / "Contents" / "Info.plist"
     try:
@@ -365,9 +396,12 @@ def read_learnable_app_identity(name: str, path: Path) -> LearnedAppAlias | None
     except (OSError, ValueError, plistlib.InvalidFileException):
         return None
     bundle_id = fields.get("CFBundleIdentifier") if isinstance(fields, dict) else None
-    if not isinstance(bundle_id, str) or not re.fullmatch(r"com\.apple\.[A-Za-z0-9.-]+", bundle_id):
+    if not isinstance(bundle_id, str) or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id):
         return None
-    return LearnedAppAlias(name=name, path=path, bundle_id=bundle_id)
+    if path.parent in system_app_roots:
+        return LearnedAppAlias(name, path, bundle_id) if bundle_id.startswith("com.apple.") else None
+    signature = _verified_app_signature(path, bundle_id)
+    return LearnedAppAlias(name, path, bundle_id, signature) if signature else None
 
 
 def handle_app_open(
@@ -804,15 +838,18 @@ def set_system_appearance(mode: str) -> None:
 
 
 def handle_appearance_command(intent_match: object, *,
-                              before_write: Callable[[], None] | None = None) -> str | None:
+                              before_write: Callable[[], None] | None = None,
+                              after_verified_change: Callable[[], None] | None = None) -> str | None:
     if getattr(intent_match, "intent", None) != "sys.appearance.toggle":
         return None
     slots = getattr(intent_match, "slots", None)
     mode = slots.get("mode") if isinstance(slots, dict) else None
     if mode not in ("dark", "light", "toggle"):
         return "外观模式参数无效"
-    reply, _ = (apply_appearance_mode(mode) if before_write is None
-                else apply_appearance_mode(mode, before_write=before_write))
+    reply, previous = (apply_appearance_mode(mode) if before_write is None
+                       else apply_appearance_mode(mode, before_write=before_write))
+    if previous is not None and after_verified_change is not None:
+        after_verified_change()
     return reply
 
 

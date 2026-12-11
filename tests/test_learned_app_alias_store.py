@@ -125,3 +125,55 @@ def test_reject_at_atomic_replacement_preserves_existing_manual_record(tmp_path)
         store.save_learned_app_alias("打开文本编集器", learned(), path=path, before_replace=forbid)
     assert path.read_bytes() == baseline
     assert [item.name for item in tmp_path.iterdir()] == [path.name]
+
+def test_signed_application_identity_roundtrips_but_missing_signer_is_rejected(tmp_path):
+    path = tmp_path / "aliases.json"
+    app_path = Path("/Applications/合成测试.app")
+    bundle_id = "org.fixture.app"
+    with pytest.raises(store.AliasError, match="应用身份"):
+        store.save_learned_app_alias("打开合成设备", store.LearnedAppAlias("合成测试", app_path, bundle_id), path=path)
+    target = store.LearnedAppAlias("合成测试", app_path, bundle_id, "0123456789:" + "a" * 40)
+    store.save_learned_app_alias("打开合成设备", target, path=path)
+    assert store.load_learned_app_aliases(path) == {"打开合成设备": target}
+
+@pytest.mark.parametrize("case", ["valid", "invalid", "identity_changed", "symlink", "private_path"])
+def test_read_signed_installed_app_identity_uses_verified_metadata(tmp_path, monkeypatch, case):
+    from types import SimpleNamespace
+    import plistlib
+    import fastpath
+
+    root = tmp_path.resolve() / "Applications"
+    monkeypatch.setattr(fastpath, "INSTALLED_APPLICATIONS", root)
+    real_path = (root if case != "private_path" else tmp_path) / "测试.app"
+    contents = real_path / "Contents"
+    contents.mkdir(parents=True)
+    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "org.fixture.test"}))
+    path = real_path
+    if case == "symlink":
+        path = root / "同名.app"
+        path.symlink_to(real_path)
+    calls = []
+
+    def run(args, **_kwargs):
+        assert args[0] == "/usr/bin/codesign" and args[-1] == str(path)
+        calls.append(args)
+        if "--display" in args:
+            hash_ = ("b" if case == "identity_changed" and len(calls) > 1 else "a") * 40
+            return SimpleNamespace(returncode=0, stderr=(
+                f"TeamIdentifier=ABCDEF0123\nIdentifier=org.fixture.test\nCDHash={hash_}\n"
+            ))
+        assert "--verify" in args and "--strict" in args
+        assert '-R=anchor apple generic and identifier "org.fixture.test"' in args
+        return SimpleNamespace(returncode=1 if case == "invalid" else 0)
+
+    monkeypatch.setattr(fastpath.subprocess, "run", run)
+    identity = fastpath.read_learnable_app_identity("合成应用", path)
+    if case == "valid":
+        assert identity == store.LearnedAppAlias(
+            "合成应用", path, "org.fixture.test", "ABCDEF0123:" + "a" * 40
+        )
+        assert len(calls) == 3
+    else:
+        assert identity is None
+        if case in {"symlink", "private_path"}:
+            assert calls == []

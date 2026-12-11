@@ -289,6 +289,7 @@ class HeadlessEngine:
         self._session_state = main.SessionState(
             on_undo_unavailable=lambda: emit_event("undo_unavailable"),
             app_alias_turn_aborted=self._turn_was_aborted,
+            app_alias_offer_closed=self._close_app_alias_card,
         )
         self._turn_started = 0.0
         self._recording_ms: float | None = None
@@ -441,6 +442,11 @@ class HeadlessEngine:
     def _matches_gui_confirmation(self, command: EngineCommand) -> bool:
         session = self._session_state.pending_orchestration
         index, token = command.payload.get("index"), command.payload.get("token")
+        offer = self._session_state.pending_app_alias
+        if type(index) is int and index == main.APP_ALIAS_CONFIRMATION_INDEX:
+            return (session is None and not self._session_state.dictation_mode
+                    and offer is not None and isinstance(token, str) and token == offer.token
+                    and main.monotonic_app_alias_time() < offer.expires_at)
         return (
             session is not None
             and session.pending_kind == "confirm"
@@ -455,6 +461,26 @@ class HeadlessEngine:
 
     def _use_gui_confirmation(self, command: EngineCommand) -> bool:
         # 再次验证队列中的旧卡片不能作用到新的确认，也不交给 ASR。
+        if command.payload.get("index") == main.APP_ALIAS_CONFIRMATION_INDEX:
+            # 只消费同一个本机候选；按钮不是一段语音，不得送进转写或云。
+            with self._dispatch_lock:
+                if not self._matches_gui_confirmation(command):
+                    return False
+                offer = self._session_state.take_app_alias_offer()
+            if offer is not None:
+                state = self._session_state
+                old_private, old_history = state.private_app_alias_reply, self._current_history_eligible
+                cancelled = command.command_type == "cancel_confirmation"
+                try:
+                    reply = ("已取消，没有打开或记住应用。" if cancelled else
+                             main._use_app_alias_offer(offer, state))
+                    self._quiet_gui_cancel = cancelled
+                    main._respond_app_alias(reply, state)
+                finally:
+                    self._quiet_gui_cancel = False
+                    state.private_app_alias_reply = old_private
+                    self._current_history_eligible = old_history
+            return False
         if not self._matches_gui_confirmation(command):
             return False
         self._quiet_gui_cancel = command.command_type == "cancel_confirmation"
@@ -532,6 +558,11 @@ class HeadlessEngine:
         if command_type == "expire_confirmation":
             session = self._session_state.pending_orchestration
             token = command.payload.get("token")
+            offer = self._session_state.pending_app_alias
+            if offer is not None and token == offer.token:
+                if main.monotonic_app_alias_time() >= offer.expires_at:
+                    self._session_state.take_app_alias_offer()
+                return True
             if (
                 session is None
                 or session.pending_kind != "confirm"
@@ -625,7 +656,7 @@ class HeadlessEngine:
                     return True
                 if command_type == "rerun_text":
                     self._session_state.pending_orchestration = None
-                    self._session_state.pending_app_alias = None
+                    self._session_state.take_app_alias_offer()
                 self._pending_text = text.strip()
                 self._pending_alias_replay = command_type == "rerun_text"
                 self._pending_confirmation_source = "terminal"
@@ -663,7 +694,7 @@ class HeadlessEngine:
                 self._asr_epoch += 1
                 self._text_abort_epoch += 1
                 self._invalidate_semantic()
-                self._session_state.pending_app_alias = None
+                self._session_state.take_app_alias_offer()
                 self._session_state.semantic_offer = None
                 session = self._session_state.pending_orchestration
                 if (
@@ -966,7 +997,7 @@ class HeadlessEngine:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
         with self._dispatch_lock:
             self._playback_recheck_until = 0.0
-            self._session_state.pending_app_alias = None
+            self._session_state.take_app_alias_offer()
             self._session_state.semantic_offer = None
             changed = self._safety_pause_reason != reason
             if changed:
@@ -1094,7 +1125,7 @@ class HeadlessEngine:
                 if isinstance(text, str) and text.strip():
                     self._pending_text = text.strip()
                     if command.command_type == "rerun_text":
-                        self._session_state.pending_app_alias = None
+                        self._session_state.take_app_alias_offer()
                     self._pending_alias_replay = command.command_type == "rerun_text"
                     self._pending_confirmation_source = "terminal"
                     return output_path
@@ -1734,7 +1765,8 @@ class HeadlessEngine:
             state = self._session_state
             if (time.monotonic() >= confirm_until or capture_epoch != self._asr_epoch
                     or state.app_alias_text_replayed or not self._semantic_current(settings, connection, epoch,
-                                                                                   confirming=True)):
+                                                                                   confirming=True)
+                    or capture_epoch != self._asr_epoch or time.monotonic() >= confirm_until):
                 raise TextTurnCancelled()
 
         slot, commands = models_gateway.SEMANTIC_COMMANDS[match.intent]
@@ -1899,12 +1931,30 @@ class HeadlessEngine:
         if private:
             self._current_history_eligible = False
         self._publish_reply(text, display_only=private)
-        _original_respond(
-            text,
-            state,
-            speaking_label=speaking_label,
-            remember=remember,
-        )
+        with self._dispatch_lock:
+            offer = state.pending_app_alias if private else None
+            if offer is not None and not self._turn_was_aborted():
+                self._confirmation_speech_stop = threading.Event()
+                emit_event(
+                    "confirmation_required", index=main.APP_ALIAS_CONFIRMATION_INDEX, risk="R1",
+                    token=offer.token, message=text + " 可点确认，也可说「是的」。",
+                    timeout_seconds=round(max(0.0, offer.expires_at - main.monotonic_app_alias_time()), 3),
+                )
+        try:
+            _original_respond(
+                text,
+                state,
+                speaking_label=speaking_label,
+                remember=remember,
+            )
+        finally:
+            if offer is not None:
+                self._confirmation_speech_stop = None
+
+    def _close_app_alias_card(self, offer: main.AppAliasOffer) -> None:
+        if self._confirmation_speech_stop is not None:
+            self._confirmation_speech_stop.set()
+        emit_event("app_alias_confirmation_closed", token=offer.token)
 
     @staticmethod
     def _emit_plan(
@@ -2038,7 +2088,8 @@ class HeadlessEngine:
             self._playback_stop = stop
             self._playback_recheck_until = 0.0
             capture_epoch = self._capture_pause_epoch
-            confirmation_prompt = self._confirmation_speech_stop is not None
+            confirmation_prompt = (self._confirmation_speech_stop is not None
+                                   and self._session_state.pending_orchestration is not None)
         listener_started = False
 
         def mark_listener_started() -> None:
@@ -2141,7 +2192,7 @@ class HeadlessEngine:
         self._pending_confirmation_token = None
         self._pending_confirmation_step_index = None
         self._session_state.pending_orchestration = None
-        self._session_state.pending_app_alias = None
+        self._session_state.take_app_alias_offer()
         self._session_state.semantic_offer = None
         self._session_state.last_undo = None
         for stop in (self._confirmation_speech_stop, self._playback_stop):

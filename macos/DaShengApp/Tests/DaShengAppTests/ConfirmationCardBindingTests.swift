@@ -69,4 +69,32 @@ final class ConfirmationCardBindingTests: XCTestCase {
             XCTAssertEqual(commands.first?.token, current.token)
         }
     }
+
+    @MainActor
+    func testAppCardUsesSameAuthenticatedButtonsAndIgnoresOldCloseEvent() throws {
+        func event(_ json: String) throws -> EngineEvent {
+            try JSONDecoder().decode(EngineEvent.self, from: Data(json.utf8))
+        }
+        let client = EngineClient()
+        client.handle(try event(#"{"type":"confirmation_required","index":0,"risk":"R1","token":"app-new","message":"打开合成 App？"}"#))
+        let current = try XCTUnwrap(client.confirmation)
+        XCTAssertTrue(current.isAppAlias)
+        XCTAssertTrue(client.actions.isEmpty)
+        client.handle(try event(#"{"type":"app_alias_confirmation_closed","token":"app-old"}"#))
+        XCTAssertEqual(client.confirmation, current)
+        var commands: [EngineCommand] = []
+        for _ in 0..<2 {
+            client.answerConfirmation(index: current.index, token: current.token, confirmed: true) {
+                commands.append($0)
+            }
+        }
+        XCTAssertNil(client.confirmation)
+        XCTAssertEqual(commands.count, 1)
+        XCTAssertEqual(commands.first?.index, 0)
+        XCTAssertEqual(commands.first?.token, "app-new")
+        client.handle(try event(#"{"type":"confirmation_required","index":1,"risk":"R3","token":"plan-new"}"#))
+        client.handle(try event(#"{"type":"app_alias_confirmation_closed","token":"app-new"}"#))
+        XCTAssertEqual(client.confirmation?.token, "plan-new")
+        XCTAssertFalse(client.confirmation?.isAppAlias ?? true)
+    }
 }

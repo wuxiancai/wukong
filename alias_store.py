@@ -97,6 +97,7 @@ class LearnedAppAlias:
     name: str
     path: Path
     bundle_id: str
+    signature: str | None = None
 
 
 @contextmanager
@@ -151,7 +152,12 @@ def _check_learned_app_alias(command: str, app: LearnedAppAlias) -> str:
     if (
         not 1 <= len(app.name) <= 80 or any(ord(c) < 32 for c in app.name)
         or not app.path.is_absolute() or app.path.suffix.lower() != ".app"
-        or not re.fullmatch(r"com\.apple\.[A-Za-z0-9.-]+", app.bundle_id)
+        or (app.signature is None
+            and not re.fullmatch(r"com\.apple\.[A-Za-z0-9.-]+", app.bundle_id))
+        or (app.signature is not None and (
+            not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", app.bundle_id)
+            or not re.fullmatch(r"[A-Z0-9]{10}:[a-f0-9]{40}", app.signature)
+        ))
     ):
         raise AliasError("应用身份无效")
     return command
@@ -167,7 +173,10 @@ def _learned_app_aliases(data: dict[str, object]) -> dict[str, LearnedAppAlias]:
             continue
         if not isinstance(fields, dict) or not all(isinstance(fields.get(key), str) for key in ("name", "path", "bundle_id")):
             raise AliasError("已记住的应用身份无效")
-        app = LearnedAppAlias(fields["name"], Path(fields["path"]), fields["bundle_id"])
+        signature = fields.get("signature")
+        if signature is not None and not isinstance(signature, str):
+            raise AliasError("已记住的应用签名无效")
+        app = LearnedAppAlias(fields["name"], Path(fields["path"]), fields["bundle_id"], signature)
         if _check_learned_app_alias(command, app) != command:
             raise AliasError("已记住的应用说法格式无效")
         result[command] = app
@@ -207,7 +216,8 @@ def _write_learned_app_aliases(
     before_replace: Callable[[], None] | None = None,
 ) -> None:
     _atomic_write(path, manual, learned_apps={
-        alias: {"name": app.name, "path": str(app.path), "bundle_id": app.bundle_id}
+        alias: {"name": app.name, "path": str(app.path), "bundle_id": app.bundle_id,
+                **({"signature": app.signature} if app.signature is not None else {})}
         for alias, app in sorted(learned.items())
     }, before_replace=before_replace)
 
