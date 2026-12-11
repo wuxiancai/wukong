@@ -121,8 +121,10 @@ def command_disposition(text: str) -> CommandDisposition:
         if "%" in source or "百分之" in source:
             return CommandDisposition.CLARIFY
         return CommandDisposition.NO_MATCH
-    # 已识别出缺对象的百分比步骤时，保留整条给本机计划入口拒绝，不让复识改写计划。
-    if match.intent == "agent.multi_action" and match.slots.get("_missing_relative_percent_target"):
+    # 已知本机可指出计划错误时，交由既有计划入口拒绝，不让复识改写整组。
+    if match.intent == "agent.multi_action" and (
+        match.slots.get("_missing_relative_percent_target") or match.slots.get("_incomplete_open_plan")
+    ):
         return CommandDisposition.CLARIFY
     # 宽泛的 App 名槽不能把未识别的后半段多步命令吞成应用名称。
     if match.intent in {"app.open", "app.quit"} and re.search(r"然后|并且|[,，、]", str(match.slots.get("app", ""))):

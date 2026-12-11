@@ -165,6 +165,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t572"></a>
+
+### T572 完成 P3 多步 ASR 路由优化 · 修改时间 2026-12-11 12:23:28（Asia/Shanghai）
+
+- 状态：PASSED（开发分支；原样全量回归和受控桌面补测通过，不等同正式版真人或真实云端验收）。
+- PRD 需求：FR-NLU-03、FR-PRIV-04（本机优先及复识边界）；不更改既有 R3 确认红线。
+- 完成时间：2026-12-11 12:23:28（Asia/Shanghai）
+- 直接前置：[T570](#t570)、[T571](#t571)。
+- 范围：无法识别的明确后续动作不作为 App 或文件名，不执行整组或改发云端；保留真正包含同样词语的字面文件名。「先报时，再锁屏」复用原报时和锁屏确认；未确认、取消、过期、明确否定均不锁屏。只合入冻结 P3 四个补丁，不重复引入 P1/P2。
+- 验证：P1–P3 联合 292 项；原样 make test 在隔离配置下无外层 Seatbelt 退出 0，Swift 115 项、Python 1510 项及 1373 子测通过，Python 9 项按原条件跳过。另在同机受控真实桌面以精确测试夹具补验，29 Python、4 子测、1 Swift 和独立夹具哨兵通过。原保护、权限及签名发布门不因此豁免。
+- 证据：原样构建与回归日志、受控桌面补测记录、7 份冻结文件 SHA；tests/test_asr_partial_app_plan.py、tests/test_asr_partial_file_plan.py、tests/test_asr_literal_file_plan.py、tests/test_asr_exact_time_lock_plan.py。
+- Tag：task-t572-local-asr-p3-plan-boundaries
+
 <a id="t571"></a>
 
 ### T571 统一 P1 本地识别预判和执行入口 · 修改时间 2026-12-11 11:42:59（Asia/Shanghai）

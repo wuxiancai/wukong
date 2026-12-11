@@ -86,7 +86,14 @@ from fastpath import (
     is_probable_volume_command,
     match_volume_command,
 )
-from intent_matcher import IntentMatch, match_intent, missing_relative_volume_target, normalize_intent_text, recognized_intent_notice
+from intent_matcher import (
+    IntentMatch,
+    is_negated_time_lock_plan,
+    match_intent,
+    missing_relative_volume_target,
+    normalize_intent_text,
+    recognized_intent_notice,
+)
 from orchestration import (
     OrchestrationProgress,
     OrchestrationSession,
@@ -2719,7 +2726,10 @@ def run_voice_turn(state: SessionState) -> bool:
         respond(prompt, state, speaking_label="正在朗读提示...")
         return True
 
-    if classify_command_family(working_transcript) is not None:
+    if (
+        classify_command_family(working_transcript) is not None
+        or is_negated_time_lock_plan(normalize_intent_text(working_transcript))
+    ):
         print("未命中快路径：疑似电脑指令")
         respond(
             COMMON_COMMAND_CLARIFICATION,

@@ -995,8 +995,20 @@ def missing_relative_volume_target(match: IntentMatch, text: str) -> bool:
     )
 
 
+_TIME_LOCK_PLAN_PREFIX = r"先报时,?再"
+_EXACT_TIME_LOCK_PLAN = rf"{_TIME_LOCK_PLAN_PREFIX}锁屏"
+
+
+def is_negated_time_lock_plan(normalized: str) -> bool:
+    """对规范化文本只判定该复句的明确否定，不接受半句或关键词。"""
+    return re.fullmatch(rf"{_TIME_LOCK_PLAN_PREFIX}(?:别|不要)锁屏", normalized) is not None
+
+
 def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     normalized = normalize_intent_text(raw)
+    if re.fullmatch(_EXACT_TIME_LOCK_PLAN, normalized):
+        # 只展开这一完整说法，后续仍用已有两步的意图与风险规则。
+        normalized = "现在几点,然后锁屏"
     if re.fullmatch(_NAMED_CORNER_GRID, normalized):
         return slots
     if normalized.startswith(("打开", "启动")) and any(
@@ -1119,6 +1131,23 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
                 slots.setdefault("_missing_relative_percent_target", part_index)
         steps.append({"intent": match.intent, "slots": match.slots})
         risks.append(match.risk)
+    # 只有明确接续的指代式动作无法解析时才保留不完整打开计划。
+    # 「打开 Safari，然后听不清」等普通识别缺口仍可按原授权复识。
+    if (
+        len(parts) == 2 and len(steps) == 1 and steps[0]["intent"] in {"app.open", "file.open"}
+        and slots.get("_unrecognized_plan_part") == 2 and parts[1].startswith("把它")
+    ):
+        join = normalized[len(parts[0]):-len(parts[1])]
+        if "然后" in join or "并且" in join:
+            # 无分隔标点且整句符合 R080 的明确扩展名时，保留完整文件名。
+            # 如果确实用标点分开步骤，仍按不完整计划拒绝。
+            explicit_filename = (
+                join in {"然后", "并且"}
+                and re.search(rf"{_NAMED_OPEN_FILE_EXTENSION}(?:(?:这个)?(?:文件|文档))?$", normalized)
+                and re.fullmatch(_NAMED_OPEN_FILE_QUERY, normalized)
+            )
+            if not explicit_filename:
+                slots["_incomplete_open_plan"] = True
     slots["steps"] = steps
     risk_order = {"R0": 0, "R1": 1, "R2": 2, "R3": 3}
     slots["_risk"] = max(risks, key=risk_order.get) if risks else "R2"
@@ -1129,7 +1158,9 @@ def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
     normalized = normalize_intent_text(raw)
     if normalized.startswith(("以后我说", "记住")):
         return False
-    if "_missing_volume_target" in slots or "_ambiguous_absolute_volume_unit_step" in slots:
+    if any(flag in slots for flag in (
+        "_missing_volume_target", "_ambiguous_absolute_volume_unit_step", "_incomplete_open_plan",
+    )):
         return True
     steps = slots.get("steps")
     if not isinstance(steps, list) or len(steps) < 2:
@@ -1184,6 +1215,12 @@ def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec
     return SlotSpec(group, slot, converter)
 
 
+_NAMED_OPEN_FILE_EXTENSION = r"\.(?:pdf|md|txt)"
+_NAMED_OPEN_FILE_QUERY = (
+    r"^(?:打开|open)(?!(?:.*菜单))"
+    r"(?!(?:safari|chrome|终端|terminal|xcode|微信|音乐|邮件))"
+    rf"(?P<query>(?=.*(?:{_NAMED_OPEN_FILE_EXTENSION}|readme|文件|桌面上的|下载里的)).+)$"
+)
 _LEGACY_LOCAL_SEARCH = re.compile(r"文件|文件夹|pdf|截图|图片|文档|表格|在桌面|在下载")
 _LEGACY_FILE_FIND = re.compile(
     r"文件|文件夹|pdf|截图|图片|文档|表格|桌面|下载|文稿|报价单|发票|简历|readme|resume|excel|code"
@@ -2254,9 +2291,7 @@ RULES: list[RuleSpec] = [
         195,
         r"^(?:打开|open)(?P<folder>下载文件夹|下载|桌面|文稿|文档文件夹|"
         r"应用程序文件夹|访达|finder|downloads|desktop)$"
-        r"|^(?:打开|open)(?!(?:.*菜单))"
-        r"(?!(?:safari|chrome|终端|terminal|xcode|微信|音乐|邮件))"
-        r"(?P<query>(?=.*(?:\.pdf|\.md|\.txt|readme|文件|桌面上的|下载里的)).+)$"
+        rf"|{_NAMED_OPEN_FILE_QUERY}"
         r"|^把(?P<query_reverse>.+?)(?:打开)$"
         r"|^用(?P<app_name>.+?)打开(?P<query_with_app>.+)$",
         slots=(
@@ -2494,7 +2529,7 @@ RULES: list[RuleSpec] = [
         "agent.multi_action",
         6,
         r"^(?!(?:左边.*右边|上面.*下面))"
-        r"(?P<actions>.+(?:,|然后|并且|、).+)$",
+        rf"(?P<actions>{_EXACT_TIME_LOCK_PLAN}|.+(?:,|然后|并且|、).+)$",
         risk="R2",
         path="escalate",
         source="Top50补充",
@@ -2620,6 +2655,8 @@ def resolve_intent(
         or text.rstrip().endswith(("?", "？"))
     ):
         return IntentResolution()
+    if is_negated_time_lock_plan(normalized):
+        return IntentResolution(terminal_guard="G-3")
     # 第一批只保护已明确匹配的整句绝对音量。只剥去现有护栏的句式；
     # 内核仍交给相同规则，不能拿否定关键词或含动作的半句当成拦截条件。
     for guard_id in ("G-1", "G-3"):
