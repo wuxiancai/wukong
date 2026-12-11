@@ -115,6 +115,8 @@ def command_disposition(text: str) -> CommandDisposition:
     match = decision.match
     if match is None:
         return CommandDisposition.NO_MATCH
+    if match.slots.get("_invalid_explicit_namespace"):
+        return CommandDisposition.CLARIFY
     if missing_relative_volume_target(match, command):
         # 本轮只确定明确百分比缺目标可本机澄清，格/档仍走旧复识口径。
         source = normalize_asr_text(command)

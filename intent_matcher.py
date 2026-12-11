@@ -12,7 +12,7 @@ import unicodedata
 
 from alias_store import AliasError, validate_alias
 from asr_normalize import WIFI_STATUS_QUERY_PATTERN, normalize_asr_text
-from fastpath import BATTERY_STATUS_QUERY_PATTERN, parse_file_find
+from fastpath import AppOpenTarget, BATTERY_STATUS_QUERY_PATTERN, parse_app_open_target, parse_file_find
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,7 @@ class IntentMatch:
     reason: str
     source: str
     absolute_volume_unit: AbsoluteVolumeUnit | None = None
+    app_open_target: AppOpenTarget | None = None
 
 
 @dataclass(frozen=True)
@@ -178,8 +179,15 @@ SYNONYMS = (
     ("撤回", "撤销"),
     ("重作", "重做"),
 )
+_EXPLICIT_APP_PREFIX = r"(?:打开|启动|运行)应用"
+_EXPLICIT_SHORTCUT_PREFIX = r"(?:运行|执行|启动|跑)快捷指令"
+_ACTION_SEPARATOR = r",|然后|并且|、"
 GUARDS = {
-    "G-1": re.compile(r"^(?:我)?(?:昨天|刚才|之前|上次|前天|已经)(?P<command>.{0,12})(?:了|过)$"),
+    "G-1": re.compile(
+        r"^(?:我)?(?:昨天|刚才|之前|上次|前天|已经)"
+        rf"(?P<command>.{{0,12}}|(?:已经)?(?:{_EXPLICIT_APP_PREFIX}|{_EXPLICIT_SHORTCUT_PREFIX}):[^,、;]{{1,80}})"
+        r"(?:了|过)$"
+    ),
     "G-2": re.compile(
         r"(?:怎么做|怎么弄|怎么设置|怎么说|如何|怎样|什么意思|用英语|用英文)"
     ),
@@ -360,7 +368,7 @@ def _volume_extreme(value: str) -> int:
 
 
 def _direction(value: str) -> str:
-    return "up" if value in {"调大", "加大", "提高", "升", "大", "亮", "高"} else "down"
+    return "up" if value in {"调大", "调高", "加大", "提高", "升", "大", "亮", "高"} else "down"
 
 
 def _brightness_value(value: str) -> int:
@@ -1085,9 +1093,10 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
         return slots
 
     def split_parts(text: str) -> list[str]:
-        return [part for part in re.split(r",|然后|并且|、", text) if part]
+        return [part for part in re.split(_ACTION_SEPARATOR, text) if part]
 
     parts = split_parts(normalized)
+    literal_parts = [p.strip() for p in split_parts(unicodedata.normalize("NFKC", raw)) if p.strip()]
     raw_units = normalize_asr_text(raw).lower()
     unit_sources = (
         split_parts(normalize_intent_text(raw, preserve_percent_words=True))
@@ -1118,7 +1127,15 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
             )
             risks.extend(("R2", "R2"))
             continue
-        match = _match_intent(part, {"in_multi_action": True}, volume_unit_source=unit_source)
+        literal = literal_parts[part_index - 1] if len(literal_parts) == len(parts) else part
+        source = literal if re.match(rf"^(?:{_EXPLICIT_APP_PREFIX}|{_EXPLICIT_SHORTCUT_PREFIX})\s*:", literal) else part
+        match = _match_intent(source, {"in_multi_action": True}, volume_unit_source=unit_source)
+        if (match is not None and match.slots.get("_invalid_explicit_namespace")) or (
+            match is None and _explicit_namespace_guard(literal) is not None
+        ):
+            slots.setdefault("_invalid_explicit_namespace", part_index)
+            slots.setdefault("_unrecognized_plan_part", part_index)
+            continue
         if match is None or match.intent == "agent.multi_action":
             slots.setdefault("_unrecognized_plan_part", part_index)
             continue
@@ -1160,6 +1177,7 @@ def _is_valid_multi_action(slots: dict[str, object], raw: str) -> bool:
         return False
     if any(flag in slots for flag in (
         "_missing_volume_target", "_ambiguous_absolute_volume_unit_step", "_incomplete_open_plan",
+        "_invalid_explicit_namespace",
     )):
         return True
     steps = slots.get("steps")
@@ -1209,6 +1227,49 @@ def _cross_app_slots(slots: dict[str, object], raw: str) -> dict[str, object]:
     elif normalized.endswith("末尾") or slots.get("verb") == "追加到":
         slots["requested_placement"] = "end"
     return slots
+
+
+def _explicit_namespace_target(text: str, prefix: str) -> str | None:
+    # 无冒号保持原路由。保留实际应用/快捷指令名的空格、大小写和字面内容。
+    text = unicodedata.normalize("NFKC", text).strip()
+    found = re.fullmatch(rf"(?P<prefix>{prefix})\s*:\s*(?P<name>[^\r\n]*)", text)
+    if found is None:
+        return None
+    return found["name"].strip().rstrip("。！!").strip()
+
+
+def _valid_explicit_namespace_target(name: str, *, app: bool) -> bool:
+    if not name or name.startswith("-") or re.search(r"[;,、]|(?:然后|并且)把它|[\x00-\x1f]", name):
+        return False
+    if not app:
+        return len(name) <= 40
+    return bool(
+        re.fullmatch(r"[\w .+#_-]{1,80}", name)
+        and not re.search(r"\.(?:pdf|md|txt|docx?|xlsx?|pptx?|png|jpe?g|gif|app|com|cn|org|net|io)$", name, re.I)
+        and not name.endswith(("文件夹", "文件", "窗口", "标签页"))
+    )
+
+
+def _explicit_namespace_guard(text: str, *, normalized: str | None = None) -> str | None:
+    # 只对本轮新增的显式命名空间复用原否定/过去式护栏，不扩大其他说法的云回退口径。
+    normalized = normalize_intent_text(text) if normalized is None else normalized
+    if ":" not in normalized:
+        return None
+
+    def explicit(command: str) -> bool:
+        for prefix, is_app in ((_EXPLICIT_APP_PREFIX, True), (_EXPLICIT_SHORTCUT_PREFIX, False)):
+            name = _explicit_namespace_target(command, prefix)
+            if name is not None:
+                return _valid_explicit_namespace_target(name, app=is_app)
+        return False
+
+    for reason in ("G-1", "G-3"):
+        guarded = GUARDS[reason].search(normalized)
+        if guarded is not None and explicit(guarded["command"].removeprefix("已经")):
+            return reason
+    if text.rstrip().endswith(("?", "？")) and explicit(re.split(_ACTION_SEPARATOR, normalized)[-1]):
+        return "G-5"
+    return None
 
 
 def _slot(group: str, slot: str, converter: Callable[[str], object]) -> SlotSpec:
@@ -1318,7 +1379,7 @@ RULES: list[RuleSpec] = [
         "sys.volume.relative",
         19,
         r"^(?:把|将)?(?:音量|声音)?(?:再)?"
-        r"(?P<direction>调大|调小|加大|减小|提高|降低|升|降|大|小)"
+        r"(?P<direction>调大|调小|调高|调低|加大|减小|提高|降低|升|降|大|小)"
         r"(?P<step>\d{1,2})(?:%|格|档)?$",
         slots=(
             _slot("direction", "direction", _direction),
@@ -2215,6 +2276,20 @@ RULES: list[RuleSpec] = [
         fixed=(("requires_confirmation", True),),
     ),
     RuleSpec(
+        "A039E",
+        "app.open",
+        192,
+        rf"^{_EXPLICIT_APP_PREFIX}(?::.*)?$",
+    ),
+    RuleSpec(
+        "A063E",
+        "shortcut.run",
+        192,
+        rf"^{_EXPLICIT_SHORTCUT_PREFIX}(?::.*)?$",
+        risk="R2",
+        fixed=(("requires_confirmation", True),),
+    ),
+    RuleSpec(
         "A039",
         "app.open",
         193,
@@ -2650,14 +2725,26 @@ def resolve_intent(
     match = _match_intent(text, context, normalized=normalized)
     if match is not None:
         return IntentResolution(match=match)
-    if (
-        _intent_matching_suspended(context) or context.get("mode") == "dictate"
-        or text.rstrip().endswith(("?", "？"))
-    ):
-        return IntentResolution()
+    return IntentResolution(terminal_guard=unmatched_intent_guard(text, context, normalized=normalized))
+
+
+def unmatched_intent_guard(
+    text: str, context: Mapping[str, object] | None = None, *, normalized: str | None = None,
+) -> str | None:
+    """只对已未命中的文字检查是否应在本机保护性收尾。"""
+    context = context or {}
+    if _intent_matching_suspended(context) or context.get("mode") == "dictate":
+        return None
+    if normalized is None:
+        normalized = normalize_intent_text(text)
+    named_guard = _explicit_namespace_guard(text, normalized=normalized)
+    if named_guard is not None:
+        return named_guard
+    if text.rstrip().endswith(("?", "？")):
+        return None
     if is_negated_time_lock_plan(normalized):
-        return IntentResolution(terminal_guard="G-3")
-    # 第一批只保护已明确匹配的整句绝对音量。只剥去现有护栏的句式；
+        return "G-3"
+    # 只保护已明确匹配的绝对音量及带对象的相对百分比。只剥去现有护栏的句式；
     # 内核仍交给相同规则，不能拿否定关键词或含动作的半句当成拦截条件。
     for guard_id in ("G-1", "G-3"):
         guarded = GUARDS[guard_id].search(normalized)
@@ -2666,10 +2753,16 @@ def resolve_intent(
             if guard_id == "G-1":
                 # 仅去掉已被 G-1 判为过去式的句子中的一次完成体标记。
                 command = command.removeprefix("已经")
-            candidate = _match_intent(command, context, normalized=command)
-            if candidate is not None and candidate.intent == "sys.volume.set":
-                return IntentResolution(terminal_guard=guard_id)
-    return IntentResolution()
+            candidate = _match_intent(command, context, normalized=command, volume_unit_source=text)
+            if candidate is not None and (
+                candidate.intent == "sys.volume.set"
+                or (
+                    candidate.rid == "R007" and _absolute_volume_unit(text) == "percent"
+                    and not missing_relative_volume_target(candidate, command)
+                )
+            ):
+                return guard_id
+    return None
 
 
 def _intent_matching_suspended(context: Mapping[str, object]) -> bool:
@@ -2742,6 +2835,10 @@ def _match_intent(
             continue
         if rule.requires is not None and not rule.requires(context):
             continue
+        if rule.rid == "R007" and match["direction"] in {"调高", "调低"}:
+            # 新话术只表示相对百分比，不把原句里的“百分点”/无单位归一成百分号。
+            if _absolute_volume_unit(text if volume_unit_source is None else volume_unit_source) != "percent":
+                continue
         guard_reason = _rule_guard_reason(normalized, rule)
         if guard_reason is not None:
             continue
@@ -2760,6 +2857,24 @@ def _match_intent(
         if rule.rid == "R001":
             slots["requested_value"] = int(match["value"])
             unit = _absolute_volume_unit(text if volume_unit_source is None else volume_unit_source)
+        app_target = None
+        if rule.rid in {"A039E", "A063E"}:
+            app_op = rule.rid == "A039E"
+            explicit = _explicit_namespace_target(text, _EXPLICIT_APP_PREFIX if app_op else _EXPLICIT_SHORTCUT_PREFIX)
+            if explicit is None:
+                continue
+            if not _valid_explicit_namespace_target(explicit, app=app_op):
+                slots["_invalid_explicit_namespace"] = True
+            elif app_op:
+                slots.update(app=explicit, _exact_app_name=True)
+                app_target = AppOpenTarget(explicit, exact_only=True)
+            else:
+                slots.update(name=explicit, _exact_shortcut_name=True)
+        elif rule.intent == "app.open":
+            # 原始名保留实际空格/大小写及完整目标，执行入口不再解析整条命令。
+            app_name = parse_app_open_target(text, canonical=False)
+            if app_name is not None:
+                app_target = AppOpenTarget(app_name)
         return IntentMatch(
             intent=rule.intent,
             slots=slots,
@@ -2770,6 +2885,7 @@ def _match_intent(
             reason="rule-match",
             source=rule.source,
             absolute_volume_unit=unit,
+            app_open_target=app_target,
         )
     return None
 

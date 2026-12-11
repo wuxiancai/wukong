@@ -768,6 +768,21 @@ def automation_status(
     return runner.run(["automation-status", "--app-path", str(app_path)])
 
 
+def read_exact_app_state(
+    bundle_id: str, app_path: Path, *, wait: bool = False,
+    runner: CommandRunner | None = None,
+) -> str:
+    """只读原应用身份和是否前台，不申请权限、不返回别的应用信息。"""
+    runner = runner or NativePermissionRunner()
+    args = ["exact-app-state", "--app-path", str(app_path), "--bundle-id", bundle_id]
+    if wait:
+        args.append("--wait")
+    state = runner.run(args).get("state")
+    if state not in {"absent", "running", "frontmost"}:
+        raise RuntimeError("无法核验指定 App 的启动结果")
+    return state
+
+
 def activate_running_app(
     app_path: Path,
     *,

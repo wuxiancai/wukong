@@ -16,6 +16,11 @@ from tempfile import TemporaryDirectory
 
 from alias_store import (
     AliasError,
+    LearnedAppAlias,
+    delete_learned_app_alias,
+    load_learned_app_aliases,
+    normalize_alias_text,
+    save_learned_app_alias,
     export_alias_config,
     import_alias_config,
     resolve_alias,
@@ -64,6 +69,7 @@ except ModuleNotFoundError as exc:
         f"  {VENV_PYTHON} -m pip install -r {PROJECT_ROOT / 'requirements.txt'}"
     ) from None
 
+import fastpath
 from fastpath import (
     ClockReadError,
     VolumeCommand,
@@ -88,11 +94,11 @@ from fastpath import (
 )
 from intent_matcher import (
     IntentMatch,
-    is_negated_time_lock_plan,
     match_intent,
     missing_relative_volume_target,
     normalize_intent_text,
     recognized_intent_notice,
+    unmatched_intent_guard,
 )
 from orchestration import (
     OrchestrationProgress,
@@ -104,6 +110,7 @@ from orchestration import (
     build_cross_app_plan,
     build_multi_action_plan,
     continue_plan_session,
+    confirmation_timeout_seconds,
     describe_plan_preview,
     is_local_background_step,
     render_confirmation_summary,
@@ -312,12 +319,39 @@ class ConversationContext:
     scope: tuple[str, str, str]
 
 
+@dataclass(frozen=True)
+class AppAliasOffer:
+    expression: str
+    requested_name: str
+    label: str
+    target: LearnedAppAlias
+    expires_at: float
+
+
+APP_ALIAS_CONFIRMATIONS = frozenset({"是", "是的"})
+APP_ALIAS_DECLINES = frozenset({"不是", "否", "不用", "取消", "不记住"})
+APP_ALIAS_BROWSE = "查看已记住的应用说法"
+APP_ALIAS_DELETE = re.compile(r"^忘记应用说法[「“](?P<expression>[^「」“”]{2,40})[」”]$")
+monotonic_app_alias_time = time.monotonic
+
+
+def app_alias_input_text(text: str) -> str:
+    # 允许断句句号，不把问句或句子片段当作同意。
+    return text.strip().rstrip("。.")
+
+
+def is_local_app_alias_input(text: str) -> bool:
+    clean = app_alias_input_text(text)
+    return clean in APP_ALIAS_CONFIRMATIONS or clean == APP_ALIAS_BROWSE or APP_ALIAS_DELETE.fullmatch(clean) is not None
+
+
 @dataclass
 class SessionState:
     silent_mode: bool = False
     last_reply: str | None = None
     pending_read_text: str | None = None
     pending_orchestration: OrchestrationSession | None = None
+    pending_app_alias: AppAliasOffer | None = None
     deferred_orchestration: OrchestrationSession | None = None
     last_undo: UndoRecord | None = None
     confirmation_source: str = "voice"
@@ -333,6 +367,9 @@ class SessionState:
     audit_request_transcript: str = ""
     last_reply_from_screen: bool = False
     turn_replays_screen_reply: bool = False
+    private_app_alias_reply: bool = False
+    app_alias_text_replayed: bool = False
+    app_alias_turn_aborted: Callable[[], bool] | None = None
 
     @property
     def last_user_text(self) -> str | None:
@@ -1089,6 +1126,8 @@ CLI_MODES = {
     "--say-text": "文本",
     "--export-aliases": "文件",
     "--import-aliases": "文件",
+    "--list-learned-app-aliases": "",
+    "--forget-learned-app-alias": "完整口令",
 }
 
 
@@ -1590,11 +1629,122 @@ def present_screen_context_result(
             speak_text(result.speech_text)
 
 
+def _same_app_alias_target(target: LearnedAppAlias, requested_name: str) -> bool:
+    # 若后来安装了有冲突的同名 App，旧说法不能静默指向其中之一。
+    literal = fastpath.resolve_app_path(requested_name)
+    if literal.match_count and (literal.match_count != 1 or literal.path != target.path):
+        return False
+    exact = fastpath.resolve_app_path(target.name)
+    return (
+        exact.match_count == 1 and exact.path == target.path
+        and fastpath.read_learnable_app_identity(target.name, target.path) == target
+    )
+
+
+def _app_alias_cancelled(state: SessionState) -> bool:
+    return state.app_alias_text_replayed or (
+        state.app_alias_turn_aborted is not None and state.app_alias_turn_aborted()
+    )
+
+
+def _use_app_alias_offer(offer: AppAliasOffer, state: SessionState) -> str:
+    target = offer.target
+
+    def refusal() -> str | None:
+        if _app_alias_cancelled(state):
+            return "应用确认已取消"
+        if monotonic_app_alias_time() >= offer.expires_at:
+            return "应用确认已过期"
+        return None
+
+    if blocked := refusal():
+        return f"{blocked}，请重新发起；没有打开或记住任何应用。"
+    try:
+        if resolve_alias(offer.expression) is not None or not _same_app_alias_target(target, offer.requested_name):
+            return "应用目标已变或说法有冲突；没有打开或记住任何应用。"
+        before = fastpath.read_exact_app_state(target.bundle_id, target.path)
+    except (AliasError, RuntimeError, OSError):
+        return "未能核实指定应用；没有打开或记住任何应用。"
+    if runtime_safety_block_reason() is not None:
+        return "安全状态发生变化；没有打开或记住任何应用。"
+    if blocked := refusal():
+        return f"{blocked}，请重新发起；没有打开或记住任何应用。"
+    try:
+        fastpath.open_app_path(target.path)
+    except (RuntimeError, OSError):
+        return _audit_structured_action("app.open", "R1", False) or "打开应用失败，未记住这个说法。"
+    try:
+        after = fastpath.read_exact_app_state(target.bundle_id, target.path, wait=True)
+        observed = ((before == "absent" and after in ("running", "frontmost"))
+                    or (before == "running" and after == "frontmost"))
+    except (RuntimeError, OSError):
+        observed = False
+    if warning := _audit_structured_action("app.open", "R1", observed):
+        return warning
+    if not observed or runtime_safety_block_reason() is not None:
+        return f"已请求打开 {offer.label}，未能确认本轮的打开效果，没有记住这个说法。"
+    def before_replace() -> None:
+        reason = "安全状态发生变化" if runtime_safety_block_reason() is not None else refusal()
+        if reason is not None:
+            raise AliasError(reason)
+
+    if blocked := refusal():
+        return f"已打开 {offer.label}，但{blocked}，没有记住这个说法。"
+    try:
+        save_learned_app_alias(offer.expression, target, before_replace=before_replace)
+    except AliasError:
+        if blocked := refusal():
+            return f"已打开 {offer.label}，但{blocked}，没有记住这个说法。"
+        return f"已打开 {offer.label}，但没能保存这个说法。"
+    return f"已打开 {offer.label}，并记住「{offer.expression}」。"
+
+
+def _open_learned_app(target: LearnedAppAlias, requested_name: str, state: SessionState) -> str:
+    try:
+        if not _same_app_alias_target(target, requested_name):
+            return "已记住的应用目标不存在、已变更或有重名冲突，未打开。"
+        if runtime_safety_block_reason() is not None:
+            return "安全状态发生变化，未打开应用。"
+        if state.app_alias_turn_aborted is not None and state.app_alias_turn_aborted():
+            return "本轮已取消，未打开应用。"
+        fastpath.open_app_path(target.path)
+    except (RuntimeError, OSError):
+        return _audit_structured_action("app.open", "R1", False) or "打开已记住的应用失败。"
+    return _audit_structured_action("app.open", "R1", True) or f"已打开 {target.name}。"
+
+
+def _manage_learned_app_alias(text: str) -> str | None:
+    clean = app_alias_input_text(text)
+    removal = APP_ALIAS_DELETE.fullmatch(clean)
+    if clean != APP_ALIAS_BROWSE and removal is None:
+        return None
+    try:
+        if removal is not None:
+            expression = removal["expression"]
+            if delete_learned_app_alias(expression):
+                return f"已忘记「{expression}」。"
+            return "没有找到这个已记住的应用说法；手工别名未改变。"
+        aliases = load_learned_app_aliases()
+    except AliasError:
+        return "无法读取或更新已记住的应用说法。"
+    if not aliases:
+        return "没有已记住的应用说法。"
+    return "已记住的应用说法：" + "；".join(f"「{expression}」→ {app.name}" for expression, app in aliases.items())
+
+
+def _respond_app_alias(reply: str, state: SessionState) -> None:
+    state.private_app_alias_reply = True
+    respond(reply, state, speaking_label="正在朗读应用说法...", remember=False)
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     state.turn_replays_screen_reply = False
+    state.private_app_alias_reply = False
     # 只允许本轮明确追问继承上一轮成功问答；其他回合不能保留旧上下文。
     previous_conversation, state.last_conversation = state.last_conversation, None
+    if state.pending_app_alias is not None and runtime_safety_block_reason() is not None:
+        state.pending_app_alias = None
     wait_for_runtime_safety()
     paragraph_sentences = (
         dictation_paragraph_sentences()
@@ -1628,9 +1778,12 @@ def run_voice_turn(state: SessionState) -> bool:
             )
     current_safety = runtime_safety_state()
     if not current_safety.safe:
+        state.pending_app_alias = None
         wait_for_runtime_safety()
         print("运行时安全状态发生变化，本轮转写已丢弃")
         return True
+    # 确认只绑定下一轮收到的输入，低置信度/继续任务等早退也会消耗旧提示。
+    offer, state.pending_app_alias = state.pending_app_alias, None
     pending_confirmation = (
         state.pending_orchestration is not None
         and state.pending_orchestration.pending_kind == "confirm"
@@ -1638,6 +1791,7 @@ def run_voice_turn(state: SessionState) -> bool:
     # 确认回合一律交回当前卡片判定，不能走普通重说或换模式而保留旧卡。
     ordinary_command = not state.dictation_mode and not pending_confirmation
     if not transcript and ordinary_command:
+        state.pending_app_alias = None
         respond(REPEAT_COMMAND_PROMPT, state, speaking_label="正在朗读重说提示...", remember=False)
         return True
     print(f"识别结果：{transcript}")
@@ -1656,7 +1810,13 @@ def run_voice_turn(state: SessionState) -> bool:
             else transcript
         )
         intent_match = match_intent(working_transcript)
-    if should_record_asr_observation(transcript, correction, intent_match):
+    # 打开 App 的原始目标可能成为私有别名，不复制到 ASR 观测文件。
+    if (
+        (intent_match is None or intent_match.intent != "app.open")
+        and offer is None
+        and not is_local_app_alias_input(transcript)
+        and should_record_asr_observation(transcript, correction, intent_match)
+    ):
         try:
             append_asr_observation(transcript, correction, intent_match)
         except OSError:
@@ -1695,7 +1855,22 @@ def run_voice_turn(state: SessionState) -> bool:
                 present_orchestration(progress, state, label="继续暂停任务")
             return True
 
+    alias_target = None
     if ordinary_command:
+        if state.pending_orchestration is None:
+            answer = app_alias_input_text(transcript)
+            if answer in APP_ALIAS_CONFIRMATIONS:
+                reply = (_use_app_alias_offer(offer, state) if offer is not None
+                         else "现在没有待确认的应用。")
+                _respond_app_alias(reply, state)
+                return True
+            if offer is not None and answer in APP_ALIAS_DECLINES:
+                _respond_app_alias("已取消，没有打开或记住应用。", state)
+                return True
+            management = _manage_learned_app_alias(transcript)
+            if management is not None:
+                _respond_app_alias(management, state)
+                return True
         try:
             alias_target = resolve_alias(working_transcript)
         except AliasError:
@@ -1705,6 +1880,14 @@ def run_voice_turn(state: SessionState) -> bool:
             print(f"命中语音别名：{working_transcript} -> {alias_target}")
             working_transcript = alias_target
             intent_match = match_intent(working_transcript)
+        if intent_match is None and unmatched_intent_guard(working_transcript) is not None:
+            respond(COMMON_COMMAND_CLARIFICATION, state, speaking_label="正在朗读提示...")
+            return True
+
+    if (ordinary_command and intent_match is not None and intent_match.slots.get("_invalid_explicit_namespace")
+            and intent_match.intent in {"app.open", "shortcut.run"}):
+        respond("请在冒号后说出完整的应用名或快捷指令名。", state, speaking_label="正在朗读提示...")
+        return True
 
     if not pending_confirmation and intent_match is not None and intent_match.intent == "text.dictate":
         mode = intent_match.slots.get("mode")
@@ -2474,7 +2657,8 @@ def run_voice_turn(state: SessionState) -> bool:
                     intent="shortcut.run",
                     slots={
                         "name": name,
-                        "original_text": working_transcript,
+                        **({"_exact_shortcut_name": True} if intent_match.slots.get("_exact_shortcut_name")
+                           else {"original_text": working_transcript}),
                     },
                     description=f"运行快捷指令 {name}",
                     risk="R2",
@@ -2590,11 +2774,50 @@ def run_voice_turn(state: SessionState) -> bool:
 
     # 只有未识别或明确为 app.open 时才进入宽泛应用解析，避免吞掉其他意图。
     if intent_match is None or intent_match.intent == "app.open":
-        app_reply = _audit_fastpath_action(
-            "app.open",
-            "R1",
-            lambda: handle_app_open(working_transcript),
+        app_input = (
+            intent_match.app_open_target
+            if intent_match is not None and intent_match.app_open_target is not None
+            else working_transcript
         )
+        if isinstance(app_input, fastpath.AppOpenTarget) and alias_target is None and ordinary_command:
+            expression = normalize_alias_text(transcript)
+            try:
+                learned = load_learned_app_aliases().get(expression)
+            except AliasError:
+                learned = None
+            if learned is not None:
+                _respond_app_alias(_open_learned_app(learned, app_input.name, state), state)
+                return True
+
+            suggestion: str | None = None
+
+            def offer_app(name: str, label: str, target: LearnedAppAlias) -> str | None:
+                nonlocal suggestion
+                if not 2 <= len(expression) <= 40 or any(ord(c) < 32 for c in expression):
+                    return None
+                if runtime_safety_block_reason() is not None or _app_alias_cancelled(state):
+                    return None
+                state.pending_app_alias = AppAliasOffer(
+                    expression, name, label, target, monotonic_app_alias_time() + confirmation_timeout_seconds(),
+                )
+                suggestion = f"没找到「{name}」。你是想打开苹果的「{label}」，并记住「{expression}」这个叫法吗？"
+                return suggestion
+
+            def open_or_offer() -> str | None:
+                result = handle_app_open(app_input, on_suggestion=offer_app)
+                # 只显示询问，不写动作成功记录。
+                return None if suggestion is not None else result
+
+            app_reply = _audit_fastpath_action("app.open", "R1", open_or_offer)
+            if suggestion is not None:
+                _respond_app_alias(suggestion, state)
+                return True
+        else:
+            app_reply = _audit_fastpath_action(
+                "app.open",
+                "R1",
+                lambda: handle_app_open(app_input),
+            )
         if app_reply is not None:
             print("命中应用打开快路径")
             respond(app_reply, state, speaking_label="正在朗读结果...")
@@ -2726,10 +2949,7 @@ def run_voice_turn(state: SessionState) -> bool:
         respond(prompt, state, speaking_label="正在朗读提示...")
         return True
 
-    if (
-        classify_command_family(working_transcript) is not None
-        or is_negated_time_lock_plan(normalize_intent_text(working_transcript))
-    ):
+    if classify_command_family(working_transcript) is not None:
         print("未命中快路径：疑似电脑指令")
         respond(
             COMMON_COMMAND_CLARIFICATION,
@@ -2862,6 +3082,17 @@ def main() -> None:
         if mode == "--import-aliases":
             result = import_alias_config(Path(value))
             print(f"已导入语音别名：{result.imported} 条，覆盖 {result.overwritten} 条")
+            return
+
+        if mode == "--list-learned-app-aliases":
+            print(_manage_learned_app_alias(APP_ALIAS_BROWSE))
+            return
+
+        if mode == "--forget-learned-app-alias":
+            reply = _manage_learned_app_alias(f"忘记应用说法「{value}」")
+            if reply is None:
+                raise RuntimeError("请输入要忘记的完整应用说法")
+            print(reply)
             return
 
         if mode == "--say-text":

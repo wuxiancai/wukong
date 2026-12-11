@@ -1064,6 +1064,33 @@ func commandAutomationActivateDefaultBrowser(_ arguments: [String]) throws -> [S
     return try commandAutomationActivate(activationArguments)
 }
 
+func commandExactAppState(_ arguments: [String]) throws -> [String: Any] {
+    let path = requiredArgument("--app-path", in: arguments)
+    let identifier = requiredArgument("--bundle-id", in: arguments)
+    let url = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+    guard url.pathExtension.lowercased() == "app", Bundle(url: url)?.bundleIdentifier == identifier else {
+        throw JSONError(code: "APP_IDENTITY_CHANGED", message: "应用身份已改变")
+    }
+
+    func state() -> String {
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter {
+            !$0.isTerminated && $0.bundleURL?.standardizedFileURL.path == url.path
+        }
+        if apps.contains(where: { $0.isActive }) { return "frontmost" }
+        return apps.isEmpty ? "absent" : "running"
+    }
+
+    var observed = state()
+    if arguments.contains("--wait") {
+        let deadline = Date().addingTimeInterval(1)
+        while observed != "frontmost" && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.025)
+            observed = state()
+        }
+    }
+    return ["ok": true, "state": observed]
+}
+
 func commandAutomationFrontmost() -> [String: Any] {
     let application = NSWorkspace.shared.frontmostApplication
     return [
@@ -2499,6 +2526,8 @@ struct PermissionHelper {
                 response = try commandAutomationActivate(arguments)
             case "automation-activate-default-browser":
                 response = try commandAutomationActivateDefaultBrowser(arguments)
+            case "exact-app-state":
+                response = try commandExactAppState(arguments)
             case "automation-frontmost":
                 response = commandAutomationFrontmost()
             case "ax-windows":

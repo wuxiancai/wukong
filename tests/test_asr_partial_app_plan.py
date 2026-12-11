@@ -101,10 +101,10 @@ def test_partial_app_plan_never_reaches_lookup_if_cloud_is_unavailable(exercise_
 
 
 @pytest.mark.parametrize(("text", "expected_app"), [
-    ("打开终端", "Terminal"),
+    ("打开终端", "终端"),
     ("打开然后科技", "然后科技"),
 ])
-def test_existing_single_app_lookup_is_unchanged(exercise_partial_plan, text, expected_app):
+def test_existing_single_app_preserves_literal_lookup_and_ambiguity(exercise_partial_plan, text, expected_app):
     result = exercise_partial_plan(text, "gui-text")
     result.repair.assert_not_called()
     assert [call.args[0] for call in result.lookup.call_args_list] == [expected_app]

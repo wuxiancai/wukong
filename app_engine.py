@@ -280,12 +280,14 @@ class HeadlessEngine:
         )
         self.commands: queue.Queue[EngineCommand] = queue.Queue()
         self._pending_text: str | None = None
+        self._pending_alias_replay = False
         self._hud_undo_deadline_ns: int | None = None
         self._capture_pause_epoch = 0
         self._paused_until = 0.0
         self._worker: threading.Thread | None = None
         self._session_state = main.SessionState(
             on_undo_unavailable=lambda: emit_event("undo_unavailable"),
+            app_alias_turn_aborted=self._turn_was_aborted,
         )
         self._turn_started = 0.0
         self._recording_ms: float | None = None
@@ -445,6 +447,7 @@ class HeadlessEngine:
             return False
         self._quiet_gui_cancel = command.command_type == "cancel_confirmation"
         self._pending_text = "取消任务" if self._quiet_gui_cancel else "确认执行"
+        self._pending_alias_replay = False
         self._pending_confirmation_source = "gui"
         self._pending_confirmation_token = command.payload["token"]
         self._pending_confirmation_step_index = command.payload["index"]
@@ -607,7 +610,9 @@ class HeadlessEngine:
                     return True
                 if command_type == "rerun_text":
                     self._session_state.pending_orchestration = None
+                    self._session_state.pending_app_alias = None
                 self._pending_text = text.strip()
+                self._pending_alias_replay = command_type == "rerun_text"
                 self._pending_confirmation_source = "terminal"
             if command_type == "start_recording":
                 # 播报已被本机停词打断时也要给设备状态留原有的刷新窗口，不信任客户端标志。
@@ -642,6 +647,7 @@ class HeadlessEngine:
                 self._playback_recheck_until = 0.0
                 self._asr_epoch += 1
                 self._text_abort_epoch += 1
+                self._session_state.pending_app_alias = None
                 session = self._session_state.pending_orchestration
                 if (
                     session is not None
@@ -943,6 +949,7 @@ class HeadlessEngine:
             message = "无法确认锁屏和安全输入状态，已暂停语音输入"
         with self._dispatch_lock:
             self._playback_recheck_until = 0.0
+            self._session_state.pending_app_alias = None
             changed = self._safety_pause_reason != reason
             if changed:
                 self._asr_epoch += 1
@@ -1062,6 +1069,9 @@ class HeadlessEngine:
                 text = command.payload.get("text")
                 if isinstance(text, str) and text.strip():
                     self._pending_text = text.strip()
+                    if command.command_type == "rerun_text":
+                        self._session_state.pending_app_alias = None
+                    self._pending_alias_replay = command.command_type == "rerun_text"
                     self._pending_confirmation_source = "terminal"
                     return output_path
                 continue
@@ -1453,6 +1463,8 @@ class HeadlessEngine:
             return disposition.LOCAL_INPUT
         if classified is not disposition.NO_MATCH:
             return classified
+        if main.is_local_app_alias_input(text):
+            return disposition.LOCAL_INPUT
         if (not text.rstrip().endswith(("?", "？"))
                 and main.session_command_action(text) in {"mute", "unmute", "repeat"}):
             return disposition.LOCAL_INPUT
@@ -1480,7 +1492,7 @@ class HeadlessEngine:
         settings = self._asr_settings
         epoch = self._cloud_capture_generation
         # 听写和待确认本地处理，但也必须遵守该次采集的取消代际。
-        if state.dictation_mode or state.pending_orchestration is not None:
+        if state.dictation_mode or state.pending_orchestration is not None or state.pending_app_alias is not None:
             text = local()
             with self._dispatch_lock:
                 if epoch != self._asr_epoch:
@@ -1562,6 +1574,8 @@ class HeadlessEngine:
             continues_plan=self._session_state.pending_orchestration is not None,
         )
         self._current_transcript = transcript
+        self._session_state.app_alias_text_replayed = self._pending_alias_replay
+        self._pending_alias_replay = False
         self._session_state.confirmation_source = (
             self._pending_confirmation_source
         )
@@ -1599,7 +1613,10 @@ class HeadlessEngine:
         speaking_label: str,
         remember: bool = True,
     ) -> None:
-        self._publish_reply(text)
+        private = state.private_app_alias_reply
+        if private:
+            self._current_history_eligible = False
+        self._publish_reply(text, display_only=private)
         _original_respond(
             text,
             state,
@@ -1837,10 +1854,12 @@ class HeadlessEngine:
         # 调用方持有 _dispatch_lock；不保留锁屏前的指令或确认。
         self._playback_recheck_until = 0.0
         self._pending_text = None
+        self._pending_alias_replay = False
         self._pending_confirmation_source = "voice"
         self._pending_confirmation_token = None
         self._pending_confirmation_step_index = None
         self._session_state.pending_orchestration = None
+        self._session_state.pending_app_alias = None
         self._session_state.last_undo = None
         for stop in (self._confirmation_speech_stop, self._playback_stop):
             if stop is not None:
@@ -1976,14 +1995,15 @@ class HeadlessEngine:
         if not self._current_transcript and not self._current_reply:
             return
         private_replay = self._session_state.turn_replays_screen_reply
+        private_app_alias = self._session_state.private_app_alias_reply
         history_eligible = self._current_history_eligible and not private_replay and not (
             isinstance(self._current_intent, dict)
             and self._current_intent.get("intent") == "text.dictate"
         )
         emit_event(
             "turn_completed",
-            transcript=self._current_transcript,
-            reply="" if private_replay else self._current_reply,
+            transcript="" if private_app_alias else self._current_transcript,
+            reply="" if private_replay or private_app_alias else self._current_reply,
             intent=self._current_intent,
             duration=max(0.0, time.monotonic() - self._turn_started),
             history_eligible=history_eligible,

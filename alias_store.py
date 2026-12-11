@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -29,6 +31,18 @@ PROTECTED_ALIASES = frozenset(
         "取消",
     }
 )
+
+
+
+def _alias_path(path: Path | None) -> Path:
+    if path is not None:
+        return path
+    # PyInstaller 的资源目录是临时解包路径，不是持久别名位置。
+    if os.getenv("DASHENG_RESOURCE_ROOT", "").strip():
+        root = os.getenv("DASHENG_DATA_ROOT", "").strip()
+        data_root = Path(root) if root else Path.home() / "Library" / "Application Support" / "DaSheng"
+        return data_root / ".dasheng" / "aliases.json"
+    return DEFAULT_ALIAS_PATH
 
 
 class AliasError(RuntimeError):
@@ -78,9 +92,34 @@ def validate_alias(alias: str, target: str) -> tuple[str, str]:
     return alias, target
 
 
-def load_aliases(path: Path = DEFAULT_ALIAS_PATH) -> dict[str, str]:
+@dataclass(frozen=True)
+class LearnedAppAlias:
+    name: str
+    path: Path
+    bundle_id: str
+
+
+@contextmanager
+def _private_alias_writer(path: Path):
+    """序列化同一目录中的别名读改写；原子更换文件时不锁即将消失的 inode。"""
+    descriptor = None
+    try:
+        path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+    except OSError as exc:
+        if descriptor is not None:
+            os.close(descriptor)
+        raise AliasError("语音别名文件无法锁定") from exc
+    try:
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def _load_alias_document(path: Path) -> dict[str, object]:
     if not path.exists():
-        return {}
+        return {"version": ALIAS_VERSION, "aliases": {}}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -91,11 +130,86 @@ def load_aliases(path: Path = DEFAULT_ALIAS_PATH) -> dict[str, str]:
         or not isinstance(data.get("aliases"), dict)
     ):
         raise AliasError("语音别名文件格式无效")
-    aliases: dict[str, str] = {}
-    for alias, target in data["aliases"].items():
-        if isinstance(alias, str) and isinstance(target, str):
-            aliases[alias] = target
-    return aliases
+    return data
+
+
+def _manual_aliases(data: dict[str, object]) -> dict[str, str]:
+    return {
+        alias: target for alias, target in data["aliases"].items()
+        if isinstance(alias, str) and isinstance(target, str)
+    }
+
+
+def load_aliases(path: Path | None = None) -> dict[str, str]:
+    return _manual_aliases(_load_alias_document(_alias_path(path)))
+
+
+def _check_learned_app_alias(command: str, app: LearnedAppAlias) -> str:
+    command = normalize_alias_text(command)
+    if not 2 <= len(command) <= 40 or command in PROTECTED_ALIASES or any(ord(c) < 32 for c in command):
+        raise AliasError("应用说法无效")
+    if (
+        not 1 <= len(app.name) <= 80 or any(ord(c) < 32 for c in app.name)
+        or not app.path.is_absolute() or app.path.suffix.lower() != ".app"
+        or not re.fullmatch(r"com\.apple\.[A-Za-z0-9.-]+", app.bundle_id)
+    ):
+        raise AliasError("应用身份无效")
+    return command
+
+
+def _learned_app_aliases(data: dict[str, object]) -> dict[str, LearnedAppAlias]:
+    entries = data.get("learned_apps", {})
+    if not isinstance(entries, dict):
+        raise AliasError("已记住的应用说法格式无效")
+    result: dict[str, LearnedAppAlias] = {}
+    for command, fields in entries.items():
+        if command in data["aliases"]:
+            continue
+        if not isinstance(fields, dict) or not all(isinstance(fields.get(key), str) for key in ("name", "path", "bundle_id")):
+            raise AliasError("已记住的应用身份无效")
+        app = LearnedAppAlias(fields["name"], Path(fields["path"]), fields["bundle_id"])
+        if _check_learned_app_alias(command, app) != command:
+            raise AliasError("已记住的应用说法格式无效")
+        result[command] = app
+    return result
+
+
+def load_learned_app_aliases(path: Path | None = None) -> dict[str, LearnedAppAlias]:
+    return _learned_app_aliases(_load_alias_document(_alias_path(path)))
+
+
+def save_learned_app_alias(
+    command: str, app: LearnedAppAlias, *, path: Path | None = None,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
+    command = _check_learned_app_alias(command, app)
+    path = _alias_path(path)
+    with _private_alias_writer(path):
+        data = _load_alias_document(path)
+        manual = _manual_aliases(data)
+        learned = _learned_app_aliases(data)
+        if command in manual or (command in learned and learned[command] != app):
+            raise AliasError("此说法已存在，未覆盖")
+        _write_learned_app_aliases(path, manual, {**learned, command: app}, before_replace=before_replace)
+
+def delete_learned_app_alias(command: str, *, path: Path | None = None) -> bool:
+    path = _alias_path(path)
+    with _private_alias_writer(path):
+        data = _load_alias_document(path)
+        learned = _learned_app_aliases(data)
+        if learned.pop(normalize_alias_text(command), None) is None:
+            return False
+        _write_learned_app_aliases(path, _manual_aliases(data), learned)
+        return True
+
+def _write_learned_app_aliases(
+    path: Path, manual: dict[str, str], learned: dict[str, LearnedAppAlias], *,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
+    _atomic_write(path, manual, learned_apps={
+        alias: {"name": app.name, "path": str(app.path), "bundle_id": app.bundle_id}
+        for alias, app in sorted(learned.items())
+    }, before_replace=before_replace)
 
 
 def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -138,13 +252,24 @@ def load_alias_config(path: Path) -> dict[str, str]:
 def resolve_alias(
     text: str,
     *,
-    path: Path = DEFAULT_ALIAS_PATH,
+    path: Path | None = None,
 ) -> str | None:
     aliases = load_aliases(path)
     return aliases.get(normalize_alias_text(text))
 
 
-def _atomic_write(path: Path, aliases: dict[str, str], *, private_parent: bool = True) -> None:
+def _atomic_write(
+    path: Path, aliases: dict[str, str], *,
+    private_parent: bool = True, learned_apps: dict[str, object] | None = None,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
+    document: dict[str, object] = {"version": ALIAS_VERSION, "aliases": dict(sorted(aliases.items()))}
+    if private_parent:
+        previous = _load_alias_document(path).get("learned_apps") if learned_apps is None else learned_apps
+        if isinstance(previous, dict):
+            previous = {alias: value for alias, value in previous.items() if alias not in aliases}
+        if previous:
+            document["learned_apps"] = previous
     path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     # 项目内部目录保持受保护；用户指定的既有导出目录不归别名存储管理。
     if private_parent:
@@ -158,19 +283,13 @@ def _atomic_write(path: Path, aliases: dict[str, str], *, private_parent: bool =
         os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             descriptor = -1
-            json.dump(
-                {
-                    "version": ALIAS_VERSION,
-                    "aliases": dict(sorted(aliases.items())),
-                },
-                stream,
-                ensure_ascii=False,
-                indent=2,
-            )
+            json.dump(document, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        # 替换的是已设 0600 的文件，不在提交后再做可能失败的改权。
+        # 替换的是已设 0600 的文件；调用方可在真正落盘之前再查一次授权。
+        if before_replace is not None:
+            before_replace()
         os.replace(temp_path, path)
     except (OSError, UnicodeError, TypeError) as exc:
         raise AliasError("语音别名保存失败") from exc
@@ -185,26 +304,27 @@ def save_alias(
     alias: str,
     target: str,
     *,
-    path: Path = DEFAULT_ALIAS_PATH,
+    path: Path | None = None,
 ) -> AliasSaveResult:
     alias, target = validate_alias(alias, target)
-    aliases = load_aliases(path)
-    previous = aliases.get(alias)
-    aliases[alias] = target
-    _atomic_write(path, aliases)
-    return AliasSaveResult(
-        alias=alias,
-        target=target,
-        overwritten=previous is not None and previous != target,
-        previous_target=previous,
-    )
-
+    path = _alias_path(path)
+    with _private_alias_writer(path):
+        aliases = load_aliases(path)
+        previous = aliases.get(alias)
+        aliases[alias] = target
+        _atomic_write(path, aliases)
+        return AliasSaveResult(
+            alias=alias,
+            target=target,
+            overwritten=previous is not None and previous != target,
+            previous_target=previous,
+        )
 
 def save_aliases(
     aliases: Sequence[str],
     target: str,
     *,
-    path: Path = DEFAULT_ALIAS_PATH,
+    path: Path | None = None,
 ) -> AliasBatchSaveResult:
     if not 2 <= len(aliases) <= 10:
         raise AliasError("一次语音别名创建必须包含 2–10 条说法")
@@ -220,26 +340,28 @@ def save_aliases(
         seen.add(normalized_alias)
         normalized_aliases.append(normalized_alias)
 
-    existing = load_aliases(path)
-    overwritten = sum(
-        alias in existing and existing[alias] != normalized_target
-        for alias in normalized_aliases
-    )
-    for alias in normalized_aliases:
-        existing[alias] = normalized_target
-    _atomic_write(path, existing)
-    return AliasBatchSaveResult(
-        aliases=tuple(normalized_aliases),
-        target=normalized_target,
-        overwritten=overwritten,
-    )
-
+    path = _alias_path(path)
+    with _private_alias_writer(path):
+        existing = load_aliases(path)
+        overwritten = sum(
+            alias in existing and existing[alias] != normalized_target
+            for alias in normalized_aliases
+        )
+        for alias in normalized_aliases:
+            existing[alias] = normalized_target
+        _atomic_write(path, existing)
+        return AliasBatchSaveResult(
+            aliases=tuple(normalized_aliases),
+            target=normalized_target,
+            overwritten=overwritten,
+        )
 
 def export_alias_config(
     destination: Path,
     *,
-    path: Path = DEFAULT_ALIAS_PATH,
+    path: Path | None = None,
 ) -> int:
+    path = _alias_path(path)
     aliases = load_alias_config(path) if path.exists() else {}
     _atomic_write(destination, aliases, private_parent=False)
     return len(aliases)
@@ -248,17 +370,19 @@ def export_alias_config(
 def import_alias_config(
     source: Path,
     *,
-    path: Path = DEFAULT_ALIAS_PATH,
+    path: Path | None = None,
 ) -> AliasImportResult:
     incoming = load_alias_config(source)
-    existing = load_alias_config(path) if path.exists() else {}
-    overwritten = sum(
-        alias in existing and existing[alias] != target
-        for alias, target in incoming.items()
-    )
-    merged = {**existing, **incoming}
-    _atomic_write(path, merged)
-    return AliasImportResult(
-        imported=len(incoming),
-        overwritten=overwritten,
-    )
+    path = _alias_path(path)
+    with _private_alias_writer(path):
+        existing = load_alias_config(path) if path.exists() else {}
+        overwritten = sum(
+            alias in existing and existing[alias] != target
+            for alias, target in incoming.items()
+        )
+        merged = {**existing, **incoming}
+        _atomic_write(path, merged)
+        return AliasImportResult(
+            imported=len(incoming),
+            overwritten=overwritten,
+        )

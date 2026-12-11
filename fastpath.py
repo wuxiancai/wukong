@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ from tempfile import NamedTemporaryFile
 import unicodedata
 from urllib.parse import quote_plus, urlsplit
 
+from alias_store import LearnedAppAlias
 from asr_normalize import (
     WIFI_STATUS_QUERY_PATTERN,
     canonicalize_unique,
@@ -22,6 +24,7 @@ from asr_normalize import (
 from permissions import (
     PermissionUnavailable,
     accessibility_message,
+    read_exact_app_state,
     send_media_control,
     select_input_source,
 )
@@ -68,6 +71,7 @@ APP_ALIASES = {
     "命令行": "Terminal",
     "terminal": "Terminal",
     "文本编辑": "TextEdit",
+    "文本编辑器": "TextEdit",
     "textedit": "TextEdit",
     "备忘录": "Notes",
     "笔记": "Notes",
@@ -147,6 +151,12 @@ class FileSearch:
     query: str
     kind: str = "any"
     time_range: str | None = None
+
+
+@dataclass(frozen=True)
+class AppOpenTarget:
+    name: str
+    exact_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -242,7 +252,7 @@ def normalize_text(text: str) -> str:
     return re.sub(r"[。.!！?？~～,，]+$", "", normalized)
 
 
-def parse_app_open_target(text: str) -> str | None:
+def parse_app_open_target(text: str, *, canonical: bool = True) -> str | None:
     """解析明确的应用打开命令，拒绝网址、文件和文件夹目标。"""
     normalized = unicodedata.normalize("NFKC", text).strip()
     normalized = re.sub(r"\s+", " ", normalized)
@@ -279,7 +289,7 @@ def parse_app_open_target(text: str) -> str | None:
         lowered,
     ):
         return None
-    return APP_ALIASES.get(lowered, target)
+    return APP_ALIASES.get(lowered, target) if canonical else target
 
 
 def resolve_app_path(
@@ -338,29 +348,57 @@ def open_app_path(app_path: Path, *, open_command: Path = OPEN) -> None:
         raise RuntimeError("打开应用失败")
 
 
+def read_learnable_app_identity(name: str, path: Path) -> LearnedAppAlias | None:
+    """学习只绑定受系统卷保护的真实 Apple 应用，不相信可替换路径。"""
+    system_app_roots = {
+        Path("/System/Applications"), Path("/System/Applications/Utilities"),
+        Path("/System/Library/CoreServices"),
+    }
+    if path.parent not in system_app_roots or path.suffix.lower() != ".app":
+        return None
+    plist = path / "Contents" / "Info.plist"
+    try:
+        if path.resolve(strict=True) != path or plist.resolve(strict=True) != plist:
+            return None
+        with plist.open("rb") as stream:
+            fields = plistlib.load(stream)
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return None
+    bundle_id = fields.get("CFBundleIdentifier") if isinstance(fields, dict) else None
+    if not isinstance(bundle_id, str) or not re.fullmatch(r"com\.apple\.[A-Za-z0-9.-]+", bundle_id):
+        return None
+    return LearnedAppAlias(name=name, path=path, bundle_id=bundle_id)
+
+
 def handle_app_open(
-    text: str,
+    text: str | AppOpenTarget,
     *,
     mdfind_command: Path = MDFIND,
     open_command: Path = OPEN,
+    on_suggestion: Callable[[str, str, LearnedAppAlias], str | None] | None = None,
 ) -> str | None:
     """解析明确应用名，并仅在唯一真实路径时打开。"""
-    app_name = parse_app_open_target(text)
+    app_name = text.name if isinstance(text, AppOpenTarget) else parse_app_open_target(text)
     if app_name is None:
         return None
 
     try:
-        resolution = resolve_app_path(
-            app_name,
-            mdfind_command=mdfind_command,
-        )
+        resolution = resolve_app_path(app_name, mdfind_command=mdfind_command)
+        if resolution.match_count == 0 and isinstance(text, AppOpenTarget):
+            canonical_name = APP_ALIASES.get(app_name.casefold())
+            if canonical_name is not None and canonical_name.casefold() != app_name.casefold():
+                app_name = canonical_name
+                resolution = resolve_app_path(app_name, mdfind_command=mdfind_command)
     except RuntimeError:
         return "查找应用失败，请稍后重试"
     if resolution.match_count == 0:
+        if isinstance(text, AppOpenTarget) and text.exact_only:
+            return f"没有找到 {app_name}，可能未安装"
         return open_app_by_phonetic(
             app_name,
             mdfind_command=mdfind_command,
             open_command=open_command,
+            on_suggestion=on_suggestion,
         )
     if resolution.match_count > 1 or resolution.path is None:
         return f"找到多个 {app_name} 应用，暂未打开"
@@ -377,6 +415,7 @@ def open_app_by_phonetic(
     *,
     mdfind_command: Path,
     open_command: Path,
+    on_suggestion: Callable[[str, str, LearnedAppAlias], str | None] | None = None,
 ) -> str:
     """精确查询失败后，动态 App 同音只提示；保留固定别名纠错。"""
     try:
@@ -385,6 +424,21 @@ def open_app_by_phonetic(
         return "查找应用失败，请稍后重试"
     candidates = sorted({app.name for app in apps} | set(APP_ALIASES))
     match = canonicalize_unique(app_name, candidates)
+
+    if on_suggestion is not None and match.confidence in ("high", "low") and match.candidate is not None:
+        name = APP_ALIASES.get(match.candidate, match.candidate)
+        try:
+            resolution = resolve_app_path(name, mdfind_command=mdfind_command)
+        except RuntimeError:
+            return "查找应用失败，请稍后重试"
+        if resolution.match_count == 1 and resolution.path is not None:
+            identity = read_learnable_app_identity(name, resolution.path)
+            if identity is not None:
+                reply = on_suggestion(app_name, match.candidate, identity)
+                if reply is not None:
+                    return reply
+        # 在支持确认学习的交互中，模糊候选不是打开授权。
+        return f"你是要打开 {match.candidate} 吗？请再说一次完整应用名"
 
     if match.confidence == "exact" or (
         match.confidence == "high" and match.candidate in APP_ALIASES
@@ -1283,10 +1337,8 @@ def handle_shortcut_run(
         names = list_shortcut_names(shortcuts_command=shortcuts_command)
     except RuntimeError:
         return "快捷指令查询失败"
-    candidates = shortcut_name_candidates(
-        text or fallback_name,
-        fallback=fallback_name,
-    )
+    candidates = ((fallback_name,) if slots.get("_exact_shortcut_name") is True
+                  else shortcut_name_candidates(text or fallback_name, fallback=fallback_name))
     name = next((candidate for candidate in candidates if candidate in names), None)
     if name is None:
         return f"没有找到快捷指令 {candidates[0]}"

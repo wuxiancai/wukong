@@ -6,6 +6,7 @@ from typing import Callable, Mapping
 
 from alias_store import AliasError, save_alias, save_aliases
 from fastpath import (
+    AppOpenTarget,
     ClockReadError,
     apply_appearance_mode,
     handle_app_open,
@@ -288,7 +289,7 @@ class ExistingActionExecutor:
             except RuntimeError:
                 return StepOutcome.failure("未能复核或打开指定 App")
             return StepOutcome.success(f"已打开 {app_name}")
-        reply = handle_app_open(f"打开 {app_name}")
+        reply = handle_app_open(AppOpenTarget(app_name, exact_only=step.slots.get("_exact_app_name") is True))
         if not isinstance(reply, str) or not reply.startswith("已打开"):
             return StepOutcome.failure(
                 reply if isinstance(reply, str) else "打开 App 没有返回结果"

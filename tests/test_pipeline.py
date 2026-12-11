@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call, patch
 
 import main
+from fastpath import AppOpenTarget
 from cross_app import CrossAppActionExecutor
 from fastpath import AppResolution
 from orchestration import StepOutcome
@@ -278,7 +279,9 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.run_voice_turn(main.SessionState())
 
-        app_open.assert_called_once_with("开个终端")
+        assert app_open.call_args.args == (AppOpenTarget("终端"),)
+        assert callable(app_open.call_args.kwargs["on_suggestion"])
+        assert app_open.call_count == 1
         volume.assert_not_called()
         probable_volume.assert_not_called()
         status.assert_not_called()
