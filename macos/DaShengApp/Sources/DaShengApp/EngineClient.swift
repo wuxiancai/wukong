@@ -87,6 +87,10 @@ final class EngineClient: ObservableObject {
     @Published private(set) var semanticDiscovering = false
     @Published private(set) var semanticTesting = false
     @Published private(set) var semanticRevoking = false
+    var semanticCatalogChoice: CloudModelCatalogChoice? {
+        guard engineReady, let semanticCatalogID, !semanticModels.isEmpty else { return nil }
+        return CloudModelCatalogChoice(id: semanticCatalogID, models: semanticModels)
+    }
     private enum SemanticConsentKind { case withdraw, switchConnection }
     private var semanticConsentRequest: (kind: SemanticConsentKind, id: String)?
     private var semanticConsentTimeout: Task<Void, Never>?
@@ -290,6 +294,7 @@ final class EngineClient: ObservableObject {
         audioHigh = 0
         isTranscribing = false
         asrTesting = false
+        invalidateSemanticCatalog(notifyEngine: false)
         semanticTesting = false
         semanticEnabled = false
         semanticRevoking = false
@@ -606,6 +611,7 @@ final class EngineClient: ObservableObject {
         semanticModels = []
         semanticDraft = nil
         semanticDiscovering = false
+        if semanticStatus == "listed" || semanticStatus == "listing" { semanticStatus = nil }
         if notifyEngine, let id {
             send(EngineCommand(type: "discard_semantic_catalog", token: id), checkedWrite: true)
         }
@@ -1121,9 +1127,9 @@ final class EngineClient: ObservableObject {
         case "semantic_catalog":
             guard let semanticCatalogID, event.id == semanticCatalogID else { return }
             semanticDiscovering = false
-            semanticModels = event.models ?? []
+            semanticModels = event.code == "listed" ? (event.models ?? []) : []
             if semanticModels.isEmpty { semanticDraft = nil }
-            semanticStatus = event.code
+            semanticStatus = event.code == "listed" && semanticModels.isEmpty ? "models_empty" : event.code
         case "semantic_consent_ack":
             guard let request = semanticConsentRequest, request.kind == .switchConnection,
                   event.id == request.id, event.value == "retired" else { return }
@@ -1257,6 +1263,7 @@ final class EngineClient: ObservableObject {
         privacyClearRequestID = nil
         microphoneActive = false
         asrTesting = false
+        invalidateSemanticCatalog(notifyEngine: false)
         semanticEnabled = false
         semanticTesting = false
         semanticRevoking = false

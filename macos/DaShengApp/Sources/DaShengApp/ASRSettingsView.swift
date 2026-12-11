@@ -69,27 +69,9 @@ struct ASRSettingsView: View {
     }
 
     private var modelPicker: some View {
-        let entries = search.isEmpty ? engine.asrModels : engine.asrModels.filter {
-            $0.localizedCaseInsensitiveContains(search)
-        }
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(language.text("选择云端模型", "Choose a cloud model")).font(.headline)
-            TextField(language.text("搜索模型", "Search models"), text: $search)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(entries, id: \.self) { id in
-                        Button {
-                            model = id
-                        } label: {
-                            HStack {
-                                Image(systemName: model == id ? "checkmark.circle.fill" : "circle")
-                                Text(id).multilineTextAlignment(.leading)
-                                Spacer()
-                            }.contentShape(Rectangle()).padding(.vertical, 5)
-                        }.buttonStyle(.plain)
-                    }
-                }
-            }.frame(height: 240)
+            CloudModelCatalogList(models: engine.asrModels, search: $search, selection: $model)
             Text(language.text(
                 "启用时只发送本机合成样句测试，不打开麦克风。测试通过后，如果本地没听懂或有歧义，会把这一次主动录音发给所选供应商转写一次。本地听懂的不发送；听写、待确认回复、唤醒和锁屏时不发送。",
                 "Enabling sends a generated test sample, without opening the microphone. Once tested, an unclear manual recording may be sent once to this provider for transcription. Clear local commands, dictation, confirmation replies, wake recordings and locked sessions are not sent."
@@ -160,5 +142,53 @@ struct ASRConnectionCopy {
             keyPlaceholder = "Saved key, same address? Leave blank."
             configuration = "Enter the provider’s HTTPS Base URL without query parameters. If the address has not changed, leave the API Key field blank to reuse your saved key. For a new connection or address, enter its API key."
         }
+    }
+}
+
+struct CloudModelCatalogChoice: Identifiable, Equatable {
+    let id: String
+    let models: [String]
+
+    func accepts(_ selection: String, current: Self?) -> Bool {
+        guard let current, current.id == id else { return false }
+        return models.contains(selection) && current.models.contains(selection)
+    }
+}
+
+// 两种云端设置共用目录展示；选定模型后如何授权由各自的设置页负责。
+struct CloudModelCatalogList: View {
+    @EnvironmentObject private var language: AppLanguageStore
+    let models: [String]
+    @Binding var search: String
+    @Binding var selection: String
+
+    static func matching(_ models: [String], search: String) -> [String] {
+        search.isEmpty ? models : models.filter { $0.localizedCaseInsensitiveContains(search) }
+    }
+
+    var body: some View {
+        let entries = Self.matching(models, search: search)
+        TextField(language.text("搜索模型", "Search models"), text: $search)
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                if entries.isEmpty {
+                    Text(language.text("没有匹配的模型。", "No matching models."))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ForEach(entries, id: \.self) { id in
+                    Button {
+                        selection = id
+                    } label: {
+                        HStack {
+                            Image(systemName: selection == id ? "checkmark.circle.fill" : "circle")
+                                .accessibilityHidden(true)
+                            Text(id).multilineTextAlignment(.leading)
+                            Spacer()
+                        }.contentShape(Rectangle()).padding(.vertical, 5)
+                    }.buttonStyle(.plain)
+                        .accessibilityAddTraits(selection == id ? .isSelected : [])
+                }
+            }
+        }.frame(height: 240)
     }
 }

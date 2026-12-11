@@ -6,6 +6,7 @@ struct SemanticSettingsView: View {
     @State private var endpoint = ""
     @State private var apiKey = ""
     @State private var model = ""
+    @State private var catalogSheet: CloudModelCatalogChoice?
     @State private var thinking = false
     @State private var thinkingControl = SemanticThinkingControl.providerDefault
     @State private var noTraining = false
@@ -36,9 +37,10 @@ struct SemanticSettingsView: View {
                     if engine.semanticDiscovering { ProgressView().controlSize(.small) }
                 }
                 if !engine.semanticModels.isEmpty {
-                    Picker(language.text("选择模型", "Choose a model"), selection: $model) {
-                        Text(language.text("未选择", "Not selected")).tag("")
-                        ForEach(engine.semanticModels, id: \.self) { Text($0).tag($0) }
+                    LabeledContent(language.text("云端模型", "Cloud model")) {
+                        Button(model.isEmpty ? language.text("选择模型…", "Choose a model…") : model) {
+                            catalogSheet = engine.semanticCatalogChoice
+                        }
                     }
                     Toggle(language.text("允许模型按供应商默认设置思考", "Allow provider-default thinking"), isOn: $thinking)
                     if !thinking {
@@ -79,6 +81,16 @@ struct SemanticSettingsView: View {
         .onChange(of: engine.semanticStatus) { _, code in
             if code == "applied", engine.semanticEnabled { apiKey = "" }
         }
+        .onChange(of: engine.semanticCatalogChoice) { _, choice in
+            catalogSheet = choice
+        }
+        .sheet(item: $catalogSheet) { choice in
+            SemanticModelSelectionSheet(choice: choice, currentSelection: model) { selection in
+                if choice.accepts(selection, current: engine.semanticCatalogChoice) {
+                    model = selection
+                }
+            }
+        }
         .confirmationDialog(language.text("同意把符合条件的控制文字发给该供应商？", "Send eligible command text to this provider?"),
                             isPresented: $confirm, titleVisibility: .visible) {
             Button(language.text("同意并发送合成样句测试", "Agree and send a synthetic test sentence")) {
@@ -104,10 +116,15 @@ struct SemanticSettingsView: View {
     private func resetDraft() {
         model = ""
         noTraining = false
+        catalogSheet = nil
         engine.invalidateSemanticCatalog()
     }
 
     private func notice(_ code: String) -> String {
+        if code.hasPrefix("http_"), let status = Int(code.dropFirst(5)), (100...599).contains(status) {
+            return language.text("供应商返回 HTTP \(status)，请核对接入地址或服务状态。",
+                                 "Provider returned HTTP \(status). Check the endpoint or service status.")
+        }
         switch code {
         case "applied", "restored": return language.text("设置已应用。", "Settings applied.")
         case "revoking": return language.text("正在向引擎确认停止语义请求。", "Waiting for the engine to confirm withdrawal.")
@@ -118,12 +135,28 @@ struct SemanticSettingsView: View {
         case "semantic_revocation_unverified":
             return language.text("无法确认旧引擎已停止；暂不启用任何新引擎。", "The previous engine has not confirmed shutdown; no new engine will start.")
         case "listing": return language.text("正在获取模型列表。", "Fetching models.")
-        case "listed": return language.text("请选择支持结构化输出的模型。", "Select a model that supports structured outputs.")
+        case "listed":
+            let count = engine.semanticModels.count
+            return language.text("已获取 \(count) 个模型；选择并确定后，再单独测试是否支持结构化输出。",
+                                 "Loaded \(count) models. Choose one and confirm; structured output is tested separately.")
         case "testing": return language.text("正在测试合成文字；不会执行动作。", "Testing synthetic text; no action will be executed.")
         case "thinking_unsupported": return language.text("模型不支持或未遵循所选的关闭思考方式。", "The model rejected or did not honor the selected thinking-off option.")
-        case "invalid_response": return language.text("模型未通过结构化结果校验。", "The model did not pass structured-response validation.")
-        case "catalog_unsupported", "catalog_incomplete", "models_empty":
-            return language.text("供应商未返回可用的模型列表。", "The provider did not return a usable model catalog.")
+        case "invalid_response":
+            return engine.semanticCatalogChoice == nil
+                ? language.text("供应商返回的内容不是支持的模型列表。", "The response was not a supported model catalog.")
+                : language.text("模型未通过结构化结果校验。", "The model did not pass structured-response validation.")
+        case "catalog_unsupported":
+            return language.text("该地址不提供模型目录，请核对供应商的模型列表入口。", "This endpoint does not expose a model catalog. Check the provider's catalog endpoint.")
+        case "catalog_incomplete":
+            return language.text("供应商未返回完整的分页模型目录。", "The provider did not return every catalog page.")
+        case "models_empty":
+            return language.text("供应商返回了空的模型列表。", "The provider returned an empty model catalog.")
+        case "response_limit":
+            return language.text("供应商响应超出读取上限。", "The provider response exceeded the size limit.")
+        case "network":
+            return language.text("未能连接供应商，请检查网络或 HTTPS 接入地址。", "Could not reach the provider. Check the network or HTTPS endpoint.")
+        case "timeout":
+            return language.text("等待供应商响应超时，请稍后重试。", "The provider did not respond in time. Try again shortly.")
         case "authentication", "invalid_base_url", "invalid_api_key", "keychain":
             return language.text("请检查服务地址、API Key 或本机钥匙串。", "Check the endpoint, API key or local Keychain.")
         case "secure_input", "screen_locked", "screen_lock_unknown", "asr_session_paused", "state_check_failed":
@@ -132,5 +165,39 @@ struct SemanticSettingsView: View {
         case "quota", "rate_limited": return language.text("服务额度不足或请求受限。", "Provider quota is exhausted or the request was rate-limited.")
         default: return language.text("本次未启用或未完成云端语义；本地命令仍可使用。", "Cloud interpretation was not enabled or didn't finish. Local commands still work.")
         }
+    }
+}
+
+private struct SemanticModelSelectionSheet: View {
+    @EnvironmentObject private var language: AppLanguageStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    @State private var selection: String
+    let choice: CloudModelCatalogChoice
+    let confirm: (String) -> Void
+
+    init(choice: CloudModelCatalogChoice, currentSelection: String, confirm: @escaping (String) -> Void) {
+        self.choice = choice
+        self.confirm = confirm
+        _selection = State(initialValue: choice.models.contains(currentSelection) ? currentSelection : "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(language.text("选择云端语义模型（\(choice.models.count) 个）",
+                               "Choose a model (\(choice.models.count) available)")).font(.headline)
+            CloudModelCatalogList(models: choice.models, search: $search, selection: $selection)
+            Text(language.text("确定仅选择模型，不测试、不启用，也不发送指令。",
+                               "OK only selects a model. It does not test, enable or send any command."))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button(language.text("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(language.text("确定", "OK")) {
+                    confirm(selection)
+                    dismiss()
+                }.keyboardShortcut(.defaultAction).disabled(!choice.models.contains(selection))
+            }
+        }.padding(20).frame(width: 530)
     }
 }
