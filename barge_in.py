@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import ctypes
 import fcntl
 import json
 import os
 import select
 from pathlib import Path
 from collections.abc import Callable
-import signal
 import subprocess
 import tempfile
 import time
@@ -19,7 +17,6 @@ from typing import TextIO
 PROJECT_ROOT = Path(__file__).resolve().parent
 BARGE_IN_APP = PROJECT_ROOT / ".build" / "DaShengBargeIn.app"
 BARGE_IN_HELPER = BARGE_IN_APP
-BARGE_IN_BUNDLE_ID = "com.dasheng.voice-agent.barge-in"
 
 
 class BargeInError(RuntimeError):
@@ -65,60 +62,39 @@ class BargeInMonitor:
         self._output_path: Path | None = None
         self._pid_path: Path | None = None
         self._message_index = 0
-        self._helper_pid: int | None = None
         self.last_message: dict[str, object] | None = None
 
     def start(self) -> None:
-        if not self.helper.exists():
+        executable = (
+            self.helper / "Contents/MacOS/dasheng-barge-in"
+            if self.helper.suffix == ".app" else self.helper
+        )
+        if (executable.parts[-4:] != ("DaShengBargeIn.app", "Contents", "MacOS", "dasheng-barge-in")
+                or executable.is_symlink() or not executable.is_file() or not os.access(executable, os.X_OK)):
             raise BargeInError("HELPER_NOT_BUILT", "实时监听适配器尚未构建")
         try:
-            if self.helper.is_dir():
-                build_dir = PROJECT_ROOT / ".build"
-                build_dir.mkdir(parents=True, exist_ok=True)
-                output_fd, output_name = tempfile.mkstemp(
-                    prefix="barge-in-",
-                    suffix=".jsonl",
-                    dir=build_dir,
-                )
-                os.close(output_fd)
-                os.chmod(output_name, 0o600)
-                self._output_path = Path(output_name)
-                pid_fd, pid_name = tempfile.mkstemp(
-                    prefix="barge-in-",
-                    suffix=".pid",
-                    dir=build_dir,
-                )
-                os.close(pid_fd)
-                self._pid_path = Path(pid_name)
-                self.process = subprocess.Popen(
-                    [
-                        "/usr/bin/open",
-                        "-W",
-                        "-g",
-                        "-n",
-                        "-a",
-                        str(self.helper),
-                        "--args",
-                        "--authorized-only",
-                        "--output",
-                        str(self._output_path),
-                        "--pid-file",
-                        str(self._pid_path),
-                        "--timeout",
-                        str(self.timeout),
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                )
-            else:
-                self.process = subprocess.Popen(
-                    [str(self.helper), "--authorized-only", "--timeout", str(self.timeout)],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    bufsize=1,
-                )
+            build_dir = PROJECT_ROOT / ".build"
+            build_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(prefix="barge-in-", suffix=".jsonl", dir=build_dir,
+                                             delete=False) as output:
+                self._output_path = Path(output.name)
+            with tempfile.NamedTemporaryFile(prefix="barge-in-", suffix=".pid", dir=build_dir,
+                                             delete=False) as ticket:
+                self._pid_path = Path(ticket.name)
+            # 隔离环境中的 LaunchServices 会丢掉 argv。直接启动签名包内的助手，
+            # 才能握住同一子进程的 PID，并保证每轮传入撤销票据。
+            self.process = subprocess.Popen(
+                [
+                    str(executable), "--authorized-only",
+                    "--output", str(self._output_path),
+                    "--pid-file", str(self._pid_path),
+                    "--timeout", str(self.timeout),
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+            )
         except OSError as exc:
             raise BargeInError("START_FAILED", "无法启动实时监听") from exc
 
@@ -139,24 +115,9 @@ class BargeInMonitor:
                 time.sleep(0.03)
                 continue
             if message.get("status") == "ready":
-                self._load_helper_pid()
                 return True
         self.close()
         raise BargeInError("READY_TIMEOUT", "实时监听启动超时")
-
-    def _load_helper_pid(self) -> None:
-        if self._pid_path is None:
-            return
-        deadline = time.monotonic() + 2
-        while time.monotonic() < deadline:
-            try:
-                raw = self._pid_path.read_text(encoding="utf-8").strip()
-                if raw and (pid := int(raw)) > 1:
-                    self._helper_pid = pid
-                    return
-            except (OSError, ValueError):
-                pass
-            time.sleep(0.03)
 
     def _next_message(self, timeout: float) -> dict[str, object] | None:
         if self._output_path is not None:
@@ -193,94 +154,48 @@ class BargeInMonitor:
         detected = message.get("detected")
         return detected is True
 
-    def _stop_and_confirm_helper(self, pid: int) -> bool:
-        def alive() -> bool:
-            try:
-                os.kill(pid, 0)
-                return True
-            except ProcessLookupError:
-                return False
-            except OSError:
-                return True  # 无法核对不是已退出。
-
-        expected = (self.helper / "Contents/MacOS/dasheng-barge-in").resolve()
-
-        def is_our_helper() -> bool:
-            # 使用本机进程映像路径；隔离环境不允许执行带提权位的 ps。
-            try:
-                proc_pidpath = ctypes.CDLL("/usr/lib/libSystem.B.dylib").proc_pidpath
-                proc_pidpath.argtypes = (ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32)
-                proc_pidpath.restype = ctypes.c_int
-                buffer = ctypes.create_string_buffer(4096)
-                if proc_pidpath(pid, buffer, len(buffer)) <= 0:
-                    return False
-                return Path(os.fsdecode(buffer.value)).resolve() == expected
-            except (AttributeError, OSError):
-                return False
-
-        # 撤票后让已授权的同一助手先正常关闭输入流，再兜底发信号。
-        grace = time.monotonic() + 0.35
-        while alive():
-            remaining = grace - time.monotonic()
-            if remaining <= 0:
-                break
-            time.sleep(min(0.025, remaining))
-        else:
+    @staticmethod
+    def _stop_and_confirm_helper(process: subprocess.Popen[str]) -> bool:
+        # 本轮直接子进程必须由 Popen 回收，不能把 zombie 当成仍在收音的进程。
+        try:
+            process.wait(timeout=0.35)
             return True
-
-        for stop_signal, wait in ((signal.SIGTERM, 0.8), (signal.SIGKILL, 0.25)):
-            if not alive():
+        except subprocess.TimeoutExpired:
+            pass
+        for stop, timeout in ((process.terminate, 0.8), (process.kill, 0.25)):
+            if process.poll() is not None:
                 return True
-            if not is_our_helper():
-                return not alive()  # 不向不匹配或无法识别的进程发信号。
             try:
-                os.kill(pid, stop_signal)
-            except ProcessLookupError:
+                stop()
+                process.wait(timeout=timeout)
                 return True
-            except OSError:
-                return False
-            deadline = time.monotonic() + wait
-            while alive():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    break
-                time.sleep(min(0.025, remaining))
-        return not alive()
+            except subprocess.TimeoutExpired:
+                continue
+        return process.poll() is not None
 
     def close(self) -> None:
         revoked = True
+        process = self.process
         if self._pid_path is not None:
             try:
                 with self._pid_path.open(encoding="utf-8") as handle:
-                    # 与助手登记 PID 串行，只锁极短的文件操作，不等声卡。
+                    # 与登记串行；撤票后不允许迟到的助手开始收音。
                     fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     self._pid_path.unlink()
                     raw = handle.read().strip()
-                    if raw:
-                        pid = int(raw)
-                        if pid <= 1:
-                            raise ValueError("invalid helper PID")
-                        self._helper_pid = pid
+                    if raw and (process is None or int(raw) != process.pid):
+                        revoked = False
             except (OSError, ValueError):
                 revoked = False
-        pid = self._helper_pid
-        process = self.process
-        self.process = None
+                # 就算登记竞争或验证失败，也先撤销路径，再等待已知子进程。
+                try:
+                    self._pid_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
         confirmed = revoked
         try:
-            if pid is not None:
-                confirmed = self._stop_and_confirm_helper(pid) and confirmed
-            if process is not None and process.poll() is None:
-                # open -W 不是独立助手的退出回执；无票的命令行助手则是直接子进程。
-                try:
-                    if pid is None or not confirmed:
-                        process.terminate()
-                    process.wait(timeout=0.8)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=0.25)
-                except ProcessLookupError:
-                    pass
+            if process is not None:
+                confirmed = self._stop_and_confirm_helper(process) and confirmed
         except (OSError, subprocess.SubprocessError):
             confirmed = False
         finally:
@@ -290,8 +205,8 @@ class BargeInMonitor:
                         path.unlink(missing_ok=True)
                     except OSError:
                         confirmed = False
+            self.process = None
             self._output_path = None
             self._pid_path = None
-            self._helper_pid = None
         if not confirmed:
             raise BargeInError("RELEASE_UNCONFIRMED", "停词助手尚未确认退出，已暂停录音，请退出并重开大圣。")

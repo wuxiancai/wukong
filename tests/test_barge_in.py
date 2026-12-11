@@ -225,22 +225,19 @@ _ = try start()
         self.assertEqual((supported.returncode, supported.stdout.strip()),
                          (0, "capture;local=true"))
 
-    def test_close_waits_for_launched_app_even_before_ready(self) -> None:
+    def test_close_reaps_direct_child_even_before_ready(self) -> None:
         from unittest.mock import Mock
 
         with tempfile.TemporaryDirectory() as directory:
             monitor = BargeInMonitor()
             monitor._pid_path = Path(directory) / "helper.pid"
-            monitor._pid_path.write_text("901\n", encoding="utf-8")
-            launcher = Mock()
-            launcher.poll.return_value = None
-            monitor.process = launcher
-            with patch.object(monitor, "_stop_and_confirm_helper", return_value=True) as confirm:
-                monitor.close()
+            monitor._pid_path.touch()  # Child has not registered yet.
+            child = Mock(pid=901)
+            monitor.process = child
+            monitor.close()
 
-            confirm.assert_called_once_with(901)
-            launcher.wait.assert_called_once()
-            launcher.terminate.assert_not_called()
+            child.wait.assert_called_once_with(timeout=0.35)
+            child.terminate.assert_not_called()
             self.assertFalse((Path(directory) / "helper.pid").exists())
 
     def test_monitor_keeps_last_detected_message(self) -> None:
