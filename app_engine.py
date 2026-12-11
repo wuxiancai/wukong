@@ -1438,15 +1438,24 @@ class HeadlessEngine:
         # 这些现有本地入口不全在 Top 50 意图库中；判断阶段不能执行它们。
         if text.strip("。！？，.!?, ") in {"继续任务", "取消暂停任务"}:
             return disposition.LOCAL
+        correction = main.correct_command_text(text)
+        # 最终入口先采用可靠转写修正，才查手工别名；原始错词不得抢先改写复识判定。
+        alias_input = correction.canonical_text if correction.confidence in {"exact", "high"} else text
         try:
-            alias = main.resolve_alias(text)
+            alias = main.resolve_alias(alias_input)
         except main.AliasError:
             alias = None
         if alias is not None:
             text = alias
         classified = models_gateway.command_disposition(text)
+        if classified is disposition.LOCAL and main.is_detail_followup(text):
+            # 复识仅修复控制转写，不允许自行发起使用历史上下文的文字问答。
+            return disposition.LOCAL_INPUT
         if classified is not disposition.NO_MATCH:
             return classified
+        if (not text.rstrip().endswith(("?", "？"))
+                and main.session_command_action(text) in {"mute", "unmute", "repeat"}):
+            return disposition.LOCAL_INPUT
         read = main.read_aloud_action(text)
         if read in {"clipboard", "previous"} or (
             read in {"all", "cancel"} and self._session_state.pending_read_text is not None

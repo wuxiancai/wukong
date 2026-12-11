@@ -1115,6 +1115,8 @@ def _multi_action_slots(slots: dict[str, object], raw: str) -> dict[str, object]
         if missing_relative_volume_target(match, part):
             # 不悄悄跳过，也不把其余清楚步骤当作可先执行的独立计划。
             slots.setdefault("_missing_volume_target", part_index)
+            if _absolute_volume_unit(unit_source) == "percent":
+                slots.setdefault("_missing_relative_percent_target", part_index)
         steps.append({"intent": match.intent, "slots": match.slots})
         risks.append(match.risk)
     slots["steps"] = steps
@@ -1186,6 +1188,7 @@ _LEGACY_LOCAL_SEARCH = re.compile(r"文件|文件夹|pdf|截图|图片|文档|�
 _LEGACY_FILE_FIND = re.compile(
     r"文件|文件夹|pdf|截图|图片|文档|表格|桌面|下载|文稿|报价单|发票|简历|readme|resume|excel|code"
 )
+_EXPLICIT_WEB_SEARCH_PREFIX = "在网页上搜索"
 _NAMED_WEB_SEARCH = re.compile(r"^(?:在|用)?(?:必应|百度|谷歌|google)(?:搜索|搜|查询|查)")
 _SPECIFIC_LOCAL_SEARCH = re.compile(
     r"^(?:找一下|找找|找|搜一下|搜索|搜|find)\s*"
@@ -1206,7 +1209,7 @@ def _specific_local_file_search(raw: str) -> bool:
 
 def _can_use_browser_search(raw: str) -> bool:
     normalized = normalize_intent_text(raw)
-    if _NAMED_WEB_SEARCH.match(normalized):
+    if normalized.startswith(_EXPLICIT_WEB_SEARCH_PREFIX) or _NAMED_WEB_SEARCH.match(normalized):
         return True
     # 有分隔符的「搜索网页 PDF」是指定渠道；连写的「搜索网页设计文件」保持本地。
     utterance = unicodedata.normalize("NFKC", raw).strip().lower()
@@ -2040,7 +2043,7 @@ RULES: list[RuleSpec] = [
         "browser.search",
         191,
         r"^(?:(?:在|用)?(?P<engine>必应|百度|谷歌|google)(?>搜索|搜|查询|查)"
-        r"|(?>搜索网页|搜网页|搜索|搜))(?P<query>.+)$",
+        rf"|{_EXPLICIT_WEB_SEARCH_PREFIX}|(?>搜索网页|搜网页|搜索|搜))(?P<query>.+)$",
         path="escalate",
         source="Top50补充",
         slots=(

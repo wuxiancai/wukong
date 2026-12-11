@@ -207,6 +207,7 @@ LLM_TIMEOUT_ENV = "DASHENG_LLM_TIMEOUT_SECONDS"
 LLM_CIRCUIT_ENV = "DASHENG_LLM_CIRCUIT_SECONDS"
 _llm_circuit_open_until = 0.0
 _cloud_consent_override: bool | None = None
+_cloud_consent_generation = 0
 DETAIL_FOLLOWUP_PHRASES = frozenset(
     {"详细点", "说详细点", "再详细点", "详细一点", "展开说说", "具体说说"}
 )
@@ -227,9 +228,15 @@ class LLMConfig:
     model: str
     api_key: str
 
+    def conversation_scope(self) -> tuple[str, str, str]:
+        # 只绑定文字连接实际使用的非密钥字段，不把凭据放进会话状态。
+        return self.provider, self.base_url, self.model
+
 
 def set_cloud_consent(value: bool | None) -> None:
-    global _cloud_consent_override
+    global _cloud_consent_override, _cloud_consent_generation
+    if _cloud_consent_override != value:
+        _cloud_consent_generation += 1
     _cloud_consent_override = value
 
 
@@ -290,6 +297,14 @@ def ensure_cloud_consent() -> None:
         )
 
 
+@dataclass(frozen=True)
+class ConversationContext:
+    question: str
+    reply: str
+    consent_generation: int
+    scope: tuple[str, str, str]
+
+
 @dataclass
 class SessionState:
     silent_mode: bool = False
@@ -301,7 +316,7 @@ class SessionState:
     confirmation_source: str = "voice"
     confirmation_token: str | None = None
     confirmation_step_index: int | None = None
-    last_user_text: str | None = None
+    last_conversation: ConversationContext | None = None
     last_inserted_text: str | None = None
     rewrite_requires_app_undo: bool = False
     dictation_mode: bool = False
@@ -312,7 +327,12 @@ class SessionState:
     last_reply_from_screen: bool = False
     turn_replays_screen_reply: bool = False
 
+    @property
+    def last_user_text(self) -> str | None:
+        return None if self.last_conversation is None else self.last_conversation.question
+
     def remember_reply(self, text: str | None, *, from_screen: bool = False) -> None:
+        self.last_conversation = None
         self.last_reply = text
         self.last_reply_from_screen = from_screen and text is not None
 
@@ -874,6 +894,7 @@ def chat_completion(
     config: LLMConfig | None = None,
     *,
     usage_category: str = "conversation",
+    on_success_scope: Callable[[tuple[str, str, str]], None] | None = None,
 ) -> str:
     """向 OpenAI 兼容接口发送一轮对话并返回助手文字。"""
     text = text.strip()
@@ -910,6 +931,8 @@ def chat_completion(
         _mark_llm_request_failed()
         raise RuntimeError("LLM API 返回了空回复")
     _mark_llm_request_succeeded()
+    if on_success_scope is not None:
+        on_success_scope(config.conversation_scope())
     return content.strip()
 
 
@@ -1205,21 +1228,35 @@ def handle_read_aloud_command(text: str, state: SessionState) -> ReadAloudResult
     return ReadAloudResult(handled=False)
 
 
+def session_command_action(text: str) -> str | None:
+    """先决定会话动作；判断阶段不读写会话状态。"""
+    if is_exit_command(text):
+        return "exit"
+    normalized = normalize_session_phrase(text)
+    if normalized in {"别出声只显示文字", "进入静音模式"}:
+        return "mute"
+    if normalized in {"恢复朗读", "关闭静音模式"}:
+        return "unmute"
+    if normalized in {"再说一遍", "重复一遍", "刚才说什么"}:
+        return "repeat"
+    return None
+
+
 def handle_session_command(text: str, state: SessionState) -> SessionCommandResult:
     """处理会改变当前会话状态的命令，返回回复和是否退出。"""
-    normalized = normalize_session_phrase(text)
-    if is_exit_command(text):
+    action = session_command_action(text)
+    if action == "exit":
         return SessionCommandResult(None, should_exit=True)
-    if normalized in {"别出声只显示文字", "进入静音模式"}:
+    if action == "mute":
         state.silent_mode = True
         return SessionCommandResult(
             "已进入静音模式，之后只显示文字",
             performed=True,
         )
-    if normalized in {"恢复朗读", "关闭静音模式"}:
+    if action == "unmute":
         state.silent_mode = False
         return SessionCommandResult("已恢复语音朗读", performed=True)
-    if normalized in {"再说一遍", "重复一遍", "刚才说什么"}:
+    if action == "repeat":
         if state.last_reply is None:
             return SessionCommandResult("还没有可重复的回复")
         return SessionCommandResult(
@@ -1234,12 +1271,20 @@ def is_detail_followup(text: str) -> bool:
 
 def handle_detail_followup(
     text: str,
-    state: SessionState,
-) -> str | None:
+    previous: ConversationContext | None,
+) -> SessionCommandResult:
     if not is_detail_followup(text):
-        return None
-    if state.last_user_text is None or state.last_reply is None:
-        return "还没有可展开的上一轮问答"
+        return SessionCommandResult(None)
+    if previous is None or previous.consent_generation != _cloud_consent_generation:
+        return SessionCommandResult("还没有可展开的上一轮问答")
+    config = _prepare_llm_chat_config(None)
+    if config.conversation_scope() != previous.scope:
+        return SessionCommandResult("还没有可展开的上一轮问答")
+
+    def check_consent_generation() -> None:
+        if previous.consent_generation != _cloud_consent_generation:
+            raise TextTurnCancelled()
+
     system_prompt = os.getenv(
         "LLM_SYSTEM_PROMPT",
         DEFAULT_SYSTEM_PROMPT,
@@ -1249,10 +1294,14 @@ def handle_detail_followup(
         "最多约 300 个中文字符，避免重复空话。"
     )
     context = (
-        f"用户原问题：{state.last_user_text}\n"
-        f"你上一条回复：{state.last_reply}"
+        f"用户原问题：{previous.question}\n"
+        f"你上一条回复：{previous.reply}"
     )
-    return chat_from_system_prompt(system_prompt, context)
+    reply = chat_from_system_prompt(
+        system_prompt, context, config=config, before_send_check=check_consent_generation,
+    )
+    check_consent_generation()
+    return SessionCommandResult(reply, performed=True)
 
 
 def respond(
@@ -1537,6 +1586,8 @@ def present_screen_context_result(
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     state.turn_replays_screen_reply = False
+    # 只允许本轮明确追问继承上一轮成功问答；其他回合不能保留旧上下文。
+    previous_conversation, state.last_conversation = state.last_conversation, None
     wait_for_runtime_safety()
     paragraph_sentences = (
         dictation_paragraph_sentences()
@@ -1784,16 +1835,18 @@ def run_voice_turn(state: SessionState) -> bool:
             dictation_token = dictation_context.context_token
 
     if not state.dictation_mode:
-        detail_reply = handle_detail_followup(working_transcript, state)
-        if detail_reply is not None:
+        detail = handle_detail_followup(working_transcript, previous_conversation)
+        if detail.reply is not None:
             print("命中详细追问")
             respond(
-                detail_reply,
+                detail.reply,
                 state,
                 speaking_label="正在朗读详细回答...",
             )
+            if (detail.performed and previous_conversation is not None
+                    and previous_conversation.consent_generation == _cloud_consent_generation):
+                state.last_conversation = replace(previous_conversation, reply=detail.reply)
             return True
-        state.last_user_text = None
 
         read_aloud = handle_read_aloud_command(working_transcript, state)
         if read_aloud.handled:
@@ -2681,11 +2734,16 @@ def run_voice_turn(state: SessionState) -> bool:
 
     print("进入 LLM 聊天")
     print("正在请求 LLM 回复...")
-    state.last_user_text = working_transcript
+    consent_generation = _cloud_consent_generation
+    scope: tuple[str, str, str] | None = None
+
+    def remember_scope(actual_scope: tuple[str, str, str]) -> None:
+        nonlocal scope
+        scope = actual_scope
+
     try:
-        reply = chat_completion(working_transcript)
+        reply = chat_completion(working_transcript, on_success_scope=remember_scope)
     except TextTurnCancelled:
-        state.last_user_text = None
         raise
     except TextRedactionBlocked:
         respond("内容无法安全脱敏，未发送到云端", state, speaking_label="正在朗读本机隐私提示...", remember=False)
@@ -2728,6 +2786,8 @@ def run_voice_turn(state: SessionState) -> bool:
         return True
     state.consecutive_llm_failures = 0
     respond(reply, state, speaking_label="正在朗读回复...")
+    if scope is not None and consent_generation == _cloud_consent_generation:
+        state.last_conversation = ConversationContext(working_transcript, reply, consent_generation, scope)
     return True
 
 

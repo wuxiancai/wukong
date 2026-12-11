@@ -1434,7 +1434,8 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 main.run_voice_turn(state)
 
-        chat.assert_called_once_with("你好")
+        chat.assert_called_once()
+        self.assertEqual(chat.call_args.args, ("你好",))
         self.assertEqual(state.consecutive_llm_failures, 0)
         speak.assert_called_once_with("你好，有什么可以帮你？")
 
@@ -3080,7 +3081,10 @@ class PipelineTest(unittest.TestCase):
         )
         state = main.SessionState(
             pending_orchestration=waiting.session,
-            last_user_text="什么是 SIP",
+            last_conversation=main.ConversationContext(
+                "什么是 SIP", "SIP 是系统完整性保护。", main._cloud_consent_generation,
+                ("custom", "https://example.invalid/v1", "fixture"),
+            ),
             last_reply="SIP 是系统完整性保护。",
         )
         with (
@@ -3260,7 +3264,8 @@ class PipelineTest(unittest.TestCase):
             main.run_voice_turn(main.SessionState())
 
         self.assertFalse(record.call_args.args[0].exists())
-        chat.assert_called_once_with("hello world")
+        chat.assert_called_once()
+        self.assertEqual(chat.call_args.args, ("hello world",))
 
     def test_command_family_fallback_clarifies_without_llm(self) -> None:
         audio_path = Path("reports/recording.wav")
@@ -3645,7 +3650,8 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.main()
 
-        chat.assert_called_once_with("你好")
+        chat.assert_called_once()
+        self.assertEqual(chat.call_args.args, ("你好",))
         speak.assert_called_once_with("第一轮回复")
         rendered = output.getvalue()
         self.assertIn("[静音模式] 已开启", rendered)
@@ -3676,7 +3682,8 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.main()
 
-        chat.assert_called_once_with("你好")
+        chat.assert_called_once()
+        self.assertEqual(chat.call_args.args, ("你好",))
         volume.assert_called_once_with("你好")
         self.assertEqual(
             speak.call_args_list,
@@ -3697,9 +3704,13 @@ class PipelineTest(unittest.TestCase):
         )
 
     def test_detail_followup_uses_previous_question_and_reply(self) -> None:
+        config = main.LLMConfig("custom", "https://example.invalid/v1", "fixture", "fixture-key")
         state = main.SessionState(
             last_reply="SIP 是系统完整性保护。",
-            last_user_text="什么是 SIP",
+            last_conversation=main.ConversationContext(
+                "什么是 SIP", "SIP 是系统完整性保护。", main._cloud_consent_generation,
+                ("custom", "https://example.invalid/v1", "fixture"),
+            ),
         )
         with (
             patch.object(
@@ -3708,6 +3719,7 @@ class PipelineTest(unittest.TestCase):
                 return_value=Path("reports/recording.wav"),
             ),
             patch.object(main, "transcribe_audio", return_value="详细点"),
+            patch.object(main, "_prepare_llm_chat_config", return_value=config),
             patch.object(
                 main,
                 "chat_from_system_prompt",
@@ -3746,6 +3758,10 @@ class PipelineTest(unittest.TestCase):
 
     def test_generic_question_sets_followup_context(self) -> None:
         state = main.SessionState()
+        def successful_chat(_text, *, on_success_scope):
+            on_success_scope(("custom", "https://example.invalid/v1", "fixture"))
+            return "SIP 说明"
+
         with (
             patch.object(
                 main,
@@ -3753,7 +3769,7 @@ class PipelineTest(unittest.TestCase):
                 return_value=Path("reports/recording.wav"),
             ),
             patch.object(main, "transcribe_audio", return_value="什么是 SIP"),
-            patch.object(main, "chat_completion", return_value="SIP 说明"),
+            patch.object(main, "chat_completion", side_effect=successful_chat),
             patch.object(main, "speak_text"),
         ):
             main.run_voice_turn(state)
@@ -3790,7 +3806,8 @@ class PipelineTest(unittest.TestCase):
             with redirect_stdout(output):
                 main.main()
 
-        chat.assert_called_once_with("你好")
+        chat.assert_called_once()
+        self.assertEqual(chat.call_args.args, ("你好",))
         self.assertEqual(
             speak.call_args_list,
             [
@@ -4162,7 +4179,7 @@ class PipelineTest(unittest.TestCase):
             self.assertEqual(text, "你好，我是测试语音。")
             return None
 
-        def fake_chat(text: str) -> str:
+        def fake_chat(text: str, **_kwargs) -> str:
             calls.append("chat")
             self.assertEqual(text, "你好，我是测试语音。")
             return "你好，我是大圣。"

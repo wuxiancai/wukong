@@ -165,6 +165,19 @@ T153 专注模式 Shortcut 适配器
 
 <a id="t239"></a>
 
+<a id="t571"></a>
+
+### T571 统一 P1 本地识别预判和执行入口 · 修改时间 2026-12-11 11:42:59（Asia/Shanghai）
+
+- 状态：PASSED（仅本次 P1 开发分支，按负责人另行明确批准的分段验收；未运行原样完整 make test，不作正式发行验收）。
+- PRD 需求：FR-NLU-03、FR-PRIV-04（本机判断与已授权复识边界）；不变更冻结要求。
+- 完成时间：2026-12-11 11:42:59（Asia/Shanghai）
+- 直接前置：[T333](#t333)、[T465](#t465)、[T570](#t570)
+- 范围：明确缺对象的相对百分比音量，单步本机澄清，编排整组不执行或上传；其余既有格/档与未知词复识依原口径。复用原本机静音/恢复/重播入口；问答追问只允许同一授权代次、同一目的与上一成功答复，不能夹带失败、取消或本地结果。统一精确纠错后的别名预判；明确网页搜索走原浏览器，普通 Wi-Fi 状态查询留本机。只合净 #04–10 及 #11 的两份 P1 测试适配；不复播 P2、不带桌面试验层，不改 P3 或语音停。
+- 验证：在 T570 上净重放的修改文件与冻结组合逐字节相同。主要定向 95、T333 兼容 16；禁真实网络、麦克风、家目录及宿主命令的守卫回归 1445、1371 子测、4 项安全隔离另已有独立证据。原样 SwiftPM 在同账户外置护栏下的嵌套沙箱先于测试被系统拒绝。本次负责人明确仅对 P1 同意分段与合入，不豁免 P3 或将来；未启动、替换现用应用或推送。
+- 证据：`docs/ASR-GATEWAY.md`、`tests/test_models_gateway.py`、`tests/test_asr_local_clarification.py`、`tests/test_asr_plan_local_clarification.py`、`tests/test_asr_session_controls.py`、`tests/test_asr_question_context.py`、`tests/test_asr_alias_order.py`、`tests/test_asr_explicit_web_search.py`；固定候选 SHA 和回归日志。
+- Tag：`task-t571-local-asr-preflight-and-routing`
+
 <a id="t570"></a>
 
 ### T570 优化 P2 本机报时与绝对音量 · 修改时间 2026-12-11 11:30:45（Asia/Shanghai）

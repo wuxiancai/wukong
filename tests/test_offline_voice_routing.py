@@ -74,7 +74,8 @@ def test_offline_chat_failure_does_not_redirect_local_voice_turns(
 
     assert "只完成识别，尚未接入执行" in turn("把窗口移到另一个屏幕")
     assert "助手回复：我没听明白，请重说一遍" in turn("查这个东西啦")
-    chat.assert_called_once_with("请给我讲个故事")
+    chat.assert_called_once()
+    assert chat.call_args.args == ("请给我讲个故事",)
     transport.assert_called_once()
     assert state.consecutive_llm_failures == 1
 

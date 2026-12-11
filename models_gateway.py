@@ -14,7 +14,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.parse import urlsplit
 import wave
 
-from asr_normalize import correct_command_text
+from asr_normalize import correct_command_text, normalize_asr_text
 from intent_matcher import missing_relative_volume_target, resolve_intent
 import privacy_usage
 
@@ -50,6 +50,8 @@ class CommandDisposition(Enum):
     LOCAL = auto()
     PROTECTED = auto()
     NO_MATCH = auto()
+    CLARIFY = auto()  # 文字已听清，保留给本机追问，不视为可执行。
+    LOCAL_INPUT = auto()  # 本机原始转写可用；不扩大复识结果可走的入口。
 
 
 class CloudASRError(RuntimeError):
@@ -111,8 +113,17 @@ def command_disposition(text: str) -> CommandDisposition:
     if decision.terminal_guard is not None:
         return CommandDisposition.PROTECTED
     match = decision.match
-    if match is None or missing_relative_volume_target(match, command):
+    if match is None:
         return CommandDisposition.NO_MATCH
+    if missing_relative_volume_target(match, command):
+        # 本轮只确定明确百分比缺目标可本机澄清，格/档仍走旧复识口径。
+        source = normalize_asr_text(command)
+        if "%" in source or "百分之" in source:
+            return CommandDisposition.CLARIFY
+        return CommandDisposition.NO_MATCH
+    # 已识别出缺对象的百分比步骤时，保留整条给本机计划入口拒绝，不让复识改写计划。
+    if match.intent == "agent.multi_action" and match.slots.get("_missing_relative_percent_target"):
+        return CommandDisposition.CLARIFY
     # 宽泛的 App 名槽不能把未识别的后半段多步命令吞成应用名称。
     if match.intent in {"app.open", "app.quit"} and re.search(r"然后|并且|[,，、]", str(match.slots.get("app", ""))):
         return CommandDisposition.NO_MATCH
@@ -132,7 +143,7 @@ def route(audio_path: Path, *, mode: str, local: Callable[[], str],
           classify: Callable[[str], CommandDisposition] = command_disposition) -> Result:
     text = local()
     disposition = classify(text)
-    if disposition is CommandDisposition.LOCAL:
+    if disposition in (CommandDisposition.LOCAL, CommandDisposition.CLARIFY, CommandDisposition.LOCAL_INPUT):
         return Result(text)
     if disposition is CommandDisposition.PROTECTED:
         return Result("", protected=True)
@@ -143,7 +154,7 @@ def route(audio_path: Path, *, mode: str, local: Callable[[], str],
     except CloudASRError as exc:
         return Result("", str(exc))
     disposition = classify(repaired)
-    if disposition is CommandDisposition.LOCAL:
+    if disposition in (CommandDisposition.LOCAL, CommandDisposition.CLARIFY):
         return Result(repaired)
     if disposition is CommandDisposition.PROTECTED:
         return Result("", protected=True)
