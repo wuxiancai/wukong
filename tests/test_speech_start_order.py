@@ -37,20 +37,28 @@ def test_stop_after_sending_text_does_not_start_listener(tmp_path):
     assert process.terminated
 
 
-def test_bundle_helper_launches_exact_path_without_registration(tmp_path):
+def test_bundle_helper_launches_exact_member_with_ticket_without_registration(tmp_path):
     from barge_in import BargeInMonitor
 
     app = tmp_path / "other build" / "DaShengBargeIn.app"
-    app.mkdir(parents=True)
+    executable = app / "Contents" / "MacOS" / "dasheng-barge-in"
+    executable.parent.mkdir(parents=True)
+    executable.touch(mode=0o700)
     with patch("barge_in.PROJECT_ROOT", tmp_path), patch("barge_in.subprocess.run") as register, \
             patch("barge_in.subprocess.Popen", return_value=FakeProcess()) as launched:
         monitor = BargeInMonitor(app)
         monitor.start()
+        control_files = set((tmp_path / ".build").iterdir())
         monitor.close()
+
     register.assert_not_called()
-    argv = launched.call_args.args[0]
-    assert argv[:7] == ["/usr/bin/open", "-W", "-g", "-n", "-a", str(app), "--args"]
-    assert "--authorized-only" in argv
+    launched.assert_called_once()
+    output, = (item for item in control_files if item.suffix == ".jsonl")
+    ticket, = (item for item in control_files if item.suffix == ".pid")
+    assert launched.call_args.args[0] == [
+        str(executable), "--authorized-only", "--output", str(output),
+        "--pid-file", str(ticket), "--timeout", "20",
+    ]
     assert not list((tmp_path / ".build").iterdir())
 
 
