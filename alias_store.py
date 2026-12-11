@@ -254,18 +254,62 @@ def resolve_alias(
     *,
     path: Path | None = None,
 ) -> str | None:
-    aliases = load_aliases(path)
-    return aliases.get(normalize_alias_text(text))
+    data = _load_alias_document(_alias_path(path))
+    phrase = normalize_alias_text(text)
+    manual = _manual_aliases(data)
+    return manual.get(phrase) or _learned_commands(data).get(phrase.rstrip("。.!！"))
+
+
+def _learned_commands(data: dict[str, object]) -> dict[str, str]:
+    commands = data.get("learned_commands", {})
+    if not isinstance(commands, dict) or not all(isinstance(v, str) for v in commands.values()):
+        raise AliasError("已记住的命令说法格式无效")
+    return commands
+
+
+def load_learned_commands() -> dict[str, str]:
+    return _learned_commands(_load_alias_document(_alias_path(None)))
+
+
+def delete_learned_command(expression: str) -> bool:
+    path = _alias_path(None)
+    with _private_alias_writer(path):
+        data = _load_alias_document(path)
+        commands = _learned_commands(data)
+        if commands.pop(normalize_alias_text(expression).rstrip("。.!！"), None) is None:
+            return False
+        _atomic_write(path, _manual_aliases(data), learned_commands=commands)
+        return True
+
+
+def save_learned_command(expression: str, target: str, *, before_replace: Callable[[], None]) -> None:
+    phrase, target = validate_alias(normalize_alias_text(expression).rstrip("。.!！"), target)
+    path = _alias_path(None)
+    with _private_alias_writer(path):
+        data = _load_alias_document(path)
+        manual = _manual_aliases(data)
+        commands = _learned_commands(data)
+        if (any(key.rstrip("。.!！") == phrase for key in manual) or phrase in _learned_app_aliases(data)
+                or commands.get(phrase, target) != target):
+            raise AliasError("此说法已存在，未覆盖")
+        _atomic_write(path, manual, learned_commands={**commands, phrase: target}, before_replace=before_replace)
 
 
 def _atomic_write(
     path: Path, aliases: dict[str, str], *,
     private_parent: bool = True, learned_apps: dict[str, object] | None = None,
+    learned_commands: dict[str, str] | None = None,
     before_replace: Callable[[], None] | None = None,
 ) -> None:
     document: dict[str, object] = {"version": ALIAS_VERSION, "aliases": dict(sorted(aliases.items()))}
     if private_parent:
-        previous = _load_alias_document(path).get("learned_apps") if learned_apps is None else learned_apps
+        existing = _load_alias_document(path)
+        commands = _learned_commands(existing) if learned_commands is None else learned_commands
+        manual_phrases = {alias.rstrip("。.!！") for alias in aliases}
+        commands = {phrase: target for phrase, target in commands.items() if phrase not in manual_phrases}
+        if commands:
+            document["learned_commands"] = commands
+        previous = existing.get("learned_apps") if learned_apps is None else learned_apps
         if isinstance(previous, dict):
             previous = {alias: value for alias, value in previous.items() if alias not in aliases}
         if previous:

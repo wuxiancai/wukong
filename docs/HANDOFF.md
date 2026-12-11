@@ -1,10 +1,11 @@
 # DaSheng 开发交接
 
-最后更新：2026-12-09 22:31:24（Asia/Shanghai）
+最后更新：2026-12-11 18:14:49（Asia/Shanghai）
 
 ## 当前检查点
 
 - 当前分支：`codex/feat-next-cycle`，终版开发。主动或外部锁屏均不终止后台进程；真实验收与恢复限制见 [T92](TASKS.md#t92) 和 [WAITING_USER](WAITING_USER.md)。
+- 云端语义建议与本机说法的复验入口见 [T576](TASKS.md#t576)，已签名旧包的能力以其构建记录为准。
 - 当前任务入口：先读 [GOAL.md](GOAL.md)，再读 [TASKS.md](TASKS.md) 与 [WAITING_USER.md](WAITING_USER.md)。任务状态唯一以 `TASKS.md` 为准。
 - 最近完整回归、版本与命令见 [TEST-REPORT.md](TEST-REPORT.md)。键盘背光永久排除；输入法和夜览证据见 T157。
 - `.build/macos-app/DaSheng.app` 已按最新本机代码重建并验签。T174、T216 与 T227 已完成；其余本人事项见等待清单。`.build/local-dist/DaSheng-local.zip` 已包含四宫格修复，校验值见 [分发报告](../reports/distribution.md)。

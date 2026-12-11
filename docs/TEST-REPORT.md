@@ -1,6 +1,6 @@
 # DaSheng 测试报告
 
-最后更新：2026-12-10 14:58:56（Asia/Shanghai）
+最后更新：2026-12-11 18:14:49（Asia/Shanghai）
 
 ## 记录边界
 
@@ -8,8 +8,8 @@
 
 ## 当前基线
 
-- 最近完整回归：`make test`，2026-12-10 14:58（Asia/Shanghai）。
-- 结果：Python 882 项测试通过，1132 个子用例通过；Swift Package 61 项测试通过。
+- 最近完整回归：`make test`，2026-12-11 18:14:49（Asia/Shanghai）。沙箱禁止非本机 IP 连接；SwiftPM 使用外层沙箱。
+- 结果：Python 1649 项通过，9 项既有权限夹具跳过，1373 个子用例通过；Swift Package 126 项通过。
 - 原生权限 helper：本机兼容判定回归使用隔离编译的原生 helper；下面的 App 与自用 ZIP 仍是既有验签构建，未替换。
 - 当前分支上一次开发候选构建见 [T329](TASKS.md#t329)。
 - 历史本机构建：`.build/macos-app/DaSheng.app` 是既有验签构建（不含终版分支最新源代码），当时 `scripts/verify_macos_app.sh` 通过 Info.plist、严格签名、资源、PortAudio commit/哈希/运行版本、Homebrew 路径隔离和 Whisper 合成语音转写核验。App 主程序 SHA-256 `8c9c2eeedfedc5c0d2f46751eeb3032364f50b25a05f41935767f13bf186f962`；helper SHA-256 `f19e3b99a2c6f2939256619d98086c976e9551bad97c34b5c1125328ea12ddcb`。
@@ -37,10 +37,10 @@ make test
 预期：
 
 ```text
-833 passed, 1132 subtests passed
+1649 passed, 9 skipped, 1373 subtests passed
 ```
 
-Swift 完整回归应同时显示 `61 tests`、`0 failures`。`make test` 先调用固定 PortAudio 构建/版本安装脚本。
+Swift 完整回归应同时显示 `126 tests`、`0 failures`。`make test` 先调用固定 PortAudio 构建/版本安装脚本。
 
 文档一致性：
 

@@ -21,6 +21,9 @@ from alias_store import (
     load_learned_app_aliases,
     normalize_alias_text,
     save_learned_app_alias,
+    save_learned_command,
+    load_learned_commands,
+    delete_learned_command,
     export_alias_config,
     import_alias_config,
     resolve_alias,
@@ -331,6 +334,8 @@ class AppAliasOffer:
 APP_ALIAS_CONFIRMATIONS = frozenset({"是", "是的"})
 APP_ALIAS_DECLINES = frozenset({"不是", "否", "不用", "取消", "不记住"})
 APP_ALIAS_BROWSE = "查看已记住的应用说法"
+COMMAND_ALIAS_BROWSE = "查看已记住的命令说法"
+COMMAND_ALIAS_DELETE = re.compile(r"^忘记命令说法[「“](?P<expression>[^「」“”]{2,40})[」”]$")
 APP_ALIAS_DELETE = re.compile(r"^忘记应用说法[「“](?P<expression>[^「」“”]{2,40})[」”]$")
 monotonic_app_alias_time = time.monotonic
 
@@ -342,14 +347,17 @@ def app_alias_input_text(text: str) -> str:
 
 def is_local_app_alias_input(text: str) -> bool:
     clean = app_alias_input_text(text)
-    return clean in APP_ALIAS_CONFIRMATIONS or clean == APP_ALIAS_BROWSE or APP_ALIAS_DELETE.fullmatch(clean) is not None
+    return (clean in APP_ALIAS_CONFIRMATIONS or clean in {APP_ALIAS_BROWSE, COMMAND_ALIAS_BROWSE, "确认", "确认执行"}
+            or APP_ALIAS_DELETE.fullmatch(clean) is not None or COMMAND_ALIAS_DELETE.fullmatch(clean) is not None)
 
 
 @dataclass(frozen=True)
 class PendingSemanticIntent:
     transcript: str
     match: IntentMatch
+    command: str
     check_current: Callable[[], None]
+    expires_at: float
 
 
 @dataclass
@@ -378,6 +386,7 @@ class SessionState:
     app_alias_text_replayed: bool = False
     app_alias_turn_aborted: Callable[[], bool] | None = None
     pending_semantic: PendingSemanticIntent | None = None
+    semantic_offer: PendingSemanticIntent | None = None
 
     @property
     def last_user_text(self) -> str | None:
@@ -1723,6 +1732,17 @@ def _open_learned_app(target: LearnedAppAlias, requested_name: str, state: Sessi
 
 def _manage_learned_app_alias(text: str) -> str | None:
     clean = app_alias_input_text(text)
+    if clean == COMMAND_ALIAS_BROWSE or (removal := COMMAND_ALIAS_DELETE.fullmatch(clean)):
+        try:
+            if clean == COMMAND_ALIAS_BROWSE:
+                aliases = load_learned_commands()
+                return ("已记住的命令说法：" + "；".join(f"「{k}」→ {v}" for k, v in aliases.items())
+                        if aliases else "没有已记住的命令说法。")
+            if delete_learned_command(removal["expression"]):
+                return f"已忘记「{removal['expression']}」。"
+            return "没有找到这个已记住的命令说法。"
+        except AliasError:
+            return "无法读取或更新已记住的命令说法。"
     removal = APP_ALIAS_DELETE.fullmatch(clean)
     if clean != APP_ALIAS_BROWSE and removal is None:
         return None
@@ -1805,15 +1825,48 @@ def _respond_system_time(intent_match: IntentMatch, state: SessionState, *,
     return True
 
 
-def _respond_semantic(proposal: PendingSemanticIntent, state: SessionState) -> bool:
-    match = proposal.match
-    if match.intent == "sys.nightshift.set" and match.slots.get("state") in ("on", "off") and match.risk == "R1":
-        return _respond_extended_system(match, state, check_current=proposal.check_current)
-    if match.intent == "sys.appearance.toggle" and match.slots.get("mode") in ("dark", "light") and match.risk == "R1":
-        return _respond_appearance(match, state, check_current=proposal.check_current)
-    if match.intent == "sys.status.query" and match.slots.get("target") == "time" and match.risk == "R0":
-        return _respond_system_time(match, state, check_current=proposal.check_current)
-    return False
+def _confirm_semantic(offer: PendingSemanticIntent, answer: str, state: SessionState) -> None:
+    match = offer.match
+    command = offer.command
+    reply = REPEAT_COMMAND_PROMPT
+    state.private_app_alias_reply = True
+    if (not state.app_alias_text_replayed and not state.dictation_mode
+            and state.pending_orchestration is None and state.pending_read_text is None
+            and app_alias_input_text(answer) in {"是", "是的", "确认", "确认执行"}):
+        succeeded = False
+
+        def shortcut_finished() -> None:
+            nonlocal succeeded
+            succeeded = True
+
+        try:
+            offer.check_current()
+            if resolve_alias(offer.transcript) is not None:
+                raise TextTurnCancelled()
+            if match.intent == "sys.nightshift.set":
+                reply = handle_extended_system_shortcut(
+                    match, before_run=offer.check_current, after_run=shortcut_finished,
+                ) or REPEAT_COMMAND_PROMPT
+            elif match.intent == "sys.appearance.toggle":
+                reply = handle_appearance_command(match, before_write=offer.check_current)
+                succeeded = reply is not None
+            elif match.intent == "sys.status.query":
+                reply = query_current_time()
+                succeeded = True
+        except TextTurnCancelled:
+            reply = REPEAT_COMMAND_PROMPT
+        except (RuntimeError, OSError) as exc:
+            reply = str(exc)
+        warning = _audit_structured_action(match.intent, match.risk, succeeded)
+        if warning:
+            reply = warning
+        elif succeeded:
+            try:
+                save_learned_command(offer.transcript, command, before_replace=offer.check_current)
+                reply += "。已在本机记住这个说法。"
+            except (AliasError, TextTurnCancelled, OSError):
+                reply += "。本次没有记住这个说法。"
+    respond(reply or REPEAT_COMMAND_PROMPT, state, speaking_label="正在朗读结果...", remember=False)
 
 
 def run_voice_turn(state: SessionState) -> bool:
@@ -1823,8 +1876,9 @@ def run_voice_turn(state: SessionState) -> bool:
     state.pending_semantic = None
     # 只允许本轮明确追问继承上一轮成功问答；其他回合不能保留旧上下文。
     previous_conversation, state.last_conversation = state.last_conversation, None
-    if state.pending_app_alias is not None and runtime_safety_block_reason() is not None:
+    if (state.pending_app_alias is not None or state.semantic_offer is not None) and runtime_safety_block_reason() is not None:
         state.pending_app_alias = None
+        state.semantic_offer = None
     wait_for_runtime_safety()
     paragraph_sentences = (
         dictation_paragraph_sentences()
@@ -1860,10 +1914,15 @@ def run_voice_turn(state: SessionState) -> bool:
     current_safety = runtime_safety_state()
     if not current_safety.safe:
         state.pending_app_alias = None
+        state.semantic_offer = None
         wait_for_runtime_safety()
         print("运行时安全状态发生变化，本轮转写已丢弃")
         return True
     # 确认只绑定下一轮收到的输入，低置信度/继续任务等早退也会消耗旧提示。
+    semantic_offer, state.semantic_offer = state.semantic_offer, None
+    if semantic_offer is not None:
+        _confirm_semantic(semantic_offer, transcript, state)
+        return True
     offer, state.pending_app_alias = state.pending_app_alias, None
     pending_confirmation = (
         state.pending_orchestration is not None
@@ -1878,6 +1937,7 @@ def run_voice_turn(state: SessionState) -> bool:
     print(f"识别结果：{transcript}")
 
     correction = correct_command_text(transcript)
+    alias_target = None
     if state.dictation_mode:
         working_transcript = transcript
         intent_match = match_intent(
@@ -1890,11 +1950,16 @@ def run_voice_turn(state: SessionState) -> bool:
             if correction.confidence in {"exact", "high", "low"}
             else transcript
         )
-        intent_match = match_intent(working_transcript)
-    # 打开 App 的原始目标可能成为私有别名，不复制到 ASR 观测文件。
+        if ordinary_command and correction.confidence != "low":
+            try:
+                alias_target = resolve_alias(working_transcript)
+            except AliasError:
+                print("语音别名文件读取失败，继续使用普通命令")
+        intent_match = match_intent(alias_target or working_transcript)
+    # 原始说法可能成为私有别名，不复制到 ASR 观测文件。
     if (
         (intent_match is None or intent_match.intent != "app.open")
-        and offer is None
+        and offer is None and semantic is None and alias_target is None
         and not is_local_app_alias_input(transcript)
         and should_record_asr_observation(transcript, correction, intent_match)
     ):
@@ -1936,10 +2001,12 @@ def run_voice_turn(state: SessionState) -> bool:
                 present_orchestration(progress, state, label="继续暂停任务")
             return True
 
-    alias_target = None
     if ordinary_command:
         if state.pending_orchestration is None:
             answer = app_alias_input_text(transcript)
+            if answer in {"确认", "确认执行"}:
+                respond(REPEAT_COMMAND_PROMPT, state, speaking_label="正在朗读重说提示...", remember=False)
+                return True
             if answer in APP_ALIAS_CONFIRMATIONS:
                 reply = (_use_app_alias_offer(offer, state) if offer is not None
                          else "现在没有待确认的应用。")
@@ -1952,15 +2019,9 @@ def run_voice_turn(state: SessionState) -> bool:
             if management is not None:
                 _respond_app_alias(management, state)
                 return True
-        try:
-            alias_target = resolve_alias(working_transcript)
-        except AliasError:
-            alias_target = None
-            print("语音别名文件读取失败，继续使用普通命令")
         if alias_target is not None:
             print(f"命中语音别名：{working_transcript} -> {alias_target}")
             working_transcript = alias_target
-            intent_match = match_intent(working_transcript)
         if intent_match is None and unmatched_intent_guard(working_transcript) is not None:
             respond(COMMON_COMMAND_CLARIFICATION, state, speaking_label="正在朗读提示...")
             return True
@@ -1968,9 +2029,17 @@ def run_voice_turn(state: SessionState) -> bool:
     if semantic is not None:
         # 只能来自同一轮主动语音；本机已明确的新命中或仍待澄清的上下文优先。
         if (ordinary_command and offer is None and state.pending_orchestration is None
-                and intent_match is None and transcript == semantic.transcript
-                and _respond_semantic(semantic, state)):
-            return True
+                and intent_match is None and transcript == semantic.transcript):
+            try:
+                semantic.check_current()
+            except TextTurnCancelled:
+                pass
+            else:
+                state.semantic_offer = semantic
+                state.private_app_alias_reply = True
+                respond(f"你是想执行「{semantic.command}」吗？请说“确认”或“不是”。",
+                        state, speaking_label="正在询问命令...", remember=False)
+                return True
         if intent_match is None:
             respond(REPEAT_COMMAND_PROMPT, state, speaking_label="正在朗读重说提示...", remember=False)
             return True

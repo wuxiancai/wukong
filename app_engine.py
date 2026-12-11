@@ -664,6 +664,7 @@ class HeadlessEngine:
                 self._text_abort_epoch += 1
                 self._invalidate_semantic()
                 self._session_state.pending_app_alias = None
+                self._session_state.semantic_offer = None
                 session = self._session_state.pending_orchestration
                 if (
                     session is not None
@@ -966,6 +967,7 @@ class HeadlessEngine:
         with self._dispatch_lock:
             self._playback_recheck_until = 0.0
             self._session_state.pending_app_alias = None
+            self._session_state.semantic_offer = None
             changed = self._safety_pause_reason != reason
             if changed:
                 self._asr_epoch += 1
@@ -1081,6 +1083,11 @@ class HeadlessEngine:
             try:
                 command = self.commands.get(timeout=0.2)
             except queue.Empty:
+                offer = self._session_state.semantic_offer
+                if offer is not None and time.monotonic() >= offer.expires_at:
+                    # 没有新录音。交给同一确认入口消耗过期候选，并按静音设置提示重说。
+                    self._pending_text = ""
+                    return output_path
                 continue
             if command.command_type in {"submit_text", "rerun_text"}:
                 text = command.payload.get("text")
@@ -1658,11 +1665,14 @@ class HeadlessEngine:
             self._semantic_inflight.set()
 
     def _semantic_current(self, settings: models_gateway.SemanticSettings,
-                          connection: tuple[str, tuple[str, str]] | None, epoch: int | None) -> bool:
+                          connection: tuple[str, tuple[str, str]] | None, epoch: int | None, *,
+                          confirming: bool = False) -> bool:
         state = self._session_state
 
         def still_current() -> bool:
-            return (self.running and self._cloud_recording and epoch == self._semantic_epoch
+            active_input = self._cloud_recording or (confirming and state.confirmation_source == "terminal"
+                                                     and not state.app_alias_text_replayed)
+            return (self.running and active_input and epoch == self._semantic_epoch
                     and self._cloud_capture_generation == self._asr_epoch
                     and settings.enabled and self._semantic_settings == settings
                     and connection is not None and connection == self._semantic_connection
@@ -1716,11 +1726,19 @@ class HeadlessEngine:
         if match is None:
             return None
 
+        # 网络截止时间仅约束取回候选；本地确认另用既有确认时限及原授权代际。
+        confirm_until = time.monotonic() + main.confirmation_timeout_seconds()
+        capture_epoch = self._asr_epoch
+
         def check_current() -> None:
-            if not current():
+            state = self._session_state
+            if (time.monotonic() >= confirm_until or capture_epoch != self._asr_epoch
+                    or state.app_alias_text_replayed or not self._semantic_current(settings, connection, epoch,
+                                                                                   confirming=True)):
                 raise TextTurnCancelled()
 
-        return main.PendingSemanticIntent(text, match, check_current)
+        slot, commands = models_gateway.SEMANTIC_COMMANDS[match.intent]
+        return main.PendingSemanticIntent(text, match, commands[match.slots[slot]], check_current, confirm_until)
 
     def _route_asr(self, path: Path, model_path: Path, *, preserve_format: bool = False) -> str:
         state = self._session_state
@@ -1739,7 +1757,8 @@ class HeadlessEngine:
         settings = self._asr_settings
         epoch = self._cloud_capture_generation
         # 听写和待确认本地处理，但也必须遵守该次采集的取消代际。
-        if state.dictation_mode or state.pending_orchestration is not None or state.pending_app_alias is not None:
+        if (state.dictation_mode or state.pending_orchestration is not None or state.pending_app_alias is not None
+                or state.semantic_offer is not None):
             text = local()
             with self._dispatch_lock:
                 if epoch != self._asr_epoch:
@@ -2123,6 +2142,7 @@ class HeadlessEngine:
         self._pending_confirmation_step_index = None
         self._session_state.pending_orchestration = None
         self._session_state.pending_app_alias = None
+        self._session_state.semantic_offer = None
         self._session_state.last_undo = None
         for stop in (self._confirmation_speech_stop, self._playback_stop):
             if stop is not None:

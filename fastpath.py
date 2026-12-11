@@ -1456,6 +1456,7 @@ def handle_extended_system_shortcut(
     environ: Mapping[str, str] | None = None,
     input_switcher: Callable[[str], dict[str, object]] = select_input_source,
     before_run: Callable[[], None] | None = None,
+    after_run: Callable[[], None] | None = None,
 ) -> str | None:
     intent = getattr(intent_match, "intent", None)
     if intent not in {"sys.inputmethod.switch", "sys.nightshift.set"}:
@@ -1527,6 +1528,8 @@ def handle_extended_system_shortcut(
         )
     except RuntimeError:
         return "运行系统控制快捷指令失败"
+    if after_run is not None:
+        after_run()
     return success_message
 
 

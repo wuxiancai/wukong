@@ -1,7 +1,7 @@
 """转写路由只产生文字；独立语义网关只提议命令，不执行系统动作。"""
 import base64
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 import json
 import os
@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import wave
 
 from asr_normalize import correct_command_text, normalize_asr_text
-from intent_matcher import IntentMatch, RULES, missing_relative_volume_target, resolve_intent
+from intent_matcher import IntentMatch, missing_relative_volume_target, resolve_intent
 import privacy_usage
 
 MODES = ("offline", "local_repair")
@@ -344,11 +344,17 @@ _SEMANTIC_FILLERS = {
     "sys.appearance.toggle": {"系统外观", "外观", "系统", "主题"},
 }
 _SEMANTIC_APPEARANCE_VALUES = {"深色": "dark", "暗色": "dark", "浅色": "light", "亮色": "light"}
-_SEMANTIC_SLOTS = {
-    "sys.nightshift.set": ("state", {"on": "R061", "off": "R061"}),
-    "sys.status.query": ("target", {"time": "R025"}),
-    "sys.appearance.toggle": ("mode", {"dark": "R013", "light": "R014"}),
+# 供应商只选现有标准口令；路由、参数和风险始终以本机规则为准。
+SEMANTIC_COMMANDS = {
+    "sys.nightshift.set": ("state", {"on": "打开夜览", "off": "关闭夜览"}),
+    "sys.status.query": ("target", {"time": "现在几点"}),
+    "sys.appearance.toggle": ("mode", {"dark": "打开深色模式", "light": "打开浅色模式"}),
 }
+# 这类描述只验证由公开控制词组成，不在本机给它们指定目标意图。
+_SEMANTIC_DESCRIPTION = re.compile(
+    r"(?:请帮我|帮我|请)?(?:把|让)(?:屏幕|系统界面|系统外观)"
+    r"(?:调得|调成|调|变得|变)(?:暖|冷|暗|亮)(?:一点|一些)"
+)
 _SEMANTIC_WORDS = _SEMANTIC_PUBLIC_WORDS | frozenset().union(
     *_SEMANTIC_ANCHORS.values(), *_SEMANTIC_FILLERS.values(),
     *(words for groups in _SEMANTIC_VERBS.values() for words in groups.values()),
@@ -409,10 +415,12 @@ def write_semantic_settings(path: Path, settings: SemanticSettings) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def _semantic_consent_text(text: str) -> tuple[str, str, str] | None:
+def _semantic_consent_text(text: str) -> tuple[str, str | None, str | None] | None:
     if not isinstance(text, str) or not 2 <= len(text) <= 40 or "\n" in text or "\r" in text:
         return None
     text = text.strip(" ").rstrip("。！!").strip(" ")
+    if _SEMANTIC_DESCRIPTION.fullmatch(text):
+        return text, None, None
     tokens, next_start = [], 0
     for found in _SEMANTIC_TOKEN.finditer(text):
         if text[next_start:found.start()].strip(" "):
@@ -455,8 +463,9 @@ def propose_semantic_intent(text: str, model: str, endpoint: str, key: str, *,
     allowed = _semantic_consent_text(text)
     if allowed is None or not may_send():
         return None
-    text, action, requested_state = allowed
-    slot, family = _SEMANTIC_SLOTS[action]
+    text, explicit_action, explicit_state = allowed
+    catalog = {intent: choices for intent, (_, choices) in SEMANTIC_COMMANDS.items()}
+    states = [value for choices in catalog.values() for value in choices]
     if (not valid_model_id(model) or not valid_connection(endpoint, key)
             or type(thinking) is not bool or thinking_control not in SEMANTIC_THINKING_CONTROLS):
         raise CloudASRError("configuration")
@@ -466,7 +475,7 @@ def propose_semantic_intent(text: str, model: str, endpoint: str, key: str, *,
         "messages": [
             {"role": "system", "content": (
                 "仅判断这条单句是否在明确请求现有 macOS 系统操作。"
-                f"可提议的操作是 {action}，可用参数为 {'/'.join(family)}。"
+                f"按语义选择最匹配的一条标准命令。候选库（意图、state与动作）：{json.dumps(catalog, ensure_ascii=False)}。"
                 "如果没有明确请求、歧义或不支持，返回 intent=clarify,state=null。"
                 "不得输出指令、工具、正文、解释或推测。"
             )},
@@ -478,8 +487,8 @@ def propose_semantic_intent(text: str, model: str, endpoint: str, key: str, *,
             "schema": {
                 "type": "object",
                 "properties": {
-                    "intent": {"type": "string", "enum": [action, "clarify"]},
-                    "state": {"type": ["string", "null"], "enum": [*family, None]},
+                    "intent": {"type": "string", "enum": [*catalog, "clarify"]},
+                    "state": {"type": ["string", "null"], "enum": [*states, None]},
                 },
                 "required": ["intent", "state"],
                 "additionalProperties": False,
@@ -542,15 +551,22 @@ def propose_semantic_intent(text: str, model: str, endpoint: str, key: str, *,
         result = json.loads(content, object_pairs_hook=_unique_json_fields)
     except (ValueError, RecursionError):
         return None
-    if result != {"intent": action, "state": requested_state}:
+    if not isinstance(result, dict) or result.keys() != {"intent", "state"}:
         return None
-    rid = family[requested_state]
-    rule = next((rule for rule in RULES if rule.rid == rid and rule.intent == action), None)
-    if rule is None or rule.risk not in {"R0", "R1"}:
+    action, value = result["intent"], result["state"]
+    if not isinstance(action, str) or not isinstance(value, str) or action not in catalog:
         return None
-    return IntentMatch(intent=action, slots={slot: requested_state}, rid=rule.rid,
-                       risk=rule.risk, path=rule.path, confidence=0.95,
-                       reason="semantic-proposal", source="cloud_semantic")
+    if explicit_action is not None and (action, value) != (explicit_action, explicit_state):
+        return None
+    command = catalog[action].get(value)
+    if command is None:
+        return None
+    match = resolve_intent(command).match
+    slot, _ = SEMANTIC_COMMANDS[action]
+    if match is None or match.intent != action or match.slots != {slot: value} or match.risk not in {"R0", "R1"}:
+        return None
+    return replace(match, reason="semantic-proposal", source="cloud_semantic")
+
 
 def _read_clip(audio_path: Path) -> bytes:
     try:

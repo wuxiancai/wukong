@@ -10,6 +10,11 @@ ENDPOINT = "https://semantic.invalid/v1"
 KEY = "test-semantic-not-a-real-token"
 
 
+@pytest.fixture(autouse=True)
+def isolate_semantic_usage(monkeypatch, tmp_path):
+    monkeypatch.setenv("DASHENG_PRIVACY_USAGE_PATH", str(tmp_path / "usage" / "counts.json"))
+
+
 def completion(content, **fields):
     return {"choices": [{"finish_reason": "stop", "message": {"content": content, **fields}}]}
 
@@ -32,6 +37,9 @@ def test_qualified_text_posts_one_short_turn_without_audio_or_context(text):
         assert [message["role"] for message in payload["messages"]] == ["system", "user"]
         assert payload["messages"][1]["content"] == text.rstrip("。")
         fmt = payload["response_format"]
+        assert set(fmt["json_schema"]["schema"]["properties"]["intent"]["enum"]) == {
+            "sys.nightshift.set", "sys.appearance.toggle", "sys.status.query", "clarify",
+        }
         assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
         return completion('{"intent":"sys.nightshift.set","state":"on"}')
 
@@ -115,6 +123,10 @@ def test_thinking_off_needs_explicit_provider_control_without_silent_retry():
         ("打开夜览模式", True, None, "locked_before_execute", False, 1, False),
         ("打开夜览模式", True, None, "revoke_during_shortcut_lookup", False, 1, False),
         ("打开夜览模式", True, None, "slow_transport", True, 1, False),
+        *[("让屏幕变暖一些", True, None, case, True, 1, False)
+          for case in ("decline", "unclear", "silence", "question", "unrelated", "expired",
+                       "replay", "revoked_after_prompt", "shortcut_failure", "late_response",
+                       "typed_confirmation")],
     ],
 )
 def test_app_normal_voice_turn_reuses_original_execution_and_no_other_cloud(
@@ -134,7 +146,8 @@ def test_app_normal_voice_turn_reuses_original_execution_and_no_other_cloud(
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(main, "ENV_PATH", tmp_path / ".env")
     monkeypatch.setattr(main, "_cloud_consent_override", False)
-    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    import alias_store
+    monkeypatch.setattr(alias_store, "DEFAULT_ALIAS_PATH", tmp_path / "private" / "aliases.json")
     monkeypatch.setattr(main, "append_asr_observation", Mock())
     monkeypatch.setattr(app_engine, "emit_event", Mock())
     engine = app_engine.HeadlessEngine(speech_enabled=False)
@@ -158,7 +171,7 @@ def test_app_normal_voice_turn_reuses_original_execution_and_no_other_cloud(
     monkeypatch.setattr(engine, "_read_runtime_safety", always_safe)
 
     def record(path):
-        engine._cloud_recording = True
+        engine._cloud_recording = engine._pending_text is None
         engine._cloud_capture_generation = engine._asr_epoch
         engine._semantic_capture_generation = engine._semantic_epoch
         return path
@@ -211,10 +224,60 @@ def test_app_normal_voice_turn_reuses_original_execution_and_no_other_cloud(
 
         monkeypatch.setattr(main, "transcribe_audio", lock_after_proposal)
 
+    if late_status in {"expired", "late_response"}:
+        clock = [app_engine.time.monotonic()]
+        monkeypatch.setattr(app_engine.time, "monotonic", lambda: clock[0])
     try:
         assert main.run_voice_turn(state)
     except (app_engine.EngineAbort, main.TextTurnCancelled):
         assert late_status in {"abort", "locked_before_execute", "revoke_during_shortcut_lookup"}
+    if text == "让屏幕变暖一些":
+        assert shortcut.call_count == 0 and main.resolve_alias(text) is None
+        assert "打开夜览" in replies[-1] and "确认" in replies[-1]
+        answer = {"decline": "不", "silence": "", "unclear": "大概吧", "unrelated": "现在几点",
+                  "question": "确认？"}.get(late_status, "确认")
+        if late_status == "expired":
+            clock[0] += main.confirmation_timeout_seconds() + 1
+        if late_status == "late_response":
+            clock[0] += gateway.SEMANTIC_TIMEOUT + 1
+        if late_status == "replay":
+            engine._pending_text = answer
+            engine._pending_alias_replay = True
+        if late_status == "typed_confirmation":
+            engine._pending_text = answer
+            engine._pending_confirmation_source = "terminal"
+        if late_status == "revoked_after_prompt":
+            engine._dispatch(app_engine.EngineCommand("configure_semantic", None, {"value": False}))
+        if late_status == "shortcut_failure":
+            shortcut.side_effect = RuntimeError("synthetic failure")
+        monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_kw: answer)
+        assert main.run_voice_turn(state)
+        success = late_status in {"late_response", "typed_confirmation"}
+        assert shortcut.call_count == int(success or late_status == "shortcut_failure")
+        assert main.resolve_alias(text) == ("打开夜览" if success else None)
+        if not success:
+            assert replies[-1] == ("运行系统控制快捷指令失败" if late_status == "shortcut_failure"
+                                   else main.REPEAT_COMMAND_PROMPT)
+        assert len(posts) == 1 and not main.chat_completion.called and not engine._cloud_transcribe.called
+        return
+    if late_status == "revoke_during_shortcut_lookup" or (expected_posts and expected_action):
+        assert not shortcut.called and main.resolve_alias(text) is None
+        assert "确认" in replies[-1] and "夜览" in replies[-1]
+        monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_kw: "确认")
+        assert main.run_voice_turn(state)
+        if expected_action:
+            assert main.resolve_alias(text) == "打开夜览"
+            engine._semantic_settings = gateway.SemanticSettings()
+            monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_kw: text)
+            assert main.run_voice_turn(state)
+            assert shortcut.call_count == 2 and len(posts) == 1
+            assert not main.chat_completion.called and not engine._cloud_transcribe.called
+            assert main.resolve_alias(text.rstrip("。") + "！") == "打开夜览"
+            assert "打开夜览" in main._manage_learned_app_alias("查看已记住的命令说法")
+            assert "已忘记" in main._manage_learned_app_alias(f"忘记命令说法「{text}」")
+            assert main.resolve_alias(text) is None
+            return
+        assert main.resolve_alias(text) is None
     if late_status == "slow_transport":
         try:
             inflight = engine._semantic_inflight
@@ -369,7 +432,8 @@ def test_additional_proposals_reuse_typed_local_reader_or_writer(
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(main, "ENV_PATH", tmp_path / "fixture.env")
     monkeypatch.setattr(main, "_cloud_consent_override", False)
-    monkeypatch.setattr(main, "resolve_alias", lambda _: None)
+    import alias_store
+    monkeypatch.setattr(alias_store, "DEFAULT_ALIAS_PATH", tmp_path / "private" / "aliases.json")
     monkeypatch.setattr(main, "append_asr_observation", Mock())
     monkeypatch.setattr(app_engine, "emit_event", Mock())
     engine = app_engine.HeadlessEngine(speech_enabled=False)
@@ -385,7 +449,7 @@ def test_additional_proposals_reuse_typed_local_reader_or_writer(
     monkeypatch.setattr(engine, "_read_runtime_safety", always_safe)
 
     def record(path):
-        engine._cloud_recording = True
+        engine._cloud_recording = engine._pending_text is None
         engine._cloud_capture_generation = engine._asr_epoch
         engine._semantic_capture_generation = engine._semantic_epoch
         return path
@@ -409,8 +473,12 @@ def test_additional_proposals_reuse_typed_local_reader_or_writer(
                         lambda: "dark" if "write-dark" in calls else "light")
     monkeypatch.setattr(fastpath, "set_system_appearance", lambda value: calls.append("write-" + value))
     assert main.run_voice_turn(state)
+    if expected_calls[:1] == ["POST"] and len(expected_calls) == 2:
+        assert calls == ["POST"] and "确认" in replies[-1]
+        monkeypatch.setattr(app_engine, "_original_transcribe_audio", lambda *_a, **_kw: "确认")
+        assert main.run_voice_turn(state)
     assert calls == expected_calls
-    assert replies == [expected_reply]
+    assert expected_reply in replies[-1]
 
 
 @pytest.mark.parametrize("denied", ["invalid_catalog", "locked"])
@@ -457,3 +525,63 @@ def test_switching_settings_retires_previous_live_destination_even_if_new_setup_
     assert engine._semantic_epoch != 0 and not engine._semantic_settings.enabled
     assert engine._semantic_connection is None
     assert gateway.read_semantic_settings(tmp_path / "semantic.json").enabled is False
+
+
+def test_idle_semantic_offer_expires_without_opening_microphone(monkeypatch, tmp_path):
+    import queue
+    from unittest.mock import Mock
+
+    import app_engine
+    import main
+    import permissions
+    from intent_matcher import match_intent
+
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(app_engine, "emit_event", Mock())
+    engine = app_engine.HeadlessEngine(speech_enabled=False)
+    state = engine._session_state
+    safe = lambda: permissions.RuntimeSafetyState(False, False)
+    monkeypatch.setattr(engine, "_read_runtime_safety", safe)
+    monkeypatch.setattr(main, "runtime_safety_state", safe)
+    def no_input(timeout):
+        raise queue.Empty
+    monkeypatch.setattr(engine.commands, "get", no_input)
+    monkeypatch.setattr(main, "record_audio", engine._record_audio)
+    monkeypatch.setattr(main, "transcribe_audio", engine._transcribe_audio)
+    monkeypatch.setattr(engine, "_route_asr", Mock(side_effect=AssertionError("no audio")))
+    reply = Mock()
+    monkeypatch.setattr(main, "respond", reply)
+    state.semantic_offer = main.PendingSemanticIntent(
+        "让屏幕变暖一些", match_intent("打开夜览"), "打开夜览", lambda: pytest.fail("no action"),
+        expires_at=app_engine.time.monotonic() - 1,
+    )
+    assert main.run_voice_turn(state)
+    assert state.semantic_offer is None and reply.call_args.args[0] == main.REPEAT_COMMAND_PROMPT
+
+
+def test_learned_command_preserves_manual_alias_and_only_commits_current_confirmation(monkeypatch, tmp_path):
+    import alias_store
+
+    path = tmp_path / "private" / "aliases.json"
+    monkeypatch.setattr(alias_store, "DEFAULT_ALIAS_PATH", path)
+    alias_store.save_alias("我的时间", "现在几点")
+    before = path.read_bytes()
+
+    def withdrawn():
+        raise alias_store.AliasError("已撤回")
+
+    with pytest.raises(alias_store.AliasError, match="已撤回"):
+        alias_store.save_learned_command("让屏幕变暖一些", "打开夜览", before_replace=withdrawn)
+    assert before == path.read_bytes()
+    with pytest.raises(alias_store.AliasError, match="未覆盖"):
+        alias_store.save_learned_command("我的时间。", "打开夜览", before_replace=lambda: None)
+    assert before == path.read_bytes()
+    alias_store.save_learned_command("让屏幕变暖一些。", "打开夜览", before_replace=lambda: None)
+    assert alias_store.resolve_alias("让屏幕变暖一些") == "打开夜览"
+    exported = tmp_path / "export.json"
+    alias_store.export_alias_config(exported)
+    assert alias_store.load_alias_config(exported) == {"我的时间": "现在几点"}
+    assert alias_store.delete_learned_command("让屏幕变暖一些")
+    assert alias_store.resolve_alias("让屏幕变暖一些") is None
+    assert alias_store.resolve_alias("我的时间") == "现在几点"
