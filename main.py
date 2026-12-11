@@ -345,6 +345,13 @@ def is_local_app_alias_input(text: str) -> bool:
     return clean in APP_ALIAS_CONFIRMATIONS or clean == APP_ALIAS_BROWSE or APP_ALIAS_DELETE.fullmatch(clean) is not None
 
 
+@dataclass(frozen=True)
+class PendingSemanticIntent:
+    transcript: str
+    match: IntentMatch
+    check_current: Callable[[], None]
+
+
 @dataclass
 class SessionState:
     silent_mode: bool = False
@@ -370,6 +377,7 @@ class SessionState:
     private_app_alias_reply: bool = False
     app_alias_text_replayed: bool = False
     app_alias_turn_aborted: Callable[[], bool] | None = None
+    pending_semantic: PendingSemanticIntent | None = None
 
     @property
     def last_user_text(self) -> str | None:
@@ -1737,10 +1745,82 @@ def _respond_app_alias(reply: str, state: SessionState) -> None:
     respond(reply, state, speaking_label="正在朗读应用说法...", remember=False)
 
 
+def _respond_extended_system(intent_match: IntentMatch | None, state: SessionState, *,
+                             check_current: Callable[[], None] | None = None) -> bool:
+    if check_current is not None:
+        check_current()
+
+    def execute() -> str | None:
+        if check_current is None:
+            return handle_extended_system_shortcut(intent_match)
+        return handle_extended_system_shortcut(intent_match, before_run=check_current)
+
+    reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "single_step",
+        intent_match.risk if intent_match is not None else "R1",
+        execute,
+    )
+    if reply is None:
+        return False
+    print("命中扩展系统控制快捷指令")
+    respond(reply, state, speaking_label="正在朗读系统控制结果...")
+    return True
+
+
+def _respond_appearance(intent_match: IntentMatch | None, state: SessionState, *,
+                        check_current: Callable[[], None] | None = None) -> bool:
+    if check_current is not None:
+        check_current()
+
+    def execute() -> str | None:
+        try:
+            if check_current is None:
+                return handle_appearance_command(intent_match)
+            return handle_appearance_command(intent_match, before_write=check_current)
+        except RuntimeError as exc:
+            return str(exc)
+
+    reply = _audit_fastpath_action(
+        intent_match.intent if intent_match is not None else "sys.appearance.toggle",
+        intent_match.risk if intent_match is not None else "R1",
+        execute,
+    )
+    if reply is None:
+        return False
+    print("命中外观模式快路径")
+    respond(reply, state, speaking_label="正在朗读外观模式结果...")
+    return True
+
+
+def _respond_system_time(intent_match: IntentMatch, state: SessionState, *,
+                         check_current: Callable[[], None] | None = None) -> bool:
+    if check_current is not None:
+        check_current()
+    try:
+        reply = _audit_fastpath_action(intent_match.intent, intent_match.risk, query_current_time)
+    except ClockReadError as exc:
+        reply = str(exc)
+    print("命中系统状态快路径")
+    respond(reply or "状态查询失败：无法读取本机时间", state, speaking_label="正在朗读结果...")
+    return True
+
+
+def _respond_semantic(proposal: PendingSemanticIntent, state: SessionState) -> bool:
+    match = proposal.match
+    if match.intent == "sys.nightshift.set" and match.slots.get("state") in ("on", "off") and match.risk == "R1":
+        return _respond_extended_system(match, state, check_current=proposal.check_current)
+    if match.intent == "sys.appearance.toggle" and match.slots.get("mode") in ("dark", "light") and match.risk == "R1":
+        return _respond_appearance(match, state, check_current=proposal.check_current)
+    if match.intent == "sys.status.query" and match.slots.get("target") == "time" and match.risk == "R0":
+        return _respond_system_time(match, state, check_current=proposal.check_current)
+    return False
+
+
 def run_voice_turn(state: SessionState) -> bool:
     """完成一次录音和回复；返回是否继续连续会话。"""
     state.turn_replays_screen_reply = False
     state.private_app_alias_reply = False
+    state.pending_semantic = None
     # 只允许本轮明确追问继承上一轮成功问答；其他回合不能保留旧上下文。
     previous_conversation, state.last_conversation = state.last_conversation, None
     if state.pending_app_alias is not None and runtime_safety_block_reason() is not None:
@@ -1776,6 +1856,7 @@ def run_voice_turn(state: SessionState) -> bool:
                 transcript,
                 sentences_per_paragraph=paragraph_sentences,
             )
+    semantic, state.pending_semantic = state.pending_semantic, None
     current_safety = runtime_safety_state()
     if not current_safety.safe:
         state.pending_app_alias = None
@@ -1882,6 +1963,16 @@ def run_voice_turn(state: SessionState) -> bool:
             intent_match = match_intent(working_transcript)
         if intent_match is None and unmatched_intent_guard(working_transcript) is not None:
             respond(COMMON_COMMAND_CLARIFICATION, state, speaking_label="正在朗读提示...")
+            return True
+
+    if semantic is not None:
+        # 只能来自同一轮主动语音；本机已明确的新命中或仍待澄清的上下文优先。
+        if (ordinary_command and offer is None and state.pending_orchestration is None
+                and intent_match is None and transcript == semantic.transcript
+                and _respond_semantic(semantic, state)):
+            return True
+        if intent_match is None:
+            respond(REPEAT_COMMAND_PROMPT, state, speaking_label="正在朗读重说提示...", remember=False)
             return True
 
     if (ordinary_command and intent_match is not None and intent_match.slots.get("_invalid_explicit_namespace")
@@ -2229,24 +2320,7 @@ def run_voice_turn(state: SessionState) -> bool:
         present_orchestration(progress, state, label="命中安全废纸篓")
         return True
 
-    def execute_appearance() -> str | None:
-        try:
-            return handle_appearance_command(intent_match)
-        except RuntimeError as exc:
-            return str(exc)
-
-    appearance_reply = _audit_fastpath_action(
-        intent_match.intent if intent_match is not None else "sys.appearance.toggle",
-        intent_match.risk if intent_match is not None else "R1",
-        execute_appearance,
-    )
-    if appearance_reply is not None:
-        print("命中外观模式快路径")
-        respond(
-            appearance_reply,
-            state,
-            speaking_label="正在朗读外观模式结果...",
-        )
+    if _respond_appearance(intent_match, state):
         return True
 
     brightness_reply = _audit_fastpath_action(
@@ -2277,18 +2351,7 @@ def run_voice_turn(state: SessionState) -> bool:
         )
         return True
 
-    extended_system_reply = _audit_fastpath_action(
-        intent_match.intent if intent_match is not None else "single_step",
-        intent_match.risk if intent_match is not None else "R1",
-        lambda: handle_extended_system_shortcut(intent_match),
-    )
-    if extended_system_reply is not None:
-        print("命中扩展系统控制快捷指令")
-        respond(
-            extended_system_reply,
-            state,
-            speaking_label="正在朗读系统控制结果...",
-        )
+    if _respond_extended_system(intent_match, state):
         return True
 
     media_reply = _audit_fastpath_action(
@@ -2896,18 +2959,13 @@ def run_voice_turn(state: SessionState) -> bool:
         and intent_match.slots.get("target") == "time"
     )
     if matched_time:
-        try:
-            status_reply = _audit_fastpath_action(status_intent, status_risk, query_current_time)
-        except ClockReadError as exc:
-            status_reply = str(exc)
-        if status_reply is None:
-            status_reply = "状态查询失败：无法读取本机时间"
-    else:
-        status_reply = _audit_fastpath_action(
-            status_intent,
-            status_risk,
-            lambda: handle_status_query(working_transcript),
-        )
+        _respond_system_time(intent_match, state)
+        return True
+    status_reply = _audit_fastpath_action(
+        status_intent,
+        status_risk,
+        lambda: handle_status_query(working_transcript),
+    )
     if status_reply is not None:
         print("命中系统状态快路径")
         respond(status_reply, state, speaking_label="正在朗读结果...")

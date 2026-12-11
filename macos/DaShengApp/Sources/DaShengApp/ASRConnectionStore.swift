@@ -6,24 +6,32 @@ struct ASRConnection: Codable {
     let apiKey: String
 }
 
+enum CloudConnectionPurpose: String {
+    case speechRecognition = "asr"
+    case semanticInterpretation = "semantic"
+
+    func service(bundleIdentifier: String) -> String { bundleIdentifier + "." + rawValue }
+}
+
 enum ASRConnectionStore {
-    private static func query(_ profile: String) -> [String: Any] {
+    private static func query(_ profile: String, purpose: CloudConnectionPurpose) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "com.dasheng.voice-agent") + ".asr",
+            kSecAttrService as String: purpose.service(bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.dasheng.voice-agent"),
             kSecAttrAccount as String: profile
         ]
     }
 
-    static func save(_ connection: ASRConnection, profile: String) -> Bool {
+    static func save(_ connection: ASRConnection, profile: String,
+                     purpose: CloudConnectionPurpose = .speechRecognition) -> Bool {
         guard let data = try? JSONEncoder().encode(connection) else { return false }
-        var item = query(profile)
+        var item = query(profile, purpose: purpose)
         item[kSecValueData as String] = data
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    static func read(_ profile: String) -> ASRConnection? {
-        var item = query(profile)
+    static func read(_ profile: String, purpose: CloudConnectionPurpose = .speechRecognition) -> ASRConnection? {
+        var item = query(profile, purpose: purpose)
         item[kSecReturnData as String] = true
         item[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -32,8 +40,8 @@ enum ASRConnectionStore {
         return try? JSONDecoder().decode(ASRConnection.self, from: data)
     }
 
-    static func remove(_ profile: String) {
-        SecItemDelete(query(profile) as CFDictionary)
+    static func remove(_ profile: String, purpose: CloudConnectionPurpose = .speechRecognition) {
+        SecItemDelete(query(profile, purpose: purpose) as CFDictionary)
     }
 }
 
@@ -92,4 +100,27 @@ enum LegacyASRConnection {
               endpoint.range(of: "YOUR_WORKSPACE_ID", options: .caseInsensitive) == nil else { return nil }
         return ASRConnection(endpoint: endpoint, apiKey: key)
     }
+}
+
+enum SemanticConnectionDraft {
+    static func resolve(endpoint: String, explicitKey: String, saved: ASRConnection?) -> ASRConnection? {
+        let address = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"/+$"#, with: "", options: .regularExpression)
+        guard !address.isEmpty else { return nil }
+        let key = explicitKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty { return ASRConnection(endpoint: address, apiKey: key) }
+        return saved?.endpoint == address ? saved : nil
+    }
+}
+
+struct SemanticCredentialStore {
+    let save: (ASRConnection, String) -> Bool
+    let read: (String) -> ASRConnection?
+    let remove: (String) -> Void
+
+    static let keychain = Self(
+        save: { ASRConnectionStore.save($0, profile: $1, purpose: .semanticInterpretation) },
+        read: { ASRConnectionStore.read($0, purpose: .semanticInterpretation) },
+        remove: { ASRConnectionStore.remove($0, purpose: .semanticInterpretation) }
+    )
 }

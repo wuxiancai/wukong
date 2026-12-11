@@ -25,6 +25,8 @@ CATEGORIES = (
     "cross_app",
     "asr_audio",
     "asr_synthetic_sample",
+    "semantic_text",
+    "semantic_synthetic_sample",
 )
 
 

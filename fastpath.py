@@ -803,18 +803,21 @@ def set_system_appearance(mode: str) -> None:
         )
 
 
-def handle_appearance_command(intent_match: object) -> str | None:
+def handle_appearance_command(intent_match: object, *,
+                              before_write: Callable[[], None] | None = None) -> str | None:
     if getattr(intent_match, "intent", None) != "sys.appearance.toggle":
         return None
     slots = getattr(intent_match, "slots", None)
     mode = slots.get("mode") if isinstance(slots, dict) else None
     if mode not in ("dark", "light", "toggle"):
         return "外观模式参数无效"
-    reply, _ = apply_appearance_mode(mode)
+    reply, _ = (apply_appearance_mode(mode) if before_write is None
+                else apply_appearance_mode(mode, before_write=before_write))
     return reply
 
 
-def apply_appearance_mode(mode: str) -> tuple[str, str | None]:
+def apply_appearance_mode(mode: str, *,
+                          before_write: Callable[[], None] | None = None) -> tuple[str, str | None]:
     """报告校验结果；确实改变后才返回同一次操作读取的原外观。"""
     if mode not in ("dark", "light", "toggle"):
         raise ValueError("外观模式参数无效")
@@ -828,6 +831,8 @@ def apply_appearance_mode(mode: str) -> tuple[str, str | None]:
     if current == target:
         return f"已经是{target_label}模式", None
 
+    if before_write is not None:
+        before_write()
     try:
         set_system_appearance(target)
     except RuntimeError as exc:
@@ -1450,6 +1455,7 @@ def handle_extended_system_shortcut(
     shortcuts_command: Path = SHORTCUTS,
     environ: Mapping[str, str] | None = None,
     input_switcher: Callable[[str], dict[str, object]] = select_input_source,
+    before_run: Callable[[], None] | None = None,
 ) -> str | None:
     intent = getattr(intent_match, "intent", None)
     if intent not in {"sys.inputmethod.switch", "sys.nightshift.set"}:
@@ -1511,6 +1517,8 @@ def handle_extended_system_shortcut(
         return "快捷指令查询失败"
     if name not in names:
         return f"没有找到快捷指令 {name}"
+    if before_run is not None:
+        before_run()
     try:
         run_shortcut(
             name,

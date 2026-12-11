@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import builtins
 from contextlib import redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 import json
 import os
@@ -70,6 +70,7 @@ ACCEPTANCE_EVENT_FIELDS = {
     "playback_stop_requested": (),
     "turn_timing": ("recording_ms", "asr_ms", "reply_ready_ms"),
     "asr_route": ("mode", "route"),
+    "semantic_route": ("code", "active"),
     "asr_prewarm": ("phase", "elapsed_ms"),
 }
 
@@ -306,6 +307,15 @@ class HeadlessEngine:
         self._asr_settings_path = main.ENV_PATH.with_name("asr.json")
         self._asr_settings = models_gateway.read_settings(self._asr_settings_path)
         self._asr_epoch = 0
+        self._semantic_settings_path = main.ENV_PATH.with_name("semantic.json")
+        self._semantic_settings = models_gateway.read_semantic_settings(self._semantic_settings_path)
+        self._semantic_connection: tuple[str, tuple[str, str]] | None = None
+        self._semantic_epoch = 0
+        self._semantic_capture_generation: int | None = None
+        self._semantic_inflight: threading.Event | None = None
+        self._semantic_catalog_id: str | None = None
+        self._semantic_catalog: tuple[tuple[str, str], list[str]] | None = None
+        self._semantic_probe: int | None = None
         self._asr_probe_running = False
         self._asr_prewarm: OfflineASRPrewarm | None = None
         self._asr_prewarm_thread: threading.Thread | None = None
@@ -333,6 +343,8 @@ class HeadlessEngine:
         configure_resource_paths()
         self._asr_settings_path = main.ENV_PATH.with_name("asr.json")
         self._asr_settings = models_gateway.read_settings(self._asr_settings_path)
+        self._semantic_settings_path = main.ENV_PATH.with_name("semantic.json")
+        self._semantic_settings = models_gateway.read_semantic_settings(self._semantic_settings_path)
         self._install_adapters()
         self._emit_permission_status()
         emit_event("engine_ready", version=main.VERSION)
@@ -464,6 +476,9 @@ class HeadlessEngine:
             if command.command_type in {"get_asr_settings", "configure_asr", "discover_asr_models",
                                         "restore_asr_connection", "discard_asr_catalog"}:
                 return self._dispatch_asr_settings(command)
+            if command.command_type in {"get_semantic_settings", "configure_semantic", "discover_semantic_models",
+                                        "restore_semantic_connection", "discard_semantic_catalog"}:
+                return self._dispatch_semantic_settings(command)
             if command.command_type == "start_recording":
                 command = EngineCommand(
                     command.command_type, command.request_id,
@@ -647,6 +662,7 @@ class HeadlessEngine:
                 self._playback_recheck_until = 0.0
                 self._asr_epoch += 1
                 self._text_abort_epoch += 1
+                self._invalidate_semantic()
                 self._session_state.pending_app_alias = None
                 session = self._session_state.pending_orchestration
                 if (
@@ -1033,6 +1049,7 @@ class HeadlessEngine:
 
     def _record_audio(self, output_path: Path) -> Path:
         self._cloud_recording = False
+        self._semantic_capture_generation = None
         self._command_audio = False
         self._turn_started = time.monotonic()
         self._recording_ms = None
@@ -1120,6 +1137,7 @@ class HeadlessEngine:
                 self._pending_confirmation_source = "voice"
                 self._cloud_recording = command.payload.get("_user_recording") is True
                 self._cloud_capture_generation = self._asr_epoch
+                self._semantic_capture_generation = self._semantic_epoch
                 break
             if command.command_type == "abort":
                 raise EngineAbort("操作已取消")
@@ -1475,6 +1493,235 @@ class HeadlessEngine:
             return disposition.LOCAL
         return disposition.NO_MATCH
 
+    def _emit_semantic_settings(self, code: str | None = None, *, request_id: str | None = None) -> None:
+        settings = self._semantic_settings
+        emit_event("semantic_settings", id=request_id, value="enabled" if settings.enabled else "disabled",
+                   text=settings.model, token=settings.profile, endpoint=settings.endpoint,
+                   thinking=settings.thinking, thinking_control=settings.thinking_control,
+                   active=self._semantic_probe == self._semantic_epoch, code=code)
+
+    def _disable_semantic(self) -> bool:
+        self._invalidate_semantic()
+        self._semantic_connection = None
+        self._semantic_settings = replace(self._semantic_settings, enabled=False)
+        try:
+            models_gateway.write_semantic_settings(self._semantic_settings_path, self._semantic_settings)
+        except OSError:
+            return False
+        return True
+
+    def _dispatch_semantic_settings(self, command: EngineCommand) -> bool:
+        op = command.command_type
+        payload = command.payload
+        if op == "get_semantic_settings":
+            self._emit_semantic_settings()
+        elif op == "restore_semantic_connection":
+            profile, endpoint = payload.get("token"), payload.get("endpoint")
+            key = payload.get("apiKey")
+            settings = self._semantic_settings
+            if (settings.enabled and payload.get("value") is True and profile == settings.profile
+                    and endpoint == settings.endpoint and models_gateway.valid_connection(endpoint, key)):
+                connection = (profile, (endpoint, key))
+                if connection != self._semantic_connection:
+                    # 恢复仅校验已保存的精确授权。换凭据必须先走新的目录和合成样句。
+                    if self._semantic_connection is not None:
+                        self._emit_semantic_settings("configuration")
+                        return True
+                    self._invalidate_semantic()
+                    self._semantic_connection = connection
+                self._emit_semantic_settings("restored")
+        elif op == "discard_semantic_catalog":
+            if payload.get("token") and payload["token"] == self._semantic_catalog_id:
+                self._semantic_catalog_id = None
+                self._semantic_catalog = None
+                if self._semantic_probe == self._semantic_epoch:
+                    self._invalidate_semantic()
+                    self._emit_semantic_settings("discarded")
+        elif op == "discover_semantic_models":
+            self._semantic_catalog = None
+            self._semantic_catalog_id = command.request_id
+            endpoint, key = payload.get("endpoint"), payload.get("apiKey")
+            error = models_gateway.connection_error(endpoint, key)
+            if not command.request_id or error:
+                emit_event("semantic_catalog", id=command.request_id, code=error or "configuration")
+            elif blocked := self._asr_settings_block(catalog=True):
+                emit_event("semantic_catalog", id=command.request_id, code=blocked)
+            else:
+                threading.Thread(target=self._finish_semantic_discovery,
+                                 args=(command.request_id, (models_gateway.provider_base_url(endpoint), key)),
+                                 daemon=True).start()
+        elif payload.get("value") is False:
+            self._semantic_catalog_id = None
+            self._semantic_catalog = None
+            self._emit_semantic_settings("applied" if self._disable_semantic() else "storage",
+                                         request_id=command.request_id)
+        else:
+            if payload.get("value") is not True:
+                self._emit_semantic_settings("configuration")
+                return True
+            # 更换是收回旧同意；即使新目标配置无效或屏幕正锁定，也不能留下旧授权。
+            persisted = self._disable_semantic()
+            emit_event("semantic_consent_ack", id=command.request_id, value="retired")
+            if not persisted:
+                self._emit_semantic_settings("storage")
+                return True
+            if self._semantic_probe is not None:
+                self._emit_semantic_settings("discarded")
+                return True
+            catalog = self._semantic_catalog
+            model, profile = payload.get("token"), payload.get("profile")
+            if (payload.get("consent") is not True
+                    or payload.get("noTraining") is not True or not catalog
+                    or payload.get("catalog") != self._semantic_catalog_id or model not in catalog[1]
+                    or not models_gateway.valid_profile(profile) or profile == self._semantic_settings.profile):
+                self._emit_semantic_settings("configuration")
+                return True
+            connection = catalog[0]
+            settings = models_gateway.SemanticSettings(
+                True, model, profile, payload.get("thinking"), payload.get("thinkingControl"), connection[0],
+            )
+            if not models_gateway.valid_semantic_settings(settings):
+                self._emit_semantic_settings(
+                    "thinking_unsupported" if settings.thinking is False and settings.thinking_control == "provider_default"
+                    else "configuration"
+                )
+                return True
+            if blocked := self._asr_settings_block():
+                self._emit_semantic_settings(blocked)
+                return True
+            # 新配置只在样句严格通过后保存。
+            self._semantic_probe = self._semantic_epoch
+            self._emit_semantic_settings("testing")
+            threading.Thread(target=self._finish_semantic_probe,
+                             args=(settings, connection, self._semantic_epoch, self._semantic_catalog_id),
+                             daemon=True).start()
+        return True
+
+    def _finish_semantic_discovery(self, request_id: str, connection: tuple[str, str]) -> None:
+        def current() -> bool:
+            return (request_id == self._semantic_catalog_id and self._asr_settings_block(catalog=True) is None
+                    and request_id == self._semantic_catalog_id)
+
+        if not current():
+            return
+        try:
+            models, code = models_gateway.discover_models(*connection, may_request=current)
+        except models_gateway.CloudASRError as exc:
+            models, code = [], str(exc)
+        with self._dispatch_lock:
+            if request_id != self._semantic_catalog_id:
+                return
+            if models and current():
+                self._semantic_catalog = (connection, models)
+            elif models:
+                models, code = [], "discarded"
+            emit_event("semantic_catalog", id=request_id, code=code, models=models)
+
+    def _finish_semantic_probe(self, settings: models_gateway.SemanticSettings,
+                               connection: tuple[str, str], epoch: int, catalog_id: str | None) -> None:
+        def current() -> bool:
+            return (epoch == self._semantic_epoch and catalog_id == self._semantic_catalog_id
+                    and self._asr_settings_block() is None and epoch == self._semantic_epoch
+                    and catalog_id == self._semantic_catalog_id)
+
+        try:
+            match = models_gateway.propose_semantic_intent(
+                models_gateway.SEMANTIC_PROBE_TEXT, settings.model, *connection,
+                thinking=settings.thinking, thinking_control=settings.thinking_control,
+                may_send=current, synthetic=True,
+            )
+            code = "applied" if match else "invalid_response"
+        except models_gateway.CloudASRError as exc:
+            code = str(exc)
+        except Exception:
+            code = "invalid_response"  # 不泄露密钥、地址或服务端回显。
+        with self._dispatch_lock:
+            self._semantic_probe = None
+            if not current():
+                if epoch == self._semantic_epoch:
+                    self._emit_semantic_settings("discarded")
+                return
+            if code == "applied":
+                try:
+                    models_gateway.write_semantic_settings(self._semantic_settings_path, settings)
+                except OSError:
+                    code = "storage"
+                else:
+                    self._semantic_settings = settings
+                    self._semantic_connection = (settings.profile, connection)
+                    self._invalidate_semantic()
+            self._emit_semantic_settings(code)
+
+    def _invalidate_semantic(self) -> None:
+        self._semantic_epoch += 1
+        if self._semantic_inflight is not None:
+            self._semantic_inflight.set()
+
+    def _semantic_current(self, settings: models_gateway.SemanticSettings,
+                          connection: tuple[str, tuple[str, str]] | None, epoch: int | None) -> bool:
+        state = self._session_state
+
+        def still_current() -> bool:
+            return (self.running and self._cloud_recording and epoch == self._semantic_epoch
+                    and self._cloud_capture_generation == self._asr_epoch
+                    and settings.enabled and self._semantic_settings == settings
+                    and connection is not None and connection == self._semantic_connection
+                    and connection[0] == settings.profile and connection[1][0] == settings.endpoint
+                    and not state.dictation_mode and state.pending_orchestration is None
+                    and state.deferred_orchestration is None and state.pending_read_text is None
+                    and state.pending_app_alias is None and time.monotonic() >= self._paused_until
+                    and self._text_abort_epoch == self._active_text_turn_epoch)
+
+        return still_current() and self._cloud_asr_safe() and still_current()
+
+    def _semantic_voice_proposal(self, text: str, settings: models_gateway.SemanticSettings,
+                                 connection: tuple[str, tuple[str, str]], epoch: int | None
+                                 ) -> main.PendingSemanticIntent | None:
+        timeout = models_gateway.SEMANTIC_TIMEOUT
+        deadline = time.monotonic() + timeout
+        finished = threading.Event()
+        results: list[tuple[Any, str]] = []
+
+        def current() -> bool:
+            return time.monotonic() < deadline and self._semantic_current(settings, connection, epoch)
+
+        def worker() -> None:
+            match, code = None, "no_match"
+            try:
+                match = models_gateway.propose_semantic_intent(
+                    text, settings.model, *connection[1], thinking=settings.thinking,
+                    thinking_control=settings.thinking_control, may_send=current,
+                )
+            except models_gateway.CloudASRError as exc:
+                code = str(exc)
+            except Exception:
+                code = "invalid_response"  # 不把 HTTP 文本、URL 或凭据交给通用错误日志。
+            finally:
+                results.append((match, code))
+                with self._dispatch_lock:
+                    self._semantic_inflight = None
+                finished.set()
+
+        with self._dispatch_lock:
+            if self._semantic_inflight is not None or not current():
+                return None
+            self._semantic_inflight = finished
+            threading.Thread(target=worker, name="dasheng-semantic", daemon=True).start()
+        # 超时/取消不排队，不加入旧 HTTP 线程。悬挂线程最多一个，并且不能提交执行。
+        if not finished.wait(timeout) or not current() or not results:
+            emit_event("semantic_route", code="discarded", active=False)
+            return None
+        match, code = results[0]
+        emit_event("semantic_route", code="proposal" if match is not None else code, active=match is not None)
+        if match is None:
+            return None
+
+        def check_current() -> None:
+            if not current():
+                raise TextTurnCancelled()
+
+        return main.PendingSemanticIntent(text, match, check_current)
+
     def _route_asr(self, path: Path, model_path: Path, *, preserve_format: bool = False) -> str:
         state = self._session_state
 
@@ -1501,6 +1748,14 @@ class HeadlessEngine:
             return text
         connection = self._asr_connection
         attempted = False
+        semantic = self._semantic_settings
+        semantic_connection = self._semantic_connection
+        semantic_epoch = self._semantic_capture_generation
+
+        def take_semantic(text: str) -> bool:
+            return (models_gateway.semantic_text_eligible(text)
+                    and not main.correct_command_text(text).requires_confirmation
+                    and self._semantic_current(semantic, semantic_connection, semantic_epoch))
 
         def may_upload() -> bool:
             return (self._cloud_recording and epoch == self._asr_epoch
@@ -1519,7 +1774,8 @@ class HeadlessEngine:
 
         try:
             result = models_gateway.route(path, mode=settings.mode, local=local, cloud=cloud,
-                                          may_upload=may_upload, classify=self._voice_command_disposition)
+                                          may_upload=may_upload, classify=self._voice_command_disposition,
+                                          take_semantic=take_semantic)
         except Exception:
             emit_event("asr_route", mode=settings.mode, route="failed")
             raise
@@ -1540,6 +1796,13 @@ class HeadlessEngine:
                     ))
                 self._emit_asr_settings(result.notice)
                 emit_event("asr_fallback", code=result.notice, active=bool(result.text))
+        if result.semantic_pending and semantic_connection is not None:
+            self._current_history_eligible = False
+            state.pending_semantic = self._semantic_voice_proposal(
+                result.text, semantic, semantic_connection, semantic_epoch,
+            )
+            if state.pending_semantic is None:
+                raise main.UnclearSpeech(main.REPEAT_COMMAND_PROMPT)
         if not result.text:
             raise main.UnclearSpeech(main.REPEAT_COMMAND_PROMPT)
         return result.text

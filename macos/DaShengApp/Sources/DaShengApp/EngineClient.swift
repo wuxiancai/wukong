@@ -77,6 +77,27 @@ final class EngineClient: ObservableObject {
     private var asrProfile = ""
     private var asrRestoredProfile = ""
     private var asrPendingProfile: String?
+    @Published private(set) var semanticEnabled = false
+    @Published private(set) var semanticModel = ""
+    @Published private(set) var semanticEndpoint = ""
+    @Published private(set) var semanticThinking = false
+    @Published private(set) var semanticThinkingControl = SemanticThinkingControl.providerDefault
+    @Published private(set) var semanticStatus: String?
+    @Published private(set) var semanticModels: [String] = []
+    @Published private(set) var semanticDiscovering = false
+    @Published private(set) var semanticTesting = false
+    @Published private(set) var semanticRevoking = false
+    private enum SemanticConsentKind { case withdraw, switchConnection }
+    private var semanticConsentRequest: (kind: SemanticConsentKind, id: String)?
+    private var semanticConsentTimeout: Task<Void, Never>?
+    private var semanticProfile = ""
+    private var semanticPendingProfile: String?
+    private var semanticRestoredProfile = ""
+    private var semanticCatalogID: String?
+    private var semanticDraft: ASRConnection?
+    private let semanticCredentialStore: SemanticCredentialStore
+    private let semanticConsentAckTimeout: Double
+    private static let semanticConsentKey = "DaSheng.semanticConsent.v1.profile"
     let historyStore: HistoryStore
 
     private var process: Process?
@@ -111,12 +132,16 @@ final class EngineClient: ObservableObject {
     init(
         thinkingFeedbackDelaySeconds: Double = 3,
         historyStore: HistoryStore? = nil,
+        semanticCredentialStore: SemanticCredentialStore = .keychain,
+        semanticConsentAckTimeout: Double = 2,
         hudUndoUptimeNS: @escaping () -> UInt64? = EngineClient.systemHUDUndoUptimeNS,
         waitForThinkingFeedback: @escaping @MainActor (Double) async throws -> Void = {
             try await Task.sleep(for: .seconds($0))
         }
     ) {
         self.hudUndoUptimeNS = hudUndoUptimeNS
+        self.semanticCredentialStore = semanticCredentialStore
+        self.semanticConsentAckTimeout = max(0.05, semanticConsentAckTimeout)
         self.waitForThinkingFeedback = waitForThinkingFeedback
         self.thinkingFeedbackDelaySeconds = max(
             0,
@@ -144,6 +169,8 @@ final class EngineClient: ObservableObject {
         let process = Process()
         let exited = DispatchSemaphore(value: 0)
         let inputPipe = Pipe()
+        // 修改授权时，旧引擎先关闭管道应返回可处理的 EPIPE，而不是给 App 发 SIGPIPE。
+        _ = fcntl(inputPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let outputPipe = Pipe()
         let errorPipe = Pipe()
         process.executableURL = launch.executable
@@ -234,11 +261,12 @@ final class EngineClient: ObservableObject {
         errorBuffer.removeAll()
     }
 
-    func stop(shutdownGrace: TimeInterval = 5, terminationGrace: TimeInterval = 0.5) {
+    func stop(shutdownGrace: TimeInterval = 5, terminationGrace: TimeInterval = 0.5,
+              requestShutdown: Bool = true) {
         shouldStop = true
         removeSystemPauseObservers()
         if let stopping = process, stopping.isRunning, let exited = processExitSignal {
-            send(EngineCommand(type: "shutdown"), checkedWrite: true)
+            if requestShutdown { send(EngineCommand(type: "shutdown"), checkedWrite: true) }
             try? inputPipe?.fileHandleForWriting.close()
             inputPipe = nil
             // 先让引擎有机会完成临时文件清理；继续消耗输出，避免子进程写满管道等待。
@@ -262,6 +290,10 @@ final class EngineClient: ObservableObject {
         audioHigh = 0
         isTranscribing = false
         asrTesting = false
+        semanticTesting = false
+        semanticEnabled = false
+        semanticRevoking = false
+        clearSemanticConsentRequest()
         status = stillRunning ? .error : .idle
         if stillRunning {
             errorMessage = "语音引擎还未退出，请稍后重试；未启动第二个引擎"
@@ -568,6 +600,163 @@ final class EngineClient: ObservableObject {
                            profile: profile, catalog: catalog))
     }
 
+    func invalidateSemanticCatalog(notifyEngine: Bool = true) {
+        let id = semanticCatalogID
+        semanticCatalogID = nil
+        semanticModels = []
+        semanticDraft = nil
+        semanticDiscovering = false
+        if notifyEngine, let id {
+            send(EngineCommand(type: "discard_semantic_catalog", token: id), checkedWrite: true)
+        }
+    }
+
+    func discoverSemantic(endpoint: String, key: String) {
+        guard engineReady, !semanticTesting, !semanticDiscovering, !semanticRevoking else { return }
+        invalidateSemanticCatalog()
+        let saved = semanticProfile.isEmpty || !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? nil : semanticCredentialStore.read(semanticProfile)
+        guard let draft = SemanticConnectionDraft.resolve(endpoint: endpoint, explicitKey: key, saved: saved) else {
+            semanticStatus = endpoint.isEmpty ? "invalid_base_url" : "invalid_api_key"
+            return
+        }
+        let command = EngineCommand(type: "discover_semantic_models", endpoint: draft.endpoint, apiKey: draft.apiKey)
+        semanticCatalogID = command.id
+        semanticDraft = draft
+        semanticDiscovering = true
+        semanticStatus = "listing"
+        if !send(command, checkedWrite: true) {
+            invalidateSemanticCatalog()
+            semanticStatus = "unavailable"
+        }
+    }
+
+    func configureSemantic(model: String, thinking: Bool, control: SemanticThinkingControl,
+                           consent: Bool, noTraining: Bool) {
+        guard engineReady, !semanticTesting, !semanticDiscovering, !semanticRevoking, consent, noTraining,
+              thinking || control.supportsDisabling, semanticModels.contains(model),
+              let draft = semanticDraft, let catalog = semanticCatalogID else { return }
+        let profile = UUID().uuidString
+        guard semanticCredentialStore.save(draft, profile) else {
+            semanticStatus = "keychain"
+            return
+        }
+        UserDefaults.standard.removeObject(forKey: Self.semanticConsentKey)
+        semanticPendingProfile = profile
+        semanticTesting = true
+        semanticStatus = "switching"
+        let request = EngineCommand(type: "configure_semantic", value: true, token: model,
+                                    profile: profile, catalog: catalog, thinking: thinking,
+                                    thinkingControl: control.rawValue, consent: consent, noTraining: noTraining)
+        beginSemanticConsentRequest(request, kind: .switchConnection)
+    }
+
+    private func clearSemanticConsentRequest() {
+        semanticConsentRequest = nil
+        semanticConsentTimeout?.cancel()
+        semanticConsentTimeout = nil
+    }
+
+    private func beginSemanticConsentRequest(_ command: EngineCommand, kind: SemanticConsentKind) {
+        clearSemanticConsentRequest()
+        semanticConsentRequest = (kind, command.id)
+        // 先建立时限；实际写入只尝试一次且不阻塞。旧引擎证实退权和样句结果分开。
+        semanticConsentTimeout = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do { try await Task.sleep(for: .seconds(self.semanticConsentAckTimeout)) } catch { return }
+            guard self.semanticConsentRequest?.id == command.id else { return }
+            self.isolateAfterSemanticIPCFailure()
+        }
+        guard let inputPipe,
+              Self.writeSemanticControlFrame(command, to: inputPipe.fileHandleForWriting) else {
+            isolateAfterSemanticIPCFailure()
+            return
+        }
+    }
+
+    private func isolateAfterSemanticIPCFailure() {
+        let pending = semanticPendingProfile
+        semanticPendingProfile = nil
+        // 没有收到撤权确认时先封闭旧引擎，不等待钥匙串清理，也不自动恢复被撤回的同意。
+        stop(shutdownGrace: 0, terminationGrace: 0.5, requestShutdown: false)
+        semanticStatus = process?.isRunning == true
+            ? "semantic_revocation_unverified" : "engine_stopped_after_semantic_ipc_failure"
+        if let pending { semanticCredentialStore.remove(pending) }
+    }
+
+    func disableSemantic() {
+        UserDefaults.standard.removeObject(forKey: Self.semanticConsentKey)
+        semanticRestoredProfile = ""
+        let pending = semanticPendingProfile
+        semanticPendingProfile = nil
+        invalidateSemanticCatalog(notifyEngine: false)
+        let revoke = EngineCommand(type: "configure_semantic", value: false)
+        semanticRevoking = true
+        semanticStatus = "revoking"
+        beginSemanticConsentRequest(revoke, kind: .withdraw)
+        if let pending { semanticCredentialStore.remove(pending) }
+    }
+
+    private func handleSemanticSettings(_ event: EngineEvent) {
+        if let request = semanticConsentRequest {
+            guard request.kind == .withdraw, event.id == request.id,
+                  event.value == "disabled" else { return }
+            clearSemanticConsentRequest()
+            semanticRevoking = false
+            semanticEnabled = false
+        }
+        if let model = event.text { semanticModel = model }
+        if let endpoint = event.endpoint { semanticEndpoint = endpoint }
+        if let thinking = event.thinking { semanticThinking = thinking }
+        if let control = event.thinkingControl.flatMap(SemanticThinkingControl.init(rawValue:)) {
+            semanticThinkingControl = control
+        }
+        semanticTesting = event.active ?? false
+        semanticStatus = event.code
+
+        guard let profile = event.token else { return }
+        defer { semanticProfile = profile }
+        let requestedEnabled = event.value == "enabled"
+        if let pending = semanticPendingProfile, !semanticTesting {
+            semanticPendingProfile = nil
+            if profile == pending && requestedEnabled && event.code == "applied" {
+                UserDefaults.standard.set(profile, forKey: Self.semanticConsentKey)
+                semanticRestoredProfile = profile
+                semanticEnabled = true
+                if !semanticProfile.isEmpty && semanticProfile != profile {
+                    semanticCredentialStore.remove(semanticProfile)
+                }
+            } else {
+                semanticCredentialStore.remove(pending)
+                semanticEnabled = false
+            }
+            return
+        }
+        guard requestedEnabled, !profile.isEmpty,
+              UserDefaults.standard.string(forKey: Self.semanticConsentKey) == profile else {
+            semanticEnabled = false
+            return
+        }
+        if event.code == "restored" {
+            semanticEnabled = true
+            return
+        }
+        if semanticRestoredProfile != profile {
+            guard let saved = semanticCredentialStore.read(profile),
+                  saved.endpoint == semanticEndpoint else {
+                semanticEnabled = false
+                semanticStatus = "keychain"
+                return
+            }
+            semanticRestoredProfile = profile
+            if !send(EngineCommand(type: "restore_semantic_connection", value: true,
+                                   token: profile, endpoint: saved.endpoint, apiKey: saved.apiKey), checkedWrite: true) {
+                semanticRestoredProfile = ""
+                semanticStatus = "unavailable"
+            }
+        }
+    }
+
     private func send(
         type: String,
         text: String? = nil,
@@ -589,6 +778,18 @@ final class EngineClient: ObservableObject {
             token: token
         )
         send(command)
+    }
+
+    static func writeSemanticControlFrame(_ command: EngineCommand, to writer: FileHandle) -> Bool {
+        guard var frame = try? JSONEncoder().encode(command) else { return false }
+        frame.append(0x0A)
+        let fd = writer.fileDescriptor
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else { return false }
+        // 所有写端调用都在 MainActor，旧 IPC 不会在此临时标志期间插入另一条写。
+        let written = frame.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+        let restored = fcntl(fd, F_SETFL, flags) == 0
+        return restored && written == frame.count
     }
 
     @discardableResult
@@ -641,6 +842,9 @@ final class EngineClient: ObservableObject {
         case "engine_ready":
             asrRestoredProfile = ""
             invalidateASRCatalog()
+            semanticEnabled = false
+            semanticRestoredProfile = ""
+            invalidateSemanticCatalog()
             engineReady = true
             status = .idle
             errorMessage = nil
@@ -649,6 +853,7 @@ final class EngineClient: ObservableObject {
             requestAudioState()
             requestPrivacyStats()
             send(type: "get_asr_settings")
+            send(type: "get_semantic_settings")
             send(type: "set_cloud_consent", value: cloudConsentEnabled)
         case "state":
             if let raw = event.value, let next = AgentStatus(rawValue: raw) {
@@ -913,6 +1118,23 @@ final class EngineClient: ObservableObject {
                 asrProfile = profile
                 if asrMode != .offline { restoreASRConnectionIfNeeded() }
             }
+        case "semantic_catalog":
+            guard let semanticCatalogID, event.id == semanticCatalogID else { return }
+            semanticDiscovering = false
+            semanticModels = event.models ?? []
+            if semanticModels.isEmpty { semanticDraft = nil }
+            semanticStatus = event.code
+        case "semantic_consent_ack":
+            guard let request = semanticConsentRequest, request.kind == .switchConnection,
+                  event.id == request.id, event.value == "retired" else { return }
+            clearSemanticConsentRequest()
+            semanticEnabled = false
+        case "semantic_settings":
+            handleSemanticSettings(event)
+        case "semantic_route":
+            if let code = event.code, !["proposal", "no_match", "discarded"].contains(code) {
+                semanticStatus = code
+            }
         case "asr_fallback":
             if event.code == "quota" {
                 notice = EngineNotice(primary: "云端语音识别额度不足，已切回本地。可在「设置 → 语音识别」换模型。",
@@ -1035,6 +1257,13 @@ final class EngineClient: ObservableObject {
         privacyClearRequestID = nil
         microphoneActive = false
         asrTesting = false
+        semanticEnabled = false
+        semanticTesting = false
+        semanticRevoking = false
+        clearSemanticConsentRequest()
+        if semanticStatus == "semantic_revocation_unverified" || semanticStatus == "revoking" {
+            semanticStatus = "engine_stopped_after_semantic_ipc_failure"
+        }
         if !shouldStop {
             status = .error
             errorMessage = "语音引擎意外退出，退出码 \(terminated.terminationStatus)"

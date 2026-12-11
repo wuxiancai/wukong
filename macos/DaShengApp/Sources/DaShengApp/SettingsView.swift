@@ -10,6 +10,7 @@ struct SettingsView: View {
         let clearCopy = LocalPrivacyClearCopy(language: language.language)
         Form {
             ASRSettingsView(engine: engine)
+            SemanticSettingsView(engine: engine)
             Section(language.text("运行", "Runtime")) {
                 Picker(
                     language.text("界面语言", "Interface Language"),

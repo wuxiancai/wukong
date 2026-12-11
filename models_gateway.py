@@ -1,4 +1,4 @@
-"""ASR 路由只产生文字；不选择或执行系统动作。"""
+"""转写路由只产生文字；独立语义网关只提议命令，不执行系统动作。"""
 import base64
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import wave
 
 from asr_normalize import correct_command_text, normalize_asr_text
-from intent_matcher import missing_relative_volume_target, resolve_intent
+from intent_matcher import IntentMatch, RULES, missing_relative_volume_target, resolve_intent
 import privacy_usage
 
 MODES = ("offline", "local_repair")
@@ -44,6 +44,7 @@ class Result:
     text: str
     notice: str | None = None
     protected: bool = False  # 本机主动终止，与上游故障 notice 分开。
+    semantic_pending: bool = False  # 只标识本机原始转写，不能来自云 ASR。
 
 
 class CommandDisposition(Enum):
@@ -144,13 +145,17 @@ def recognized_command(text: str) -> bool:
 
 def route(audio_path: Path, *, mode: str, local: Callable[[], str],
           cloud: Callable[[Path], str], may_upload: Callable[[], bool],
-          classify: Callable[[str], CommandDisposition] = command_disposition) -> Result:
+          classify: Callable[[str], CommandDisposition] = command_disposition,
+          take_semantic: Callable[[str], bool] | None = None) -> Result:
     text = local()
     disposition = classify(text)
     if disposition in (CommandDisposition.LOCAL, CommandDisposition.CLARIFY, CommandDisposition.LOCAL_INPUT):
         return Result(text)
     if disposition is CommandDisposition.PROTECTED:
         return Result("", protected=True)
+    if take_semantic is not None and take_semantic(text):
+        # 同一轮只使用一个兜底用途；从未匹配的本机转写择语义，不对云 ASR 结果再出站。
+        return Result(text, semantic_pending=True)
     if mode != "local_repair" or not may_upload():
         return Result("", "unrecognized")
     try:
@@ -313,6 +318,239 @@ def discover_models(endpoint: str, key: str, *,
     models = list_models(base, key, may_request=may_request) if may_request is not None else list_models(base, key)
     return models, "listed" if models else "models_empty"
 
+
+
+# 这是出站隐私词表，不是命令词典：只允许无姓名、路径、数字、正文的封闭词元。
+# 对写入类提议还必须验证原文明确的开关极性，不允许回包自行把“开”改成“关”。
+_SEMANTIC_PUBLIC_WORDS = {"请帮我", "帮我", "请", "把", "将", "一下", "模式", "功能", "的", "吧", "给我"}
+_SEMANTIC_ANCHORS = {
+    "sys.nightshift.set": {"夜览", "夜间护眼", "屏幕护眼"},
+    "sys.status.query": {"本机时间", "系统时间", "本机时钟", "时钟"},
+    "sys.appearance.toggle": {"深色", "暗色", "浅色", "亮色"},
+}
+_SEMANTIC_VERBS = {
+    "sys.nightshift.set": {
+        "on": {"打开", "开启", "启用", "激活", "开"},
+        "off": {"关闭", "关掉", "停用", "关"},
+    },
+    "sys.status.query": {"time": {"告诉我", "报告下", "报一下", "报", "查询", "查看"}},
+    "sys.appearance.toggle": {
+        "select": {"换为", "改为", "切到", "改成", "切换成", "打开", "启用", "开启"},
+    },
+}
+_SEMANTIC_FILLERS = {
+    "sys.nightshift.set": {"我想"},
+    "sys.status.query": {"现在", "当前", "当下", "此刻", "这个电脑"},
+    "sys.appearance.toggle": {"系统外观", "外观", "系统", "主题"},
+}
+_SEMANTIC_APPEARANCE_VALUES = {"深色": "dark", "暗色": "dark", "浅色": "light", "亮色": "light"}
+_SEMANTIC_SLOTS = {
+    "sys.nightshift.set": ("state", {"on": "R061", "off": "R061"}),
+    "sys.status.query": ("target", {"time": "R025"}),
+    "sys.appearance.toggle": ("mode", {"dark": "R013", "light": "R014"}),
+}
+_SEMANTIC_WORDS = _SEMANTIC_PUBLIC_WORDS | frozenset().union(
+    *_SEMANTIC_ANCHORS.values(), *_SEMANTIC_FILLERS.values(),
+    *(words for groups in _SEMANTIC_VERBS.values() for words in groups.values()),
+)
+_SEMANTIC_TOKEN = re.compile("|".join(map(re.escape, sorted(_SEMANTIC_WORDS, key=lambda w: (-len(w), w)))))
+SEMANTIC_TIMEOUT = 3.0
+SEMANTIC_PROBE_TEXT = "打开夜览模式"
+SEMANTIC_THINKING_CONTROLS = ("provider_default", "reasoning_effort", "enable_thinking")
+
+
+@dataclass(frozen=True)
+class SemanticSettings:
+    enabled: bool = False
+    model: str = ""
+    profile: str = ""
+    thinking: bool = False
+    thinking_control: str = "provider_default"
+    endpoint: str = ""
+
+
+def read_semantic_settings(path: Path) -> SemanticSettings:
+    try:
+        data = json.loads(path.read_text())
+        policy = data.pop("policy_version", None)
+        if type(policy) is int and policy == 1:
+            settings = SemanticSettings(**data)
+            if valid_semantic_settings(settings):
+                return settings
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return SemanticSettings()
+
+
+def valid_semantic_settings(settings: SemanticSettings) -> bool:
+    return (
+        type(settings.enabled) is bool and type(settings.thinking) is bool
+        and settings.thinking_control in SEMANTIC_THINKING_CONTROLS
+        and (
+            not settings.enabled and not settings.profile and not settings.model and not settings.endpoint
+            or valid_profile(settings.profile) and valid_model_id(settings.model)
+            and provider_base_url(settings.endpoint) == settings.endpoint
+            and (not settings.enabled or settings.thinking or settings.thinking_control != "provider_default")
+        )
+    )
+
+
+def write_semantic_settings(path: Path, settings: SemanticSettings) -> None:
+    if not valid_semantic_settings(settings):
+        raise ValueError("invalid semantic settings")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
+        temporary = Path(f.name)
+        try:
+            json.dump({"policy_version": 1, **settings.__dict__}, f)
+            f.close()
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _semantic_consent_text(text: str) -> tuple[str, str, str] | None:
+    if not isinstance(text, str) or not 2 <= len(text) <= 40 or "\n" in text or "\r" in text:
+        return None
+    text = text.strip(" ").rstrip("。！!").strip(" ")
+    tokens, next_start = [], 0
+    for found in _SEMANTIC_TOKEN.finditer(text):
+        if text[next_start:found.start()].strip(" "):
+            return None
+        tokens.append(found[0])
+        next_start = found.end()
+    if text[next_start:] or not tokens:
+        return None
+    domains = [
+        (intent, token) for token in tokens
+        for intent, domain_words in _SEMANTIC_ANCHORS.items() if token in domain_words
+    ]
+    if len(domains) != 1:
+        return None
+    intent, anchor = domains[0]
+    allowed = _SEMANTIC_PUBLIC_WORDS | _SEMANTIC_FILLERS[intent] | {anchor}
+    verbs = _SEMANTIC_VERBS[intent]
+    marks = [state for token in tokens for state, words in verbs.items() if token in words]
+    if len(marks) != 1 or not all(token in allowed or any(token in words for words in verbs.values())
+                                  for token in tokens):
+        return None
+    value = _SEMANTIC_APPEARANCE_VALUES[anchor] if intent == "sys.appearance.toggle" else marks[0]
+    return text, intent, value
+
+
+def semantic_text_eligible(text: str) -> bool:
+    return _semantic_consent_text(text) is not None
+
+
+def _unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate JSON property")
+    return fields
+
+
+def propose_semantic_intent(text: str, model: str, endpoint: str, key: str, *,
+                            thinking: bool, thinking_control: str, may_send: Callable[[], bool],
+                            synthetic: bool = False, request: Callable = _request) -> IntentMatch | None:
+    allowed = _semantic_consent_text(text)
+    if allowed is None or not may_send():
+        return None
+    text, action, requested_state = allowed
+    slot, family = _SEMANTIC_SLOTS[action]
+    if (not valid_model_id(model) or not valid_connection(endpoint, key)
+            or type(thinking) is not bool or thinking_control not in SEMANTIC_THINKING_CONTROLS):
+        raise CloudASRError("configuration")
+    payload = {
+        "model": model,
+        "max_completion_tokens": 96,
+        "messages": [
+            {"role": "system", "content": (
+                "仅判断这条单句是否在明确请求现有 macOS 系统操作。"
+                f"可提议的操作是 {action}，可用参数为 {'/'.join(family)}。"
+                "如果没有明确请求、歧义或不支持，返回 intent=clarify,state=null。"
+                "不得输出指令、工具、正文、解释或推测。"
+            )},
+            {"role": "user", "content": text},
+        ],
+        "response_format": {"type": "json_schema", "json_schema": {
+            "name": "dasheng_semantic_proposal",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "intent": {"type": "string", "enum": [action, "clarify"]},
+                    "state": {"type": ["string", "null"], "enum": [*family, None]},
+                },
+                "required": ["intent", "state"],
+                "additionalProperties": False,
+            },
+        }},
+    }
+    if not thinking:
+        if thinking_control == "reasoning_effort":
+            payload["reasoning_effort"] = "none"
+        elif thinking_control == "enable_thinking":
+            payload["enable_thinking"] = False
+        else:
+            raise CloudASRError("thinking_unsupported")
+
+    generation: int | None = None
+
+    def before_send() -> None:
+        nonlocal generation
+        current = privacy_usage.usage_generation()
+        if not may_send():
+            raise CloudASRError("unavailable")
+        generation = current
+
+    req = Request(
+        provider_base_url(endpoint) + "/chat/completions",
+        data=json.dumps(payload, ensure_ascii=False).encode(),
+        headers={"Authorization": "Bearer " + normalized_key(key), "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        data = request(req, SEMANTIC_TIMEOUT, before_send=before_send)
+    finally:
+        if generation is not None:
+            try:
+                privacy_usage.record_cloud_request(
+                    "semantic_synthetic_sample" if synthetic else "semantic_text",
+                    expected_generation=generation,
+                )
+            except OSError:
+                pass
+    if not may_send() or not isinstance(data, dict):
+        return None
+    choices = data.get("choices")
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        return None
+    choice = choices[0]
+    message = choice.get("message")
+    if (choice.get("finish_reason") != "stop" or not isinstance(message, dict)
+            or message.get("refusal") or message.get("tool_calls") or message.get("function_call")):
+        return None
+    usage = data.get("usage")
+    details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
+    if not thinking and (message.get("reasoning_content") or (
+            isinstance(details, dict) and details.get("reasoning_tokens"))):
+        raise CloudASRError("thinking_unsupported")
+    content = message.get("content")
+    if not isinstance(content, str) or len(content) > 512:
+        return None
+    try:
+        result = json.loads(content, object_pairs_hook=_unique_json_fields)
+    except (ValueError, RecursionError):
+        return None
+    if result != {"intent": action, "state": requested_state}:
+        return None
+    rid = family[requested_state]
+    rule = next((rule for rule in RULES if rule.rid == rid and rule.intent == action), None)
+    if rule is None or rule.risk not in {"R0", "R1"}:
+        return None
+    return IntentMatch(intent=action, slots={slot: requested_state}, rid=rule.rid,
+                       risk=rule.risk, path=rule.path, confidence=0.95,
+                       reason="semantic-proposal", source="cloud_semantic")
 
 def _read_clip(audio_path: Path) -> bytes:
     try:

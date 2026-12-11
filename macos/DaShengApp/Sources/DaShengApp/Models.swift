@@ -100,6 +100,10 @@ struct EngineCommand: Codable, Equatable {
     var apiKey: String?
     var profile: String?
     var catalog: String?
+    var thinking: Bool?
+    var thinkingControl: String?
+    var consent: Bool?
+    var noTraining: Bool?
 
     init(
         id: String = UUID().uuidString,
@@ -114,7 +118,11 @@ struct EngineCommand: Codable, Equatable {
         endpoint: String? = nil,
         apiKey: String? = nil,
         profile: String? = nil,
-        catalog: String? = nil
+        catalog: String? = nil,
+        thinking: Bool? = nil,
+        thinkingControl: String? = nil,
+        consent: Bool? = nil,
+        noTraining: Bool? = nil
     ) {
         self.id = id
         self.type = type
@@ -129,6 +137,10 @@ struct EngineCommand: Codable, Equatable {
         self.apiKey = apiKey
         self.profile = profile
         self.catalog = catalog
+        self.thinking = thinking
+        self.thinkingControl = thinkingControl
+        self.consent = consent
+        self.noTraining = noTraining
     }
 }
 
@@ -174,11 +186,17 @@ struct EngineEvent: Decodable, Equatable {
     let privacyActionAuditBytes: Int?
     let privacyRiskAuditBytes: Int?
     let models: [String]?
+    let endpoint: String?
+    let thinking: Bool?
+    let thinkingControl: String?
 
     enum CodingKeys: String, CodingKey {
         case type
         case id
         case models
+        case endpoint
+        case thinking
+        case thinkingControl = "thinking_control"
         case value
         case text
         case active
@@ -287,6 +305,8 @@ struct PrivacyUsageStats: Equatable {
             "cross_app",
             "asr_audio",
             "asr_synthetic_sample",
+            "semantic_text",
+            "semantic_synthetic_sample",
         ]
         let values = ordered.compactMap { category -> String? in
             guard let count = categories[category], count > 0 else {
@@ -306,6 +326,10 @@ struct PrivacyUsageStats: Equatable {
                 name = isEnglish ? "Voice recordings" : "主动录音"
             case "asr_synthetic_sample":
                 name = isEnglish ? "Synthetic test clips" : "合成测试样句"
+            case "semantic_text":
+                name = isEnglish ? "Command interpretation" : "云端语义文字"
+            case "semantic_synthetic_sample":
+                name = isEnglish ? "Synthetic text samples" : "语义合成测试文字"
             default:
                 name = category
             }
@@ -380,4 +404,12 @@ struct HistoryEntry: Identifiable, Codable, Equatable {
 enum ASRMode: String {
     case offline
     case localRepair = "local_repair"
+}
+
+enum SemanticThinkingControl: String {
+    case providerDefault = "provider_default"
+    case reasoningEffort = "reasoning_effort"
+    case enableThinking = "enable_thinking"
+
+    var supportsDisabling: Bool { self != .providerDefault }
 }
