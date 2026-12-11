@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大圣 · 球形 HUD</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,"PingFang SC",sans-serif;color:#e9efff;background:#090c14}*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:0 5vw}header,footer,.tools,.readout{display:flex;align-items:center;justify-content:space-between;gap:16px}header{height:80px;border-bottom:1px solid #242a39}strong{font-size:18px;letter-spacing:.04em}.mark{color:#96b6ff;font-size:24px;margin-right:10px}.mono,small,footer{font-family:ui-monospace,monospace;color:#9daac4;font-size:12px;letter-spacing:.04em}.layout{display:grid;grid-template-columns:minmax(0,1fr) 254px;gap:5%;padding:38px 0}.stage{position:relative;display:grid;place-items:center;min-height:460px;border-radius:20px;background:radial-gradient(ellipse at 50% 46%,#101a34 0%,#0b101d 44%,#090c14 75%);overflow:hidden}.stage.light{background:radial-gradient(ellipse,#fbfdff,#d2dcf3);color:#202e4a}.stage.light .mono{color:#475571}canvas{width:min(100%,530px);aspect-ratio:1;display:block;cursor:pointer;touch-action:manipulation}.readout{position:absolute;bottom:18px;left:22px;right:22px;pointer-events:none}.readout span:first-child{font-size:15px;letter-spacing:.08em}aside{padding:20px 0}h1{font-weight:520;font-size:26px;letter-spacing:.05em;margin:0 0 22px}.states{display:grid;gap:4px}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,canvas:focus-visible{outline:2px solid #9adfff;outline-offset:3px}.state{display:flex;align-items:center;gap:13px;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;padding:11px 14px;font-size:14px;color:#a7b3ca}.state:hover{background:#151b29}.state[aria-pressed=true]{color:#f1f7ff;border-color:#35415a;background:#181f30}.dot{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 9px color-mix(in srgb,var(--c) 40%,transparent)}.state small{margin-left:auto;font-size:10px;letter-spacing:.02em}.tools{justify-content:flex-start;margin-top:20px}.tools button{border:1px solid #32394b;background:transparent;border-radius:7px;padding:7px 12px;font-size:12px}.tools button:hover{background:#202638}footer{border-top:1px solid #242a39;padding:20px 0;flex-wrap:wrap}footer a{color:#aebad0;text-underline-offset:4px}footer a+a{margin-left:16px}@media(max-width:740px){header{height:60px}.layout{grid-template-columns:1fr;gap:8px;padding:14px 0}.stage{min-height:0}canvas{width:min(100%,48vh)}aside{padding:10px 0}h1{font-size:20px;margin-bottom:12px}.states{grid-template-columns:repeat(2,1fr)}.state{padding:9px}.tools{margin-top:10px}}
+</style>
+<main><header><strong><span class="mark" aria-hidden="true">◈</span>大圣语音智能体</strong><span class="mono">HUD / 动态预览</span></header>
+<div class="layout"><section class="stage" aria-label="球体预览"><canvas width="640" height="640" tabindex="0" role="button" aria-label="切换空闲与聆听">动态球体预览</canvas><div class="readout"><span id="caption" aria-live="polite"></span><span class="mono" id="motion"></span></div></section>
+<aside><h1>交互状态</h1><div class="states"></div><div class="tools"><button id="pause"></button><button id="theme">浅色背景</button></div></aside></div>
+<footer><span>悬停或点按球体体验交互</span><span><a href="https://lersent001.github.io/orb/">Liquid Orb Editor ↗</a><a href="https://ai-orb.dubralex.com/">ZAIA Orb ↗</a></span></footer></main>
+<script>
+const states=[
+ // 名称、英文名、左/右色相、扭转幅度、速度、粒子波动幅度
+ ['空闲','Idle',195,258,.42,.48,.85],['空闲悬停','Hover',187,264,.48,.58,.96],
+ ['正在聆听','Listening',176,226,.68,1.12,1.12],['正在识别','Recognizing',200,249,1.25,.95,.65],
+ ['思考中','Thinking',220,278,1.92,.72,.92],['正在回答','Speaking',181,260,.82,1.38,1.22],
+ ['发生错误','Error',333,29,.28,.25,.62]];
+const stage=document.querySelector('.stage'),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const statesBox=document.querySelector('.states'),caption=document.querySelector('#caption'),motion=document.querySelector('#motion'),pause=document.querySelector('#pause'),theme=document.querySelector('#theme');
+let selected=0,hover=false,current=0,light=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=0,frame=0;
+let params=states[0].slice(2);
+states.forEach(([name,en,h],i)=>{const button=document.createElement('button');button.className='state';button.style.setProperty('--c','hsl('+h+' 90% 72%)');button.innerHTML='<i class="dot"></i>'+name+'<small>'+en+'</small>';button.onclick=()=>{selected=i;sync()};statesBox.append(button)});
+function sync(){current=selected===0&&hover?1:selected;caption.textContent=states[current][0];motion.textContent=states[current][1].toUpperCase();Array.from(statesBox.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===current));pause.textContent=paused?'播放动效':'暂停动效';if(paused)params=states[current].slice(2);requestDraw()}
+canvas.onpointerenter=e=>{hover=e.pointerType==='mouse';sync()};canvas.onpointerleave=()=>{hover=false;sync()};canvas.onclick=()=>{selected=current===2?0:2;sync()};canvas.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();canvas.click()}};
+pause.onclick=()=>{paused=!paused;last=0;sync()};theme.onclick=()=>{light=!light;stage.classList.toggle('light',light);theme.textContent=light?'深色背景':'浅色背景';requestDraw()};
+const tau=Math.PI*2;
+function glow(x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)}
+function requestDraw(){if(!frame)frame=requestAnimationFrame(draw)}
+// 同一批粒子在球体、环面和薄盘之间移动。初始位置和运动相位均随机，
+// 避免斐波那契分布形成过于整齐的螺旋线。
+const shapes = [[0,0],[0,0],[1,0],[.12,.65],[0,1],[.95,0],[.18,.18]];
+let weights = shapes[0].slice();
+let randomState = 24681357;
+function random(){randomState=(randomState*1664525+1013904223)>>>0;return randomState/4294967296}
+const particles = Array.from({length: 4200}, () => {
+ const vertical=random()*2-1, angle=random()*tau, radius=.12+.82*Math.cbrt(random());
+ const equator=Math.sqrt(1-vertical*vertical);
+ return {
+   x:radius*equator*Math.cos(angle), y:radius*vertical, z:radius*equator*Math.sin(angle),
+   ringAngle:random()*tau, ringTube:random()*tau,
+   discRadius:Math.sqrt(random())*.88, discAngle:random()*tau,
+   phase:random()*tau, phase2:random()*tau, speed:.55+random()*.9,
+   wander:.45+random()*.9, sparkle:Math.pow(random(),2.2), size:.58+random()*1.05
+ };
+});
+function draw(now){
+ frame=0;
+ const dt=last ? Math.min((now-last)/1000,.05) : 0;
+ last=now;
+ const mix=paused ? 1 : 1-Math.exp(-dt*5);
+ params=params.map((v,i)=>v+(states[current][i+2]-v)*mix);
+ weights=weights.map((v,i)=>v+(shapes[current][i]-v)*mix);
+ const [left,right,twist,speed,spread]=params;
+ if(!paused)time+=dt*speed;
+ const [ring,disc]=weights, sphere=1-ring-disc;
+ const radius=167, turn=time*.17, tilt=.23+.16*Math.sin(time*.13);
+ const cosTilt=Math.cos(tilt),sinTilt=Math.sin(tilt);
+ ctx.clearRect(0,0,640,640);
+ ctx.save();
+ ctx.translate(320,308);
+ glow(0,0,222,'hsla('+left+',90%,50%,.18)');
+ const shell=ctx.createRadialGradient(-48,-57,5,0,0,radius);
+ shell.addColorStop(0,'#152a40');shell.addColorStop(.55,'#091727');
+ shell.addColorStop(.88,'#0a1931');shell.addColorStop(.975,'#16324a');
+ shell.addColorStop(1,'rgba(25,57,90,0)');
+ ctx.fillStyle=shell;ctx.beginPath();ctx.arc(0,0,radius,0,tau);ctx.fill();
+ ctx.globalCompositeOperation='screen';
+ // 每颗粒子拥有独立随机相位和速度，在湍流中松散聚散。
+ const colors=[left,(left+right)/2,right].map(h=>'hsl('+h+' 95% 70%)');
+ for(const p of particles){
+   const local=time*(.52+p.speed*.72);
+   const breath=1+.038*Math.sin(local*.47+p.phase);
+
+   // 球体内部使用随机散布，边缘只做很轻的呼吸。
+   const sphereX=p.x*breath+.038*Math.sin(local*.31+p.phase2);
+   const sphereY=p.y*breath+.032*Math.cos(local*.26+p.phase);
+   const sphereZ=p.z*breath+.038*Math.sin(local*.23+p.phase+p.phase2*.2);
+
+   // 环形同样不按固定角度排列，每个粒子的管径和高度都略有偏差。
+   const ringAngle=p.ringAngle+local*.42+turn+.16*Math.sin(local*.28+p.phase);
+   const tubeWave=Math.sin(p.ringTube+local*.34+p.phase2);
+   const ringRadius=.66+.22*tubeWave+.035*Math.sin(p.phase2*3+local*.13);
+   const ringX=Math.cos(ringAngle)*ringRadius;
+   const ringY=Math.sin(ringAngle)*(.42+.12*tubeWave)+.09*Math.sin(p.ringTube+local*.22);
+   const ringZ=.30*Math.sin(p.ringTube+local*.19+p.phase*.23);
+
+   // 薄盘中的粒子沿不同半径和角速度旋转，形成松散而非规整的旋涡。
+   const discAngle=p.discAngle+local*.63+3.1*p.discRadius+twist*.12;
+   const discX=Math.cos(discAngle)*p.discRadius;
+   const discY=Math.sin(discAngle)*p.discRadius*.72;
+   const discZ=(p.sparkle-.5)*.20+.055*Math.sin(local*.3+p.phase);
+
+   let x=sphereX*sphere+ringX*ring+discX*disc;
+   let y=sphereY*sphere+ringY*ring+discY*disc;
+   let z=sphereZ*sphere+ringZ*ring+discZ*disc;
+   const turbulence=(.018+.025*spread)*p.wander;
+   x+=turbulence*Math.sin(y*5.1+local*.82+p.phase);
+   y+=turbulence*Math.cos(z*5.7-local*.67+p.phase2);
+   z+=turbulence*Math.sin(x*4.6+local*.73+p.phase2*.7);
+
+   const depth=z*cosTilt+y*sinTilt;
+   const projectedY=y*cosTilt-z*sinTilt;
+   const scale=radius*(1+.065*depth);
+   const twinkle=Math.pow(.5+.5*Math.sin(local*1.25+p.phase2+x*3.7),3);
+   const depthLight=.42+.58*(depth+1)/2;
+   ctx.globalAlpha=Math.min(.98,(.12+.70*twinkle+.23*p.sparkle)*depthLight);
+   ctx.fillStyle=colors[x+.24*Math.sin(p.phase)<-.16?0:x>.32?2:1];
+   const size=p.size*(.72+1.22*twinkle)*(1+.20*depth);
+   ctx.fillRect(x*scale,projectedY*scale,size,size);
+ }
+ ctx.globalAlpha=1;
+ // 稀薄的球面纹理围绕粒子层缓慢流动，在环形和盘形状态中仍能看见外壳。
+ for(let band=0;band<26;band++){
+   const lat=(band/25-.5)*2.76;
+   ctx.beginPath();
+   for(let step=0;step<=128;step++){
+     const a=tau*step/128;
+     const bent=lat+.165*Math.sin(3*a+2*lat+time*.39)+.10*Math.cos(2*a-3*lat-time*.22);
+     const z=Math.cos(bent)*Math.sin(a);
+     const x=radius*Math.cos(bent)*Math.cos(a);
+     const y=radius*(Math.sin(bent)*cosTilt-z*sinTilt);
+     if(step===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   }
+   ctx.strokeStyle='hsla('+(band<13?left:right)+',96%,68%,'+(.035+.06*sphere)+')';
+   ctx.lineWidth=.85;ctx.stroke();
+ }
+ ctx.restore();
+ if(!paused&&!document.hidden)requestDraw();
+}
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)requestDraw()});sync();
+</script>
+</html>

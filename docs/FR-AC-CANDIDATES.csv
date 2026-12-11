@@ -1,0 +1,36 @@
+冻结版FR,候选验收ID,关联意图或机制,已有证据或验收入口,候选通过条件,发布前缺项
+FR-STATE-01,AC-CAND-STATE-01,engine state 事件,reports/ui_events.md,HUD 区分本版八种文字状态；旧识别不覆盖主状态,正式签名候选实际权限／暂停界面与设备差额
+FR-STATE-02,AC-CAND-STATE-02,agent.stop／Esc,tests/test_app_engine.py,适用的活动态 Esc 中止且不重放；保持锁屏／安全暂停,同候选实际终点及 F-13 正式时延阈值
+FR-STATE-03,AC-CAND-STATE-03,朗读、麦克风互斥与打断,tests/test_barge_in.py,仅本机停词且停播释放后才录下一轮；不可用的通路可以用Esc或HUD停止,正式同候选外放／耳机设备组合及另行时延
+FR-STATE-04,AC-CAND-STATE-04,实际思考及超时反馈,macos/DaShengApp/Tests/DaShengAppTests/HUDStatePresentationTests.swift,仅真正思考期间达获批阈值显示；识别待确认或退出时不显示,正式 F-13 秒数与同签名候选实测
+FR-STATE-05,AC-CAND-STATE-05,session.control,docs/TASKS.md,首版无连续静默计时；正常手动回合完毕回空闲但不覆盖保护,T484 范围不适用；不是秒数或压力测试通过
+FR-TRG-01,AC-CAND-TRG-01,PTT 触发;非语音意图,docs/TASKS.md,首版不纳入长按说话；保留现行按次切换,T478 范围决定；不适用不记为实测通过
+FR-TRG-02,AC-CAND-TRG-02,未来本地唤醒;非语音意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后再独立验收,T439 已确认首版不纳入
+FR-TRG-03,AC-CAND-TRG-03,HUD 点击／录音按钮,docs/UX.md,点击可开始或停止且 HUD 与引擎状态一致,正式场景签字
+FR-TRG-04,AC-CAND-TRG-04,Option+Space／Esc 事件,docs/UX.md,Option+空格按次切换；注册失败时菜单／HUD替代并保留应用内Esc,正式设备／输入源与实体冲突
+FR-UI-01,AC-CAND-UI-01,HUD 非抢焦点窗口,reports/gui_acceptance.md,仅被动 HUD 后保持原前台窗口与输入焦点,已有 TextEdit 被动点击；F-15 正式场景 样本及保持率待定
+FR-UI-02,AC-CAND-UI-02,状态／transcript／assistant_reply 真实事件,reports/ui_events.md,状态与转写回复分区显示；进度和波形不充作转写,T77 本机 HUD 人验及 T480／T488 事件证据；不计流式或性能
+FR-UI-03,AC-CAND-UI-03,agent.multi_action／执行卡片,reports/orchestration.md,逐步展示计划、结果和未执行动作,真实任务现场复核
+FR-UI-04,AC-CAND-UI-04,confirm_execution／取消事件,macos/DaShengApp/Tests/DaShengAppTests/ConfirmationCardBindingTests.swift,确认前零副作用且只接受当前未过期卡片的点击,复用 T91／T227／T316；补 F-15 规格和正式候选的剩余界面证据
+FR-UI-05,AC-CAND-UI-05,撤销提示／agent.undo_last,docs/TASKS.md,HUD 任务完成撤销按钮 10 秒；语音撤销不变,T514 已批准按钮时限并有同源合成；正式支持动作与同版按钮实际显示和到期仍待
+FR-UI-06,AC-CAND-UI-06,录音状态视觉指示,docs/UX.md,录音激活时指示在整个采集期间不可隐藏,真实界面与权限场景
+FR-UI-07,AC-CAND-UI-07,历史记录保留,docs/UX.md,本机最多最近 100 条合格大圣回合；超限淘汰且可清除；外部App对话和屏幕或听写正文不纳入,F-25 正式天数另验；不代替整包验收
+FR-UI-08,AC-CAND-UI-08,session.control,tests/test_offline_voice_routing.py,仅关闭大圣后续朗读且可恢复；保留 HUD 回执和确认；系统音量不变,T337 本机静音报时现场；T336/T502 分离系统静音和跨入口恢复与确认的自动证据；不计声学与时延
+FR-UI-09,AC-CAND-UI-09,全屏几何与会议进程提示,reports/gui_acceptance.md,目标显示 HUD 按获批全屏或投屏场景隐藏与恢复,T73/T79/T338 旧机现场；T503 目标屏几何替身；真正投屏与正式例外待定
+FR-UI-10,AC-CAND-UI-10,VoiceOver／Accessibility,reports/gui_acceptance.md,获批关键控件读出名称状态；可操作项分别证明可导航及触发,T79 基础旁白；T368/T504 自动语义；正式可读率与权限区两动作待验
+FR-VOICE-01,AC-CAND-VOICE-01,已验中文命令／待定语种及混说,tests/test_local_asr_evaluation.py,复用中文功能；独立核支持语种与真实转写分组,正式 F-16 英语与混说及 F-20 阈值；云对照仅沿 T217 个别授权
+FR-VOICE-02,AC-CAND-VOICE-02,本机播报／TTS 首包与实际首声,docs/RELEASE-BACKFILL.md,可播放首包与实际出声须可观测并单独计量；say 进程状态不算替代,正式流式范围与 F-16/F-19 阈值及同版 n≥100
+FR-VOICE-03,AC-CAND-VOICE-03,本地操作及结构化回执,tests/test_pipeline.py,如实区分成功／失败／已发送；有文字且静音不朗读；普通问答追问不重执行,仅正式长度及该口径下尚缺的实际场景
+FR-VOICE-04,AC-CAND-VOICE-04,播报期本机停词与句子负例,tests/test_barge_in.py,已验本机停；正式词表需拒否定与延伸句并实际停止,短停词和延伸句误停同版检查；设备与时延见 FR-STATE-03／S7
+FR-VOICE-05,AC-CAND-VOICE-05,text.dictate,tests/test_pipeline.py,口述标点命令按批准规则插入且不误改正文,正式输入矩阵
+FR-VOICE-06,AC-CAND-VOICE-06,明确口述切换／本地正文,tests/test_pipeline.py,不接旧计划；口述正文即使被拒也不入历史；危险确认及授权不变,T124 真实切换；T495／T496 合成补边界，不代正式隐私矩阵
+FR-SYS-01,AC-SYS-01,sys.volume.set／R001／SP-11,docs/FR-SYS-01-CANDIDATE.md,明确绝对值本机设置;上限钳制并提示;接口失败反馈;陈述不写,四个功能子场景定义已登记；正式验收与签署未完成；不纳入旧样例性能值
+FR-NLU-06,AC-CAND-NLU-06,独立语义岔路／R061／R013-R014／R025,tests/test_semantic_fallback.py,本机零出站且语义响应经严格槽位校验才可调原执行入口；未授权和迟到均不得执行,同签名运行和独立出站及供应商账户仍未验证
+FR-PRIV-01,AC-CAND-PRIV-01,录音临时文件清理,tests/test_pipeline.py,正常、异常及取消路径均不保留原始音频,核对原生路径与默认设置现场
+FR-PRIV-02,AC-CAND-PRIV-02,未来唤醒音频缓冲;非意图库规则,docs/adr/ADR-007.md,首版不适用（非通过）;未来纳入后应核验唤醒前音频仅存本机内存且不上云,T439 已确认不启用首版唤醒；未来用途另定缓冲上限
+FR-PRIV-03,AC-CAND-PRIV-03,历史留存与清除,docs/UX.md,到期可自动淘汰且关闭后不新增转写历史,正式保留天数
+FR-PRIV-04,AC-CAND-PRIV-04,云端首次告知与独立同意／全本地模式,docs/TASKS.md,先告知再选择；不开启或撤回时不发送且本地功能可用,T401 本功能范围已完成；正式适用证据仍按同版核对；出站／保护／账户差额只归 AC-02／AC-04／FR-PRIV-07／T111
+FR-PRIV-05,AC-CAND-PRIV-05,屏幕脱敏,tests/test_screen_context.py,规定敏感字段不进入云请求且规则集达到门槛,正式红线全集和样本
+FR-PRIV-06,AC-CAND-PRIV-06,录音状态视觉指示,docs/UX.md,全过程显示不可隐藏的录音指示,真实 UI 与权限环境矩阵
+FR-PRIV-07,AC-CAND-PRIV-07,本地隐私用量与遥测边界,tests/test_privacy_usage.py,核查默认配置与实际出站记录不含正文,全渠道出站核验与正式策略
+FR-PRIV-08,AC-CAND-PRIV-08,供应商隐私条款;非意图库规则,docs/WAITING_USER.md,条款版本及服务区域可追溯到实际 API 账户,T111 等待账户级证据

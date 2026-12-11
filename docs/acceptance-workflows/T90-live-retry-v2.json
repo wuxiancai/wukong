@@ -1,0 +1,15 @@
+{
+  "workflow_id": "T90-live-r3-lock-retry-v2",
+  "task_id": "T90",
+  "description": "复用已通过的普通回答打断与 R3 卡片证据，只执行本次实时语音确认和真实锁屏；确认时不说停。",
+  "nodes": [
+    {
+      "node_id": "live-r3-confirmation",
+      "step_id": "live-voice-confirm-and-lock",
+      "title": "T90 产品负责人实时语音确认与锁屏",
+      "body_file": "docs/acceptance-prompts/T90-live-lock.md",
+      "action": "由产品负责人本人保存工作并授权后，重跑已定位的两步计划；等待卡片播报结束后点击 HUD“开始说话”，在 30 秒临时窗口内对真实麦克风说“确认执行”。本节点不要说“停”。",
+      "expected": "实时语音确认后 macOS 实际锁屏；Computer Use 看见锁屏/登录画面，锁屏后 DaSheng 不继续朗读或录音。"
+    }
+  ]
+}

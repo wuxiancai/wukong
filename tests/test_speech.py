@@ -33,6 +33,7 @@ class SpeechTest(unittest.TestCase):
                     "你好，我是大圣。",
                     say_command=say_command,
                     voice="Tingting",
+                    barge_in_helper=None,
                 )
 
             self.assertEqual(
@@ -67,6 +68,7 @@ class SpeechTest(unittest.TestCase):
                     option_like_text,
                     say_command=say_command,
                     voice="Tingting",
+                    barge_in_helper=None,
                 )
 
         self.assertEqual(
@@ -97,9 +99,52 @@ class SpeechTest(unittest.TestCase):
                     canary,
                     say_command=say_command,
                     voice="Tingting",
+                    barge_in_helper=None,
                 )
 
         self.assertNotIn(canary, str(raised.exception))
+
+    def test_speak_text_applies_bounded_rate_to_say(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            say_command = Path(temp_dir) / "say"
+            say_command.touch(mode=0o755)
+            with patch(
+                "main.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run:
+                main.speak_text(
+                    "语速测试",
+                    say_command=say_command,
+                    voice="Tingting",
+                    barge_in_helper=None,
+                    rate=0.8,
+                )
+
+        self.assertEqual(
+            run.call_args.args[0],
+            [str(say_command), "-v", "Tingting", "-r", "140", "-f", "-"],
+        )
+
+    def test_speak_text_omits_rate_flag_at_default(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            say_command = Path(temp_dir) / "say"
+            say_command.touch(mode=0o755)
+            with patch(
+                "main.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run:
+                main.speak_text(
+                    "默认语速",
+                    say_command=say_command,
+                    barge_in_helper=None,
+                    rate=1.0,
+                )
+
+        self.assertNotIn("-r", run.call_args.args[0])
+
+    def test_speak_text_rejects_rate_outside_ui_range(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "0.8–1.6"):
+            main.speak_text("语速测试", rate=1.7)
 
     def test_empty_text_is_rejected(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "朗读文本不能为空"):

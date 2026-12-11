@@ -1,0 +1,31 @@
+{
+  "workflow_id": "T90-live-r3-lock-v1",
+  "task_id": "T90",
+  "description": "先验证普通语音播报可被打断，再检查 R3 卡片，最后由产品负责人现场语音确认锁屏。任一节点失败或阻塞即停止。",
+  "nodes": [
+    {
+      "node_id": "barge-in-preflight",
+      "step_id": "ordinary-answer-interruption",
+      "title": "T90 普通回答播报打断预检",
+      "body_file": "docs/acceptance-prompts/T90-barge-in-preflight.md",
+      "action": "使用 Computer Use 启动 DaSheng，用真实麦克风提出无副作用问题；回答开始朗读后说“停”，观察 HUD 是否停止朗读并进入聆听。失败时记录 blocked 并结束，不进入任何 R3 步骤。",
+      "expected": "TTS 停止，HUD 进入聆听，且可以由本人继续说话；如果没有可重复的语音回答、HUD 未聆听或缺少 API 配置提示，记录 blocked 并停止。"
+    },
+    {
+      "node_id": "r3-card-inspection",
+      "step_id": "r3-lock-card-visible",
+      "title": "T90 检查 R3 锁屏确认卡片",
+      "body_file": "docs/acceptance-prompts/T90-card-check.md",
+      "action": "使用 Computer Use 打开会话历史并重跑已授权的“音量调到30%，锁屏”多步计划；只观察卡片，不说确认、不点击确认。",
+      "expected": "卡片显示 R3、动作“锁屏”、前序音量参数 30%；截取卡片前后截图作为当前聊天附件引用。"
+    },
+    {
+      "node_id": "live-r3-confirmation",
+      "step_id": "live-voice-confirm-and-lock",
+      "title": "T90 产品负责人实时语音确认与锁屏",
+      "body_file": "docs/acceptance-prompts/T90-live-lock.md",
+      "action": "按弹窗步骤由产品负责人本人对真实麦克风说“确认执行”；只在有效卡片内触发真实系统锁屏，随后由本人重新登录。",
+      "expected": "本人实时语音确认后 macOS 实际锁屏；Computer Use 看见锁屏/登录画面，且锁屏后 DaSheng 不继续朗读或录音。"
+    }
+  ]
+}

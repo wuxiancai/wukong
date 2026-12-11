@@ -1,0 +1,60 @@
+1a6ad59 2026-12-07 wuxiancai feat: add ordered acceptance workflow and writeback
+338adb5 2026-12-07 wuxiancai Record T90 rule change commit
+c79dd98 2026-12-07 wuxiancai Allow voice confirmation for R3 screen lock
+73136d4 2026-12-07 Codex docs: accept T98 speech rate validation
+5a0c731 2026-12-07 Codex 验收截图范围并修复截图 ASR 变体
+3d23750 2026-12-07 Codex 接受当前流式打断降级
+a44a97f 2026-12-07 Codex 记录供应商隐私证据缺口
+0fa2979 2026-12-07 Codex 确定全本地问答范围
+5346810 2026-12-07 Codex 验收历史保留与不保存策略
+71acf5f 2026-12-07 Codex 验收云端问答同意门禁
+2b4e7b1 2026-12-07 Codex 建立 WAITING_USER 批量验证流程
+2daf44e 2026-12-07 Codex 稳定本地签名身份并修复重复授权
+5a2ff4d 2026-12-07 Codex 验收系统媒体控制
+7f56e5e 2026-12-07 Codex 验收深色浅色外观切换
+31c034e 2026-12-07 Codex 修复麦克风占用时残留录音命令
+62b1907 2026-12-07 Codex 验收活动态全局 Esc 中止
+1592473 2026-12-07 Codex 对齐等待清单与任务台账
+aecf7de 2026-12-07 wuxiancai 让 HUD 文字自动适应背景亮度
+03f3adb 2026-12-07 wuxiancai 将 HUD 改为非置顶普通窗口
+9b67d43 2026-12-07 wuxiancai 增加麦克风占用检测候选
+31d1f07 2026-12-07 wuxiancai 记录供应商训练用途证据
+0008afd 2026-12-07 wuxiancai 建立快路径覆盖与误触发基线
+40a0304 2026-12-07 wuxiancai 增加活动态全局 Esc 候选
+1a00a44 2026-12-07 wuxiancai 登记隐私发布门槛等待项
+24adb8b 2026-12-07 wuxiancai 补齐永久安全红线同义说法
+29cb43a 2026-12-07 wuxiancai 增加 Thinking 超时进度反馈
+7d57f17 2026-12-07 wuxiancai 刷新历史重跑修复后的自用包
+aeb9757 2026-12-07 wuxiancai 修复历史重跑继承待确认编排
+358d745 2026-12-07 wuxiancai 统一脱敏云端请求内容
+4ba80c1 2026-12-07 wuxiancai 实现 Wi-Fi 开关与 R2 确认
+3cd31b6 2026-12-07 wuxiancai 增加云端问答显式同意开关
+6f6a46e 2026-12-07 wuxiancai 暴露历史行辅助功能按钮
+349bc74 2026-12-07 wuxiancai 修正任务完成后的状态漂移
+976c732 2026-12-07 wuxiancai 增加云端请求超时与短时熔断
+34c6400 2026-12-07 wuxiancai 支持详细追问上一轮回答
+a874967 2026-12-07 wuxiancai 增加多步任务执行截止时间
+fe5ee1a 2026-12-07 wuxiancai 增加历史保留期限与不保存模式
+c998942 2026-12-07 wuxiancai 应用语音语速到本机朗读
+e03bddc 2026-12-07 wuxiancai 补齐截图范围与保存位置
+c8439f4 2026-12-07 wuxiancai 接入系统媒体控制
+4154e12 2026-12-07 wuxiancai 接入深色浅色外观切换
+23533a9 2026-12-07 wuxiancai 实现锁屏与安全输入运行时保护
+11dd956 2026-12-07 wuxiancai 实现 R3 GUI 强确认与一次性令牌
+4e3de65 2026-12-07 wuxiancai 建立冻结版 PRD 追溯并拆分安全任务
+9f62925 2026-12-07 wuxiancai 生成冻结版 PRD 未实现需求清单
+a37742d 2026-12-07 wuxiancai 移除球体额外黑色底层并校准半径
+b520491 2026-12-06 wuxiancai 修复球形 HUD 与第 2 预设视觉保真度
+a38d96b 2026-12-06 wuxiancai 记录 T85 球形 HUD 最终打包验证
+59394b6 2026-12-06 wuxiancai 实现柔光薄雾球形 HUD 与真实聆听电平
+9af2a62 2026-12-06 wuxiancai 让说话粒子响应实时音频频谱
+8c5ad7b 2026-12-06 wuxiancai 让球形 HUD 粒子自由聚散运动
+fae7e4e 2026-12-06 wuxiancai 修复本地文件参数保存与恢复
+4e5aa0a 2026-12-06 wuxiancai 重构八套编号预设并强化风格差异
+328a3c8 2026-12-06 wuxiancai 增加八套参数预设和参数保存功能
+1bf15c5 2026-12-06 wuxiancai 增加声音播放测试并将参数界面改为中文
+4ec1d5a 2026-12-06 wuxiancai 恢复 speaking 粒子环并保持薄膜声波移除
+f09d6e0 2026-12-06 wuxiancai 将 speaking 声波改为白色粒子波形
+7b30cb1 2026-12-06 wuxiancai 启用 AI Orb 完整参数调节面板
+d05d6f9 2026-12-06 wuxiancai 将离线 AI Orb 两层粒子数量翻倍
+dd4b5b4 2026-12-06 wuxiancai 仅在 speaking 状态叠加彩色声波

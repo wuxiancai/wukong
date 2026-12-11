@@ -1,8 +1,10 @@
 # 第三方本地程序
 
-最后更新：2026-12-04 23:10:37（Asia/Shanghai）
+最后更新：2026-12-05 19:04:48（Asia/Shanghai）
 
-## whisper.cpp
+以下是历史 MVP-1 的安装记录。当前默认转写使用项目虚拟环境中的 MLX Whisper，模型目录见 [项目 README](../README.md#运行环境)。
+
+## 历史 whisper.cpp 环境
 
 已通过 Homebrew 安装官方 `whisper.cpp 1.9.6`，不需要手动下载源码：
 

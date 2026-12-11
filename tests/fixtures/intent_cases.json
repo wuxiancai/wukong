@@ -1,0 +1,834 @@
+[
+  {
+    "intent": "sys.volume.set",
+    "positives": [
+      {"text": "音量调到30%", "slots": {"value": 30}},
+      {"text": "把声音设成一半", "slots": {"value": 50}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我昨天把音量调到30%了"},
+      {"kind": "statement", "text": "刚才已经把声音开到最大了"},
+      {"kind": "question", "text": "音量调到30%怎么说"},
+      {"kind": "question", "text": "把声音设成一半怎么做"},
+      {"kind": "negation", "text": "别把音量调到30%"},
+      {"kind": "negation", "text": "不要声音开到最大"}
+    ]
+  },
+  {
+    "intent": "sys.volume.relative",
+    "positives": [
+      {"text": "大声一点", "slots": {"direction": "up", "step": 10}},
+      {"text": "声音降低20%", "slots": {"direction": "down", "step": 20}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把音量调大了"},
+      {"kind": "statement", "text": "昨天声音降低20%了"},
+      {"kind": "question", "text": "大声一点怎么说"},
+      {"kind": "question", "text": "声音降低20%怎么做"},
+      {"kind": "negation", "text": "别大声一点"},
+      {"kind": "negation", "text": "不要声音降低20%"}
+    ]
+  },
+  {
+    "intent": "sys.volume.mute",
+    "positives": [
+      {"text": "静音", "slots": {"state": "on"}},
+      {"text": "取消静音", "slots": {"state": "off"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才已经静音了"},
+      {"kind": "statement", "text": "昨天取消静音了"},
+      {"kind": "question", "text": "静音怎么说"},
+      {"kind": "question", "text": "取消静音怎么做"},
+      {"kind": "negation", "text": "别静音"},
+      {"kind": "negation", "text": "不要取消静音"}
+    ]
+  },
+  {
+    "intent": "sys.brightness.set",
+    "positives": [
+      {"text": "亮度调到80%", "slots": {"value": 80}},
+      {"text": "屏幕亮一点", "slots": {"direction": "up", "step": 15}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我昨天把亮度调到80%了"},
+      {"kind": "statement", "text": "刚才屏幕亮一点了"},
+      {"kind": "question", "text": "亮度调到80%怎么说"},
+      {"kind": "question", "text": "屏幕亮一点怎么做"},
+      {"kind": "negation", "text": "别把亮度调到80%"},
+      {"kind": "negation", "text": "不要屏幕亮一点"}
+    ]
+  },
+  {
+    "intent": "sys.appearance.toggle",
+    "positives": [
+      {"text": "打开深色模式", "slots": {"mode": "dark"}},
+      {"text": "换成浅色主题", "slots": {"mode": "light"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开深色模式了"},
+      {"kind": "statement", "text": "昨天换成浅色主题了"},
+      {"kind": "question", "text": "打开深色模式怎么做"},
+      {"kind": "question", "text": "换成浅色主题怎么说"},
+      {"kind": "negation", "text": "别打开深色模式"},
+      {"kind": "negation", "text": "不要换成浅色主题"}
+    ]
+  },
+  {
+    "intent": "sys.network.wifi",
+    "positives": [
+      {"text": "关掉 Wi-Fi", "slots": {"state": "off"}},
+      {"text": "把无线网打开", "slots": {"state": "on"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才关掉 Wi-Fi 了"},
+      {"kind": "statement", "text": "昨天把无线网打开过"},
+      {"kind": "question", "text": "关掉 Wi-Fi 怎么做"},
+      {"kind": "question", "text": "把无线网打开怎么说"},
+      {"kind": "negation", "text": "别关掉 Wi-Fi"},
+      {"kind": "negation", "text": "不要把无线网打开"}
+    ]
+  },
+  {
+    "intent": "sys.network.bluetooth",
+    "positives": [
+      {"text": "打开蓝牙", "slots": {"state": "on"}},
+      {"text": "蓝牙关掉", "slots": {"state": "off"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开蓝牙了"},
+      {"kind": "statement", "text": "昨天蓝牙关掉过"},
+      {"kind": "question", "text": "打开蓝牙怎么做"},
+      {"kind": "question", "text": "蓝牙关掉怎么说"},
+      {"kind": "negation", "text": "别打开蓝牙"},
+      {"kind": "negation", "text": "不要蓝牙关掉"}
+    ]
+  },
+  {
+    "intent": "sys.focus.set",
+    "positives": [
+      {"text": "开启勿扰", "slots": {"state": "on"}},
+      {"text": "专注模式一小时", "slots": {"state": "on", "duration": 60}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才开启勿扰了"},
+      {"kind": "statement", "text": "昨天专注模式一小时过"},
+      {"kind": "question", "text": "开启勿扰怎么做"},
+      {"kind": "question", "text": "专注模式一小时怎么说"},
+      {"kind": "negation", "text": "别开启勿扰"},
+      {"kind": "negation", "text": "不要专注模式一小时"}
+    ]
+  },
+  {
+    "intent": "sys.inputmethod.switch",
+    "positives": [
+      {"text": "切换输入法", "slots": {}},
+      {"text": "切换到中文输入法", "slots": {"target": "中文"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才切换输入法了"},
+      {"kind": "statement", "text": "昨天换到中文输入法过"},
+      {"kind": "question", "text": "切换输入法怎么做"},
+      {"kind": "question", "text": "换到中文怎么说"},
+      {"kind": "negation", "text": "别切换输入法"},
+      {"kind": "negation", "text": "不要换到中文输入法"}
+    ]
+  },
+  {
+    "intent": "sys.nightshift.set",
+    "positives": [
+      {"text": "打开夜览", "slots": {"state": "on"}},
+      {"text": "关闭夜间模式护眼", "slots": {"state": "off"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开夜览了"},
+      {"kind": "statement", "text": "昨天关闭夜间模式护眼过"},
+      {"kind": "question", "text": "打开夜览怎么做"},
+      {"kind": "question", "text": "关闭夜览怎么说"},
+      {"kind": "negation", "text": "别打开夜览"},
+      {"kind": "negation", "text": "不要关闭夜间模式护眼"}
+    ]
+  },
+  {
+    "intent": "sys.keyboard_brightness.set",
+    "positives": [
+      {"text": "把键盘背光调到60%", "slots": {"value": 60}},
+      {"text": "键盘灯亮一点", "slots": {"action": "up"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把键盘背光调到60%了"},
+      {"kind": "statement", "text": "昨天键盘灯亮一点过"},
+      {"kind": "question", "text": "键盘背光调到60%怎么做"},
+      {"kind": "question", "text": "键盘灯亮一点怎么说"},
+      {"kind": "negation", "text": "别把键盘背光调到60%"},
+      {"kind": "negation", "text": "不要键盘灯亮一点"}
+    ]
+  },
+  {
+    "intent": "sys.screenshot",
+    "positives": [
+      {"text": "截个图", "slots": {"scope": "window"}},
+      {"text": "截图复制到剪贴板", "slots": {"clipboard": true}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才截个图了"},
+      {"kind": "statement", "text": "昨天截图复制到剪贴板过"},
+      {"kind": "question", "text": "截个图怎么做"},
+      {"kind": "question", "text": "截图复制到剪贴板怎么说"},
+      {"kind": "negation", "text": "别截个图"},
+      {"kind": "negation", "text": "不要截图复制到剪贴板"}
+    ]
+  },
+  {
+    "intent": "sys.power",
+    "positives": [
+      {"text": "锁屏", "slots": {"action": "lock"}},
+      {"text": "让电脑睡一会儿", "slots": {"action": "sleep"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才锁屏了"},
+      {"kind": "statement", "text": "昨天让电脑睡一会儿过"},
+      {"kind": "question", "text": "锁屏怎么做"},
+      {"kind": "question", "text": "让电脑睡一会儿怎么说"},
+      {"kind": "negation", "text": "别锁屏"},
+      {"kind": "negation", "text": "不要让电脑睡一会儿"}
+    ]
+  },
+  {
+    "intent": "sys.media.control",
+    "positives": [
+      {"text": "暂停播放", "slots": {"action": "pause"}},
+      {"text": "下一首", "slots": {"action": "next"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才暂停播放了"},
+      {"kind": "statement", "text": "昨天下一首过"},
+      {"kind": "question", "text": "暂停播放怎么做"},
+      {"kind": "question", "text": "下一首怎么说"},
+      {"kind": "negation", "text": "别暂停播放"},
+      {"kind": "negation", "text": "不要下一首"}
+    ]
+  },
+  {
+    "intent": "sys.status.query",
+    "positives": [
+      {"text": "还剩多少电", "slots": {"target": "battery"}},
+      {"text": "磁盘还剩多少空间", "slots": {"target": "disk"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才问过电量多少了"},
+      {"kind": "statement", "text": "昨天查过磁盘还剩多少空间了"},
+      {"kind": "question", "text": "还剩多少电怎么说"},
+      {"kind": "question", "text": "磁盘还剩多少空间怎么做"},
+      {"kind": "negation", "text": "别查还剩多少电"},
+      {"kind": "negation", "text": "不要查磁盘还剩多少空间"}
+    ]
+  },
+  {
+    "intent": "text.dictate",
+    "positives": [
+      {"text": "帮我写：明天上午十点开会", "slots": {"content": "明天上午十点开会"}},
+      {"text": "输入 hello world", "slots": {"content": "hello world"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才已经口述模式了"},
+      {"kind": "statement", "text": "昨天输入 hello world 过"},
+      {"kind": "question", "text": "开始听写怎么做"},
+      {"kind": "question", "text": "输入 hello world 怎么说"},
+      {"kind": "negation", "text": "别输入 hello world"},
+      {"kind": "negation", "text": "不要开始听写"}
+    ]
+  },
+  {
+    "intent": "text.edit.delete",
+    "positives": [
+      {"text": "删掉上一句", "slots": {"unit": "sentence", "count": 1}},
+      {"text": "退格5个字", "slots": {"unit": "char", "count": 5}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才删掉上一句了"},
+      {"kind": "statement", "text": "昨天退格5个字过"},
+      {"kind": "question", "text": "删掉上一句怎么做"},
+      {"kind": "question", "text": "退格5个字怎么说"},
+      {"kind": "negation", "text": "别删掉上一句"},
+      {"kind": "negation", "text": "不要退格5个字"}
+    ]
+  },
+  {
+    "intent": "text.edit.undo",
+    "positives": [
+      {"text": "撤销", "slots": {"action": "undo"}},
+      {"text": "重做", "slots": {"action": "redo"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才撤销了"},
+      {"kind": "statement", "text": "昨天重做过"},
+      {"kind": "question", "text": "撤销怎么做"},
+      {"kind": "question", "text": "重做怎么说"},
+      {"kind": "negation", "text": "别撤销"},
+      {"kind": "negation", "text": "不要重做"}
+    ]
+  },
+  {
+    "intent": "text.edit.repeat",
+    "positives": [
+      {"text": "重复上一句", "slots": {}},
+      {"text": "把刚才那句再写一遍", "slots": {}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才重复上一句了"},
+      {"kind": "statement", "text": "昨天把刚才那句再写一遍过"},
+      {"kind": "question", "text": "重复上一句怎么做"},
+      {"kind": "question", "text": "把刚才那句再写一遍怎么说"},
+      {"kind": "negation", "text": "别重复上一句"},
+      {"kind": "negation", "text": "不要把刚才那句再写一遍"}
+    ]
+  },
+  {
+    "intent": "text.rewrite.tone",
+    "positives": [
+      {"text": "把选中的改正式些", "slots": {"tone": "formal"}},
+      {"text": "make it more professional", "slots": {"tone": "formal"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把选中的改正式些了"},
+      {"kind": "statement", "text": "昨天语气缓和过"},
+      {"kind": "question", "text": "把选中的改正式些怎么做"},
+      {"kind": "question", "text": "语气缓和点怎么说"},
+      {"kind": "negation", "text": "别把选中的改正式些"},
+      {"kind": "negation", "text": "不要语气缓和点"}
+    ]
+  },
+  {
+    "intent": "text.rewrite.length",
+    "positives": [
+      {"text": "缩短一半", "slots": {"direction": "shorten", "ratio": 0.5}},
+      {"text": "压缩到100字以内", "slots": {"direction": "shorten", "target_words": 100}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才缩短一半了"},
+      {"kind": "statement", "text": "昨天压缩到100字以内过"},
+      {"kind": "question", "text": "缩短一半怎么做"},
+      {"kind": "question", "text": "压缩到100字以内怎么说"},
+      {"kind": "negation", "text": "别缩短一半"},
+      {"kind": "negation", "text": "不要压缩到100字以内"}
+    ]
+  },
+  {
+    "intent": "text.translate",
+    "positives": [
+      {"text": "翻译成英文", "slots": {"target_lang": "en"}},
+      {"text": "把选中的翻成中文", "slots": {"target_lang": "zh", "scope": "selection"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才翻译成英文了"},
+      {"kind": "statement", "text": "昨天把选中的翻成中文过"},
+      {"kind": "question", "text": "翻译成英文怎么做"},
+      {"kind": "question", "text": "把选中的翻成中文怎么说"},
+      {"kind": "negation", "text": "别翻译成英文"},
+      {"kind": "negation", "text": "不要把选中的翻成中文"}
+    ]
+  },
+  {
+    "intent": "text.format",
+    "positives": [
+      {"text": "改成要点列表", "slots": {"format": "bullets"}},
+      {"text": "把这些排成表格", "slots": {"format": "table"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才改成要点列表了"},
+      {"kind": "statement", "text": "昨天把这些排成表格过"},
+      {"kind": "question", "text": "改成要点列表怎么做"},
+      {"kind": "question", "text": "把这些排成表格怎么说"},
+      {"kind": "negation", "text": "别改成要点列表"},
+      {"kind": "negation", "text": "不要把这些排成表格"}
+    ]
+  },
+  {
+    "intent": "text.read_aloud",
+    "positives": [
+      {"text": "读一下选中的", "slots": {"scope": "selection"}},
+      {"text": "朗读剪贴板内容", "slots": {"scope": "clipboard"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才读一下选中的了"},
+      {"kind": "statement", "text": "昨天朗读剪贴板内容过"},
+      {"kind": "question", "text": "读一下选中的怎么做"},
+      {"kind": "question", "text": "朗读剪贴板内容怎么说"},
+      {"kind": "negation", "text": "别读一下选中的"},
+      {"kind": "negation", "text": "不要朗读剪贴板内容"}
+    ]
+  },
+  {
+    "intent": "app.open",
+    "positives": [
+      {"text": "开个终端", "slots": {"app": "Terminal"}},
+      {"text": "帮我打开代码编辑器", "slots": {"app": "Visual Studio Code"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才开个终端了"},
+      {"kind": "statement", "text": "昨天打开代码编辑器过"},
+      {"kind": "question", "text": "开个终端怎么做"},
+      {"kind": "question", "text": "打开代码编辑器怎么说"},
+      {"kind": "negation", "text": "别开个终端"},
+      {"kind": "negation", "text": "不要打开代码编辑器"}
+    ]
+  },
+  {
+    "intent": "app.quit",
+    "positives": [
+      {"text": "退出 Chrome", "slots": {"app": "Google Chrome"}},
+      {"text": "把音乐关掉", "slots": {"app": "Music"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才退出 Chrome 了"},
+      {"kind": "statement", "text": "昨天把音乐关掉过"},
+      {"kind": "question", "text": "退出 Chrome 怎么做"},
+      {"kind": "question", "text": "把音乐关掉怎么说"},
+      {"kind": "negation", "text": "别退出 Chrome"},
+      {"kind": "negation", "text": "不要把音乐关掉"}
+    ]
+  },
+  {
+    "intent": "app.switch",
+    "positives": [
+      {"text": "切到终端", "slots": {"app": "Terminal"}},
+      {"text": "下一个应用", "slots": {"direction": "next"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才切到终端了"},
+      {"kind": "statement", "text": "昨天下一个应用过"},
+      {"kind": "question", "text": "切到终端怎么做"},
+      {"kind": "question", "text": "下一个应用怎么说"},
+      {"kind": "negation", "text": "别切到终端"},
+      {"kind": "negation", "text": "不要下一个应用"}
+    ]
+  },
+  {
+    "intent": "window.tile",
+    "positives": [
+      {"text": "窗口放左边", "slots": {"position": "left"}},
+      {"text": "把这个丢到右上角", "slots": {"position": "tr"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才窗口放左边了"},
+      {"kind": "statement", "text": "昨天把这个丢到右上角过"},
+      {"kind": "question", "text": "窗口放左边怎么做"},
+      {"kind": "question", "text": "把这个丢到右上角怎么说"},
+      {"kind": "negation", "text": "别窗口放左边"},
+      {"kind": "negation", "text": "不要把这个丢到右上角"}
+    ]
+  },
+  {
+    "intent": "window.size",
+    "positives": [
+      {"text": "最大化", "slots": {"action": "maximize"}},
+      {"text": "全屏显示", "slots": {"action": "fullscreen"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才最大化了"},
+      {"kind": "statement", "text": "昨天全屏显示过"},
+      {"kind": "question", "text": "最大化怎么做"},
+      {"kind": "question", "text": "全屏显示怎么说"},
+      {"kind": "negation", "text": "别最大化"},
+      {"kind": "negation", "text": "不要全屏显示"}
+    ]
+  },
+  {
+    "intent": "window.move_display",
+    "positives": [
+      {"text": "移到另一个屏幕", "slots": {"target": "next"}},
+      {"text": "放到主显示器", "slots": {"target": "main"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才移到另一个屏幕了"},
+      {"kind": "statement", "text": "昨天放到主显示器过"},
+      {"kind": "question", "text": "移到另一个屏幕怎么做"},
+      {"kind": "question", "text": "放到主显示器怎么说"},
+      {"kind": "negation", "text": "别移到另一个屏幕"},
+      {"kind": "negation", "text": "不要放到主显示器"}
+    ]
+  },
+  {
+    "intent": "window.layout_multi",
+    "positives": [
+      {"text": "左边放代码，右边放浏览器", "slots": {"apps": ["Visual Studio Code", "default_browser"]}},
+      {"text": "终端和编辑器左右分屏", "slots": {"apps": ["Terminal", "Visual Studio Code"]}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才左边放代码右边放浏览器了"},
+      {"kind": "statement", "text": "昨天终端和编辑器左右分屏过"},
+      {"kind": "question", "text": "左边放代码右边放浏览器怎么做"},
+      {"kind": "question", "text": "终端和编辑器左右分屏怎么说"},
+      {"kind": "negation", "text": "别左边放代码右边放浏览器"},
+      {"kind": "negation", "text": "不要终端和编辑器左右分屏"}
+    ]
+  },
+  {
+    "intent": "tab.manage",
+    "positives": [
+      {"text": "新建标签页", "slots": {"action": "new"}},
+      {"text": "关闭其他标签页", "slots": {"action": "close_others"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才新建标签页了"},
+      {"kind": "statement", "text": "昨天关闭其他标签页过"},
+      {"kind": "question", "text": "新建标签页怎么做"},
+      {"kind": "question", "text": "关闭其他标签页怎么说"},
+      {"kind": "negation", "text": "别新建标签页"},
+      {"kind": "negation", "text": "不要关闭其他标签页"}
+    ]
+  },
+  {
+    "intent": "tab.navigate",
+    "positives": [
+      {"text": "下一个标签", "slots": {"direction": "next"}},
+      {"text": "切到第3个标签", "slots": {"index": 3}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才下一个标签了"},
+      {"kind": "statement", "text": "昨天切到第3个标签过"},
+      {"kind": "question", "text": "下一个标签怎么做"},
+      {"kind": "question", "text": "切到第3个标签怎么说"},
+      {"kind": "negation", "text": "别下一个标签"},
+      {"kind": "negation", "text": "不要切到第3个标签"}
+    ]
+  },
+  {
+    "intent": "app.menu_invoke",
+    "positives": [
+      {"text": "帮我点导出 PDF", "slots": {"menu_path": "导出pdf"}},
+      {"text": "打开文件菜单里的保存", "slots": {"menu_path": "文件/保存"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才点导出 PDF 了"},
+      {"kind": "statement", "text": "昨天打开文件菜单里的保存过"},
+      {"kind": "question", "text": "点导出 PDF 怎么做"},
+      {"kind": "question", "text": "打开文件菜单里的保存怎么说"},
+      {"kind": "negation", "text": "别点导出 PDF"},
+      {"kind": "negation", "text": "不要打开文件菜单里的保存"}
+    ]
+  },
+  {
+    "intent": "browser.search",
+    "positives": [
+      {"text": "搜一下 Swift 并发教程", "slots": {"query": "swift并发教程"}},
+      {"text": "打开 github.com", "slots": {"url": "https://github.com"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才搜 Swift 并发教程了"},
+      {"kind": "statement", "text": "昨天打开 github.com 过"},
+      {"kind": "question", "text": "搜 Swift 并发教程怎么做"},
+      {"kind": "question", "text": "打开 github.com 怎么说"},
+      {"kind": "negation", "text": "别搜 Swift 并发教程"},
+      {"kind": "negation", "text": "不要打开 github.com"}
+    ]
+  },
+  {
+    "intent": "window.hide_others",
+    "positives": [
+      {"text": "隐藏其他窗口", "slots": {"action": "hide_others"}},
+      {"text": "显示桌面", "slots": {"action": "show_desktop"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才隐藏其他窗口了"},
+      {"kind": "statement", "text": "昨天显示桌面过"},
+      {"kind": "question", "text": "隐藏其他窗口怎么做"},
+      {"kind": "question", "text": "显示桌面怎么说"},
+      {"kind": "negation", "text": "别隐藏其他窗口"},
+      {"kind": "negation", "text": "不要显示桌面"}
+    ]
+  },
+  {
+    "intent": "shortcut.run",
+    "positives": [
+      {"text": "跑一下整理下载文件夹", "slots": {"name": "整理下载文件夹"}},
+      {"text": "运行『备份笔记』", "slots": {"name": "备份笔记"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才跑整理下载文件夹了"},
+      {"kind": "statement", "text": "昨天运行备份笔记过"},
+      {"kind": "question", "text": "跑整理下载文件夹怎么做"},
+      {"kind": "question", "text": "运行备份笔记怎么说"},
+      {"kind": "negation", "text": "别跑整理下载文件夹"},
+      {"kind": "negation", "text": "不要运行备份笔记"}
+    ]
+  },
+  {
+    "intent": "shortcut.list",
+    "positives": [
+      {"text": "我有哪些快捷指令"},
+      {"text": "列一下能跑的流程"}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才列快捷指令了"},
+      {"kind": "statement", "text": "昨天看看我的自动化过"},
+      {"kind": "question", "text": "我有哪些快捷指令怎么说"},
+      {"kind": "question", "text": "列一下能跑的流程怎么做"},
+      {"kind": "negation", "text": "别列快捷指令"},
+      {"kind": "negation", "text": "不要列出能跑的流程"}
+    ]
+  },
+  {
+    "intent": "custom.alias.create",
+    "positives": [
+      {"text": "把整理桌面叫做收拾一下", "slots": {"alias": "整理桌面", "target": "收拾一下"}},
+      {"text": "代码就是 VS Code", "slots": {"alias": "代码", "target": "VS Code"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把整理桌面叫做收拾一下了"},
+      {"kind": "statement", "text": "昨天代码就是 VS Code 过"},
+      {"kind": "question", "text": "把整理桌面叫做收拾一下怎么做"},
+      {"kind": "question", "text": "代码就是 VS Code 怎么说"},
+      {"kind": "negation", "text": "别把整理桌面叫做收拾一下"},
+      {"kind": "negation", "text": "不要代码就是 VS Code"}
+    ]
+  },
+  {
+    "intent": "shell.run",
+    "positives": [
+      {"text": "跑一下 git status", "slots": {"command": "git status"}},
+      {"text": "npm install", "slots": {"command": "npm install"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才跑 git status 了"},
+      {"kind": "statement", "text": "昨天 npm install 过"},
+      {"kind": "question", "text": "跑 git status 怎么做"},
+      {"kind": "question", "text": "npm install 怎么说"},
+      {"kind": "negation", "text": "别跑 git status"},
+      {"kind": "negation", "text": "不要 npm install"}
+    ]
+  },
+  {
+    "intent": "file.find",
+    "positives": [
+      {"text": "找一下上周的报价单"},
+      {"text": "搜文件名带 invoice 的 PDF"}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才找上周的报价单了"},
+      {"kind": "statement", "text": "昨天搜文件名带 invoice 的 PDF 过"},
+      {"kind": "question", "text": "找上周的报价单怎么做"},
+      {"kind": "question", "text": "搜文件名带 invoice 的 PDF 怎么说"},
+      {"kind": "negation", "text": "别找上周的报价单"},
+      {"kind": "negation", "text": "不要搜文件名带 invoice 的 PDF"}
+    ]
+  },
+  {
+    "intent": "file.open",
+    "positives": [
+      {"text": "打开下载文件夹", "slots": {"path": "downloads", "target_type": "folder"}},
+      {"text": "打开桌面上的 readme", "slots": {"target_type": "file"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才打开下载文件夹了"},
+      {"kind": "statement", "text": "昨天打开桌面上的 readme 过"},
+      {"kind": "question", "text": "打开下载文件夹怎么做"},
+      {"kind": "question", "text": "打开桌面上的 readme 怎么说"},
+      {"kind": "negation", "text": "别打开下载文件夹"},
+      {"kind": "negation", "text": "不要打开桌面上的 readme"}
+    ]
+  },
+  {
+    "intent": "file.organize",
+    "positives": [
+      {"text": "把下载文件夹按类型整理", "slots": {"location": "downloads", "rule": "by_type"}},
+      {"text": "这些截图按日期归类", "slots": {"location": "这些截图", "rule": "by_date"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把下载文件夹按类型整理了"},
+      {"kind": "statement", "text": "昨天这些截图按日期归类过"},
+      {"kind": "question", "text": "把下载文件夹按类型整理怎么做"},
+      {"kind": "question", "text": "这些截图按日期归类怎么说"},
+      {"kind": "negation", "text": "别把下载文件夹按类型整理"},
+      {"kind": "negation", "text": "不要这些截图按日期归类"}
+    ]
+  },
+  {
+    "intent": "file.trash",
+    "positives": [
+      {"text": "把这个文件扔废纸篓", "slots": {"scope": "files"}},
+      {"text": "删掉这些临时文件", "slots": {"scope": "files"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把这个文件扔废纸篓了"},
+      {"kind": "statement", "text": "昨天删掉这些临时文件过"},
+      {"kind": "question", "text": "把这个文件扔废纸篓怎么做"},
+      {"kind": "question", "text": "删掉这些临时文件怎么说"},
+      {"kind": "negation", "text": "别把这个文件扔废纸篓"},
+      {"kind": "negation", "text": "不要删掉这些临时文件"}
+    ]
+  },
+  {
+    "intent": "screen.explain",
+    "positives": [
+      {"text": "这个报错什么意思", "slots": {"focus": "报错"}},
+      {"text": "这个词啥意思", "slots": {"focus": "词"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才问这个报错什么意思了"},
+      {"kind": "statement", "text": "昨天这个词啥意思过"},
+      {"kind": "question", "text": "这个报错什么意思怎么说"},
+      {"kind": "question", "text": "这个词啥意思怎么做"},
+      {"kind": "negation", "text": "别解释这个报错什么意思"},
+      {"kind": "negation", "text": "不要解释这个词啥意思"}
+    ]
+  },
+  {
+    "intent": "screen.summarize",
+    "positives": [
+      {"text": "总结一下这个页面", "slots": {"scope": "page"}},
+      {"text": "这屏讲了啥", "slots": {"scope": "window"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才总结这个页面了"},
+      {"kind": "statement", "text": "昨天这屏讲了啥过"},
+      {"kind": "question", "text": "总结这个页面怎么说"},
+      {"kind": "question", "text": "这屏讲了啥怎么做"},
+      {"kind": "negation", "text": "别总结这个页面"},
+      {"kind": "negation", "text": "不要总结这屏"}
+    ]
+  },
+  {
+    "intent": "screen.extract",
+    "positives": [
+      {"text": "提取选中的文字", "slots": {"type": "text"}},
+      {"text": "复制屏幕上的表格", "slots": {"type": "table"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才提取选中的文字了"},
+      {"kind": "statement", "text": "昨天复制屏幕上的表格过"},
+      {"kind": "question", "text": "提取选中的文字怎么做"},
+      {"kind": "question", "text": "复制屏幕上的表格怎么说"},
+      {"kind": "negation", "text": "别提取选中的文字"},
+      {"kind": "negation", "text": "不要复制屏幕上的表格"}
+    ]
+  },
+  {
+    "intent": "screen.qa",
+    "positives": [
+      {"text": "这页里提到的截止时间是哪天"},
+      {"text": "当前文档一共几个章节"}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才问这页里提到的截止时间了"},
+      {"kind": "statement", "text": "昨天问当前文档几个章节过"},
+      {"kind": "question", "text": "这页里提到的截止时间是哪天怎么说"},
+      {"kind": "question", "text": "当前文档一共几个章节怎么做"},
+      {"kind": "negation", "text": "别问这页里提到的截止时间"},
+      {"kind": "negation", "text": "不要问当前文档几个章节"}
+    ]
+  },
+  {
+    "intent": "screen.translate",
+    "positives": [
+      {"text": "把这页翻成中文", "slots": {"target_lang": "zh", "scope": "page"}},
+      {"text": "翻译当前窗口", "slots": {"target_lang": "zh", "scope": "window"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把这页翻成中文了"},
+      {"kind": "statement", "text": "昨天翻译当前窗口过"},
+      {"kind": "question", "text": "把这页翻成中文怎么做"},
+      {"kind": "question", "text": "翻译当前窗口怎么说"},
+      {"kind": "negation", "text": "别把这页翻成中文"},
+      {"kind": "negation", "text": "不要翻译当前窗口"}
+    ]
+  },
+  {
+    "intent": "agent.multi_action",
+    "positives": [
+      {
+        "text": "把音量调到30%，打开深色模式",
+        "slots": {
+          "steps": [
+            {"intent": "sys.volume.set", "slots": {"value": 30, "requested_value": 30}},
+            {"intent": "sys.appearance.toggle", "slots": {"mode": "dark"}}
+          ]
+        }
+      },
+      {
+        "text": "静音，锁屏",
+        "slots": {
+          "steps": [
+            {"intent": "sys.volume.mute", "slots": {"state": "on"}},
+            {"intent": "sys.power", "slots": {"action": "lock"}}
+          ]
+        }
+      }
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把音量调到30%打开深色模式了"},
+      {"kind": "statement", "text": "昨天静音锁屏过"},
+      {"kind": "question", "text": "把音量调到30%打开深色模式怎么做"},
+      {"kind": "question", "text": "静音锁屏怎么说"},
+      {"kind": "negation", "text": "别把音量调到30%打开深色模式"},
+      {"kind": "negation", "text": "不要静音锁屏"}
+    ]
+  },
+  {
+    "intent": "agent.cross_app_transfer",
+    "positives": [
+      {
+        "text": "把选中的内容总结一下放到备忘录新建一条",
+        "slots": {"source": "选中的内容", "transform": "summarize", "destination": "备忘录"}
+      },
+      {
+        "text": "复制这段到微信输入框",
+        "slots": {"source": "这段", "destination": "微信", "mode": "new"}
+      }
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才把选中的内容放到备忘录了"},
+      {"kind": "statement", "text": "昨天复制这段到微信过"},
+      {"kind": "question", "text": "把选中的内容放到备忘录怎么做"},
+      {"kind": "question", "text": "复制这段到微信怎么说"},
+      {"kind": "negation", "text": "别把选中的内容放到备忘录"},
+      {"kind": "negation", "text": "不要复制这段到微信"}
+    ]
+  },
+  {
+    "intent": "agent.undo_last",
+    "positives": [
+      {"text": "撤销刚才的操作", "slots": {"scope": "last_action"}},
+      {"text": "别改了", "slots": {"scope": "last_action"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才撤销刚才的操作了"},
+      {"kind": "statement", "text": "昨天别改了过"},
+      {"kind": "question", "text": "撤销刚才的操作怎么做"},
+      {"kind": "question", "text": "别改了怎么说"},
+      {"kind": "negation", "text": "不要撤销刚才的操作"},
+      {"kind": "negation", "text": "别别改了"}
+    ]
+  },
+  {
+    "intent": "agent.stop",
+    "positives": [
+      {"text": "停", "slots": {"scope": "all"}},
+      {"text": "别说了", "slots": {"scope": "all"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才停了"},
+      {"kind": "statement", "text": "昨天别说了过"},
+      {"kind": "question", "text": "停怎么说"},
+      {"kind": "question", "text": "别说了怎么做"},
+      {"kind": "negation", "text": "不要停"},
+      {"kind": "negation", "text": "别别说了"}
+    ]
+  },
+  {
+    "intent": "session.control",
+    "positives": [
+      {"text": "再说一遍", "slots": {"action": "repeat"}},
+      {"text": "说慢一点", "slots": {"action": "slower"}}
+    ],
+    "negatives": [
+      {"kind": "statement", "text": "我刚才再说一遍了"},
+      {"kind": "statement", "text": "昨天说慢一点过"},
+      {"kind": "question", "text": "再说一遍怎么做"},
+      {"kind": "question", "text": "说慢一点怎么说"},
+      {"kind": "negation", "text": "别再说一遍"},
+      {"kind": "negation", "text": "不要说慢一点"}
+    ]
+  }
+]
